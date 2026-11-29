@@ -48,7 +48,7 @@
     "@ergalics/studio": "workspace:*",
     "@eslint/js": "^10.0.1",
     "@isomorphic-git/lightning-fs": "^4.10.5",
-    "@types/node": "^26.6.6",
+    "@types/node": "^26.6.11",
     "@vitejs/plugin-react": "^6.3.0",
     "apache-arrow": "^21.2.0",
     "esbuild": "^0.28.2",
@@ -67,7 +67,7 @@
     "turbo": "^2.5.4",
     "typescript": "~5.7.2",
     "typescript-eslint": "^8.73.0",
-    "vite": "^8.3.8",
+    "vite": "^8.4.0",
     "vitest": "^5.1.1",
     "zod": "^4.6.7"
   }
