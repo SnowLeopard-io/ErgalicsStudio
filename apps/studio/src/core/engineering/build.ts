@@ -20,7 +20,8 @@ import { createBuildAttestation, type BuildAttestation } from '@/core/build/prov
 import type { DataValue } from '@ergalics/plugin-sdk/types';
 import { engineeringFingerprint } from './study';
 import { ensureCase, normalizeStep } from './cases';
-import { fromResultSnapshot, solveEngineeringStudy, SOLVER_NAME, SOLVER_VERSION, toResultSnapshot } from './solve';
+import { fromResultSnapshot, SOLVER_NAME, SOLVER_VERSION, toResultSnapshot } from './solve';
+import { solveEngineeringStudyAsync } from './solveAsync';
 import type { EngineeringSolveResult, EngineeringStep, EngineeringStudy } from './types';
 
 export interface EngineeringBuild {
@@ -107,7 +108,9 @@ export async function runEngineeringBuild(
   const engine = options.engine ?? getEngineeringBuildEngine();
   let computedResult: EngineeringSolveResult | null = null;
   const runner: StepRunner = async () => {
-    const result = solveEngineeringStudy(study, { step });
+    // Async facade: large-mesh solves run in a dedicated worker (no main
+    // thread freeze); small meshes and Node tests solve inline as before.
+    const result = await solveEngineeringStudyAsync(study, { step });
     computedResult = result;
     const value: DataValue = {
       kind: 'scalar',
