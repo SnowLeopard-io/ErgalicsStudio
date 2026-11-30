@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="public/ico.ico" alt="Ergalics Studio logo" width="96" />
+<img src="apps/studio/public/ico.ico" alt="Ergalics Studio logo" width="96" />
 
 <h1>Ergalics Studio</h1>
 
@@ -40,7 +40,7 @@
 
 <br>
 
-![Ergalics Studio — Standard mode (drag → see)](docs/assets/screenshots/platform/mode-standard-welcome.png)
+![Ergalics Studio — Standard mode (drag → see)](apps/docs/assets/screenshots/platform/mode-standard-welcome.png)
 
 ---
 
@@ -372,7 +372,7 @@ plugins), central viewport, right parameter panel. A dropped file is routed
 by extension + magic number to a matching plugin (picker on conflicts). Best
 for "I already know the plugin; I just need to point it at a file".
 
-![Standard mode — drop a file, see a visualisation](docs/assets/screenshots/platform/mode-standard-welcome.png)
+![Standard mode — drop a file, see a visualisation](apps/docs/assets/screenshots/platform/mode-standard-welcome.png)
 
 **Flow mode** — compose a visual dataflow **pipeline** from **63 built-in
 blocks** (data_source / transform / filter / math / statistics / units /
@@ -392,7 +392,7 @@ via the data-file picker, and the legacy project `blockGraph` state is still
 read. See
 [`docs/guide/flow-mode.md`](docs/guide/flow-mode.md).
 
-![Flow mode — a sample pipeline (Normalize → Histogram / Scatter / Summary)](docs/assets/screenshots/platform/mode-flow.png)
+![Flow mode — a sample pipeline (Normalize → Histogram / Scatter / Summary)](apps/docs/assets/screenshots/platform/mode-flow.png)
 
 **Block mode** — a Scratch-like editor where a single "Run" hat block is the
 only entry point. Block JSON round-trips with a **shared IR**
@@ -403,7 +403,7 @@ Python codegen is live-visible. Blockly 13 provides the canvas and is
 `BKY_*` keys. Ships 40 blocks and 5 sample programs. See
 [`docs/guide/block-mode.md`](docs/guide/block-mode.md).
 
-![Block mode — a "Run" hat block kicks off a program that loads telemetry, normalizes, and plots](docs/assets/screenshots/platform/mode-block.png)
+![Block mode — a "Run" hat block kicks off a program that loads telemetry, normalizes, and plots](apps/docs/assets/screenshots/platform/mode-block.png)
 
 **Code mode** — a real-scripting Monaco editor with a segmented **Python /
 R / JS** switcher and engine badges. **Python** runs full CPython via a
@@ -422,7 +422,7 @@ prevents node loss) — a round trip fixed by
 `tests/editor/roundtrip-all-langs.test.ts`. Ships 9 sample programs. See
 [`docs/guide/block-mode.md`](docs/guide/block-mode.md).
 
-![Code mode — a Python/R/JavaScript Monaco editor (Python via Pyodide)](docs/assets/screenshots/platform/mode-code.png)
+![Code mode — a Python/R/JavaScript Monaco editor (Python via Pyodide)](apps/docs/assets/screenshots/platform/mode-code.png)
 
 ---
 
@@ -490,25 +490,25 @@ supplement ZIP.
 
 ### Research lab highlights
 
-![Inference Forge — in-browser Bayesian MCMC (NUTS)](docs/assets/screenshots/platform/laboratory/inferenceforge-posterior.png)
+![Inference Forge — in-browser Bayesian MCMC (NUTS)](apps/docs/assets/screenshots/platform/laboratory/inferenceforge-posterior.png)
 
 *Inference Forge runs NUTS sampling in the browser (WebAssembly): posterior
 summary with 94% HDI / MCSE / R-hat / ESS, WAIC / PSIS-LOO comparison,
 posterior predictive checks, and trace + density plots.*
 
-![Figure Studio — publication-grade figure composition](docs/assets/screenshots/platform/laboratory/figurestudio-em.png)
+![Figure Studio — publication-grade figure composition](apps/docs/assets/screenshots/platform/laboratory/figurestudio-em.png)
 
 *Figure Studio composes publication-grade figures — here a multi-panel sheet
 on the IEEE single-column template, with a caption drafter, a journal
 submission check, and SVG / PDF / 600-dpi PNG export.*
 
-![Signal Lab — Welch PSD of a vibration signal](docs/assets/screenshots/platform/laboratory/signallab-psd.png)
+![Signal Lab — Welch PSD of a vibration signal](apps/docs/assets/screenshots/platform/laboratory/signallab-psd.png)
 
 *Signal Lab does frequency-domain analysis — a Welch PSD of an acceleration
 time series with a clear dominant peak — plus radix-2 FFT magnitude spectra,
 windowing and filtering, with one-click Send to Figure Studio.*
 
-![Gallery — a curated library of reproducible scientific works](docs/assets/screenshots/platform/laboratory/workgallery-gallery.png)
+![Gallery — a curated library of reproducible scientific works](apps/docs/assets/screenshots/platform/laboratory/workgallery-gallery.png)
 
 *The Gallery curates reproducible works by discipline, each card tagged by
 repro-lock state (locked / drift / unlocked) for discovery, verification and
@@ -905,31 +905,31 @@ Worker (independent topic docs: `docs/technical/09`, `docs/technical/10`;
 standalone repos: gitee.com/cnt-code/em-eigensolver,
 gitee.com/cnt-code/fluid-cfd-coupler):
 
-![EM Eigensolver — the 2-D solve report](docs/assets/screenshots/plugins/em-eigensolver/solve-report.png)
+![EM Eigensolver — the 2-D solve report](apps/docs/assets/screenshots/plugins/em-eigensolver/solve-report.png)
 
 *EM Eigensolver — sparse Hermitian eigensolver (thick-restart Lanczos / block
 LOBPCG / Jacobi-Davidson + MINRES shift-invert) with a 2-D spectrum report
 and 3-D mode fields.*
 
-![Fluid CFD Coupler — the 3-D voxel field of Case A](docs/assets/screenshots/plugins/fluid-cfd-coupler/field-voxels-case-a.png)
+![Fluid CFD Coupler — the 3-D voxel field of Case A](apps/docs/assets/screenshots/plugins/fluid-cfd-coupler/field-voxels-case-a.png)
 
 *Fluid CFD Coupler — 1-D pipe network ⇄ 3-D scalar field two-way coupling
 with a conservation audit; here the 3-D voxel field of verification Case A.*
 
 Four plugins with non-trivial compute paths:
 
-![N-Body Gravity — a 4096-body ring orbiting a central mass (3D, WGSL all-pairs)](docs/assets/screenshots/plugins/nbody-3d.png)
+![N-Body Gravity — a 4096-body ring orbiting a central mass (3D, WGSL all-pairs)](apps/docs/assets/screenshots/plugins/nbody-3d.png)
 
 *N-Body Gravity runs brute-force gravity on the GPU via a WGSL all-pairs
 kernel, O(N²) per step.*
 
-![AI Trainer — MNIST CNN trained on 200 synthetic digits; grid shows predictions (green) vs truth (red)](docs/assets/screenshots/plugins/ai-mnist.png)
+![AI Trainer — MNIST CNN trained on 200 synthetic digits; grid shows predictions (green) vs truth (red)](apps/docs/assets/screenshots/plugins/ai-mnist.png)
 
 *AI Trainer trains linear / non-linear / logistic / convolutional models in
 the browser with TensorFlow.js; the ~2 MB TF.js bundle lazy-loads on the
 first click of Train.*
 
-![GeoJSON Map — choropleth of China's provinces under Albers (China)](docs/assets/screenshots/plugins/geojson-map.png)
+![GeoJSON Map — choropleth of China's provinces under Albers (China)](apps/docs/assets/screenshots/plugins/geojson-map.png)
 
 *GeoJSON Map renders offline vector maps and choropleths, with Albers /
 Mercator / equirectangular projections.*
@@ -937,53 +937,53 @@ Mercator / equirectangular projections.*
 Three interactive physics labs serve as the flagship demos (objects are
 directly manipulable on canvas):
 
-![Electromagnetism — charges cyclotroning in a uniform field](docs/assets/screenshots/plugins/electromagnetism.png)
+![Electromagnetism — charges cyclotroning in a uniform field](apps/docs/assets/screenshots/plugins/electromagnetism.png)
 
 *Electromagnetism: draggable charges move under Coulomb + Lorentz forces;
 the cyclotron sample spirals charges on a radius set by speed, mass and B.*
 
-![Optics Lab — a white beam disperses through a prism into a spectrum](docs/assets/screenshots/plugins/optics-prism.png)
+![Optics Lab — a white beam disperses through a prism into a spectrum](apps/docs/assets/screenshots/plugins/optics-prism.png)
 
 *Optics Lab: geometric ray-tracing (thin lenses, Snell refraction + a
 dispersive prism, draggable screens).*
 
-![Structure — a 17-bar bridge truss bearing two weights, members color-coded by axial force](docs/assets/screenshots/plugins/structure-truss.png)
+![Structure — a 17-bar bridge truss bearing two weights, members color-coded by axial force](apps/docs/assets/screenshots/plugins/structure-truss.png)
 
 *Structure: pin-jointed trusses color-coded by axial force with a usage
 readout; overload snaps members until collapse.*
 
 **More plugin gallery** (geo / fluid simulation / life science / chemistry):
 
-![LBM Fluid — D2Q9 channel flow with a Kármán vortex street](docs/assets/screenshots/plugins/lbm-fluid.png)
+![LBM Fluid — D2Q9 channel flow with a Kármán vortex street](apps/docs/assets/screenshots/plugins/lbm-fluid.png)
 
 *LBM Fluid uses a D2Q9 lattice-Boltzmann collide+stream dual kernel for
 channel flow around obstacles; the vorticity field shows the vortex street
 shedding live.*
 
-![Interactive Globe — a draggable, rotatable true 3D Earth](docs/assets/screenshots/plugins/globe-3d.png)
+![Interactive Globe — a draggable, rotatable true 3D Earth](apps/docs/assets/screenshots/plugins/globe-3d.png)
 
 *Interactive Globe pastes Natural Earth 110m coastlines and a graticule onto a
 sphere and overlays spherical Tissot distortion ellipses, with wheel zoom and
 auto-rotation.*
 
-![DEM Terrain Analysis — elevation shading and slope classes](docs/assets/screenshots/plugins/terrain-slope.png)
+![DEM Terrain Analysis — elevation shading and slope classes](apps/docs/assets/screenshots/plugins/terrain-slope.png)
 
 *DEM Terrain Analysis parses ESRI ASCII Grid elevation into hillshading,
 Horn-method slope/aspect and contour lines, with a draggable 3D terrain model
 view.*
 
-![Spatial Interpolation — IDW and ordinary kriging gridding](docs/assets/screenshots/plugins/spatial-interpolation.png)
+![Spatial Interpolation — IDW and ordinary kriging gridding](apps/docs/assets/screenshots/plugins/spatial-interpolation.png)
 
 *Spatial Interpolation grids scattered station readings: inverse-distance
 weighting (tunable power) and ordinary kriging (auto-fitted spherical /
 exponential variograms) yield a heat surface, contours and station labels.*
 
-![Enzyme Kinetics — Michaelis–Menten LM curve fit](docs/assets/screenshots/plugins/bio-enzyme/saturation.png)
+![Enzyme Kinetics — Michaelis–Menten LM curve fit](apps/docs/assets/screenshots/plugins/bio-enzyme/saturation.png)
 
 *The bio-enzyme plugin fits substrate–rate data to the Michaelis–Menten
 equation via nonlinear LM regression, reporting K_m and V_max with confidence.*
 
-![Crystal Cell 3D — structure with electron-density isosurfaces](docs/assets/screenshots/plugins/chem-crystal/cell3d.png)
+![Crystal Cell 3D — structure with electron-density isosurfaces](apps/docs/assets/screenshots/plugins/chem-crystal/cell3d.png)
 
 *The chemistry-crystal plugin renders a crystal unit cell in true 3D, rotatable
 about any axis with electron-density isosurfaces overlaid.*
@@ -993,360 +993,360 @@ chemistry / biology / geography / environmental science / effects rendering):
 
 **Charts**
 
-![Sankey Diagram — multi-stage flow ribbons](docs/assets/screenshots/plugins/sankey.png)
+![Sankey Diagram — multi-stage flow ribbons](apps/docs/assets/screenshots/plugins/sankey.png)
 
 *Sankey Diagram: multi-stage energy/flow ribbons across hierarchy levels.*
 
-![3D Surface — a rotatable mesh surface](docs/assets/screenshots/plugins/surface-3d.png)
+![3D Surface — a rotatable mesh surface](apps/docs/assets/screenshots/plugins/surface-3d.png)
 
 *3D Surface: a rotatable mesh surface over a height field z = f(x, y).*
 
-![Scatter Plot — three colored clusters with a legend](docs/assets/screenshots/plugins/scatter.png)
+![Scatter Plot — three colored clusters with a legend](apps/docs/assets/screenshots/plugins/scatter.png)
 
 *Scatter Plot: three colored point clusters distinguished by a legend.*
 
-![Time Series — a trend line over noisy samples](docs/assets/screenshots/plugins/timeseries.png)
+![Time Series — a trend line over noisy samples](apps/docs/assets/screenshots/plugins/timeseries.png)
 
 *Time Series: a fitted trend line laid over noisy sampled readings.*
 
-![Bubble Chart — size and color encoding](docs/assets/screenshots/plugins/bubble.png)
+![Bubble Chart — size and color encoding](apps/docs/assets/screenshots/plugins/bubble.png)
 
 *Bubble Chart: two extra variables mapped onto bubble size and color.*
 
-![Heatmap — a Viridis heatmap of a petal pattern](docs/assets/screenshots/plugins/heatmap.png)
+![Heatmap — a Viridis heatmap of a petal pattern](apps/docs/assets/screenshots/plugins/heatmap.png)
 
 *Heatmap: a Viridis-shaded heatmap forming a petal pattern.*
 
-![3D Voxel Field — cyan spheres](docs/assets/screenshots/plugins/voxel-3d.png)
+![3D Voxel Field — cyan spheres](apps/docs/assets/screenshots/plugins/voxel-3d.png)
 
 *3D Voxel Field: cyan spheres in the voxel view.*
 
-![Bar Chart — monthly bars with value labels](docs/assets/screenshots/plugins/bar_chart.png)
+![Bar Chart — monthly bars with value labels](apps/docs/assets/screenshots/plugins/bar_chart.png)
 
 *Bar Chart: monthly bars annotated with values.*
 
-![Polar Plot — a five-axis radar chart](docs/assets/screenshots/plugins/polar.png)
+![Polar Plot — a five-axis radar chart](apps/docs/assets/screenshots/plugins/polar.png)
 
 *Polar Plot: a five-axis radar chart.*
 
-![Network Graph — force-directed layout](docs/assets/screenshots/plugins/network.png)
+![Network Graph — force-directed layout](apps/docs/assets/screenshots/plugins/network.png)
 
 *Network Graph: a force-directed network layout.*
 
-![Parallel Coordinates — the iris dataset](docs/assets/screenshots/plugins/parallel.png)
+![Parallel Coordinates — the iris dataset](apps/docs/assets/screenshots/plugins/parallel.png)
 
 *Parallel Coordinates: the iris dataset, one polyline per row.*
 
-![Treemap — nested rectangles by value share](docs/assets/screenshots/plugins/treemap.png)
+![Treemap — nested rectangles by value share](apps/docs/assets/screenshots/plugins/treemap.png)
 
 *Treemap: nested rectangles sized by value share.*
 
-![Point Cloud — a 2-D point cloud](docs/assets/screenshots/plugins/point-cloud.png)
+![Point Cloud — a 2-D point cloud](apps/docs/assets/screenshots/plugins/point-cloud.png)
 
 *Point Cloud: a 2-D .xyz point cloud.*
 
-![Histogram — a bimodal distribution](docs/assets/screenshots/plugins/histogram.png)
+![Histogram — a bimodal distribution](apps/docs/assets/screenshots/plugins/histogram.png)
 
 *Histogram: a bimodal distribution.*
 
-![Violin Plot — violins with a box overlay](docs/assets/screenshots/plugins/violin.png)
+![Violin Plot — violins with a box overlay](apps/docs/assets/screenshots/plugins/violin.png)
 
 *Violin Plot: kernel-density violins with a box overlay.*
 
-![Box Plot — quartile boxes with outliers](docs/assets/screenshots/plugins/boxplot.png)
+![Box Plot — quartile boxes with outliers](apps/docs/assets/screenshots/plugins/boxplot.png)
 
 *Box Plot: quartile boxes with outliers flagged.*
 
-![Error Band — a mean line with a shaded error band](docs/assets/screenshots/plugins/errorband.png)
+![Error Band — a mean line with a shaded error band](apps/docs/assets/screenshots/plugins/errorband.png)
 
 *Error Band: a mean line with a shaded error band.*
 
-![QQ Plot — quantiles departing from the reference line](docs/assets/screenshots/plugins/qqplot.png)
+![QQ Plot — quantiles departing from the reference line](apps/docs/assets/screenshots/plugins/qqplot.png)
 
 *QQ Plot: sample quantiles departing from the reference line.*
 
 **Mathematics & Statistics**
 
-![Markov Chains — transition graph and sample trajectory](docs/assets/screenshots/plugins/stats-markov.png)
+![Markov Chains — transition graph and sample trajectory](apps/docs/assets/screenshots/plugins/stats-markov.png)
 
 *Markov Chains & Stationary Analysis: the state-transition graph with a
 sample trajectory through it.*
 
-![Zipf's Law — a log-log frequency fit](docs/assets/screenshots/plugins/stats-zipf.png)
+![Zipf's Law — a log-log frequency fit](apps/docs/assets/screenshots/plugins/stats-zipf.png)
 
 *Zipf's Law Word Frequencies: a straight-line fit on log rank–log frequency.*
 
-![Central Limit Theorem Bench — sample means with the analytic normal](docs/assets/screenshots/plugins/stats-clt.png)
+![Central Limit Theorem Bench — sample means with the analytic normal](apps/docs/assets/screenshots/plugins/stats-clt.png)
 
 *Central Limit Theorem Bench: sample means overlaid on the analytic normal.*
 
-![Domain Coloring — hue/shade field of a complex function](docs/assets/screenshots/plugins/math-domaincolor.png)
+![Domain Coloring — hue/shade field of a complex function](apps/docs/assets/screenshots/plugins/math-domaincolor.png)
 
 *Domain Coloring: the per-pixel hue/shade field of a complex f(z).*
 
-![Fourier Series Lab — partial sums of a square wave](docs/assets/screenshots/plugins/math-fourier.png)
+![Fourier Series Lab — partial sums of a square wave](apps/docs/assets/screenshots/plugins/math-fourier.png)
 
 *Fourier Series Lab: partial-sum approximation of a square wave with the
 coefficients.*
 
-![ODE Vector Field — arrows and streamlines](docs/assets/screenshots/plugins/math-odefield.png)
+![ODE Vector Field — arrows and streamlines](apps/docs/assets/screenshots/plugins/math-odefield.png)
 
 *ODE Vector Field & Streamlines: vector arrows with integrated streamlines.*
 
 **Physics**
 
-![2-D Ising Model — spin configuration and heat-capacity peak](docs/assets/screenshots/plugins/physics-ising.png)
+![2-D Ising Model — spin configuration and heat-capacity peak](apps/docs/assets/screenshots/plugins/physics-ising.png)
 
 *2-D Ising Model: a Metropolis spin configuration with the heat-capacity
 peak near the critical point.*
 
-![Diffusion Equation Lab — numerical vs analytic](docs/assets/screenshots/plugins/physics-diffusion.png)
+![Diffusion Equation Lab — numerical vs analytic](apps/docs/assets/screenshots/plugins/physics-diffusion.png)
 
 *Diffusion Equation Lab: the numerical solution against the analytic one.*
 
-![Diffraction Lab — single-slit fringes](docs/assets/screenshots/plugins/physics-diffraction.png)
+![Diffraction Lab — single-slit fringes](apps/docs/assets/screenshots/plugins/physics-diffraction.png)
 
 *Diffraction Lab: the single-slit intensity profile and fringe pattern.*
 
-![Trajectory Kinematics Lab — projectile fit and energy breakdown](docs/assets/screenshots/plugins/physics-trajectory.png)
+![Trajectory Kinematics Lab — projectile fit and energy breakdown](apps/docs/assets/screenshots/plugins/physics-trajectory.png)
 
 *Trajectory Kinematics Lab: a least-squares projectile fit with the KE/PE
 breakdown.*
 
-![Particles — a GPU particle simulation](docs/assets/screenshots/plugins/particles.png)
+![Particles — a GPU particle simulation](apps/docs/assets/screenshots/plugins/particles.png)
 
 *Particles: an interactive particle simulation on a WGSL compute kernel.*
 
-![1-D Schrödinger Solver — infinite-well stationary wavefunctions](docs/assets/screenshots/plugins/physics-schrodinger.png)
+![1-D Schrödinger Solver — infinite-well stationary wavefunctions](apps/docs/assets/screenshots/plugins/physics-schrodinger.png)
 
 *1-D Schrödinger Solver: stationary wavefunctions of the infinite square
 well.*
 
-![Heat Engine Cycles — the Otto p-V loop](docs/assets/screenshots/plugins/physics-heatengine.png)
+![Heat Engine Cycles — the Otto p-V loop](apps/docs/assets/screenshots/plugins/physics-heatengine.png)
 
 *Heat Engine Cycles: the Otto p-V cycle with its efficiency.*
 
 **Chemistry**
 
-![Gray–Scott Turing Patterns — spots and stripes](docs/assets/screenshots/plugins/chem-turing.png)
+![Gray–Scott Turing Patterns — spots and stripes](apps/docs/assets/screenshots/plugins/chem-turing.png)
 
 *Gray–Scott Turing Patterns: reaction–diffusion spots and stripes on a
 periodic domain.*
 
-![Titration Curve Lab — pH jump and equivalence point](docs/assets/screenshots/plugins/chem-titration.png)
+![Titration Curve Lab — pH jump and equivalence point](apps/docs/assets/screenshots/plugins/chem-titration.png)
 
 *Titration Curve Lab: the pH jump around the equivalence point.*
 
-![Reaction Order & Arrhenius — three integrated-method linear fits](docs/assets/screenshots/plugins/chem-reaction-order.png)
+![Reaction Order & Arrhenius — three integrated-method linear fits](apps/docs/assets/screenshots/plugins/chem-reaction-order.png)
 
 *Reaction Order & Arrhenius: zero/first/second integrated-method linear
 fits side by side.*
 
 **Biology**
 
-![Mendel F2 χ² Tests — segregation-ratio goodness of fit](docs/assets/screenshots/plugins/bio-mendel.png)
+![Mendel F2 χ² Tests — segregation-ratio goodness of fit](apps/docs/assets/screenshots/plugins/bio-mendel.png)
 
 *Mendel F2 χ² Tests: χ² goodness-of-fit for F₂ segregation ratios.*
 
-![Hodgkin–Huxley Neuron — action potential and gating variables](docs/assets/screenshots/plugins/bio-neuron.png)
+![Hodgkin–Huxley Neuron — action potential and gating variables](apps/docs/assets/screenshots/plugins/bio-neuron.png)
 
 *Hodgkin–Huxley Neuron: the action potential alongside the m / n / h
 gating variables.*
 
-![Enzyme Kinetics — v–[S] curves with inhibition fits](docs/assets/screenshots/plugins/bio-enzyme/inhibition.png)
+![Enzyme Kinetics — v–[S] curves with inhibition fits](apps/docs/assets/screenshots/plugins/bio-enzyme/inhibition.png)
 
 *The bio-enzyme plugin fits v–[S] curves per inhibition mode, reporting
 Vmax and Km with confidence intervals.*
 
-![Protein Interactions — interaction network](docs/assets/screenshots/plugins/protein-network.png)
+![Protein Interactions — interaction network](apps/docs/assets/screenshots/plugins/protein-network.png)
 
 *Protein Interactions: residue interaction network graph.*
 
-![Population Genetics — Wright–Fisher drift trajectories](docs/assets/screenshots/plugins/bio-popgen/drift-replicates.png)
+![Population Genetics — Wright–Fisher drift trajectories](apps/docs/assets/screenshots/plugins/bio-popgen/drift-replicates.png)
 
 *Population Genetics: 40 seeded Wright–Fisher allele-frequency trajectories
 (N = 50).*
 
-![Sequence Alignment — Needleman–Wunsch global alignment](docs/assets/screenshots/plugins/bio-seqalign/nw-global.png)
+![Sequence Alignment — Needleman–Wunsch global alignment](apps/docs/assets/screenshots/plugins/bio-seqalign/nw-global.png)
 
 *Sequence Alignment: a BLOSUM62-scored Needleman–Wunsch global alignment
 (46.4 % identity).*
 
 **Medicine & Public Health**
 
-![Epidemic Modeling — SEIR compartment curves](docs/assets/screenshots/plugins/bio-epidemic/seir.png)
+![Epidemic Modeling — SEIR compartment curves](apps/docs/assets/screenshots/plugins/bio-epidemic/seir.png)
 
 *Epidemic Modeling: SEIR compartment curves (N = 10⁵, R₀ = 2.8).*
 
-![Pharmacokinetics — a two-compartment curve with the therapeutic window](docs/assets/screenshots/plugins/bio-pk.png)
+![Pharmacokinetics — a two-compartment curve with the therapeutic window](apps/docs/assets/screenshots/plugins/bio-pk.png)
 
 *Pharmacokinetics: a two-compartment concentration–time curve with the
 therapeutic-window overlay.*
 
 **Geography**
 
-![Projection Distortion (Tissot) — Tissot circles on Mollweide](docs/assets/screenshots/plugins/tissot-mollweide.png)
+![Projection Distortion (Tissot) — Tissot circles on Mollweide](apps/docs/assets/screenshots/plugins/tissot-mollweide.png)
 
 *Projection Distortion (Tissot): Tissot indicatrices on the Mollweide
 equal-area projection.*
 
-![Solar Elevation & Day Length — annual variation](docs/assets/screenshots/plugins/geo-solar.png)
+![Solar Elevation & Day Length — annual variation](apps/docs/assets/screenshots/plugins/geo-solar.png)
 
 *Solar Elevation & Day Length: annual noon-elevation and day-length curves.*
 
-![Distance & Area Measure — distances and areas on the map](docs/assets/screenshots/plugins/geo-measure.png)
+![Distance & Area Measure — distances and areas on the map](apps/docs/assets/screenshots/plugins/geo-measure.png)
 
 *Distance & Area Measure: great-circle distances between cities and an
 enclosed area.*
 
-![Climatograph — Cairo's monthly rain bars and temperature line](docs/assets/screenshots/plugins/climatograph-cairo.png)
+![Climatograph — Cairo's monthly rain bars and temperature line](apps/docs/assets/screenshots/plugins/climatograph-cairo.png)
 
 *Climatograph: Cairo's monthly precipitation bars with the temperature line.*
 
-![Radiocarbon Dating Lab — the calibration curve with probability distributions](docs/assets/screenshots/plugins/geo-carbondating.png)
+![Radiocarbon Dating Lab — the calibration curve with probability distributions](apps/docs/assets/screenshots/plugins/geo-carbondating.png)
 
 *Radiocarbon Dating Lab: the calibration curve with probability
 distributions.*
 
-![Soil Water Retention Fit — a van Genuchten fit](docs/assets/screenshots/plugins/geo-soilwater.png)
+![Soil Water Retention Fit — a van Genuchten fit](apps/docs/assets/screenshots/plugins/geo-soilwater.png)
 
 *Soil Water Retention Fit: a van Genuchten retention-curve fit.*
 
-![SCS Runoff Event — the rainfall–runoff hydrograph](docs/assets/screenshots/plugins/geo-hydrology.png)
+![SCS Runoff Event — the rainfall–runoff hydrograph](apps/docs/assets/screenshots/plugins/geo-hydrology.png)
 
 *SCS Runoff Event: the rainfall–runoff hydrograph.*
 
 **Environmental Science**
 
-![Predator–Prey — Lotka–Volterra phase orbit and oscillations](docs/assets/screenshots/plugins/env-predator-prey.png)
+![Predator–Prey — Lotka–Volterra phase orbit and oscillations](apps/docs/assets/screenshots/plugins/env-predator-prey.png)
 
 *Predator–Prey (Lotka–Volterra): the phase orbit with the population
 oscillations.*
 
-![Greenhouse Effect — 0-D energy balance and ΔT](docs/assets/screenshots/plugins/env-greenhouse.png)
+![Greenhouse Effect — 0-D energy balance and ΔT](apps/docs/assets/screenshots/plugins/env-greenhouse.png)
 
 *Greenhouse Effect: the 0-D radiative balance and the resulting ΔT.*
 
-![Carbon Cycle — a box model over a century](docs/assets/screenshots/plugins/env-carbon.png)
+![Carbon Cycle — a box model over a century](apps/docs/assets/screenshots/plugins/env-carbon.png)
 
 *Carbon Cycle: the four-pool box model evolving over a century.*
 
-![Air Quality (AQI) — daily AQI bars](docs/assets/screenshots/plugins/env-aqi.png)
+![Air Quality (AQI) — daily AQI bars](apps/docs/assets/screenshots/plugins/env-aqi.png)
 
 *Air Quality (AQI): daily AQI bars peaking at 116.*
 
-![Water Quality — radar charts with WQI ratings](docs/assets/screenshots/plugins/env-water.png)
+![Water Quality — radar charts with WQI ratings](apps/docs/assets/screenshots/plugins/env-water.png)
 
 *Water Quality: radar charts with WQI ratings for four stations.*
 
-![Biodiversity Indices — abundance stacks and diversity indices](docs/assets/screenshots/plugins/env-biodiversity.png)
+![Biodiversity Indices — abundance stacks and diversity indices](apps/docs/assets/screenshots/plugins/env-biodiversity.png)
 
 *Biodiversity Indices: species-abundance stacks and diversity indices for
 three sites.*
 
-![Pollutant Dispersion — Gaussian-plume ground-level concentration](docs/assets/screenshots/plugins/env-plume.png)
+![Pollutant Dispersion — Gaussian-plume ground-level concentration](apps/docs/assets/screenshots/plugins/env-plume.png)
 
 *Pollutant Dispersion: Gaussian-plume ground-level concentrations.*
 
-![3-D Global Environment — a 3-D Earth with the albedo layer](docs/assets/screenshots/plugins/env-earth3d.png)
+![3-D Global Environment — a 3-D Earth with the albedo layer](apps/docs/assets/screenshots/plugins/env-earth3d.png)
 
 *3-D Global Environment: a 3-D Earth with the albedo layer.*
 
 **Astronomy**
 
-![Astronomy CCD Pipeline — a simulated star field with detection circles](docs/assets/screenshots/plugins/astro-pipeline.png)
+![Astronomy CCD Pipeline — a simulated star field with detection circles](apps/docs/assets/screenshots/plugins/astro-pipeline.png)
 
 *Astronomy CCD Pipeline: a CCD-simulated star field with source-detection
 circles.*
 
-![Exoplanet Transit Fitting — trapezoid model and phase folding](docs/assets/screenshots/plugins/astro-transit.png)
+![Exoplanet Transit Fitting — trapezoid model and phase folding](apps/docs/assets/screenshots/plugins/astro-transit.png)
 
 *Exoplanet Transit Fitting: a trapezoid model fitted to the phase-folded
 light curve.*
 
-![Hertzsprung–Russell Diagram — stellar scatter with the main-sequence reference](docs/assets/screenshots/plugins/astro-hrdiagram.png)
+![Hertzsprung–Russell Diagram — stellar scatter with the main-sequence reference](apps/docs/assets/screenshots/plugins/astro-hrdiagram.png)
 
 *Hertzsprung–Russell Diagram: stellar scatter with the main-sequence
 reference overlay.*
 
 **Materials Science**
 
-![XRD Pattern Analysis — silicon peaks with d-spacing annotations](docs/assets/screenshots/plugins/mats-xrd.png)
+![XRD Pattern Analysis — silicon peaks with d-spacing annotations](apps/docs/assets/screenshots/plugins/mats-xrd.png)
 
 *XRD Pattern Analysis: a silicon diffraction pattern with d-spacing
 annotations.*
 
-![Thermal Analysis (DSC/TGA) — weight-loss steps](docs/assets/screenshots/plugins/mats-thermal.png)
+![Thermal Analysis (DSC/TGA) — weight-loss steps](apps/docs/assets/screenshots/plugins/mats-thermal.png)
 
 *Thermal Analysis (DSC/TGA): weight-loss step curves.*
 
 **Engineering Simulation**
 
-![Plane Truss FEA — axial-force coloring with deformed shape overlay](docs/assets/screenshots/plugins/eng-truss.png)
+![Plane Truss FEA — axial-force coloring with deformed shape overlay](apps/docs/assets/screenshots/plugins/eng-truss.png)
 
 *Plane Truss FEA: axial-force coloring with the deformed shape overlay.*
 
-![DC Circuit Node Analysis — node voltages on the circuit topology](docs/assets/screenshots/plugins/eng-circuit.png)
+![DC Circuit Node Analysis — node voltages on the circuit topology](apps/docs/assets/screenshots/plugins/eng-circuit.png)
 
 *DC Circuit Node Analysis: node voltages over the circuit topology.*
 
-![Control Systems Lab — step response and Bode sweeps](docs/assets/screenshots/plugins/eng-control.png)
+![Control Systems Lab — step response and Bode sweeps](apps/docs/assets/screenshots/plugins/eng-control.png)
 
 *Control Systems Lab: a step response with Bode sweeps.*
 
 **Economics & Finance**
 
-![Black-Scholes Option Lab — price curves and Monte Carlo convergence](docs/assets/screenshots/plugins/econ-blackscholes.png)
+![Black-Scholes Option Lab — price curves and Monte Carlo convergence](apps/docs/assets/screenshots/plugins/econ-blackscholes.png)
 
 *Black-Scholes Option Lab: analytic price curves and Monte Carlo
 convergence.*
 
-![Spatial Prisoner's Dilemma — strategy grid and cooperation rate](docs/assets/screenshots/plugins/econ-evogame.png)
+![Spatial Prisoner's Dilemma — strategy grid and cooperation rate](apps/docs/assets/screenshots/plugins/econ-evogame.png)
 
 *Spatial Prisoner's Dilemma: the strategy grid with the cooperation rate.*
 
 **Psychology & Behavior**
 
-![Reaction Time Lab — RT series with histogram and box plot](docs/assets/screenshots/plugins/psych-rt.png)
+![Reaction Time Lab — RT series with histogram and box plot](apps/docs/assets/screenshots/plugins/psych-rt.png)
 
 *Reaction Time Lab: an RT series with histogram and box plot.*
 
 **Data & Intelligence**
 
-![Image Processing — before/after sharpening](docs/assets/screenshots/plugins/data-imageproc.png)
+![Image Processing — before/after sharpening](apps/docs/assets/screenshots/plugins/data-imageproc.png)
 
 *Image Processing: before/after sharpening.*
 
 **Effects Rendering**
 
-![Black Hole — ray-traced lensing and accretion disk](docs/assets/screenshots/plugins/fx-blackhole.png)
+![Black Hole — ray-traced lensing and accretion disk](apps/docs/assets/screenshots/plugins/fx-blackhole.png)
 
 *Black Hole · 3D Ray Tracer: per-pixel geodesic lensing with a Doppler-beamed
 accretion disk.*
 
-![Starfield — a Milky Way scene](docs/assets/screenshots/plugins/fx-stars.png)
+![Starfield — a Milky Way scene](apps/docs/assets/screenshots/plugins/fx-stars.png)
 
 *Starfield · Night Sky: a procedural galactic-plane Milky Way scene.*
 
-![Water — an animated 3-D wave mesh](docs/assets/screenshots/plugins/fx-water.png)
+![Water — an animated 3-D wave mesh](apps/docs/assets/screenshots/plugins/fx-water.png)
 
 *Water · 3D Fluid Waves: an animated wave mesh in the host 3-D scene.*
 
 **Fun & utility**
 
-![Palette Explorer — a 12-swatch gradient](docs/assets/screenshots/plugins/fun-palette.png)
+![Palette Explorer — a 12-swatch gradient](apps/docs/assets/screenshots/plugins/fun-palette.png)
 
 *Palette Explorer: a 12-swatch gradient.*
 
-![Koch Snowflake — 6 iterations](docs/assets/screenshots/plugins/fun-koch.png)
+![Koch Snowflake — 6 iterations](apps/docs/assets/screenshots/plugins/fun-koch.png)
 
 *Koch Snowflake: 6 iterations.*
 
-![Barnsley Fern — 300k points](docs/assets/screenshots/plugins/fun-barnsley.png)
+![Barnsley Fern — 300k points](apps/docs/assets/screenshots/plugins/fun-barnsley.png)
 
 *Barnsley Fern: 300k points.*
 
-![Harmonograph — intertwined damped-pendulum curves](docs/assets/screenshots/plugins/fun-harmonograph.png)
+![Harmonograph — intertwined damped-pendulum curves](apps/docs/assets/screenshots/plugins/fun-harmonograph.png)
 
 *Harmonograph: intertwined damped-pendulum curves.*
 

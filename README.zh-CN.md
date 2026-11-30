@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="public/ico.ico" alt="Ergalics Studio logo" width="96" />
+<img src="apps/studio/public/ico.ico" alt="Ergalics Studio logo" width="96" />
 
 <h1>Ergalics Studio</h1>
 
@@ -40,7 +40,7 @@
 
 <br>
 
-![Ergalics Studio — 标准模式（拖入 → 即可见）](docs/assets/screenshots/platform/mode-standard-welcome.png)
+![Ergalics Studio — 标准模式（拖入 → 即可见）](apps/docs/assets/screenshots/platform/mode-standard-welcome.png)
 
 ---
 
@@ -340,19 +340,19 @@ flowchart TB
 
 **标准模式**——默认落地体验：顶栏（含项目切换下拉）、活动栏 + 多视图侧栏（文件 / Git / 插件）、标签页式中央视口、右侧参数面板。拖入文件即按扩展名 + 魔数路由到匹配插件；多匹配时由选择对话框决定。适合"已知要哪个插件、只差一个文件"的场景。
 
-![标准模式 — 拖入文件，即可看到可视化](docs/assets/screenshots/platform/mode-standard-welcome.png)
+![标准模式 — 拖入文件，即可看到可视化](apps/docs/assets/screenshots/platform/mode-standard-welcome.png)
 
 **流程模式**——从 **63 个内置区块**（data_source / transform / filter / math / statistics / units / visualize / plot）**组合可视化数据流管线**并运行。左侧调色板、中间画布（节点 + 边）、右侧节点参数编辑器、底部按输出类型自适应的实时结果预览（`RenderedView` 经插件渲染器 / `DataTable` 只读表 / `Scalar` 内联）。编译器是纯函数（端口 / 类型校验 + 环检测 + Kahn 拓扑排序）；执行器是内容寻址构建引擎：每个节点的缓存键哈希其区块代码、参数、上游内容键与环境，因此改单个区块只重跑受影响的下游子图，未变化的分支直接命中持久化 IndexedDB 缓存（跨运行、跨刷新）。图以 `*.flow.json` 工作区文件保存（`{version, kind:'ergalics-flow', graph}`），可在文件资源管理器的流程编辑器中打开；数据源区块可直接从项目文件挑选输入（数据文件选择器），旧的项目 `blockGraph` 状态仍可读取。架构详见 [`docs/guide/flow-mode.md`](docs/guide/flow-mode.md)。
 
-![流程模式 — 示例管线（Normalize → Histogram / Scatter / Summary）](docs/assets/screenshots/platform/mode-flow.png)
+![流程模式 — 示例管线（Normalize → Histogram / Scatter / Summary）](apps/docs/assets/screenshots/platform/mode-flow.png)
 
 **积木模式**——类 Scratch 编辑器，单个「运行 / Run」帽子区块是唯一执行入口。区块 JSON ↔ **共享 IR**（`src/editor/ir/`）双向往返；IR 解释器调用与流程模式区块相同的 `studio.*` API，因此 `studio.plot(...)` 落到同一个散点图插件；IR → JS/Python 代码生成实时可见。Blockly 13 提供画布并**懒加载**（~828 KB 按需 chunk），i18n 经 `BKY_*` 键接入。含 40 个区块与 5 个示例程序，详见 [`docs/guide/block-mode.md`](docs/guide/block-mode.md)。
 
-![积木模式 — "运行"帽子区块启动程序，加载遥测、归一化并绘图](docs/assets/screenshots/platform/mode-block.png)
+![积木模式 — "运行"帽子区块启动程序，加载遥测、归一化并绘图](apps/docs/assets/screenshots/platform/mode-block.png)
 
 **代码模式**——真正脚本的 Monaco 编辑器，分段的 **Python / R / JS** 切换器 + 引擎徽章。**Python** 经 Pyodide Web Worker 运行完整 CPython（`studio` 作为可导入模块注入，REPL 单条求值，停止即重启 worker；import 科学计算包时按需自动安装，`studio.load` 支持 `dataFiles` 直接加载项目文件）。**R / JavaScript** 解析为共享 IR，在积木模式同一解释器上执行；R 优先升级到内置完整 webR 运行时，缺失时回退 IR 引擎。切换语言时打开**悬浮预览窗**——Monaco 编辑器展示可编辑的参考翻译——仅在显式**应用**后才替换缓冲，另提供**放弃并清空**与**取消**选项，配 `forceBlank` 守卫保护刚清空的缓冲，并支持一键撤销。三模式经同一份 IR 无缝互转（`src/editor/flow/convert.ts` + `src/editor/block/convert.ts` + `code/parse.ts` + `mergeFlowIR` 合并写回 + 图签名守卫防丢节点），该往返由 `tests/editor/roundtrip-all-langs.test.ts` 固化。含 9 个示例程序，详见 [`docs/guide/block-mode.md`](docs/guide/block-mode.md)。
 
-![代码模式 — 支持 Python/R/JavaScript 的 Monaco 编辑器（Python 经 Pyodide）](docs/assets/screenshots/platform/mode-code.png)
+![代码模式 — 支持 Python/R/JavaScript 的 Monaco 编辑器（Python 经 Pyodide）](apps/docs/assets/screenshots/platform/mode-code.png)
 
 ---
 
@@ -402,19 +402,19 @@ flowchart TB
 
 ### 科研实验室实景
 
-![Inference Forge — 浏览器内贝叶斯 MCMC（NUTS）](docs/assets/screenshots/platform/laboratory/inferenceforge-posterior.png)
+![Inference Forge — 浏览器内贝叶斯 MCMC（NUTS）](apps/docs/assets/screenshots/platform/laboratory/inferenceforge-posterior.png)
 
 *Inference Forge 在浏览器内（WebAssembly）运行 NUTS 采样：含 94% HDI / MCSE / R-hat / ESS 的后验摘要、WAIC / PSIS-LOO 模型对比、后验预测检查与轨迹 + 密度图。*
 
-![Figure Studio — 出版级图表组合](docs/assets/screenshots/platform/laboratory/figurestudio-em.png)
+![Figure Studio — 出版级图表组合](apps/docs/assets/screenshots/platform/laboratory/figurestudio-em.png)
 
 *Figure Studio 组合出版级图表——此处为套用 IEEE 单栏模板的多面板图组，支持图注起草器、期刊投稿检查与 SVG / PDF / 600 dpi PNG 导出。*
 
-![信号实验室 — 振动信号的 Welch PSD 功率谱](docs/assets/screenshots/platform/laboratory/signallab-psd.png)
+![信号实验室 — 振动信号的 Welch PSD 功率谱](apps/docs/assets/screenshots/platform/laboratory/signallab-psd.png)
 
 *信号实验室执行频域分析——对加速度时序做 Welch PSD，主峰清晰可见；支持基 2 FFT 幅值谱 / 窗函数 / 滤波，并发送到 Figure Studio。*
 
-![作品画廊 — 可复现科研作品库](docs/assets/screenshots/platform/laboratory/workgallery-gallery.png)
+![作品画廊 — 可复现科研作品库](apps/docs/assets/screenshots/platform/laboratory/workgallery-gallery.png)
 
 *作品画廊按学科汇聚可复现作品，每张卡片按复现锁状态（已锁定 / 检出漂移 / 未锁定）标记，便于发现、核验与引用。*
 
@@ -754,65 +754,65 @@ Git 面板已交付：分支 + 领先/落后计数、一键提交框（暂存全
 
 两个赛题级科学求解器的内核运行在 Pyodide Worker 内（独立专题文档 `docs/technical/09`、`docs/technical/10`；独立仓库：gitee.com/cnt-code/em-eigensolver、gitee.com/cnt-code/fluid-cfd-coupler）：
 
-![EM Eigensolver — 二维求解报告](docs/assets/screenshots/plugins/em-eigensolver/solve-report.png)
+![EM Eigensolver — 二维求解报告](apps/docs/assets/screenshots/plugins/em-eigensolver/solve-report.png)
 
 *EM Eigensolver——稀疏厄密特征值求解器（thick-restart Lanczos / 块 LOBPCG / Jacobi-Davidson + MINRES 位移反演），输出二维谱报告与三维模式场。*
 
-![Fluid CFD Coupler — Case A 的三维体素场](docs/assets/screenshots/plugins/fluid-cfd-coupler/field-voxels-case-a.png)
+![Fluid CFD Coupler — Case A 的三维体素场](apps/docs/assets/screenshots/plugins/fluid-cfd-coupler/field-voxels-case-a.png)
 
 *Fluid CFD Coupler——1D 管网与 3D 标量场双向耦合，带守恒审计；此处为验证工况 A 的三维体素场。*
 
 其中四个依赖非平凡计算路径的插件：
 
-![N-Body Gravity — 4096 体环形星环（3D, WGSL 全对）](docs/assets/screenshots/plugins/nbody-3d.png)
+![N-Body Gravity — 4096 体环形星环（3D, WGSL 全对）](apps/docs/assets/screenshots/plugins/nbody-3d.png)
 
 *N-Body Gravity 用 WGSL 全对引力内核在 GPU 上模拟直和引力，每步 O(N²)。*
 
-![AI Trainer — 在 200 张合成数字图上训练 MNIST CNN，网格展示预测值（绿）与真值（红）](docs/assets/screenshots/plugins/ai-mnist.png)
+![AI Trainer — 在 200 张合成数字图上训练 MNIST CNN，网格展示预测值（绿）与真值（红）](apps/docs/assets/screenshots/plugins/ai-mnist.png)
 
 *AI Trainer 用 TensorFlow.js 在浏览器内训练线性 / 非线性 / 逻辑回归 / 卷积模型，TF.js 在首次点击 Train 时懒加载（~2 MB）。*
 
-![GeoJSON Map — Albers（中国）投影下的中国省份分级设色地图](docs/assets/screenshots/plugins/geojson-map.png)
+![GeoJSON Map — Albers（中国）投影下的中国省份分级设色地图](apps/docs/assets/screenshots/plugins/geojson-map.png)
 
 *GeoJSON Map 离线渲染矢量地图并按属性分级设色，支持 Albers / 墨卡托 / 等距圆柱投影。*
 
 三个可交互物理实验室作为旗舰演示（对象可直接在画布上操作）：
 
-![电磁场 — 电荷在均匀磁场中回旋](docs/assets/screenshots/plugins/electromagnetism.png)
+![电磁场 — 电荷在均匀磁场中回旋](apps/docs/assets/screenshots/plugins/electromagnetism.png)
 
 *电磁场：可拖动电荷在库仑力与洛伦兹力下运动，回旋加速器示例让电荷旋入半径由速度 / 质量 / B 决定的螺线。*
 
-![光学实验 — 白光束经三棱镜色散为光谱](docs/assets/screenshots/plugins/optics-prism.png)
+![光学实验 — 白光束经三棱镜色散为光谱](apps/docs/assets/screenshots/plugins/optics-prism.png)
 
 *光学实验：几何光学光线追踪（薄透镜、斯涅尔折射 + 色散三棱镜、可拖动光屏）。*
 
-![结构力学 — 17 杆桥面桁架承载两个重物，杆件按轴力着色](docs/assets/screenshots/plugins/structure-truss.png)
+![结构力学 — 17 杆桥面桁架承载两个重物，杆件按轴力着色](apps/docs/assets/screenshots/plugins/structure-truss.png)
 
 *结构力学：铰接桁架按轴力着色并显示利用率读数，超载断裂直至垮塌。*
 
 **更多插件实景**（地理 / 流体仿真 / 生命科学 / 化学）：
 
-![LBM 流体 — D2Q9 通道流嘴卡门涡街](docs/assets/screenshots/plugins/lbm-fluid.png)
+![LBM 流体 — D2Q9 通道流嘴卡门涡街](apps/docs/assets/screenshots/plugins/lbm-fluid.png)
 
 *LBM 流体用 D2Q9 格子 Boltzmann 的 collide+stream 双内核模拟通道绕流，涡量场实时显示卡门涡街的脱落。*
 
-![交互地球仪 — 可拖拽旋转的真三维地球](docs/assets/screenshots/plugins/globe-3d.png)
+![交互地球仪 — 可拖拽旋转的真三维地球](apps/docs/assets/screenshots/plugins/globe-3d.png)
 
 *交互地球仪把 Natural Earth 110m 海岸线与经纬网贴在球面上并叠加球面 Tissot 变形圆，支持滚轮缩放与自动自转。*
 
-![DEM 地形分析 — 高程设色与坡度分级](docs/assets/screenshots/plugins/terrain-slope.png)
+![DEM 地形分析 — 高程设色与坡度分级](apps/docs/assets/screenshots/plugins/terrain-slope.png)
 
 *DEM 地形分析解析 ESRI ASCII Grid 高程，给出山体阴影、Horn 法坡度 / 坡向与等高线，并支持可拖拽旋转的三维建模视图。*
 
-![空间插值 — IDW 与普通克里金网格化](docs/assets/screenshots/plugins/spatial-interpolation.png)
+![空间插值 — IDW 与普通克里金网格化](apps/docs/assets/screenshots/plugins/spatial-interpolation.png)
 
 *空间插值把离散站点观测网格化：反距离加权（幂次可调）与普通克里金（球状 / 指数经验变差函数自动拟合）输出热力面、等值线与站点标注。*
 
-![酶动力学 — 米氏方程 LM 曲线拟合](docs/assets/screenshots/plugins/bio-enzyme/saturation.png)
+![酶动力学 — 米氏方程 LM 曲线拟合](apps/docs/assets/screenshots/plugins/bio-enzyme/saturation.png)
 
 *生物酶插件对底物-速率数据做米氏方程非线性 LM 拟合，输出 K_m 与 V_max 及置信区间。*
 
-![晶胞 3D 预览 — 物相结构带电压面](docs/assets/screenshots/plugins/chem-crystal/cell3d.png)
+![晶胞 3D 预览 — 物相结构带电压面](apps/docs/assets/screenshots/plugins/chem-crystal/cell3d.png)
 
 *化学晶体插件把晶胞渲染为真三维结构，可沿任一轴旋转并叠加电子密度等值面。*
 
@@ -820,337 +820,337 @@ Git 面板已交付：分支 + 领先/落后计数、一键提交框（暂存全
 
 **图表可视化**
 
-![桑基图 — 跨层级流量彩带](docs/assets/screenshots/plugins/sankey.png)
+![桑基图 — 跨层级流量彩带](apps/docs/assets/screenshots/plugins/sankey.png)
 
 *桑基图：跨层级的能量 / 流量彩带。*
 
-![3D 表面图 — 可旋转网格曲面](docs/assets/screenshots/plugins/surface-3d.png)
+![3D 表面图 — 可旋转网格曲面](apps/docs/assets/screenshots/plugins/surface-3d.png)
 
 *3D 表面图：高度场 z = f(x, y) 的可旋转网格曲面。*
 
-![散点图 — 三簇着色点云与图例](docs/assets/screenshots/plugins/scatter.png)
+![散点图 — 三簇着色点云与图例](apps/docs/assets/screenshots/plugins/scatter.png)
 
 *散点图：三簇着色点云，由图例区分。*
 
-![时间序列绘图 — 趋势线叠加含噪采样](docs/assets/screenshots/plugins/timeseries.png)
+![时间序列绘图 — 趋势线叠加含噪采样](apps/docs/assets/screenshots/plugins/timeseries.png)
 
 *时间序列绘图：拟合趋势线叠加含噪采样点。*
 
-![气泡图 — 大小与颜色双通道编码](docs/assets/screenshots/plugins/bubble.png)
+![气泡图 — 大小与颜色双通道编码](apps/docs/assets/screenshots/plugins/bubble.png)
 
 *气泡图：两个附加变量分别映射气泡大小与颜色。*
 
-![热力图 — Viridis 配色的花瓣图案](docs/assets/screenshots/plugins/heatmap.png)
+![热力图 — Viridis 配色的花瓣图案](apps/docs/assets/screenshots/plugins/heatmap.png)
 
 *热力图：Viridis 配色的花瓣图案。*
 
-![3D 体素渲染 — 青色球体](docs/assets/screenshots/plugins/voxel-3d.png)
+![3D 体素渲染 — 青色球体](apps/docs/assets/screenshots/plugins/voxel-3d.png)
 
 *3D 体素渲染：青色球体体素视图。*
 
-![柱状图 — 带数值标签的月度柱状图](docs/assets/screenshots/plugins/bar_chart.png)
+![柱状图 — 带数值标签的月度柱状图](apps/docs/assets/screenshots/plugins/bar_chart.png)
 
 *柱状图：带数值标签的月度柱状图。*
 
-![雷达图 — 五维雷达图](docs/assets/screenshots/plugins/polar.png)
+![雷达图 — 五维雷达图](apps/docs/assets/screenshots/plugins/polar.png)
 
 *雷达图：五维雷达图。*
 
-![网络图 — 力导向布局](docs/assets/screenshots/plugins/network.png)
+![网络图 — 力导向布局](apps/docs/assets/screenshots/plugins/network.png)
 
 *网络图：力导向布局网络图。*
 
-![平行坐标图 — 鸢尾花数据集](docs/assets/screenshots/plugins/parallel.png)
+![平行坐标图 — 鸢尾花数据集](apps/docs/assets/screenshots/plugins/parallel.png)
 
 *平行坐标图：鸢尾花数据集，每行一条折线。*
 
-![矩形树图 — 面积正比取值的嵌套矩形](docs/assets/screenshots/plugins/treemap.png)
+![矩形树图 — 面积正比取值的嵌套矩形](apps/docs/assets/screenshots/plugins/treemap.png)
 
 *矩形树图：面积正比取值的嵌套矩形。*
 
-![点云查看器 — 二维点云](docs/assets/screenshots/plugins/point-cloud.png)
+![点云查看器 — 二维点云](apps/docs/assets/screenshots/plugins/point-cloud.png)
 
 *点云查看器：二维 .xyz 点云。*
 
-![直方图 — 双峰分布](docs/assets/screenshots/plugins/histogram.png)
+![直方图 — 双峰分布](apps/docs/assets/screenshots/plugins/histogram.png)
 
 *直方图：双峰分布。*
 
-![小提琴图 — 核密度小提琴叠加箱线](docs/assets/screenshots/plugins/violin.png)
+![小提琴图 — 核密度小提琴叠加箱线](apps/docs/assets/screenshots/plugins/violin.png)
 
 *小提琴图：核密度小提琴叠加箱线。*
 
-![箱线图 — 四分位箱与离群点](docs/assets/screenshots/plugins/boxplot.png)
+![箱线图 — 四分位箱与离群点](apps/docs/assets/screenshots/plugins/boxplot.png)
 
 *箱线图：四分位箱与离群点。*
 
-![误差带图 — 均值折线叠加误差带](docs/assets/screenshots/plugins/errorband.png)
+![误差带图 — 均值折线叠加误差带](apps/docs/assets/screenshots/plugins/errorband.png)
 
 *误差带图：均值折线叠加误差带。*
 
-![QQ 图 — 样本分位数偏离参考线](docs/assets/screenshots/plugins/qqplot.png)
+![QQ 图 — 样本分位数偏离参考线](apps/docs/assets/screenshots/plugins/qqplot.png)
 
 *QQ 图：样本分位数偏离参考线。*
 
 **数学与统计**
 
-![马尔可夫链与稳态分析 — 状态转移图与样本轨迹](docs/assets/screenshots/plugins/stats-markov.png)
+![马尔可夫链与稳态分析 — 状态转移图与样本轨迹](apps/docs/assets/screenshots/plugins/stats-markov.png)
 
 *马尔可夫链与稳态分析：状态转移图与一条穿越样本轨迹。*
 
-![Zipf 定律词频分析 — 双对数词频直线拟合](docs/assets/screenshots/plugins/stats-zipf.png)
+![Zipf 定律词频分析 — 双对数词频直线拟合](apps/docs/assets/screenshots/plugins/stats-zipf.png)
 
 *Zipf 定律词频分析：log rank–log freq 双对数直线拟合。*
 
-![中心极限定理演示台 — 样本均值叠加解析正态](docs/assets/screenshots/plugins/stats-clt.png)
+![中心极限定理演示台 — 样本均值叠加解析正态](apps/docs/assets/screenshots/plugins/stats-clt.png)
 
 *中心极限定理演示台：样本均值叠加解析正态曲线。*
 
-![复变函数域着色 — 辐角与模长彩色场](docs/assets/screenshots/plugins/math-domaincolor.png)
+![复变函数域着色 — 辐角与模长彩色场](apps/docs/assets/screenshots/plugins/math-domaincolor.png)
 
 *复变函数域着色：复函数 f(z) 的逐像素辐角 / 模长彩色场。*
 
-![傅里叶级数逼近实验室 — 方波的部分和逼近](docs/assets/screenshots/plugins/math-fourier.png)
+![傅里叶级数逼近实验室 — 方波的部分和逼近](apps/docs/assets/screenshots/plugins/math-fourier.png)
 
 *傅里叶级数逼近实验室：方波的部分和逼近与傅里叶系数。*
 
-![ODE 向量场与流线 — 箭头场与流线](docs/assets/screenshots/plugins/math-odefield.png)
+![ODE 向量场与流线 — 箭头场与流线](apps/docs/assets/screenshots/plugins/math-odefield.png)
 
 *ODE 向量场与流线：向量箭头场与积分流线。*
 
 **物理模拟**
 
-![二维伊辛模型 — 自旋构型与热容峰](docs/assets/screenshots/plugins/physics-ising.png)
+![二维伊辛模型 — 自旋构型与热容峰](apps/docs/assets/screenshots/plugins/physics-ising.png)
 
 *二维伊辛模型：Metropolis 自旋格点构型与临界点附近的热容峰。*
 
-![热传导 / 扩散方程实验室 — 数值解与解析解对比](docs/assets/screenshots/plugins/physics-diffusion.png)
+![热传导 / 扩散方程实验室 — 数值解与解析解对比](apps/docs/assets/screenshots/plugins/physics-diffusion.png)
 
 *热传导 / 扩散方程实验室：数值解与解析解对比。*
 
-![衍射实验室 — 单缝衍射条纹](docs/assets/screenshots/plugins/physics-diffraction.png)
+![衍射实验室 — 单缝衍射条纹](apps/docs/assets/screenshots/plugins/physics-diffraction.png)
 
 *衍射实验室：单缝强度分布与条纹图样。*
 
-![轨迹运动学与能量分解实验室 — 抛体拟合与能量分解](docs/assets/screenshots/plugins/physics-trajectory.png)
+![轨迹运动学与能量分解实验室 — 抛体拟合与能量分解](apps/docs/assets/screenshots/plugins/physics-trajectory.png)
 
 *轨迹运动学与能量分解实验室：最小二乘抛体拟合与动能 / 势能分解。*
 
-![粒子模拟 — GPU 粒子模拟](docs/assets/screenshots/plugins/particles.png)
+![粒子模拟 — GPU 粒子模拟](apps/docs/assets/screenshots/plugins/particles.png)
 
 *粒子模拟：WGSL 计算内核上的交互式粒子模拟。*
 
-![一维量子力学求解器 — 无限深方势阱定态波函数](docs/assets/screenshots/plugins/physics-schrodinger.png)
+![一维量子力学求解器 — 无限深方势阱定态波函数](apps/docs/assets/screenshots/plugins/physics-schrodinger.png)
 
 *一维量子力学求解器：无限深方势阱的定态波函数。*
 
-![热机循环 p-V 分析台 — 奥托循环与效率](docs/assets/screenshots/plugins/physics-heatengine.png)
+![热机循环 p-V 分析台 — 奥托循环与效率](apps/docs/assets/screenshots/plugins/physics-heatengine.png)
 
 *热机循环 p-V 分析台：奥托循环 p-V 图与效率。*
 
 **化学**
 
-![Gray-Scott 反应扩散图灵斑图 — 斑点与条纹](docs/assets/screenshots/plugins/chem-turing.png)
+![Gray-Scott 反应扩散图灵斑图 — 斑点与条纹](apps/docs/assets/screenshots/plugins/chem-turing.png)
 
 *Gray-Scott 反应扩散图灵斑图：周期域上的斑点与条纹图样。*
 
-![酸碱滴定曲线实验室 — pH 突跃与等当点](docs/assets/screenshots/plugins/chem-titration.png)
+![酸碱滴定曲线实验室 — pH 突跃与等当点](apps/docs/assets/screenshots/plugins/chem-titration.png)
 
 *酸碱滴定曲线实验室：等当点附近的 pH 突跃。*
 
-![反应级数判定与 Arrhenius 分析 — 积分法三联线性拟合](docs/assets/screenshots/plugins/chem-reaction-order.png)
+![反应级数判定与 Arrhenius 分析 — 积分法三联线性拟合](apps/docs/assets/screenshots/plugins/chem-reaction-order.png)
 
 *反应级数判定与 Arrhenius 分析：零 / 一 / 二级积分法线性拟合并列。*
 
 **生物学**
 
-![孟德尔 F2 分离比 χ² 检验 — 分离比拟合优度](docs/assets/screenshots/plugins/bio-mendel.png)
+![孟德尔 F2 分离比 χ² 检验 — 分离比拟合优度](apps/docs/assets/screenshots/plugins/bio-mendel.png)
 
 *孟德尔 F2 分离比 χ² 检验：F₂ 分离比的 χ² 拟合优度检验。*
 
-![Hodgkin–Huxley 神经元 — 动作电位与门控变量](docs/assets/screenshots/plugins/bio-neuron.png)
+![Hodgkin–Huxley 神经元 — 动作电位与门控变量](apps/docs/assets/screenshots/plugins/bio-neuron.png)
 
 *Hodgkin–Huxley 神经元：动作电位与 m / n / h 门控变量。*
 
-![酶动力学 — v–[S] 曲线与抑制情形拟合](docs/assets/screenshots/plugins/bio-enzyme/inhibition.png)
+![酶动力学 — v–[S] 曲线与抑制情形拟合](apps/docs/assets/screenshots/plugins/bio-enzyme/inhibition.png)
 
 *酶动力学：各抑制类型下的 v–[S] 曲线拟合，输出 Vmax / Km 置信区间。*
 
-![群体遗传学 — Wright–Fisher 漂变轨迹](docs/assets/screenshots/plugins/bio-popgen/drift-replicates.png)
+![群体遗传学 — Wright–Fisher 漂变轨迹](apps/docs/assets/screenshots/plugins/bio-popgen/drift-replicates.png)
 
 *群体遗传学：40 条种子化 Wright–Fisher 等位基因频率轨迹（N = 50）。*
 
-![序列比对与分析 — Needleman–Wunsch 全局比对](docs/assets/screenshots/plugins/bio-seqalign/nw-global.png)
+![序列比对与分析 — Needleman–Wunsch 全局比对](apps/docs/assets/screenshots/plugins/bio-seqalign/nw-global.png)
 
 *序列比对与分析：BLOSUM62 打分的 Needleman–Wunsch 全局比对（identity 46.4%）。*
 
-![蛋白质相互作用 — 残基相互作用网络](docs/assets/screenshots/plugins/protein-network.png)
+![蛋白质相互作用 — 残基相互作用网络](apps/docs/assets/screenshots/plugins/protein-network.png)
 
 *蛋白质相互作用：残基相互作用网络图。*
 
 **医学与公共卫生**
 
-![传染病分室模型 — SEIR 流行曲线](docs/assets/screenshots/plugins/bio-epidemic/seir.png)
+![传染病分室模型 — SEIR 流行曲线](apps/docs/assets/screenshots/plugins/bio-epidemic/seir.png)
 
 *传染病分室模型：SEIR 仓室流行曲线（N = 10⁵，R₀ = 2.8）。*
 
-![药代动力学室分析 — 二室药时曲线与治疗窗](docs/assets/screenshots/plugins/bio-pk.png)
+![药代动力学室分析 — 二室药时曲线与治疗窗](apps/docs/assets/screenshots/plugins/bio-pk.png)
 
 *药代动力学室分析：二室药时曲线与治疗窗叠加。*
 
 **地理**
 
-![投影变形（Tissot 圆）— 摩尔威德投影上的变形圆](docs/assets/screenshots/plugins/tissot-mollweide.png)
+![投影变形（Tissot 圆）— 摩尔威德投影上的变形圆](apps/docs/assets/screenshots/plugins/tissot-mollweide.png)
 
 *投影变形（Tissot 圆）：摩尔威德等积投影上的 Tissot 变形圆。*
 
-![太阳高度与昼夜长短 — 年变化曲线](docs/assets/screenshots/plugins/geo-solar.png)
+![太阳高度与昼夜长短 — 年变化曲线](apps/docs/assets/screenshots/plugins/geo-solar.png)
 
 *太阳高度与昼夜长短：正午太阳高度与昼长的年变化。*
 
-![距离与面积量算 — 城市间距离与面积](docs/assets/screenshots/plugins/geo-measure.png)
+![距离与面积量算 — 城市间距离与面积](apps/docs/assets/screenshots/plugins/geo-measure.png)
 
 *距离与面积量算：城市间大圆距离与封闭区域面积。*
 
-![气候直方图 — 开罗逐月降水柱与气温折线](docs/assets/screenshots/plugins/climatograph-cairo.png)
+![气候直方图 — 开罗逐月降水柱与气温折线](apps/docs/assets/screenshots/plugins/climatograph-cairo.png)
 
 *气候直方图：开罗逐月降水柱与气温折线。*
 
-![放射性碳定年实验室 — 校准曲线与概率分布](docs/assets/screenshots/plugins/geo-carbondating.png)
+![放射性碳定年实验室 — 校准曲线与概率分布](apps/docs/assets/screenshots/plugins/geo-carbondating.png)
 
 *放射性碳定年实验室：校准曲线与概率分布。*
 
-![土壤水分特征曲线拟合 — van Genuchten 持水拟合](docs/assets/screenshots/plugins/geo-soilwater.png)
+![土壤水分特征曲线拟合 — van Genuchten 持水拟合](apps/docs/assets/screenshots/plugins/geo-soilwater.png)
 
 *土壤水分特征曲线拟合：van Genuchten 持水曲线拟合。*
 
-![SCS 降雨径流模型 — 降雨-径流水文图](docs/assets/screenshots/plugins/geo-hydrology.png)
+![SCS 降雨径流模型 — 降雨-径流水文图](apps/docs/assets/screenshots/plugins/geo-hydrology.png)
 
 *SCS 降雨径流模型：降雨-径流水文图。*
 
 **环境学**
 
-![捕食者-猎物（Lotka–Volterra）— 相轨线与振荡](docs/assets/screenshots/plugins/env-predator-prey.png)
+![捕食者-猎物（Lotka–Volterra）— 相轨线与振荡](apps/docs/assets/screenshots/plugins/env-predator-prey.png)
 
 *捕食者-猎物（Lotka–Volterra）：相轨线与种群振荡。*
 
-![温室效应模拟 — 零维能量平衡与 ΔT](docs/assets/screenshots/plugins/env-greenhouse.png)
+![温室效应模拟 — 零维能量平衡与 ΔT](apps/docs/assets/screenshots/plugins/env-greenhouse.png)
 
 *温室效应模拟：零维辐射收支平衡与温升 ΔT。*
 
-![碳循环推演 — 箱式模型百年演化](docs/assets/screenshots/plugins/env-carbon.png)
+![碳循环推演 — 箱式模型百年演化](apps/docs/assets/screenshots/plugins/env-carbon.png)
 
 *碳循环推演：四碳库箱式模型的百年演化。*
 
-![空气质量评价（AQI）— 分日 AQI 柱状图](docs/assets/screenshots/plugins/env-aqi.png)
+![空气质量评价（AQI）— 分日 AQI 柱状图](apps/docs/assets/screenshots/plugins/env-aqi.png)
 
 *空气质量评价（AQI）：分日 AQI 柱状图，峰值 116。*
 
-![水质评价 — 雷达图与 WQI 评级](docs/assets/screenshots/plugins/env-water.png)
+![水质评价 — 雷达图与 WQI 评级](apps/docs/assets/screenshots/plugins/env-water.png)
 
 *水质评价：四站点雷达图与 WQI 评级。*
 
-![生物多样性指数 — 丰度堆叠与多样性指数](docs/assets/screenshots/plugins/env-biodiversity.png)
+![生物多样性指数 — 丰度堆叠与多样性指数](apps/docs/assets/screenshots/plugins/env-biodiversity.png)
 
 *生物多样性指数：三样点物种丰度堆叠与多样性指数。*
 
-![污染物扩散模拟 — 高斯烟羽地面浓度](docs/assets/screenshots/plugins/env-plume.png)
+![污染物扩散模拟 — 高斯烟羽地面浓度](apps/docs/assets/screenshots/plugins/env-plume.png)
 
 *污染物扩散模拟：高斯烟羽地面浓度。*
 
-![3D 全球环境 — 三维地球反照率图层](docs/assets/screenshots/plugins/env-earth3d.png)
+![3D 全球环境 — 三维地球反照率图层](apps/docs/assets/screenshots/plugins/env-earth3d.png)
 
 *3D 全球环境：三维地球反照率图层。*
 
 **天文**
 
-![天文 CCD 管线 — 模拟星场与源检测圈](docs/assets/screenshots/plugins/astro-pipeline.png)
+![天文 CCD 管线 — 模拟星场与源检测圈](apps/docs/assets/screenshots/plugins/astro-pipeline.png)
 
 *天文 CCD 管线：CCD 模拟星场与源检测圈。*
 
-![凌星系外行星光变拟合 — 梯形模型与相位折叠](docs/assets/screenshots/plugins/astro-transit.png)
+![凌星系外行星光变拟合 — 梯形模型与相位折叠](apps/docs/assets/screenshots/plugins/astro-transit.png)
 
 *凌星系外行星光变拟合：梯形模型拟合相位折叠光变曲线。*
 
-![赫罗图 — 恒星散点与主序参考线](docs/assets/screenshots/plugins/astro-hrdiagram.png)
+![赫罗图 — 恒星散点与主序参考线](apps/docs/assets/screenshots/plugins/astro-hrdiagram.png)
 
 *赫罗图：恒星散点与主序参考线。*
 
 **材料学**
 
-![XRD 衍射图谱分析 — 硅衍射峰谱与 d 值标注](docs/assets/screenshots/plugins/mats-xrd.png)
+![XRD 衍射图谱分析 — 硅衍射峰谱与 d 值标注](apps/docs/assets/screenshots/plugins/mats-xrd.png)
 
 *XRD 衍射图谱分析：硅衍射峰谱与 d 值标注。*
 
-![热分析（DSC/TGA）— 失重台阶曲线](docs/assets/screenshots/plugins/mats-thermal.png)
+![热分析（DSC/TGA）— 失重台阶曲线](apps/docs/assets/screenshots/plugins/mats-thermal.png)
 
 *热分析（DSC/TGA）：失重台阶曲线。*
 
 **工程仿真**
 
-![平面桁架有限元分析 — 轴力着色与变形叠加](docs/assets/screenshots/plugins/eng-truss.png)
+![平面桁架有限元分析 — 轴力着色与变形叠加](apps/docs/assets/screenshots/plugins/eng-truss.png)
 
 *平面桁架有限元分析：轴力着色与变形形状叠加。*
 
-![直流电路节点分析 — 电路拓扑上的节点电压](docs/assets/screenshots/plugins/eng-circuit.png)
+![直流电路节点分析 — 电路拓扑上的节点电压](apps/docs/assets/screenshots/plugins/eng-circuit.png)
 
 *直流电路节点分析：电路拓扑上的节点电压。*
 
-![控制系统实验室 — 阶跃响应与 Bode 图](docs/assets/screenshots/plugins/eng-control.png)
+![控制系统实验室 — 阶跃响应与 Bode 图](apps/docs/assets/screenshots/plugins/eng-control.png)
 
 *控制系统实验室：阶跃响应与 Bode 图。*
 
 **经济与金融**
 
-![Black-Scholes 期权定价实验室 — 价格曲线与蒙特卡洛收敛](docs/assets/screenshots/plugins/econ-blackscholes.png)
+![Black-Scholes 期权定价实验室 — 价格曲线与蒙特卡洛收敛](apps/docs/assets/screenshots/plugins/econ-blackscholes.png)
 
 *Black-Scholes 期权定价实验室：解析价格曲线与蒙特卡洛收敛。*
 
-![空间囚徒困境演化博弈 — 策略网格与合作率](docs/assets/screenshots/plugins/econ-evogame.png)
+![空间囚徒困境演化博弈 — 策略网格与合作率](apps/docs/assets/screenshots/plugins/econ-evogame.png)
 
 *空间囚徒困境演化博弈：策略网格与合作率。*
 
 **心理与行为**
 
-![简单反应时实验室 — 反应时序列与直方图、箱线图](docs/assets/screenshots/plugins/psych-rt.png)
+![简单反应时实验室 — 反应时序列与直方图、箱线图](apps/docs/assets/screenshots/plugins/psych-rt.png)
 
 *简单反应时实验室：反应时序列与直方图、箱线图。*
 
 **数据与智能**
 
-![图像处理 — 锐化前后对比](docs/assets/screenshots/plugins/data-imageproc.png)
+![图像处理 — 锐化前后对比](apps/docs/assets/screenshots/plugins/data-imageproc.png)
 
 *图像处理：锐化前后对比。*
 
 **特效渲染**
 
-![黑洞 · 3D 光线追踪 — 引力透镜与吸积盘](docs/assets/screenshots/plugins/fx-blackhole.png)
+![黑洞 · 3D 光线追踪 — 引力透镜与吸积盘](apps/docs/assets/screenshots/plugins/fx-blackhole.png)
 
 *黑洞 · 3D 光线追踪：逐像素测地线引力透镜与多普勒集束吸积盘。*
 
-![星空 · 夜天渲染器 — 银河星场](docs/assets/screenshots/plugins/fx-stars.png)
+![星空 · 夜天渲染器 — 银河星场](apps/docs/assets/screenshots/plugins/fx-stars.png)
 
 *星空 · 夜天渲染器：程序化银河星场。*
 
-![水波 · 3D 流体 — 波动网格涟漪](docs/assets/screenshots/plugins/fx-water.png)
+![水波 · 3D 流体 — 波动网格涟漪](apps/docs/assets/screenshots/plugins/fx-water.png)
 
 *水波 · 3D 流体：三维场景中的动态波动网格涟漪。*
 
 **趣味工具**
 
-![配色探索器 — 12 色阶渐变色卡](docs/assets/screenshots/plugins/fun-palette.png)
+![配色探索器 — 12 色阶渐变色卡](apps/docs/assets/screenshots/plugins/fun-palette.png)
 
 *配色探索器：12 色阶渐变色卡。*
 
-![科赫雪花 — 迭代 6 层](docs/assets/screenshots/plugins/fun-koch.png)
+![科赫雪花 — 迭代 6 层](apps/docs/assets/screenshots/plugins/fun-koch.png)
 
 *科赫雪花：迭代 6 层。*
 
-![巴恩斯利蕨 — 30 万点](docs/assets/screenshots/plugins/fun-barnsley.png)
+![巴恩斯利蕨 — 30 万点](apps/docs/assets/screenshots/plugins/fun-barnsley.png)
 
 *巴恩斯利蕨：30 万点。*
 
-![谐振记录仪 — 缠绕的衰减摆线](docs/assets/screenshots/plugins/fun-harmonograph.png)
+![谐振记录仪 — 缠绕的衰减摆线](apps/docs/assets/screenshots/plugins/fun-harmonograph.png)
 
 *谐振记录仪：缠绕的衰减摆线。*
 
