@@ -191,8 +191,7 @@ export function setPath(
   }
   // Dangerous keys are rejected by the explicit guard above; only safe
   // own-property writes remain.
-  // codeql[js/prototype-polluting-function]
-  node[parts[parts.length - 1]!] = value;
+  node[parts[parts.length - 1]!] = value; // codeql[js/prototype-polluting-function] guarded above
   return target;
 }
 
