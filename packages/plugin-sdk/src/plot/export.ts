@@ -53,8 +53,15 @@ export function computeRasterSize(
   svg: string,
   scale: number,
 ): { width: number; height: number } {
-  const wMatch = /<svg[^>]*\bwidth="([\d.]+)"/.exec(svg);
-  const hMatch = /<svg[^>]*\bheight="([\d.]+)"/.exec(svg);
+  // Bound the regex input to the "<svg ...>" opening tag so the pattern never
+  // runs backtracking searches over arbitrary-length uncontrolled data
+  // (CodeQL js/polynomial-redos). Missing '>' caps the slice at 2 KiB.
+  const start = svg.indexOf('<svg');
+  if (start === -1) return { width: 640, height: 420 };
+  const gt = svg.indexOf('>', start);
+  const openTag = svg.slice(start, gt === -1 ? Math.min(svg.length, start + 2048) : gt + 1);
+  const wMatch = /\bwidth="([\d.]+)"/.exec(openTag);
+  const hMatch = /\bheight="([\d.]+)"/.exec(openTag);
   const w = wMatch ? Number(wMatch[1]) : 640;
   const h = hMatch ? Number(hMatch[1]) : 420;
   return { width: Math.max(1, Math.round(w * scale)), height: Math.max(1, Math.round(h * scale)) };
