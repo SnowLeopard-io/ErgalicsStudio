@@ -237,6 +237,10 @@ export function addElasticityStiffness(
   thickness: number,
   builder: CsrBuilder,
 ): void {
+  // Constitutive entries (D is symmetric with D13 = D23 = 0 for both plane
+  // states), hoisted out of the element loop. Per-tag materials still resolve
+  // per element below — but as scalars, with no intermediate arrays.
+  const dof = [0, 0, 0, 0, 0, 0];
   for (const el of mesh.elements) {
     const x0 = nodeX(mesh, el.a);
     const y0 = nodeY(mesh, el.a);
@@ -249,39 +253,44 @@ export function addElasticityStiffness(
     if (area === 0) continue;
     const det = 2 * signed;
     // ∇λi = ((y_j − y_k), (x_k − x_j)) / det, cyclic over (i, j, k).
-    const grads: Array<[number, number]> = [
-      [(y1 - y2) / det, (x2 - x1) / det],
-      [(y2 - y0) / det, (x0 - x2) / det],
-      [(y0 - y1) / (det), (x1 - x0) / det],
-    ];
-    // B (3×6): rows εx, εy, γxy.
-    const B = new Float64Array(18);
-    for (let i = 0; i < 3; i += 1) {
-      const gx = grads[i]![0];
-      const gy = grads[i]![1];
-      B[i * 2] = gx;              // εx row
-      B[6 + i * 2 + 1] = gy;      // εy row
-      B[12 + i * 2] = gy;         // γxy row
-      B[12 + i * 2 + 1] = gx;
-    }
+    const gx0 = (y1 - y2) / det, gy0 = (x2 - x1) / det;
+    const gx1 = (y2 - y0) / det, gy1 = (x0 - x2) / det;
+    const gx2 = (y0 - y1) / det, gy2 = (x1 - x0) / det;
     const D = constitutiveMatrix(coefficientAt(E, el.tag), coefficientAt(nu, el.tag), state);
-    const ke = new Float64Array(36);
-    // ke = Bᵀ·D·B·(A·t)
+    const d11 = D[0]!, d12 = D[1]!, d22 = D[4]!, d33 = D[8]!;
+    // ke = Bᵀ·D·B·(A·t), expanded over the 3×3 block of B with the zeros
+    // stripped (each node column of B carries exactly two nonzero rows).
+    const gxs = [gx0, gx1, gx2];
+    const gys = [gy0, gy1, gy2];
+    const weight = area * thickness;
+    dof[0] = 2 * el.a; dof[1] = 2 * el.a + 1;
+    dof[2] = 2 * el.b; dof[3] = 2 * el.b + 1;
+    dof[4] = 2 * el.c; dof[5] = 2 * el.c + 1;
     for (let i = 0; i < 6; i += 1) {
+      const ni = i >> 1;              // node index 0..2
+      const xi = (i & 1) === 0;       // true = ux dof
+      const gxI = gxs[ni]!;
+      const gyI = gys[ni]!;
+      // Row factors of B for this column: x-dofs carry (εx, γxy), y-dofs
+      // carry (εy, γxy) — with the γxy entry being gy for x and gx for y.
+      const exI = xi ? gxI : 0;
+      const eyI = xi ? 0 : gyI;
+      const gxyI = xi ? gyI : gxI;
       for (let j = 0; j < 6; j += 1) {
-        let sum = 0;
-        for (let a = 0; a < 3; a += 1) {
-          for (let b = 0; b < 3; b += 1) {
-            sum += B[a * 6 + i]! * D[a * 3 + b]! * B[b * 6 + j]!;
-          }
-        }
-        ke[i * 6 + j] = sum * area * thickness;
-      }
-    }
-    const dof = [2 * el.a, 2 * el.a + 1, 2 * el.b, 2 * el.b + 1, 2 * el.c, 2 * el.c + 1];
-    for (let i = 0; i < 6; i += 1) {
-      for (let j = 0; j < 6; j += 1) {
-        builder.add(dof[i]!, dof[j]!, ke[i * 6 + j]!);
+        const nj = j >> 1;
+        const xj = (j & 1) === 0;
+        const gxJ = gxs[nj]!;
+        const gyJ = gys[nj]!;
+        const exJ = xj ? gxJ : 0;
+        const eyJ = xj ? 0 : gyJ;
+        const gxyJ = xj ? gyJ : gxJ;
+        // ke = Bᵀ·D·B: D is symmetric with D13 = D23 = 0, so only the
+        // (εx,εx)·d11, (εx,εy)/(εy,εx)·d12, (εy,εy)·d22 and (γxy,γxy)·d33
+        // pairs survive.
+        const value =
+          (exI * d11 * exJ + exI * d12 * eyJ + eyI * d12 * exJ +
+            eyI * d22 * eyJ + gxyI * d33 * gxyJ) * weight;
+        builder.add(dof[i]!, dof[j]!, value);
       }
     }
   }

@@ -98,8 +98,9 @@ export function solvePoisson(problem: PoissonProblem): FemScalarResult {
       throw new Error(`fem: conductivity must be positive and finite (element tag ${tag})`);
     }
   }
-  const builder = new CsrBuilder(n, n);
-  addPoissonStiffness(mesh, k, builder);
+  // Direct assembly — no builder round-trip (the old path assembled a full
+  // CSR and then re-copied every triplet into a second builder).
+  const K = assembleP1Stiffness(mesh, k);
   const load = assembleSourceVector(mesh, problem.source ?? (() => 0));
   const neumann = problem.neumann
     ? (Array.isArray(problem.neumann) ? problem.neumann : [problem.neumann])
@@ -109,7 +110,6 @@ export function solvePoisson(problem: PoissonProblem): FemScalarResult {
     const flux = assembleEdgeLoad(mesh, selected, spec.flux);
     for (let i = 0; i < n; i += 1) load[i] = load[i]! + flux[i]!;
   }
-  const K = builder.toCsr();
   const dofs = problem.dirichlet ? dirichletDofs(mesh, problem.dirichlet) : [];
   applyDirichlet(K, load, dofs);
   const solved = solveStationarySystem(K, load, problem.cg);
