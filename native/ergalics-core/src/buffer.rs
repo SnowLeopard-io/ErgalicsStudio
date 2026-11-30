@@ -19,6 +19,7 @@ use web_sys::{
 /// buffer (requiring `MAP_READ` usage) and copies the bytes back to a
 /// `Uint8Array`.
 #[wasm_bindgen]
+#[derive(Clone)]
 pub struct GpuBuffer {
     device: GpuDevice,
     buffer: WgpuBuffer,

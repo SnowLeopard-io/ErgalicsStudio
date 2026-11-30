@@ -10,6 +10,8 @@
 mod buffer;
 mod compute;
 mod device;
+mod solver;
+mod sparse;
 mod utils;
 
 use wasm_bindgen::prelude::*;
@@ -17,6 +19,8 @@ use wasm_bindgen::prelude::*;
 pub use buffer::GpuBuffer;
 pub use compute::{BindingDescriptor, ComputeKernel, ComputeQueue, KernelDescriptor};
 pub use device::{GpuDeviceManager, GpuInfo};
+pub use solver::{GpuCgResult, GpuConjugateGradient};
+pub use sparse::GpuCsrMatrix;
 pub use utils::detect_file_kind;
 
 /// Initialize the WASM module. Sets up panic hook so Rust panics

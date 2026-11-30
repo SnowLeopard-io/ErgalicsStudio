@@ -226,6 +226,64 @@ export class KernelDescriptor {
 export function core_version(): string;
 
 /**
+ * A CSR matrix resident in GPU memory with a compiled SpMV pipeline.
+ * (Present in native-core builds; absent from the CI stub.)
+ */
+export class GpuCsrMatrix {
+    free(): void;
+    [Symbol.dispose](): void;
+    constructor(device: GPUDevice, rows: number, cols: number, row_ptr: Uint32Array, col_idx: Uint32Array, values: Float32Array);
+    static compile_dot_kernel(device: GPUDevice): ComputeKernel;
+    readonly col_idx_buffer: GpuBuffer;
+    readonly cols: number;
+    readonly device: GPUDevice;
+    readonly row_ptr_buffer: GpuBuffer;
+    readonly rows: number;
+    spmv_kernel(): ComputeKernel;
+    readonly values_buffer: GpuBuffer;
+}
+
+/**
+ * A conjugate-gradient solver bound to a CSR matrix resident on the GPU.
+ */
+export class GpuConjugateGradient {
+    free(): void;
+    [Symbol.dispose](): void;
+    constructor(matrix: GpuCsrMatrix, b: Float32Array);
+    readonly b_scale: number;
+    readonly matrix: GpuCsrMatrix;
+    readonly rows: number;
+    solve(tol: number, max_iter: number): Promise<GpuCgResult>;
+    readonly x_buffer: GpuBuffer;
+}
+
+/**
+ * Final state of a GPU CG run.
+ */
+export class GpuCgResult {
+    private constructor();
+    free(): void;
+    [Symbol.dispose](): void;
+    readonly converged: boolean;
+    readonly iterations: number;
+    readonly residual: number;
+    solution(): Float32Array;
+}
+
+/**
+ * Readback bytes → f32 vector (little-endian).
+ */
+export function readback_to_f32(bytes: Uint8Array): Float32Array;
+/**
+ * f32 slice → little-endian bytes (for manual uploads).
+ */
+export function f32_to_bytes(values: Float32Array): Uint8Array;
+/**
+ * u32 slice → little-endian bytes.
+ */
+export function u32_to_bytes(values: Uint32Array): Uint8Array;
+
+/**
  * Detect whether a byte prefix matches a known magic number.
  *
  * Returns the detected kind. A `None` means no known header matched;

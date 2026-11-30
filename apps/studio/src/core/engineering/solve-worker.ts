@@ -1,0 +1,81 @@
+// ==========================================================================
+// Engineering solve worker entry (runs inside a Web Worker module scope).
+//
+// Host → worker : { id, kind, study, step?, options? }
+// Worker → host : { id, ok, result | error }
+//
+// `createSolveWorkerRuntime` is exported for unit testing: the tests drive
+// the exact same message handler with a fake Worker (parse-worker pattern).
+//
+// The study payload is plain structured-clone data (nodes/elements are
+// object arrays; result fields are Float64Arrays that clone natively), so
+// no manual serialization is needed. Only the fields-free study is shipped —
+// the worker never reads `study.fields`.
+// ==========================================================================
+
+import { EngineeringSolveError, solveEngineeringStudy, type SolveEngineeringOptions } from './solve';
+import type { EngineeringSolveResult, EngineeringStep, EngineeringStudy } from './types';
+
+export interface SolveWorkerRequest {
+  id: number;
+  kind: 'solve';
+  study: EngineeringStudy;
+  step?: EngineeringStep;
+  options?: Omit<SolveEngineeringOptions, 'step'>;
+}
+
+export interface SolveWorkerSuccess {
+  id: number;
+  ok: true;
+  result: EngineeringSolveResult;
+}
+
+export interface SolveWorkerFailure {
+  id: number;
+  ok: false;
+  error: { name: string; message: string };
+}
+
+export type SolveWorkerResponse = SolveWorkerSuccess | SolveWorkerFailure;
+
+export interface SolveWorkerRuntime {
+  handleMessage(msg: unknown): void;
+}
+
+export function createSolveWorkerRuntime(postToHost: (message: unknown) => void): SolveWorkerRuntime {
+  return {
+    handleMessage(msg: unknown): void {
+      const req = msg as SolveWorkerRequest;
+      if (typeof req?.id !== 'number' || req.kind !== 'solve' || !req.study) return;
+      try {
+        const result = solveEngineeringStudy(req.study, {
+          ...(req.step ? { step: req.step } : {}),
+          ...(req.options ?? {}),
+        });
+        postToHost({ id: req.id, ok: true, result } satisfies SolveWorkerSuccess);
+      } catch (err) {
+        postToHost({
+          id: req.id,
+          ok: false,
+          error: {
+            name: err instanceof EngineeringSolveError ? 'EngineeringSolveError' : 'Error',
+            message: err instanceof Error ? err.message : String(err),
+          },
+        } satisfies SolveWorkerFailure);
+      }
+    },
+  };
+}
+
+// Real worker bootstrap. Guarded so the module imports cleanly in test
+// environments without a worker global (`self` undefined).
+if (typeof self !== 'undefined') {
+  const workerSelf = self as unknown as {
+    postMessage(message: unknown): void;
+    onmessage: ((ev: MessageEvent) => void) | null;
+  };
+  const runtime = createSolveWorkerRuntime((message) => workerSelf.postMessage(message));
+  workerSelf.onmessage = (ev: MessageEvent) => {
+    runtime.handleMessage(ev.data);
+  };
+}

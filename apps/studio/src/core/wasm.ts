@@ -8,6 +8,8 @@ import type {
   ComputeKernel,
   ComputeQueue,
   GpuBuffer,
+  GpuCsrMatrix,
+  GpuConjugateGradient,
   KernelDescriptor,
 } from '@/native/ergalics_core';
 
@@ -22,6 +24,12 @@ export interface WasmModule {
   KernelDescriptor?: typeof KernelDescriptor;
   BindingDescriptor?: typeof BindingDescriptor;
   ComputeQueue?: typeof ComputeQueue;
+  /** Sparse-solve surface (native core builds; absent from the CI stub). */
+  GpuCsrMatrix?: typeof GpuCsrMatrix;
+  GpuConjugateGradient?: typeof GpuConjugateGradient;
+  f32_to_bytes?: (values: Float32Array) => Uint8Array;
+  u32_to_bytes?: (values: Uint32Array) => Uint8Array;
+  readback_to_f32?: (bytes: Uint8Array) => Float32Array;
 }
 
 let module: WasmModule | null = null;

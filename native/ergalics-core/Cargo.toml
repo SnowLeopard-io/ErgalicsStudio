@@ -60,8 +60,3 @@ web-sys = { version = "0.3", features = [
 console_error_panic_hook = "0.1"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
-
-[profile.release]
-opt-level = 3
-lto = true
-codegen-units = 1
