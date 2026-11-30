@@ -20,6 +20,8 @@
     "./raytrace/*": "./src/raytrace/*.ts",
     "./chem": "./src/chem/index.ts",
     "./chem/*": "./src/chem/*.ts",
+    "./chem/solutions": "./src/chem/solutions/index.ts",
+    "./chem/solutions/*": "./src/chem/solutions/*.ts",
     "./chem/parse/*": "./src/chem/parse/*.ts",
     "./chem/engine/*": "./src/chem/engine/*.ts",
     "./lab": "./src/lab/index.ts",
