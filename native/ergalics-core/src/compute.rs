@@ -135,6 +135,7 @@ impl KernelDescriptor {
 
 /// A compiled compute kernel bound to a GPU device.
 #[wasm_bindgen]
+#[derive(Clone)]
 pub struct ComputeKernel {
     device: GpuDevice,
     pipeline: GpuComputePipeline,
