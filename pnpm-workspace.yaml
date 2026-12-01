@@ -4,6 +4,9 @@ packages:
 
 overrides:
   argparse: '2.0.1'
+  # GHSA-ghv9-86vm-4v8m (critical): cross-spawn command injection, fixed in
+  # 7.0.5. Transitive dep via execa-style tooling; force the patched line.
+  cross-spawn: ^7.0.7
 
 allowBuilds:
   esbuild: true
