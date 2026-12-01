@@ -31,6 +31,7 @@ function buildChainSystem(n: number, seed = 42) {
     if (i > 0) builder.add(i, i - 1, -1);
     if (i < n - 1) builder.add(i, i + 1, -1);
   }
+  builder.add(0, 0, 1000); // clamp node 0: removes the Neumann nullspace
   const K = builder.toCsr();
   let s = seed;
   const random = (): number => {
@@ -76,6 +77,41 @@ describe('conjugateGradient warm start', () => {
     for (const result of [nan, big]) {
       expect(result.converged).toBe(true);
       expect(result.iterations).toBe(plain.iterations);
+    }
+  });
+});
+
+describe('Jacobi preconditioner', () => {
+  /**
+   * Chain Laplacian with badly scaled rows (simulates inconsistent units
+   * across a mesh). Row scaling D·A·D keeps the matrix symmetric positive
+   * definite while destroying the diagonal balance — exactly where Jacobi
+   * preconditioning pays off.
+   */
+  function buildScaledChain(n: number): { K: ReturnType<CsrBuilder['toCsr']>; f: Float64Array } {
+    const base = buildChainSystem(n, 7);
+    const scale = (i: number): number => Math.pow(10, 1.5 * ((i % 7) / 6) - 0.75);
+    const K = base.K;
+    for (let i = 0; i < n; i += 1) {
+      const s = scale(i);
+      for (let idx = K.rowPtr[i]!; idx < K.rowPtr[i + 1]!; idx += 1) {
+        // Two-sided scaling: (D·A·D)_ij = d_i·A_ij·d_j keeps symmetry/SPD.
+        K.values[idx] *= s * scale(K.colIdx[idx]!);
+      }
+      base.f[i] *= s;
+    }
+    return { K, f: base.f };
+  }
+
+  it('cuts iterations on a badly scaled system without changing the solution', () => {
+    const { K, f } = buildScaledChain(80);
+    const plain = conjugateGradient(K, f, { tol: 1e-12, maxIter: 20000 });
+    const precond = conjugateGradient(K, f, { tol: 1e-12, maxIter: 20000, precond: 'jacobi' });
+    expect(plain.converged).toBe(true);
+    expect(precond.converged).toBe(true);
+    expect(precond.iterations).toBeLessThan(plain.iterations);
+    for (let i = 0; i < precond.solution.length; i += 1) {
+      expect(precond.solution[i]!).toBeCloseTo(plain.solution[i]!, 8);
     }
   });
 });
