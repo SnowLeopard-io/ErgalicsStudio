@@ -14,7 +14,6 @@ describe('assembly performance', () => {
     const t0 = performance.now();
     for (let i = 0; i < 3; i += 1) assembleP1Stiffness(mesh, 1);
     const elapsed = performance.now() - t0;
-    // eslint-disable-next-line no-console
     console.log(`[bench] 80k-element stiffness assembly x3: ${elapsed.toFixed(1)} ms`);
   }, 120000);
 });

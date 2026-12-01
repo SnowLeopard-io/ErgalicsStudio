@@ -91,6 +91,7 @@ function installFakeWorker(): FakeHarness {
     onmessage: ((ev: MessageEvent<SolveWorkerResponse>) => void) | null = null;
     onerror: ((ev: ErrorEvent) => void) | null = null;
     constructor() {
+      // eslint-disable-next-line @typescript-eslint/no-this-alias -- capture the constructed fake worker for the harness
       latest = this;
     }
     postMessage(msg: SolveWorkerRequest): void {

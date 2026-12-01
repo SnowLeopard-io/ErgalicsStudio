@@ -62,7 +62,6 @@ export async function gpuCgSolve(
   if (matrix.rowPtr.length !== matrix.rows + 1) return null;
   if (matrix.colIdx.length !== matrix.values.length) return null;
   try {
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const csr = new CsrCtor(
       device,
       matrix.rows,
@@ -71,16 +70,13 @@ export async function gpuCgSolve(
       matrix.colIdx,
       matrix.values,
     );
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const solver = new SolverCtor(csr, b);
     try {
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
       const result = await solver.solve(
         options.tolerance ?? 1e-6,
         options.maxIterations ?? 20000,
       );
       return {
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
         solution: result.solution(),
         iterations: result.iterations,
         residual: result.residual,

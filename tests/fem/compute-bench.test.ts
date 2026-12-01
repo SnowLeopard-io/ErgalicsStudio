@@ -27,7 +27,6 @@ function bench(label: string, runs: number, fn: () => void): number {
   const t0 = performance.now();
   for (let i = 0; i < runs; i += 1) fn();
   const elapsed = (performance.now() - t0) / runs;
-  // eslint-disable-next-line no-console
   console.log(`[bench] ${label}: ${elapsed.toFixed(2)} ms/op (${runs} runs)`);
   return elapsed;
 }
@@ -111,7 +110,6 @@ describe('compute benchmarks', () => {
       const result = conjugateGradient(K40, b, { tol: 1e-10, maxIter: 20000 });
       iterations = result.iterations;
     });
-    // eslint-disable-next-line no-console
     console.log(`[bench] cg uniaxial 1682 dof converged in ${iterations} iterations`);
 
     // --- 4. Reference CG without b-scaling (documents the added work) -----
@@ -131,7 +129,6 @@ describe('compute benchmarks', () => {
       const result = conjugateGradient(K40, b, { tol: 1e-10, maxIter: 20000, initialGuess: gpuGuess });
       refinedIterations = result.iterations;
     });
-    // eslint-disable-next-line no-console
     console.log(`[bench] cg warm-start refinement converged in ${refinedIterations} iterations`);
   }, 120000);
 });

@@ -1,5 +1,4 @@
 /* tslint:disable */
-/* eslint-disable */
 export const memory: WebAssembly.Memory;
 export const __wbg_gpucsrmatrix_free: (a: number, b: number) => void;
 export const gpucsrmatrix_col_idx_buffer: (a: number) => number;

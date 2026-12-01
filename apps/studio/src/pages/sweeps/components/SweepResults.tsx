@@ -21,9 +21,11 @@ export function SweepResults({ t, plan, result, onSendSurface }: SweepResultsPro
   // `result.cells` is appended to in place by the runner while onProgress
   // keeps handing out the same object, so a [plan, result] dep would never
   // refire after the first cell. Key on the cell count instead.
+  const cellCount = result.cells.length;
   const surface = useMemo(
     () => buildSurface(plan, result),
-    [plan, result, result.cells.length],
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- result is mutated in place; cellCount forces recompute
+    [plan, result, cellCount],
   );
   const statusKey = `sweep.status_${result.status}`;
 
