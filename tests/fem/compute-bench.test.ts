@@ -118,5 +118,20 @@ describe('compute benchmarks', () => {
     bench('cg reference (no b-scale) 1682 dof', 3, () => {
       cgReference(K40, b, 20000);
     });
+
+    // --- 5. GPU warm-start refinement (f32 guess + f64 correction) --------
+    // Simulates the production contract: a GPU pre-solve rounded through
+    // f32, then refined by the f64 CPU kernel. Logs the refinement cost
+    // against the zero-start baseline from section 3.
+    const reference = conjugateGradient(K40, b, { tol: 1e-10, maxIter: 20000 });
+    const gpuGuess = new Float64Array(reference.solution.length);
+    for (let i = 0; i < gpuGuess.length; i += 1) gpuGuess[i] = Math.fround(reference.solution[i]!);
+    let refinedIterations = 0;
+    bench('cg warm-start refinement 1682 dof', 3, () => {
+      const result = conjugateGradient(K40, b, { tol: 1e-10, maxIter: 20000, initialGuess: gpuGuess });
+      refinedIterations = result.iterations;
+    });
+    // eslint-disable-next-line no-console
+    console.log(`[bench] cg warm-start refinement converged in ${refinedIterations} iterations`);
   }, 120000);
 });

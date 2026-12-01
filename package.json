@@ -36,7 +36,7 @@
     "verify": "pnpm run typecheck && pnpm test",
     "verify:site": "node scripts/verify-site.mjs --merge",
     "bench": "node --expose-gc scripts/bench-run.mjs && node scripts/bench-compare.mjs && node scripts/bench-report.mjs",
-    "bench:ci": "node --expose-gc scripts/bench-run.mjs && node scripts/bench-compare.mjs --env-baseline && node scripts/bench-report.mjs --env-baseline",
+    "bench:ci": "node --expose-gc scripts/bench-run.mjs && node scripts/bench-compare.mjs --env-baseline && node scripts/bench-report.mjs --env-baseline && npx vitest run tests/fem/compute-bench.test.ts",
     "bench:update": "node --expose-gc scripts/bench-run.mjs && node scripts/bench-compare.mjs --update-baseline && node scripts/bench-report.mjs",
     "build:report": "node scripts/build-budget.mjs"
   },
