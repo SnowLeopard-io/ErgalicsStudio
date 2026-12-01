@@ -67,7 +67,7 @@ export function lowestEigenpairs(K: CsrMatrix, options: EigenOptions = {}): Eige
 
   const scratch = new Float64Array(n);
   const eigenvalues = new Float64Array(count);
-  let eigenvectors = new Float64Array(n * count);
+  const eigenvectors = new Float64Array(n * count);
   let iterations = 0;
   let residual = Number.POSITIVE_INFINITY;
   let converged = false;
