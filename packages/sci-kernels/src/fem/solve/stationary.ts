@@ -15,6 +15,22 @@ export interface StationarySolveStats extends CgResult {
 }
 
 /**
+ * Provider of an initial iterate for the stationary solve. Receives the
+ * assembled constrained system so the caller can decide by problem size
+ * whether to run a GPU pre-solve at all. Returns the guess (physical units)
+ * or `null` to start CG from zero.
+ */
+export type WarmStartProvider = (
+  K: CsrMatrix,
+  f: Float64Array,
+) => Promise<ArrayLike<number> | null>;
+
+export interface StationaryAsyncOptions extends CgOptions {
+  /** Optional GPU (or other fast) pre-solve producing the initial iterate. */
+  warmStart?: WarmStartProvider;
+}
+
+/**
  * Solve the stationary system K·u = f with conjugate gradients and report
  * solver diagnostics alongside the solution.
  */
@@ -35,4 +51,24 @@ export function solveStationarySystem(K: CsrMatrix, f: Float64Array, options: Cg
     size: K.rows,
     nonzeros,
   };
+}
+
+/**
+ * Async stationary solve: optionally consult a warm-start provider (e.g. an
+ * f32 GPU CG pre-solve) before running the f64 CPU refinement. The provider
+ * runs after assembly, so it sees the true constrained system size; a `null`
+ * or failed warm start degrades to the plain zero-start CG. Diagnostics are
+ * identical to `solveStationarySystem`.
+ */
+export async function solveStationarySystemAsync(
+  K: CsrMatrix,
+  f: Float64Array,
+  options: StationaryAsyncOptions = {},
+): Promise<StationarySolveStats> {
+  let initialGuess: ArrayLike<number> | undefined;
+  if (options.warmStart) {
+    const guess = await options.warmStart(K, f);
+    if (guess) initialGuess = guess;
+  }
+  return solveStationarySystem(K, f, { ...options, initialGuess });
 }

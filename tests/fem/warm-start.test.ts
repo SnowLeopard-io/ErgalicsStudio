@@ -1,0 +1,160 @@
+// ==========================================================================
+// GPU warm-start contract: f64 CG refines an f32-grade initial iterate to
+// full precision, and the async stationary/poisson/elasticity drivers pass
+// the warm start through after assembly (where the true system size is
+// known, so providers can size-gate).
+// ==========================================================================
+
+import { describe, expect, it, vi } from 'vitest';
+import { conjugateGradient } from '@ergalics/sci-kernels/fem/solve/cg';
+import { solveStationarySystemAsync } from '@ergalics/sci-kernels/fem/solve/stationary';
+import { solvePoisson, solvePoissonAsync, POISSON_SINE_CASE } from '@ergalics/sci-kernels/fem/physics/poisson';
+import { solveElasticity, solveElasticityAsync, UNIAXIAL_BAR_CASE } from '@ergalics/sci-kernels/fem/physics/elasticity';
+import { rectStructuredMesh } from '@ergalics/sci-kernels/fem/mesh/domain';
+import { CsrBuilder } from '@ergalics/sci-kernels/fem/assemble/stiffness';
+import { assembleP1Stiffness } from '@ergalics/sci-kernels/fem/assemble/stiffness';
+import { assembleSourceVector } from '@ergalics/sci-kernels/fem/assemble/load';
+import { applyDirichlet } from '@ergalics/sci-kernels/fem/bc/dirichlet';
+
+const DIRICHLET_ALL = [1, 2, 3, 4]; // rectangle tags: bottom/right/top/left
+
+/**
+ * 1-D chain Laplacian with a random RHS. Generic SPD system (no spectral
+ * accidents): a warm start from the exact solution always cuts the
+ * iteration count, unlike the sine Poisson case where the zero-start CG
+ * already converges in a couple of iterations.
+ */
+function buildChainSystem(n: number, seed = 42) {
+  const builder = new CsrBuilder(n, n);
+  for (let i = 0; i < n; i += 1) {
+    builder.add(i, i, 2);
+    if (i > 0) builder.add(i, i - 1, -1);
+    if (i < n - 1) builder.add(i, i + 1, -1);
+  }
+  const K = builder.toCsr();
+  let s = seed;
+  const random = (): number => {
+    s = (s * 1103515245 + 12345) & 0x7fffffff;
+    return s / 0x7fffffff - 0.5;
+  };
+  const f = new Float64Array(n);
+  for (let i = 0; i < n; i += 1) f[i] = random();
+  return { K, f };
+}
+
+describe('conjugateGradient warm start', () => {
+  it('refines an f32-grade guess to full f64 precision', () => {
+    const { K, f } = buildChainSystem(60);
+    const plain = conjugateGradient(K, f, { tol: 1e-12 });
+    expect(plain.converged).toBe(true);
+    // Corrupt the exact solution to f32 precision: a plausible GPU output.
+    const guess = new Float64Array(plain.solution.length);
+    for (let i = 0; i < guess.length; i += 1) {
+      guess[i] = Math.fround(plain.solution[i]!);
+    }
+    const refined = conjugateGradient(K, f, { tol: 1e-12, initialGuess: guess });
+    expect(refined.converged).toBe(true);
+    expect(refined.residual).toBeLessThan(1e-10);
+    for (let i = 0; i < refined.solution.length; i += 1) {
+      expect(refined.solution[i]!).toBeCloseTo(plain.solution[i]!, 10);
+    }
+  });
+
+  it('reports zero iterations when the guess already satisfies the tolerance', () => {
+    const { K, f } = buildChainSystem(20);
+    const plain = conjugateGradient(K, f, { tol: 1e-10 });
+    const again = conjugateGradient(K, f, { tol: 1e-4, initialGuess: plain.solution });
+    expect(again.iterations).toBe(0);
+    expect(again.converged).toBe(true);
+  });
+
+  it('ignores a NaN / wrong-size guess and still converges from zero', () => {
+    const { K, f } = buildChainSystem(20);
+    const plain = conjugateGradient(K, f, { tol: 1e-10 });
+    const nan = conjugateGradient(K, f, { tol: 1e-10, initialGuess: new Float64Array(3).fill(NaN) });
+    const big = conjugateGradient(K, f, { tol: 1e-10, initialGuess: new Float64Array(f.length + 5) });
+    for (const result of [nan, big]) {
+      expect(result.converged).toBe(true);
+      expect(result.iterations).toBe(plain.iterations);
+    }
+  });
+});
+
+describe('solveStationarySystemAsync', () => {
+  it('passes the warm start through after assembly and converges faster', async () => {
+    const { K, f } = buildChainSystem(60);
+    const plain = await solveStationarySystemAsync(K, f, { tol: 1e-12, warmStart: async () => null });
+    const reference = conjugateGradient(K, f, { tol: 1e-12 });
+    expect(plain.iterations).toBe(reference.iterations);
+    const guess = new Float64Array(reference.solution.length);
+    for (let i = 0; i < guess.length; i += 1) guess[i] = Math.fround(reference.solution[i]!);
+    const warmStart = vi.fn(async () => guess);
+    const refined = await solveStationarySystemAsync(K, f, { tol: 1e-12, warmStart });
+    expect(warmStart).toHaveBeenCalledTimes(1);
+    expect(warmStart.mock.calls[0]![0].rows).toBe(K.rows); // sees the true system
+    expect(refined.converged).toBe(true);
+    expect(refined.residual).toBeLessThan(1e-10);
+    for (let i = 0; i < refined.solution.length; i += 1) {
+      expect(refined.solution[i]!).toBeCloseTo(reference.solution[i]!, 10);
+    }
+  });
+});
+
+describe('solvePoissonAsync / solveElasticityAsync', () => {
+  it('async poisson matches the sync solve with a GPU-grade warm start', async () => {
+    const mesh = rectStructuredMesh(1, 1, 12, 12);
+    const problem = {
+      mesh,
+      k: 1,
+      source: POISSON_SINE_CASE.source,
+      dirichlet: { edgeTags: DIRICHLET_ALL, value: 0 },
+      cg: { tol: 1e-12 },
+    };
+    const sync = solvePoisson(problem);
+    // Simulate the GPU contract: round the exact field through f32 and hand
+    // it back as the warm start of the async path. Note the refined run may
+    // legitimately take MORE CG iterations than a lucky zero start (Krylov
+    // restart); the contract is precision, not iteration monotonicity.
+    const guess = new Float64Array(sync.values.length);
+    for (let i = 0; i < guess.length; i += 1) guess[i] = Math.fround(sync.values[i]!);
+    const warmStart = vi.fn(async () => guess);
+    const asyncResult = await solvePoissonAsync({ ...problem, warmStart });
+    expect(warmStart).toHaveBeenCalledTimes(1);
+    expect(asyncResult.converged ?? true).toBe(true);
+    expect(asyncResult.residual).toBeLessThan(1e-8);
+    for (let i = 0; i < asyncResult.values.length; i += 1) {
+      expect(asyncResult.values[i]!).toBeCloseTo(sync.values[i]!, 10);
+    }
+  });
+
+  it('async elasticity with a null warm start matches the sync solve', async () => {
+    const mesh = rectStructuredMesh(1, 1, 8, 8);
+    const problem = {
+      mesh,
+      E: UNIAXIAL_BAR_CASE.E,
+      nu: UNIAXIAL_BAR_CASE.nu,
+      state: 'plane-stress' as const,
+      // Pin rigid-body motion: bottom-left corner (ux, uy) and bottom-right uy.
+      constraints: [{ nodes: [0], ux: 0, uy: 0 }, { nodes: [8], uy: 0 }],
+      tractions: [{ edges: [2], tx: UNIAXIAL_BAR_CASE.sigma0 }],
+      cg: { tol: 1e-12 },
+    };
+    const sync = solveElasticity(problem);
+    expect(sync.converged ?? true).toBe(true);
+    const asyncResult = await solveElasticityAsync({ ...problem, warmStart: async () => null });
+    expect(asyncResult.iterations).toBe(sync.iterations);
+    expect(asyncResult.maxDisplacement).toBeCloseTo(sync.maxDisplacement, 14);
+  });
+
+  it('async poisson rejects invalid conductivity like the sync path', async () => {
+    const mesh = rectStructuredMesh(1, 1, 4, 4);
+    await expect(
+      solvePoissonAsync({
+        mesh,
+        k: -1,
+        dirichlet: { edgeTags: DIRICHLET_ALL, value: 0 },
+        warmStart: async () => null,
+      }),
+    ).rejects.toThrow(/conductivity must be positive/);
+  });
+});

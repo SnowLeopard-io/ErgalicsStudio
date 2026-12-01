@@ -11,6 +11,13 @@ export interface CgOptions {
   tol?: number;
   /** Iteration cap (default min(10·n, 20000)). */
   maxIter?: number;
+  /**
+   * Initial iterate (physical units, length n). Enables the GPU warm-start
+   * contract: a fast f32 GPU solve produces x0 and this f64 CG refines the
+   * correction to full precision. A non-finite or wrongly sized guess is
+   * ignored (zero start), never propagated into the result.
+   */
+  initialGuess?: ArrayLike<number>;
 }
 
 export interface CgResult {
@@ -48,11 +55,35 @@ export function conjugateGradient(A: CsrMatrix, b: ArrayLike<number>, options: C
   if (bScale === 0) {
     return { solution: x, iterations: 0, residual: 0, converged: true };
   }
-  // r = b − A·x (x = 0 ⇒ r = b / bScale)
+  // Warm start: accept the provided initial iterate only when it is the right
+  // size and entirely finite — anything else silently degrades to x0 = 0.
+  const guess = options.initialGuess;
+  const guessValid =
+    guess !== undefined && guess.length === n && (() => {
+      for (let i = 0; i < n; i += 1) {
+        if (!Number.isFinite(guess[i]!)) return false;
+      }
+      return true;
+    })();
+
+  // r = b − A·x (x = 0 ⇒ r = b / bScale); with a warm start x0, r starts as
+  // the residual of the guess and CG refines the correction from there.
   let bNorm = 0;
-  for (let i = 0; i < n; i += 1) {
-    r[i] = b[i]! / bScale;
-    bNorm += r[i]! * r[i]!;
+  if (guessValid) {
+    for (let i = 0; i < n; i += 1) {
+      x[i] = guess[i]! / bScale;
+    }
+    csrMulVec(A, x, Ap);
+    for (let i = 0; i < n; i += 1) {
+      const bi = b[i]! / bScale;
+      r[i] = bi - Ap[i]!;
+      bNorm += bi * bi;
+    }
+  } else {
+    for (let i = 0; i < n; i += 1) {
+      r[i] = b[i]! / bScale;
+      bNorm += r[i]! * r[i]!;
+    }
   }
   bNorm = Math.sqrt(bNorm);
   p.set(r);

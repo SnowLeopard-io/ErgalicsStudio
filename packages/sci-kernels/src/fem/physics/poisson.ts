@@ -17,7 +17,7 @@ import { SourceFn, assembleSourceVector, assembleEdgeLoad, EdgeSelector, selectB
 import { DofValue, applyDirichlet, enforceDirichletValues, selectEdgeNodes, selectNodesByPredicate, selectTaggedNodes } from '../bc/dirichlet';
 import { PlanarMesh, nodeCount, nodeX, nodeY } from '../mesh/types';
 import { CgOptions } from '../solve/cg';
-import { solveStationarySystem } from '../solve/stationary';
+import { solveStationarySystem, solveStationarySystemAsync, StationarySolveStats, WarmStartProvider } from '../solve/stationary';
 import { FemScalarResult } from './types';
 
 export interface DirichletSpec {
@@ -79,11 +79,17 @@ export function selectNodes(mesh: PlanarMesh, predicate: (x: number, y: number) 
   return selectNodesByPredicate(mesh, predicate);
 }
 
-/**
- * Solve −∇·(k∇u) = f with the given boundary conditions. Returns nodal
- * values, per-element gradients and the flux −k∇u.
- */
-export function solvePoisson(problem: PoissonProblem): FemScalarResult {
+/** Validated + assembled Poisson system (Dirichlet already eliminated). */
+interface AssembledPoisson {
+  mesh: PlanarMesh;
+  k: Coefficient;
+  K: CsrMatrix;
+  load: Float64Array;
+  dofs: DofValue[];
+}
+
+/** Validate inputs and assemble the constrained Poisson system. */
+function assemblePoissonSystem(problem: PoissonProblem): AssembledPoisson {
   const { mesh } = problem;
   const n = nodeCount(mesh);
   const k = problem.k ?? 1;
@@ -112,7 +118,12 @@ export function solvePoisson(problem: PoissonProblem): FemScalarResult {
   }
   const dofs = problem.dirichlet ? dirichletDofs(mesh, problem.dirichlet) : [];
   applyDirichlet(K, load, dofs);
-  const solved = solveStationarySystem(K, load, problem.cg);
+  return { mesh, k, K, load, dofs };
+}
+
+/** Nodal values → per-element gradients and flux, plus solver diagnostics. */
+function finishPoisson(assembled: AssembledPoisson, solved: StationarySolveStats): FemScalarResult {
+  const { mesh, k, dofs } = assembled;
   enforceDirichletValues(solved.solution, dofs);
 
   // Per-element gradients and flux.
@@ -150,6 +161,35 @@ export function solvePoisson(problem: PoissonProblem): FemScalarResult {
     iterations: solved.iterations,
     residual: solved.residual,
   };
+}
+
+/**
+ * Solve −∇·(k∇u) = f with the given boundary conditions. Returns nodal
+ * values, per-element gradients and the flux −k∇u.
+ */
+export function solvePoisson(problem: PoissonProblem): FemScalarResult {
+  const assembled = assemblePoissonSystem(problem);
+  const solved = solveStationarySystem(assembled.K, assembled.load, problem.cg);
+  return finishPoisson(assembled, solved);
+}
+
+export interface PoissonAsyncProblem extends PoissonProblem {
+  /** Optional fast pre-solve (e.g. f32 GPU CG) producing the initial iterate. */
+  warmStart?: WarmStartProvider;
+}
+
+/**
+ * Async Poisson solve: consults the optional warm-start provider after
+ * assembly (so it can size-gate on the true system), then refines with the
+ * f64 CPU CG. Results and errors are identical to `solvePoisson`.
+ */
+export async function solvePoissonAsync(problem: PoissonAsyncProblem): Promise<FemScalarResult> {
+  const assembled = assemblePoissonSystem(problem);
+  const solved = await solveStationarySystemAsync(assembled.K, assembled.load, {
+    ...problem.cg,
+    warmStart: problem.warmStart,
+  });
+  return finishPoisson(assembled, solved);
 }
 
 /**

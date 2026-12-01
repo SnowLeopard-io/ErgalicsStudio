@@ -14,7 +14,7 @@ import { assembleEdgeLoad, assemblePressureLoad, EdgeSelector, selectBoundaryEdg
 import { DofValue, applyDirichlet, enforceDirichletValues } from '../bc/dirichlet';
 import { PlanarMesh, elementArea, nodeCount, nodeX, nodeY } from '../mesh/types';
 import { CgOptions } from '../solve/cg';
-import { solveStationarySystem } from '../solve/stationary';
+import { solveStationarySystem, solveStationarySystemAsync, StationarySolveStats, WarmStartProvider } from '../solve/stationary';
 import { FemElasticityResult } from './types';
 import { recoverElementStrain, recoverElementStress, nodalVonMises } from '../post/stress';
 
@@ -119,11 +119,21 @@ function validateElasticInputs(
   }
 }
 
-/**
- * Solve the 2-D plane elasticity problem. Returns nodal displacements plus
- * per-element strain/stress and nodal von Mises (via the post module).
- */
-export function solveElasticity(problem: ElasticityProblem): FemElasticityResult {
+/** Validated + assembled elasticity system (Dirichlet already eliminated). */
+interface AssembledElasticity {
+  mesh: PlanarMesh;
+  n: number;
+  state: PlaneState;
+  thickness: number;
+  E: Coefficient;
+  nu: Coefficient;
+  K: CsrMatrix;
+  load: Float64Array;
+  dofs: DofValue[];
+}
+
+/** Validate inputs and assemble the constrained elasticity system. */
+function assembleElasticitySystem(problem: ElasticityProblem): AssembledElasticity {
   const { mesh } = problem;
   const n = nodeCount(mesh);
   const ndof = 2 * n;
@@ -200,7 +210,12 @@ export function solveElasticity(problem: ElasticityProblem): FemElasticityResult
 
   const K = builder.toCsr();
   applyDirichlet(K, load, dofs);
-  const solved = solveStationarySystem(K, load, problem.cg);
+  return { mesh, n, state, thickness, E, nu, K, load, dofs };
+}
+
+/** Displacement field → strain/stress/von Mises recovery + diagnostics. */
+function finishElasticity(assembled: AssembledElasticity, solved: StationarySolveStats): FemElasticityResult {
+  const { mesh, n, state, E, nu, dofs } = assembled;
   enforceDirichletValues(solved.solution, dofs);
 
   const displacement = solved.solution;
@@ -223,6 +238,35 @@ export function solveElasticity(problem: ElasticityProblem): FemElasticityResult
     iterations: solved.iterations,
     residual: solved.residual,
   };
+}
+
+/**
+ * Solve the 2-D plane elasticity problem. Returns nodal displacements plus
+ * per-element strain/stress and nodal von Mises (via the post module).
+ */
+export function solveElasticity(problem: ElasticityProblem): FemElasticityResult {
+  const assembled = assembleElasticitySystem(problem);
+  const solved = solveStationarySystem(assembled.K, assembled.load, problem.cg);
+  return finishElasticity(assembled, solved);
+}
+
+export interface ElasticityAsyncProblem extends ElasticityProblem {
+  /** Optional fast pre-solve (e.g. f32 GPU CG) producing the initial iterate. */
+  warmStart?: WarmStartProvider;
+}
+
+/**
+ * Async elasticity solve: consults the optional warm-start provider after
+ * assembly (so it can size-gate on the true system), then refines with the
+ * f64 CPU CG. Results and errors are identical to `solveElasticity`.
+ */
+export async function solveElasticityAsync(problem: ElasticityAsyncProblem): Promise<FemElasticityResult> {
+  const assembled = assembleElasticitySystem(problem);
+  const solved = await solveStationarySystemAsync(assembled.K, assembled.load, {
+    ...problem.cg,
+    warmStart: problem.warmStart,
+  });
+  return finishElasticity(assembled, solved);
 }
 
 /**
