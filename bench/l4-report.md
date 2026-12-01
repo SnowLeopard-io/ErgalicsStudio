@@ -1062,15 +1062,15 @@ _not recorded_
 - Default parameters: | metric | value |
 | --- | --- |
 | bench-rows | 2000 |
-| bench-total | 1904 ms |
-| bench-rate | 1051 rows/s |
+| bench-total | 1172 ms |
+| bench-rate | 1706 rows/s |
 | bench-best | logistic |
 - Extreme parameters: `{"seed":1234567}`
 - Extreme results: | metric | value |
 | --- | --- |
 | bench-rows | 2000 |
-| bench-total | 2089 ms |
-| bench-rate | 957.3 rows/s |
+| bench-total | 1654 ms |
+| bench-rate | 1209 rows/s |
 | bench-best | logistic |
 
 ### Export reconciliation
@@ -1099,16 +1099,16 @@ _not recorded_
 - Default parameters: | metric | value |
 | --- | --- |
 | bench-docs | 300 |
-| bench-total | 264.6 ms |
-| bench-rate | 1134 docs/s |
+| bench-total | 82.36 ms |
+| bench-rate | 3642 docs/s |
 | bench-tfidf | pass |
 | bench-lda | pass |
 - Extreme parameters: `{"seed":1234567}`
 - Extreme results: | metric | value |
 | --- | --- |
 | bench-docs | 300 |
-| bench-total | 321.6 ms |
-| bench-rate | 932.7 docs/s |
+| bench-total | 117.4 ms |
+| bench-rate | 2556 docs/s |
 | bench-tfidf | pass |
 | bench-lda | pass |
 
