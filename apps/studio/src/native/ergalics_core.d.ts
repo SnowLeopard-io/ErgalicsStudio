@@ -175,6 +175,90 @@ export class GpuBuffer {
 }
 
 /**
+ * Final state of a GPU CG run.
+ */
+export class GpuCgResult {
+    private constructor();
+    free(): void;
+    [Symbol.dispose](): void;
+    /**
+     * Solution vector (f32, length = rows).
+     */
+    solution(): Float32Array;
+    readonly converged: boolean;
+    readonly iterations: number;
+    /**
+     * Final absolute residual ‖b − A·x‖ (max-|b| scaled like the CPU kernel).
+     */
+    readonly residual: number;
+}
+
+/**
+ * A conjugate-gradient solver bound to a CSR matrix resident on the GPU.
+ */
+export class GpuConjugateGradient {
+    free(): void;
+    [Symbol.dispose](): void;
+    /**
+     * Prepare the solver: scale `b` by max|b|, set up the vector work
+     * buffers, uniform blocks and the vector-update kernel.
+     *
+     * Non-finite entries of `b` abort preparation (mirrors the CPU kernel);
+     * a zero RHS marks the solve trivially convergent.
+     */
+    constructor(matrix: GpuCsrMatrix, b: Float32Array);
+    /**
+     * Solve `A·x = b` and read the solution back.
+     *
+     * `tol` is the relative residual target, `max_iter` the iteration cap.
+     * Non-positive / non-finite `tol` falls back to 1e-6 (f32-appropriate).
+     */
+    solve(tol: number, max_iter: number): Promise<GpuCgResult>;
+    /**
+     * Max-|b| scaling used for the internal residual normalization.
+     */
+    readonly b_scale: number;
+    readonly matrix: GpuCsrMatrix;
+    readonly rows: number;
+    /**
+     * The solution buffer (for host-managed pipelines).
+     */
+    readonly x_buffer: GpuBuffer;
+}
+
+/**
+ * A CSR matrix resident in GPU memory with a compiled SpMV pipeline.
+ */
+export class GpuCsrMatrix {
+    free(): void;
+    [Symbol.dispose](): void;
+    /**
+     * Compile the companion dot-product kernel (shared by the CG solver).
+     */
+    static compile_dot_kernel(device: GPUDevice): ComputeKernel;
+    /**
+     * Upload a CSR matrix and compile the SpMV pipeline.
+     *
+     * `values` holds the f32 nonzeros, `colIdx` / `rowPtr` the u32 CSR index
+     * arrays (rowPtr length = rows + 1).
+     */
+    constructor(device: GPUDevice, rows: number, cols: number, row_ptr: Uint32Array, col_idx: Uint32Array, values: Float32Array);
+    /**
+     * The compiled SpMV kernel (for host-managed multi-dispatch encoders).
+     */
+    spmv_kernel(): ComputeKernel;
+    readonly col_idx_buffer: GpuBuffer;
+    readonly cols: number;
+    /**
+     * The GPU device this matrix lives on.
+     */
+    readonly device: GPUDevice;
+    readonly row_ptr_buffer: GpuBuffer;
+    readonly rows: number;
+    readonly values_buffer: GpuBuffer;
+}
+
+/**
  * Manages the lifetime of the WebGPU device.
  */
 export class GpuDeviceManager {
@@ -226,64 +310,6 @@ export class KernelDescriptor {
 export function core_version(): string;
 
 /**
- * A CSR matrix resident in GPU memory with a compiled SpMV pipeline.
- * (Present in native-core builds; absent from the CI stub.)
- */
-export class GpuCsrMatrix {
-    free(): void;
-    [Symbol.dispose](): void;
-    constructor(device: GPUDevice, rows: number, cols: number, row_ptr: Uint32Array, col_idx: Uint32Array, values: Float32Array);
-    static compile_dot_kernel(device: GPUDevice): ComputeKernel;
-    readonly col_idx_buffer: GpuBuffer;
-    readonly cols: number;
-    readonly device: GPUDevice;
-    readonly row_ptr_buffer: GpuBuffer;
-    readonly rows: number;
-    spmv_kernel(): ComputeKernel;
-    readonly values_buffer: GpuBuffer;
-}
-
-/**
- * A conjugate-gradient solver bound to a CSR matrix resident on the GPU.
- */
-export class GpuConjugateGradient {
-    free(): void;
-    [Symbol.dispose](): void;
-    constructor(matrix: GpuCsrMatrix, b: Float32Array);
-    readonly b_scale: number;
-    readonly matrix: GpuCsrMatrix;
-    readonly rows: number;
-    solve(tol: number, max_iter: number): Promise<GpuCgResult>;
-    readonly x_buffer: GpuBuffer;
-}
-
-/**
- * Final state of a GPU CG run.
- */
-export class GpuCgResult {
-    private constructor();
-    free(): void;
-    [Symbol.dispose](): void;
-    readonly converged: boolean;
-    readonly iterations: number;
-    readonly residual: number;
-    solution(): Float32Array;
-}
-
-/**
- * Readback bytes → f32 vector (little-endian).
- */
-export function readback_to_f32(bytes: Uint8Array): Float32Array;
-/**
- * f32 slice → little-endian bytes (for manual uploads).
- */
-export function f32_to_bytes(values: Float32Array): Uint8Array;
-/**
- * u32 slice → little-endian bytes.
- */
-export function u32_to_bytes(values: Uint32Array): Uint8Array;
-
-/**
  * Detect whether a byte prefix matches a known magic number.
  *
  * Returns the detected kind. A `None` means no known header matched;
@@ -292,9 +318,19 @@ export function u32_to_bytes(values: Uint32Array): Uint8Array;
 export function detect_file_kind(prefix: Uint8Array): FileKind | undefined;
 
 /**
+ * Public helper: f32 slice → little-endian bytes (for manual uploads).
+ */
+export function f32_to_bytes(values: Float32Array): Uint8Array;
+
+/**
  * Log helper writing through to the browser console.
  */
 export function log(message: string): void;
+
+/**
+ * Public helper: readback bytes → f32 vector (TS-layer convenience).
+ */
+export function readback_to_f32(bytes: Uint8Array): Float32Array;
 
 /**
  * Initialize the WASM module. Sets up panic hook so Rust panics
@@ -302,20 +338,25 @@ export function log(message: string): void;
  */
 export function start(): void;
 
+/**
+ * Public helper: u32 slice → little-endian bytes.
+ */
+export function u32_to_bytes(values: Uint32Array): Uint8Array;
+
 export type InitInput = RequestInfo | URL | Response | BufferSource | WebAssembly.Module;
 
 export interface InitOutput {
     readonly memory: WebAssembly.Memory;
-    readonly __wbg_gpubuffer_free: (a: number, b: number) => void;
-    readonly gpubuffer_buffer: (a: number) => any;
-    readonly gpubuffer_create_readable_storage: (a: any, b: number) => [number, number, number];
-    readonly gpubuffer_create_storage: (a: any, b: number) => [number, number, number];
-    readonly gpubuffer_create_uniform: (a: any, b: number) => [number, number, number];
-    readonly gpubuffer_new: (a: any, b: number, c: number, d: number, e: number) => [number, number, number];
-    readonly gpubuffer_read: (a: number) => any;
-    readonly gpubuffer_size: (a: number) => number;
-    readonly gpubuffer_usage: (a: number) => number;
-    readonly gpubuffer_write: (a: number, b: any, c: number, d: number, e: number) => [number, number];
+    readonly __wbg_gpucsrmatrix_free: (a: number, b: number) => void;
+    readonly gpucsrmatrix_col_idx_buffer: (a: number) => number;
+    readonly gpucsrmatrix_cols: (a: number) => number;
+    readonly gpucsrmatrix_compile_dot_kernel: (a: any) => [number, number, number];
+    readonly gpucsrmatrix_device: (a: number) => any;
+    readonly gpucsrmatrix_new: (a: any, b: number, c: number, d: number, e: number, f: number, g: number, h: number, i: number) => [number, number, number];
+    readonly gpucsrmatrix_row_ptr_buffer: (a: number) => number;
+    readonly gpucsrmatrix_rows: (a: number) => number;
+    readonly gpucsrmatrix_spmv_kernel: (a: number) => number;
+    readonly gpucsrmatrix_values_buffer: (a: number) => number;
     readonly __wbg_bindingdescriptor_free: (a: number, b: number) => void;
     readonly __wbg_computekernel_free: (a: number, b: number) => void;
     readonly __wbg_computequeue_free: (a: number, b: number) => void;
@@ -342,23 +383,48 @@ export interface InitOutput {
     readonly kerneldescriptor_new: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number, i: number, j: number) => number;
     readonly kerneldescriptor_workgroup_size: (a: number) => [number, number];
     readonly computequeue_new: (a: any) => number;
-    readonly core_version: () => [number, number];
-    readonly start: () => void;
-    readonly detect_file_kind: (a: number, b: number) => number;
-    readonly log: (a: number, b: number) => void;
+    readonly __wbg_gpucgresult_free: (a: number, b: number) => void;
+    readonly __wbg_gpuconjugategradient_free: (a: number, b: number) => void;
+    readonly f32_to_bytes: (a: number, b: number) => [number, number];
+    readonly gpucgresult_converged: (a: number) => number;
+    readonly gpucgresult_iterations: (a: number) => number;
+    readonly gpucgresult_residual: (a: number) => number;
+    readonly gpucgresult_solution: (a: number) => [number, number];
+    readonly gpuconjugategradient_b_scale: (a: number) => number;
+    readonly gpuconjugategradient_matrix: (a: number) => number;
+    readonly gpuconjugategradient_new: (a: number, b: number, c: number) => [number, number, number];
+    readonly gpuconjugategradient_rows: (a: number) => number;
+    readonly gpuconjugategradient_solve: (a: number, b: number, c: number) => any;
+    readonly gpuconjugategradient_x_buffer: (a: number) => number;
+    readonly readback_to_f32: (a: number, b: number) => [number, number];
+    readonly u32_to_bytes: (a: number, b: number) => [number, number];
     readonly __wbg_gpudevicemanager_free: (a: number, b: number) => void;
     readonly __wbg_gpuinfo_free: (a: number, b: number) => void;
+    readonly detect_file_kind: (a: number, b: number) => number;
     readonly gpudevicemanager_acquire: (a: any, b: number) => any;
     readonly gpudevicemanager_device: (a: number) => any;
     readonly gpudevicemanager_info: (a: number) => number;
     readonly gpuinfo_backend: (a: number) => [number, number];
     readonly gpuinfo_name: (a: number) => [number, number];
-    readonly wasm_bindgen_88c4dfa59b813fd8___convert__closures_____invoke___wasm_bindgen_88c4dfa59b813fd8___JsValue__core_9b3796e30d99ddb7___result__Result_____wasm_bindgen_88c4dfa59b813fd8___JsError___true_: (a: number, b: number, c: any) => [number, number];
-    readonly wasm_bindgen_88c4dfa59b813fd8___convert__closures_____invoke___wasm_bindgen_88c4dfa59b813fd8___sys__JsNullable_web_sys_b5571197bf1ad37d___features__gen_GpuAdapter__GpuAdapter___core_9b3796e30d99ddb7___result__Result_____wasm_bindgen_88c4dfa59b813fd8___JsError___true_: (a: number, b: number, c: any) => [number, number];
-    readonly wasm_bindgen_88c4dfa59b813fd8___convert__closures_____invoke___wasm_bindgen_88c4dfa59b813fd8___sys__JsNullable_web_sys_b5571197bf1ad37d___features__gen_GpuAdapter__GpuAdapter___core_9b3796e30d99ddb7___result__Result_____wasm_bindgen_88c4dfa59b813fd8___JsError___true__2: (a: number, b: number, c: any) => [number, number];
-    readonly wasm_bindgen_88c4dfa59b813fd8___convert__closures_____invoke___wasm_bindgen_88c4dfa59b813fd8___sys__JsNullable_web_sys_b5571197bf1ad37d___features__gen_GpuAdapter__GpuAdapter___core_9b3796e30d99ddb7___result__Result_____wasm_bindgen_88c4dfa59b813fd8___JsError___true__3: (a: number, b: number, c: any) => [number, number];
-    readonly wasm_bindgen_88c4dfa59b813fd8___convert__closures_____invoke___wasm_bindgen_88c4dfa59b813fd8___sys__JsNullable_web_sys_b5571197bf1ad37d___features__gen_GpuAdapter__GpuAdapter___core_9b3796e30d99ddb7___result__Result_____wasm_bindgen_88c4dfa59b813fd8___JsError___true__4: (a: number, b: number, c: any) => [number, number];
-    readonly wasm_bindgen_88c4dfa59b813fd8___convert__closures_____invoke___js_sys_c4eaf1aca999235d___Function_fn_wasm_bindgen_88c4dfa59b813fd8___JsValue_____wasm_bindgen_88c4dfa59b813fd8___sys__Undefined___js_sys_c4eaf1aca999235d___Function_fn_wasm_bindgen_88c4dfa59b813fd8___JsValue_____wasm_bindgen_88c4dfa59b813fd8___sys__Undefined_______true_: (a: number, b: number, c: any, d: any) => void;
+    readonly log: (a: number, b: number) => void;
+    readonly __wbg_gpubuffer_free: (a: number, b: number) => void;
+    readonly core_version: () => [number, number];
+    readonly gpubuffer_buffer: (a: number) => any;
+    readonly gpubuffer_create_readable_storage: (a: any, b: number) => [number, number, number];
+    readonly gpubuffer_create_storage: (a: any, b: number) => [number, number, number];
+    readonly gpubuffer_create_uniform: (a: any, b: number) => [number, number, number];
+    readonly gpubuffer_new: (a: any, b: number, c: number, d: number, e: number) => [number, number, number];
+    readonly gpubuffer_read: (a: number) => any;
+    readonly gpubuffer_size: (a: number) => number;
+    readonly gpubuffer_usage: (a: number) => number;
+    readonly gpubuffer_write: (a: number, b: any, c: number, d: number, e: number) => [number, number];
+    readonly start: () => void;
+    readonly wasm_bindgen_ceea5db779a800a0___convert__closures_____invoke___wasm_bindgen_ceea5db779a800a0___JsValue__core_6a51abefd5362b2___result__Result_____wasm_bindgen_ceea5db779a800a0___JsError___true_: (a: number, b: number, c: any) => [number, number];
+    readonly wasm_bindgen_ceea5db779a800a0___convert__closures_____invoke___wasm_bindgen_ceea5db779a800a0___sys__JsNullable_web_sys_ae4fac7e44779e73___features__gen_GpuAdapter__GpuAdapter___core_6a51abefd5362b2___result__Result_____wasm_bindgen_ceea5db779a800a0___JsError___true_: (a: number, b: number, c: any) => [number, number];
+    readonly wasm_bindgen_ceea5db779a800a0___convert__closures_____invoke___wasm_bindgen_ceea5db779a800a0___sys__JsNullable_web_sys_ae4fac7e44779e73___features__gen_GpuAdapter__GpuAdapter___core_6a51abefd5362b2___result__Result_____wasm_bindgen_ceea5db779a800a0___JsError___true__2: (a: number, b: number, c: any) => [number, number];
+    readonly wasm_bindgen_ceea5db779a800a0___convert__closures_____invoke___wasm_bindgen_ceea5db779a800a0___sys__JsNullable_web_sys_ae4fac7e44779e73___features__gen_GpuAdapter__GpuAdapter___core_6a51abefd5362b2___result__Result_____wasm_bindgen_ceea5db779a800a0___JsError___true__3: (a: number, b: number, c: any) => [number, number];
+    readonly wasm_bindgen_ceea5db779a800a0___convert__closures_____invoke___wasm_bindgen_ceea5db779a800a0___sys__JsNullable_web_sys_ae4fac7e44779e73___features__gen_GpuAdapter__GpuAdapter___core_6a51abefd5362b2___result__Result_____wasm_bindgen_ceea5db779a800a0___JsError___true__4: (a: number, b: number, c: any) => [number, number];
+    readonly wasm_bindgen_ceea5db779a800a0___convert__closures_____invoke___js_sys_d987f6aa547559fc___Function_fn_wasm_bindgen_ceea5db779a800a0___JsValue_____wasm_bindgen_ceea5db779a800a0___sys__Undefined___js_sys_d987f6aa547559fc___Function_fn_wasm_bindgen_ceea5db779a800a0___JsValue_____wasm_bindgen_ceea5db779a800a0___sys__Undefined_______true_: (a: number, b: number, c: any, d: any) => void;
     readonly __wbindgen_malloc: (a: number, b: number) => number;
     readonly __wbindgen_realloc: (a: number, b: number, c: number, d: number) => number;
     readonly __wbindgen_exn_store: (a: number) => void;
