@@ -24,6 +24,7 @@ export * from './physics/heat';
 export * from './physics/elasticity';
 export * from './physics/dynamics';
 export * from './physics/plasticity';
+export * from './physics/plasticity2d';
 export * from './physics/elasticity3d';
 export * from './solve/cg';
 export * from './solve/stationary';
