@@ -29,4 +29,6 @@ export * from './solve/eigen';
 export * from './solve/transient';
 export * from './solve/newmark';
 export * from './solve/newton';
+export * from './solve/precond';
+export * from './solve/gmres';
 export * from './post/stress';
