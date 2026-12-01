@@ -12,7 +12,7 @@
 // volumetric source. Structural/hexa/transient 3-D are follow-ups.
 // ==========================================================================
 
-import { CsrBuilder, type CsrMatrix as FemCsr } from '@ergalics/sci-kernels/fem/assemble/stiffness';
+import { csrFromTriplets, type CsrMatrix as FemCsr } from '@ergalics/sci-kernels/fem/assemble/stiffness';
 import { solve, type CSRMatrix, type UnifiedSolveResult } from '@/core/numerics/sparse';
 import { coefficientByTag } from './materials';
 import type {
@@ -112,20 +112,28 @@ function tetGradients(mesh: EngineeringMesh, elementIndex: number): number[][] {
   return [g0, g1, g2, g3];
 }
 
-/** Assemble the 3-D steady-heat system K·T = f for a tet4 mesh. */
+/** Assemble the 3-D steady-heat system K·T = f for a tet4 mesh.
+ *
+ * Assembly goes through the count-sort `csrFromTriplets` fast path: typed
+ * triplet arrays + merge-on-convert, no sparse-accumulator object churn.
+ */
 export function assembleTetHeat(
   mesh: EngineeringMesh,
   conductivity: number | Record<number, number>,
   source: number,
 ): { K: CSRMatrix; f: Float64Array } {
   const n = mesh.nodes.length;
-  const builder = new CsrBuilder(n, n);
   const f = new Float64Array(n);
   const kAt = (tag: number | undefined): number => {
     if (typeof conductivity === 'number') return conductivity;
     if (tag !== undefined && conductivity[tag] !== undefined) return conductivity[tag]!;
     return Object.values(conductivity)[0] ?? 1;
   };
+  // 16 triplets per tetrahedron (4×4 P1 block); duplicates merged on convert.
+  const tripRows = new Int32Array(mesh.elements.length * 16);
+  const tripCols = new Int32Array(mesh.elements.length * 16);
+  const tripVals = new Float64Array(mesh.elements.length * 16);
+  let t = 0;
   for (let e = 0; e < mesh.elements.length; e += 1) {
     const element = mesh.elements[e]!;
     if (element.type !== 'tet4' || element.nodes.length !== 4) continue;
@@ -140,11 +148,15 @@ export function assembleTetHeat(
         const nj = element.nodes[j]!;
         let dot = 0;
         for (let d = 0; d < 3; d += 1) dot += grads[i]![d]! * grads[j]![d]!;
-        builder.add(ni, nj, k * volume * dot);
+        tripRows[t] = ni;
+        tripCols[t] = nj;
+        tripVals[t] = k * volume * dot;
+        t += 1;
       }
     }
   }
-  return { K: toSolverCSR(builder.toCsr()), f };
+  const K = csrFromTriplets(n, n, tripRows.subarray(0, t), tripCols.subarray(0, t), tripVals.subarray(0, t));
+  return { K: toSolverCSR(K), f };
 }
 
 export interface Solve3DOptions {
@@ -214,19 +226,35 @@ export function solve3DSteadyHeat(
   // Eliminate prescribed dofs by row/column zeroing + rhs adjustment.
   const n = mesh.nodes.length;
   const kept = Array.from({ length: n }, (_, i) => i).filter((i) => !prescribed.has(i));
-  const reduced = new CsrBuilder(kept.length, kept.length);
   // Map original row → reduced row index (prescribed rows are dropped).
   const reducedRow = new Map<number, number>();
   kept.forEach((node, i) => reducedRow.set(node, i));
+  // Reduced-system triplets gathered straight from K's CSR (≤ nnz(K) of them).
+  const tripRows = new Int32Array(K.indptr.length > 0 ? K.indptr[K.n]! : 0);
+  const tripCols = new Int32Array(tripRows.length);
+  const tripVals = new Float64Array(tripRows.length);
+  let t = 0;
   for (let row = 0; row < K.n; row += 1) {
     const ri = reducedRow.get(row);
     if (ri === undefined) continue;
     for (let p = K.indptr[row]!; p < K.indptr[row + 1]!; p += 1) {
       const col = K.indices[p]!;
       const ci = reducedRow.get(col);
-      if (ci !== undefined) reduced.add(ri, ci, K.data[p]!);
+      if (ci !== undefined) {
+        tripRows[t] = ri;
+        tripCols[t] = ci;
+        tripVals[t] = K.data[p]!;
+        t += 1;
+      }
     }
   }
+  const reduced = csrFromTriplets(
+    kept.length,
+    kept.length,
+    tripRows.subarray(0, t),
+    tripCols.subarray(0, t),
+    tripVals.subarray(0, t),
+  );
   // Every node prescribed → no free system to solve (the field is fully known).
   if (kept.length === 0) {
     const values = new Float64Array(n);
@@ -248,7 +276,7 @@ export function solve3DSteadyHeat(
     }
     b[i] = rhs;
   }
-  const Kr = toSolverCSR(reduced.toCsr());
+  const Kr = toSolverCSR(reduced);
   const result: UnifiedSolveResult = solve(Kr, b, {
     // The assembled tet stiffness is symmetric positive definite by
     // construction, so skip the 'auto' symmetry check (it materialises an
