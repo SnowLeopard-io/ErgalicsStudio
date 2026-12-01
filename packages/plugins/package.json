@@ -8,6 +8,7 @@
   "exports": {
     ".": "./src/index.ts",
     "./builtin": "./src/builtin/index.ts",
+    "./builtin-stats": "./src/builtin-stats.ts",
     "./categories": "./src/categories.ts",
     "./marketplace": "./src/marketplace.ts",
     "./demo-packages": "./src/marketplace-demo-packages.ts"

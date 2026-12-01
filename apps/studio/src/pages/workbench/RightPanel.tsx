@@ -16,6 +16,7 @@ import { PluginDataSection } from '@/components/data-editor/PluginDataSection';
 import { ParamEditor } from '@/components/blocks/ParamEditor';
 import { EmptyState } from '@/components/EmptyState';
 import { CITATION_META, citationUrl, currentAppVersion } from '@/core/citation';
+import { BUILTIN_PLUGIN_STATS } from '@ergalics/plugins/builtin-stats';
 import { ToolIcon } from '@/components/icons';
 import { getTool } from '@/pages/research/toolRegistry';
 import { useEngineeringStore } from '@/stores/engineeringStore';
@@ -176,7 +177,16 @@ function RightPanelWelcome() {
         </div>
         <ul className="rp-welcome-list">
           {([1, 2, 3] as const).map((i) => (
-            <li key={i}>{t(`workbench.right.whats_new_${i}`)}</li>
+            <li key={i}>
+              {i === 2
+                ? t('workbench.right.whats_new_2', {
+                    total: BUILTIN_PLUGIN_STATS.total,
+                    autoload: BUILTIN_PLUGIN_STATS.autoload,
+                    manual: BUILTIN_PLUGIN_STATS.manual,
+                    disciplines: BUILTIN_PLUGIN_STATS.disciplines,
+                  })
+                : t(`workbench.right.whats_new_${i}`)}
+            </li>
           ))}
         </ul>
         <a className="rp-welcome-link" href={CHANGELOG_URL} target="_blank" rel="noreferrer">

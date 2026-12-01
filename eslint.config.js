@@ -28,6 +28,9 @@ export default tseslint.config(
       'website/', // stale pre-monorepo build output, kept only locally
       'apps/studio/public/',
       'public/',
+      // wasm-bindgen glue emitted by scripts/build-wasm.mjs (gitignored, not source)
+      'apps/studio/src/native/ergalics_core.js',
+      'apps/studio/src/native/ergalics_core_bg.js',
       'scripts/', // 一次性 mjs 脚本，不做 lint
       '**/*.min.*',
       'tmp/', // 临时实验产物（py/json/cjs 抓取物），非源码

@@ -46,6 +46,9 @@ export default defineConfig({
   base,
   cleanUrls: true,
   lastUpdated: true,
+  // Long-form README snapshots kept for reference; excluded from the built site
+  // because their links use repository-relative paths, not site routes.
+  srcExclude: ['archive/**'],
   markdown: {
     config(md) { researchBlocks(md); },
   },

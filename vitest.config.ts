@@ -13,6 +13,7 @@ export default defineConfig({
       '@ergalics/plugin-signing/crypto': fileURLToPath(new URL('./packages/plugin-signing/src/crypto-primitives.ts', import.meta.url)),
       '@ergalics/plugin-signing': fileURLToPath(new URL('./packages/plugin-signing/src/index.ts', import.meta.url)),
       '@ergalics/plugins/builtin': fileURLToPath(new URL('./packages/plugins/src/builtin/index.ts', import.meta.url)),
+      '@ergalics/plugins/builtin-stats': fileURLToPath(new URL('./packages/plugins/src/builtin-stats.ts', import.meta.url)),
       '@ergalics/plugins/categories': fileURLToPath(new URL('./packages/plugins/src/categories.ts', import.meta.url)),
       '@ergalics/plugins/marketplace': fileURLToPath(new URL('./packages/plugins/src/marketplace.ts', import.meta.url)),
       '@ergalics/plugins/demo-packages': fileURLToPath(new URL('./packages/plugins/src/marketplace-demo-packages.ts', import.meta.url)),
