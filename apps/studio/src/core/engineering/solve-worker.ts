@@ -13,7 +13,8 @@
 // the worker never reads `study.fields`.
 // ==========================================================================
 
-import { EngineeringSolveError, solveEngineeringStudy, type SolveEngineeringOptions } from './solve';
+import { EngineeringSolveError, solveEngineeringStudyAsync as solveCoreAsync, type SolveEngineeringOptions } from './solve';
+import { getGpuWarmStartProvider } from './gpu-warm-start';
 import type { EngineeringSolveResult, EngineeringStep, EngineeringStudy } from './types';
 
 export interface SolveWorkerRequest {
@@ -47,22 +48,28 @@ export function createSolveWorkerRuntime(postToHost: (message: unknown) => void)
     handleMessage(msg: unknown): void {
       const req = msg as SolveWorkerRequest;
       if (typeof req?.id !== 'number' || req.kind !== 'solve' || !req.study) return;
-      try {
-        const result = solveEngineeringStudy(req.study, {
-          ...(req.step ? { step: req.step } : {}),
-          ...(req.options ?? {}),
-        });
-        postToHost({ id: req.id, ok: true, result } satisfies SolveWorkerSuccess);
-      } catch (err) {
-        postToHost({
-          id: req.id,
-          ok: false,
-          error: {
-            name: err instanceof EngineeringSolveError ? 'EngineeringSolveError' : 'Error',
-            message: err instanceof Error ? err.message : String(err),
-          },
-        } satisfies SolveWorkerFailure);
-      }
+      // Async core: same results/errors as the sync kernel, plus a GPU
+      // warm-start attempt on large systems (null/no device → plain CPU).
+      const provider = getGpuWarmStartProvider();
+      void solveCoreAsync(req.study, {
+        ...(req.step ? { step: req.step } : {}),
+        ...(req.options ?? {}),
+        ...(provider ? { warmStart: provider } : {}),
+      }).then(
+        (result: EngineeringSolveResult) => {
+          postToHost({ id: req.id, ok: true, result } satisfies SolveWorkerSuccess);
+        },
+        (err: unknown) => {
+          postToHost({
+            id: req.id,
+            ok: false,
+            error: {
+              name: err instanceof EngineeringSolveError ? 'EngineeringSolveError' : 'Error',
+              message: err instanceof Error ? err.message : String(err),
+            },
+          } satisfies SolveWorkerFailure);
+        },
+      );
     },
   };
 }

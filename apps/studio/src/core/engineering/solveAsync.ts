@@ -13,7 +13,12 @@
 // ==========================================================================
 
 import { logger } from '@ergalics/plugin-sdk';
-import { EngineeringSolveError, solveEngineeringStudy, type SolveEngineeringOptions } from './solve';
+import {
+  EngineeringSolveError,
+  solveEngineeringStudyAsync as solveCoreAsync,
+  type SolveEngineeringOptions,
+} from './solve';
+import { getGpuWarmStartProvider } from './gpu-warm-start';
 import type {
   EngineeringSolveResult,
   EngineeringStep,
@@ -108,7 +113,10 @@ export async function solveEngineeringStudyAsync(
   const eligible =
     workerCtor !== null && !workerBroken && meshElementCount(study) >= WORKER_ELEMENT_THRESHOLD;
   if (!eligible) {
-    return solveEngineeringStudy(study, options);
+    // Inline path: still off the hot frame via the async core, which consults
+    // the GPU warm-start provider for large systems (null → plain CPU solve).
+    const provider = getGpuWarmStartProvider();
+    return solveCoreAsync(study, { ...options, ...(provider ? { warmStart: provider } : {}) });
   }
   if (!worker) {
     try {
@@ -121,7 +129,8 @@ export async function solveEngineeringStudyAsync(
       logger.warn('engineering', 'solve worker creation failed', err);
       workerBroken = true;
       worker = null;
-      return solveEngineeringStudy(study, options);
+      const provider = getGpuWarmStartProvider();
+      return solveCoreAsync(study, { ...options, ...(provider ? { warmStart: provider } : {}) });
     }
   }
   const id = nextRequestId++;

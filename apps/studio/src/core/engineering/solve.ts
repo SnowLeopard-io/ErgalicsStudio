@@ -15,8 +15,10 @@ import {
   solveElasticity,
   type PlaneState,
 } from '@ergalics/sci-kernels/fem/physics/elasticity';
-import { solvePoisson } from '@ergalics/sci-kernels/fem/physics/poisson';
+import { solvePoisson, solvePoissonAsync, type PoissonProblem } from '@ergalics/sci-kernels/fem/physics/poisson';
 import { solveHeat } from '@ergalics/sci-kernels/fem/physics/heat';
+import type { FemScalarResult } from '@ergalics/sci-kernels/fem/physics/types';
+import type { WarmStartProvider } from '@ergalics/sci-kernels/fem/solve/stationary';
 import { rectStructuredMesh } from '@ergalics/sci-kernels/fem/mesh/domain';
 import { coefficientAt } from '@ergalics/sci-kernels/fem/assemble/stiffness';
 import { nodeCount, triangleSignedArea, type EdgeElement, type PlanarMesh } from '@ergalics/sci-kernels/fem/mesh/types';
@@ -264,6 +266,87 @@ function addRangeMetrics(metrics: Record<string, number>, name: string, field: E
   metrics[`max_${name}`] = range.max;
 }
 
+/** Resolved steady-heat boundary conditions (shared by sync + async paths). */
+interface Heat2DPrepared {
+  k: ReturnType<typeof coefficientByTag>;
+  dirichlet: { nodes: number[]; value: (x: number, y: number) => number };
+  neumann: Array<{ edges: EdgeElement[]; flux: number }> | undefined;
+}
+
+/** Resolve the 2-D steady-heat material + BCs (throws EngineeringSolveError). */
+function prepareHeat2D(study: EngineeringStudy, planar: PlanarMesh, tags: number[]): Heat2DPrepared {
+  const k = coefficientByTag(study.materials, study.materialAssignment, 'k', 1, tags);
+  const dirichlet = combinedDirichlet(
+    study.mesh,
+    study.boundaryConditions.filter((condition) => condition.kind === 'temperature'),
+    0,
+  );
+  if (!dirichlet) {
+    throw new EngineeringSolveError(
+      'no temperature boundary condition: add a temperature BC on a node or edge group',
+    );
+  }
+  // Heat-flux (Neumann) BCs: ∫ q N ds added to the RHS. A positive value is
+  // the flux INTO the body, consistent with the Poisson natural condition
+  // k·∂T/∂n = q and with a positive volumetric source heating the body.
+  const heatFluxSpecs: Array<{ edges: EdgeElement[]; flux: number }> = [];
+  for (const condition of study.boundaryConditions) {
+    if (condition.kind !== 'heat-flux') continue;
+    const edges = boundaryEdgesForTarget(planar, study.mesh, condition.target);
+    if (edges.length === 0) {
+      throw new EngineeringSolveError(
+        `heat-flux boundary condition "${condition.name}" matches no boundary edges ` +
+          `(group ${condition.target.dimension}:${condition.target.tag})`,
+      );
+    }
+    heatFluxSpecs.push({ edges, flux: condition.components[0] ?? 0 });
+  }
+  return {
+    k,
+    dirichlet,
+    neumann:
+      heatFluxSpecs.length > 0
+        ? heatFluxSpecs.map((spec) => ({ edges: spec.edges, flux: spec.flux }))
+        : undefined,
+  };
+}
+
+/** The Poisson problem solved for one steady-heat step. */
+function steadyHeatProblem(
+  prepared: Heat2DPrepared,
+  planar: PlanarMesh,
+  step: EngineeringStep,
+  options: SolveEngineeringOptions,
+): PoissonProblem {
+  return {
+    mesh: planar,
+    k: prepared.k,
+    source: () => options.source ?? 0,
+    dirichlet: { nodes: prepared.dirichlet.nodes, value: prepared.dirichlet.value },
+    neumann: prepared.neumann,
+    cg: { tol: step.solver.tolerance, maxIter: step.solver.maxIterations },
+  };
+}
+
+/** Steady-heat result → temperature/heatFlux fields + range metrics. */
+function finishSteadyHeat(
+  result: FemScalarResult,
+  planar: PlanarMesh,
+): { fields: EngineeringField[]; metrics: Record<string, number>; iterations: number; residual: number } {
+  const fields: EngineeringField[] = [];
+  const metrics: Record<string, number> = {};
+  fields.push({ name: 'temperature', location: 'node', components: 1, values: result.values, unit: 'K' });
+  const nE = planar.elements.length;
+  const fluxMagnitude = new Float64Array(nE);
+  for (let e = 0; e < nE; e += 1) {
+    fluxMagnitude[e] = Math.hypot(result.elementFlux[e * 2]!, result.elementFlux[e * 2 + 1]!);
+  }
+  fields.push({ name: 'heatFlux', location: 'element', components: 1, values: fluxMagnitude, unit: 'W/m²' });
+  addRangeMetrics(metrics, 'temperature', fields[0]!);
+  addRangeMetrics(metrics, 'heatFlux', fields[1]!);
+  return { fields, metrics, iterations: result.iterations, residual: result.residual };
+}
+
 /** Run one solver step against a study. Throws EngineeringSolveError. */
 export function solveEngineeringStudy(
   study: EngineeringStudy,
@@ -447,62 +530,21 @@ export function solveEngineeringStudy(
     metrics.min_stress = stressRange.min;
     metrics.max_stress = stressRange.max;
   } else if (step.kind === 'steady-heat' || step.kind === 'transient-heat') {
-    const k = coefficientByTag(study.materials, study.materialAssignment, 'k', 1, tags);
-    const dirichlet = combinedDirichlet(
-      study.mesh,
-      study.boundaryConditions.filter((condition) => condition.kind === 'temperature'),
-      0,
-    );
-    if (!dirichlet) {
-      throw new EngineeringSolveError(
-        'no temperature boundary condition: add a temperature BC on a node or edge group',
-      );
-    }
-    const heatDirichlet = dirichlet;
-
-    // Heat-flux (Neumann) BCs: ∫ q N ds added to the RHS. A positive value is
-    // the flux INTO the body, consistent with the Poisson natural condition
-    // k·∂T/∂n = q and with a positive volumetric source heating the body.
-    const heatFluxSpecs: Array<{ edges: EdgeElement[]; flux: number }> = [];
-    for (const condition of study.boundaryConditions) {
-      if (condition.kind !== 'heat-flux') continue;
-      const edges = boundaryEdgesForTarget(planar, study.mesh, condition.target);
-      if (edges.length === 0) {
-        throw new EngineeringSolveError(
-          `heat-flux boundary condition "${condition.name}" matches no boundary edges ` +
-            `(group ${condition.target.dimension}:${condition.target.tag})`,
-        );
-      }
-      heatFluxSpecs.push({ edges, flux: condition.components[0] ?? 0 });
-    }
-    const neumann = heatFluxSpecs.length > 0
-      ? heatFluxSpecs.map((spec) => ({ edges: spec.edges, flux: spec.flux }))
-      : undefined;
+    const prepared = prepareHeat2D(study, planar, tags);
 
     if (step.kind === 'steady-heat') {
-      const result = solvePoisson({
-        mesh: planar,
-        k,
-        source: () => options.source ?? 0,
-        dirichlet: { nodes: heatDirichlet.nodes, value: heatDirichlet.value },
-        neumann,
-        cg: { tol: step.solver.tolerance, maxIter: step.solver.maxIterations },
-      });
-      iterations = result.iterations;
-      residual = result.residual;
-      fields.push({ name: 'temperature', location: 'node', components: 1, values: result.values, unit: 'K' });
-      const nE = planar.elements.length;
-      const fluxMagnitude = new Float64Array(nE);
-      for (let e = 0; e < nE; e += 1) {
-        fluxMagnitude[e] = Math.hypot(result.elementFlux[e * 2]!, result.elementFlux[e * 2 + 1]!);
-      }
-      fields.push({ name: 'heatFlux', location: 'element', components: 1, values: fluxMagnitude, unit: 'W/m²' });
-      addRangeMetrics(metrics, 'temperature', fields[0]!);
-      addRangeMetrics(metrics, 'heatFlux', fields[1]!);
+      const fin = finishSteadyHeat(
+        solvePoisson(steadyHeatProblem(prepared, planar, step, options)),
+        planar,
+      );
+      fields.push(...fin.fields);
+      Object.assign(metrics, fin.metrics);
+      iterations = fin.iterations;
+      residual = fin.residual;
     } else {
       const result = solveHeat({
         mesh: planar,
-        k,
+        k: prepared.k,
         // ρc per element tag: resolve each tag's material directly (the
         // Coefficient function form). The old rho[0]/cp[0] lookup silently
         // fell back to 1 whenever tag 0 was absent from the per-tag record,
@@ -512,8 +554,8 @@ export function solveEngineeringStudy(
           return materialProperty(material, 'rho', 1) * materialProperty(material, 'cp', 1);
         },
         initial: () => options.initialTemperature ?? 0,
-        dirichlet: { nodes: heatDirichlet.nodes, value: heatDirichlet.value },
-        neumann,
+        dirichlet: { nodes: prepared.dirichlet.nodes, value: prepared.dirichlet.value },
+        neumann: prepared.neumann,
         dt: step.solver.dt ?? 0.01,
         steps: step.solver.timeSteps ?? 20,
         theta: step.solver.theta ?? 1,
@@ -590,6 +632,86 @@ export function solveEngineeringStudy(
     metrics,
     iterations,
     residual,
+    solver: {
+      name: SOLVER_NAME,
+      version: SOLVER_VERSION,
+      algorithm: step.solver.algorithm,
+      tolerance: step.solver.tolerance,
+    },
+  };
+}
+
+export interface SolveEngineeringAsyncOptions extends SolveEngineeringOptions {
+  /**
+   * Fast pre-solve provider producing an initial iterate (e.g. the f32 GPU
+   * CG of gpu-warm-start.ts). Consulted after assembly with the true
+   * constrained system; `null` degrades to the plain zero-start CPU solve.
+   */
+  warmStart?: WarmStartProvider;
+}
+
+/**
+ * Async engineering solve: identical results and errors to
+ * `solveEngineeringStudy`. The 2-D steady-heat step supports a GPU warm
+ * start (f32 pre-solve + f64 CPU refinement); every other step kind and the
+ * tet4 3-D path delegate to the synchronous kernel unchanged.
+ */
+export async function solveEngineeringStudyAsync(
+  study: EngineeringStudy,
+  options: SolveEngineeringAsyncOptions = {},
+): Promise<EngineeringSolveResult> {
+  const step = normalizeStep(options.step ?? ensureCase(study.cases)[0]!.steps[0]!);
+  validateSolveInputs(study, step);
+  const hasTet4 = study.mesh.elements.some((e) => e.type === 'tet4');
+  if (hasTet4 || step.kind !== 'steady-heat') {
+    return solveEngineeringStudy(study, options);
+  }
+  const planar = toPlanarMesh(study.mesh);
+  if (!planar) {
+    throw new EngineeringSolveError(
+      'mesh is not planarly solvable: only 2-D tri3/quad4 or 3-D tet4/steady-heat meshes are supported',
+    );
+  }
+  // Degenerate elements (zero area / non-finite coordinates) silently produce
+  // a singular system; reject them before assembly with a clear message
+  // instead of returning a NaN field that looks like a valid result.
+  for (let e = 0; e < planar.elements.length; e += 1) {
+    const element = planar.elements[e]!;
+    const area = Math.abs(triangleSignedArea(planar.nodes, element.a, element.b, element.c));
+    if (!Number.isFinite(area) || area <= 0) {
+      throw new EngineeringSolveError(
+        `degenerate element ${e}: zero or non-finite area — check for duplicate or collinear nodes`,
+      );
+    }
+  }
+  const elementTags = new Set<number>();
+  for (const element of study.mesh.elements) {
+    if (typeof element.group === 'number') elementTags.add(element.group);
+  }
+  const tags = elementTags.size > 0 ? [...elementTags] : [0];
+  const prepared = prepareHeat2D(study, planar, tags);
+  const result = await solvePoissonAsync({
+    ...steadyHeatProblem(prepared, planar, step, options),
+    warmStart: options.warmStart,
+  });
+  const fin = finishSteadyHeat(result, planar);
+  const metrics: Record<string, number> = {
+    ...fin.metrics,
+    iterations: fin.iterations,
+    residual: fin.residual,
+    nodeCount: study.mesh.nodes.length,
+    elementCount: study.mesh.elements.length,
+  };
+  return {
+    schema: 'ergalics.engineering-result/v1',
+    stepId: step.id,
+    stepName: step.name,
+    kind: step.kind,
+    solvedAt: Date.now(),
+    fields: fin.fields,
+    metrics,
+    iterations: fin.iterations,
+    residual: fin.residual,
     solver: {
       name: SOLVER_NAME,
       version: SOLVER_VERSION,
