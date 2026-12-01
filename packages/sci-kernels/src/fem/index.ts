@@ -22,5 +22,6 @@ export * from './physics/heat';
 export * from './physics/elasticity';
 export * from './solve/cg';
 export * from './solve/stationary';
+export * from './solve/eigen';
 export * from './solve/transient';
 export * from './post/stress';

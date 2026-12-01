@@ -7,6 +7,7 @@
 
 import { describe, expect, it, vi } from 'vitest';
 import { conjugateGradient } from '@ergalics/sci-kernels/fem/solve/cg';
+import { lowestEigenpairs } from '@ergalics/sci-kernels/fem/solve/eigen';
 import { solveStationarySystemAsync } from '@ergalics/sci-kernels/fem/solve/stationary';
 import { solvePoisson, solvePoissonAsync, POISSON_SINE_CASE } from '@ergalics/sci-kernels/fem/physics/poisson';
 import { solveElasticity, solveElasticityAsync, UNIAXIAL_BAR_CASE } from '@ergalics/sci-kernels/fem/physics/elasticity';
@@ -112,6 +113,49 @@ describe('Jacobi preconditioner', () => {
     expect(precond.iterations).toBeLessThan(plain.iterations);
     for (let i = 0; i < precond.solution.length; i += 1) {
       expect(precond.solution[i]!).toBeCloseTo(plain.solution[i]!, 8);
+    }
+  });
+});
+
+describe('lowestEigenpairs (modal kernel)', () => {
+  /** Pinned chain Laplacian tridiag(-1,2,-1): λ_k = 2 − 2·cos(kπ/(n+1)). */
+  function pinnedChain(n: number) {
+    const builder = new CsrBuilder(n, n);
+    for (let i = 0; i < n; i += 1) {
+      builder.add(i, i, 2);
+      if (i > 0) builder.add(i, i - 1, -1);
+      if (i < n - 1) builder.add(i, i + 1, -1);
+    }
+    return builder.toCsr();
+  }
+
+  it('recovers the analytic spectrum of the pinned chain', () => {
+    const n = 24;
+    const K = pinnedChain(n);
+    const result = lowestEigenpairs(K, { count: 3, tol: 1e-10, maxIter: 100 });
+    expect(result.converged).toBe(true);
+    for (let k = 0; k < 3; k += 1) {
+      const exact = 2 - 2 * Math.cos(((k + 1) * Math.PI) / (n + 1));
+      expect(result.eigenvalues[k]!).toBeCloseTo(exact, 6);
+    }
+    // Eigenvalues ascending.
+    expect(result.eigenvalues[0]!).toBeLessThan(result.eigenvalues[1]!);
+    expect(result.eigenvalues[1]!).toBeLessThan(result.eigenvalues[2]!);
+  });
+
+  it('eigenresidual of the returned pairs is below the tolerance', () => {
+    const K = pinnedChain(16);
+    const result = lowestEigenpairs(K, { count: 5, tol: 1e-8, maxIter: 100 });
+    expect(result.residual).toBeLessThan(1e-7);
+    // Eigenvector columns are K-orthogonal.
+    for (let a = 0; a < 5; a += 1) {
+      for (let b = a + 1; b < 5; b += 1) {
+        let dot = 0;
+        for (let i = 0; i < 16; i += 1) {
+          dot += result.eigenvectors[a * 16 + i]! * result.eigenvectors[b * 16 + i]!;
+        }
+        expect(Math.abs(dot)).toBeLessThan(1e-6);
+      }
     }
   });
 });
