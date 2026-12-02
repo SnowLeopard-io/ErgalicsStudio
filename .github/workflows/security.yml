@@ -28,7 +28,7 @@ jobs:
       - uses: actions/checkout@v4
 
       - name: OSSF Scorecards analysis
-        uses: ossf/scorecard-action@v2.4.4
+        uses: ossf/scorecard-action@v2.6.0
         with:
           repo: ${{ github.repository }}
           ref: ${{ github.sha }}
