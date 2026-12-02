@@ -9,7 +9,7 @@ import { ensureBlocklyMedia } from '../../scripts/vendor-blockly-media.mjs';
 import { ensureWebRAssets } from '../../scripts/copy-webr.mjs';
 import { injectSwPrecache } from '../../scripts/gen-sw-precache.mjs';
 import { ensureWasmStub } from '../../scripts/make-wasm-stub.mjs';
-import cspPolicy from '../../scripts/csp-policy.json';
+import cspPolicy from '../../scripts/csp-policy.json' with { type: 'json' };
 
 const appRoot = fileURLToPath(new URL('.', import.meta.url));
 const repoRoot = resolve(appRoot, '..', '..');
