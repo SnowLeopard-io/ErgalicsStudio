@@ -1,235 +1,444 @@
 <div align="center">
 
-<img src="apps/studio/public/ico.ico" alt="Ergalics Studio logo" width="88" />
+<img src="apps/studio/public/icon-192.png" alt="Ergalics Studio" width="88" />
 
 <h1>Ergalics Studio</h1>
 
-<p><b>An in-browser scientific computing workstation</b><br/>
-No install · works offline · every computation runs in your browser</p>
+<p><b>The scientific computing workstation that runs in your browser.</b></p>
 
-[![CI](https://github.com/SnowLeopard-io/ErgalicsStudio/actions/workflows/ci.yml/badge.svg)](https://github.com/SnowLeopard-io/ErgalicsStudio/actions/workflows/ci.yml)
-[![Docs](https://img.shields.io/badge/docs-live-0891b2?style=flat-square)](https://snowleopard-io.github.io/ErgalicsStudio/app/docs/)
-[![License](https://img.shields.io/badge/license-MIT-blue?style=flat-square)](LICENSE)
-[![Gitee](https://img.shields.io/badge/mirror-Gitee-c71d23?style=flat-square)](https://gitee.com/cnt-code/ergalics-studio)
+<p>Interactive data exploration · 165 built-in plugins · WebGPU compute ·
+Reproducible research · Publication-grade figures</p>
 
-<a href="https://snowleopard-io.github.io/ErgalicsStudio/app/"><b>▶ Open the live workstation</b></a> ·
-<a href="https://snowleopard-io.github.io/ErgalicsStudio/app/docs/">Documentation</a> ·
-<a href="https://snowleopard-io.github.io/ErgalicsStudio/">Official website</a>
+<p>
+  <a href="https://snowleopard-io.github.io/ErgalicsStudio/app/"><b>Open the workbench</b></a> ·
+  <a href="https://snowleopard-io.github.io/ErgalicsStudio/app/docs/">Documentation</a> ·
+  <a href="https://snowleopard-io.github.io/ErgalicsStudio/">Website</a> ·
+  <a href="README.zh-CN.md">简体中文</a>
+</p>
+
+<p>
+  <a href="https://github.com/SnowLeopard-io/ErgalicsStudio/actions/workflows/ci.yml"><img src="https://github.com/SnowLeopard-io/ErgalicsStudio/actions/workflows/ci.yml/badge.svg" alt="CI" /></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue?style=flat-square" alt="MIT License" /></a>
+  <a href="https://gitee.com/cnt-code/ergalics-studio"><img src="https://img.shields.io/badge/mirror-Gitee-c71d23?style=flat-square" alt="Gitee mirror" /></a>
+  <a href="https://snowleopard-io.github.io/ErgalicsStudio/app/docs/"><img src="https://img.shields.io/badge/docs-live-0891b2?style=flat-square" alt="Documentation" /></a>
+</p>
+
+<p>
+  <a href="https://www.oschina.net/oa2026/winners"><img alt="Innovation Software Award — 4th OpenAtom Competition 2026" src="https://img.shields.io/badge/%F0%9F%8F%86%204th%20OpenAtom%20Competition%202026-Innovation%20Software%20Award-a9801a?style=for-the-badge&labelColor=8a6716" /></a>
+  <br/>
+  <a href="https://www.oschina.net/os2026/winners"><img alt="Best Exploration Award — 2026 Shanghai Open-Source Innovation Contest, COMAC CFD" src="https://img.shields.io/badge/%F0%9F%8F%85%20Shanghai%20Open%20Source%20Contest%202026-Best%20Exploration%20Award%20%C2%B7%20COMAC%20CFD-1f6fb2?style=for-the-badge&labelColor=143f68" /></a>
+</p>
 
 </div>
 
-![Standard workbench — drag in data, see the result](apps/docs/assets/screenshots/platform/mode-standard-welcome.png)
+![Standard mode — drop a file, see the result](apps/docs/assets/screenshots/platform/mode-standard-welcome.png)
 
----
+*The Standard-mode workbench: a dataset in, a plugin picked, parameters on the
+right — the visualization, statistics and export follow immediately.*
 
-## Overview
+## What is Ergalics Studio?
 
-Ergalics Studio is a research workstation that runs entirely in the browser.
-Open a URL and you get a full workbench: file tree, tabbed canvas, parameter
-panel, terminal, Git panel and four interchangeable ways to build an analysis —
-drag-and-drop, flow graphs, Blockly blocks, or Python / R / JavaScript code.
+Open a web page and you have a complete scientific workstation: import data,
+explore it interactively, build analysis pipelines, run GPU-accelerated
+simulations, write Python/R/JavaScript against the same project, and export
+figures and reports whose numbers another researcher can re-verify with one
+script. Everything computes inside your browser — WebGPU, a Rust/WASM core,
+real CPython (Pyodide) and webR — so author and reader share one runtime,
+your data lives in local IndexedDB under Git-style version history, and one
+static build covers online, offline and air-gapped use.
 
-There is no server-side compute and no data upload. Numerical work runs on
-WebGPU or the CPU; Python executes as real CPython through a Pyodide worker,
-R through a bundled webR runtime. Projects, files and results live in
-IndexedDB, so the same install works offline and on an air-gapped machine.
+**Four workbench modes, one shared intermediate representation:**
 
-Everything is reproducible by design: each result carries a result id, the
-SHA-256 of the exact input bytes, a full parameter snapshot and export
-reconciliation data — not just a number on a canvas.
-
----
-
-## Awards & Recognition 🏆
-
-| Award | Competition | Awarded for |
+| Mode | For | What you do |
 | --- | --- | --- |
-| **Innovation Software Award** | 4th OpenAtom Competition · 2026 Open-Source Industry Solutions Innovation Contest<br/>OpenAtom Foundation · Beijing Municipal Bureau of Economy and Information Technology | The Ergalics Studio platform itself |
-| **Best Exploration Award** | 2026 Shanghai Open-Source Software Application Innovation Contest (OSCHINA)<br/>COMAC fluid-CFD topic | The Fluid 1D/3D bidirectional coupling solver built on Ergalics |
+| **Standard** | "I have data → I see something" | Drop a CSV/HDF5/NetCDF/FITS/Zarr/Parquet file onto a plugin; the result renders instantly. |
+| **Flow** | Repeatable pipelines | Compose 63 built-in blocks into a DAG; the content-addressed build engine re-runs only the branch you changed. |
+| **Block** | Learning and teaching | A Scratch-like Blockly editor with one green "Run" hat — the same `studio.*` API under the hood. |
+| **Code** | Real scripting | Python / R / JavaScript in Monaco; switching language translates the whole buffer via the shared IR. |
 
-The OpenAtom track scores technical innovation, real-world deployment,
-open-source governance and long-term maintainability (30 / 30 / 20 / 20).
+The shared IR is the point: an analysis starts as blocks, becomes a flow,
+finishes in code, and every conversion is a verified round-trip — the
+teaching version and the production version of the same analysis are the
+same object.
+
+## Awards
+
+| Award | Competition | Organizer | For |
+| ----- | ----------- | --------- | --- |
+| **Innovation Software Award** | 4th OpenAtom Competition · 2026 Open-Source Industry Solutions Innovation Contest | OpenAtom Foundation / Beijing Municipal Bureau of Economy and IT | The Ergalics Studio platform |
+| **Best Exploration Award** | 2026 Shanghai Open-Source Software Application Innovation Contest | OSCHINA | Fluid 1D/3D bidirectional coupling solver (COMAC fluid-CFD topic) |
+
 Official winners lists:
 [OpenAtom 2026](https://www.oschina.net/oa2026/winners) ·
 [Shanghai 2026](https://www.oschina.net/os2026/winners).
 
----
+![Block mode — a Scratch-like program: load telemetry, normalize, plot](apps/docs/assets/screenshots/platform/mode-block.png)
 
-## By the numbers
+*Block mode: a "Run" hat block kicks off a program that loads telemetry,
+normalizes it and plots the result.*
 
-| | |
+![Code mode — Python / R / JavaScript in Monaco](apps/docs/assets/screenshots/platform/mode-code.png)
+
+*Code mode: a Monaco editor with a Python / R / JavaScript switcher; the
+floating preview dialog shows the equivalent code before applying a
+language switch.*
+
+## What can you actually do here?
+
+**Analyze real scientific data, starting from a file drop.** 165 built-in
+plugins across 19 discipline groups cover statistics, physics, chemistry,
+biology, medicine, earth science, astronomy, materials, engineering,
+economics and more. Each plugin declares its expected columns, units and
+value constraints before the run — so format mismatches surface as readable
+errors, and the first result is usually the right one. Conclusions are
+published as structured numbers (R², RMSE, confidence intervals) next to
+the plot, exportable as CSV or publication figures.
+
+![Flow mode — a compiled pipeline with per-node outputs](apps/docs/assets/screenshots/platform/mode-flow.png)
+
+*Flow mode: Normalize → Histogram / Scatter / Summary, compiled to a DAG and
+executed in topological order with per-node caching.*
+
+### Charts and visual analysis
+
+Every visualization — from quick histograms to domain-colored complex
+surfaces — is a plugin over the same data model, with analysis overlays
+(trendlines, density histograms, mean markers) and one-click CSV export.
+
+| Surfaces | Distributions |
 | --- | --- |
-| **165 built-in plugins** | 155 scientific/analysis plugins load at startup, 10 fun tools on demand, across **19 discipline groups** |
-| **4 workbench modes** | Standard · Flow · Block · Code, sharing one intermediate representation |
-| **63 flow blocks** | DAG editor with incremental execution and content-addressed caching |
-| **14 WGSL kernels** | Particles, N-body, LBM, FFT, k-means, sparse SpMV, matrix multiply, … |
-| **4,500+ tests** | Vitest unit/integration suite plus 14 Playwright E2E scripts |
-| **Web · Windows · Linux · Android** | One renderer, four distribution targets |
+| <img src="apps/docs/assets/screenshots/plugins/surface-3d.png" alt="3D surface plot" height="210" /> | <img src="apps/docs/assets/screenshots/plugins/heatmap.png" alt="Heatmap" height="210" /> |
+| *3D surface rendering.* | *Heatmap of a two-dimensional density.* |
+| <img src="apps/docs/assets/screenshots/plugins/sankey.png" alt="Sankey diagram" height="210" /> | <img src="apps/docs/assets/screenshots/plugins/violin.png" alt="Violin plot" height="210" /> |
+| *Sankey flow breakdown.* | *Violin distribution comparison.* |
 
-The plugin totals and the discipline list are generated from
-`packages/plugins/src` — see the [plugin catalog](apps/docs/technical/12-plugin-catalog.md).
-A test fails if the README or the welcome screen quotes a stale number.
+**Run serious numerical work on the GPU.** Fourteen reusable WGSL kernels
+plus a Rust core compiled to WebAssembly back particle systems, N-body and
+lattice-Boltzmann solvers, sparse linear algebra, FEM (elasticity,
+plasticity, modal analysis, transient dynamics), eigenproblems and the
+1D–3D fluid-network coupling that won the COMAC CFD topic. Each kernel
+ships with a host-side CPU implementation, so results hold on machines
+with and without a discrete GPU — and 2D canvases and Three.js scenes share
+one viewport, with 3D scenes exporting as GLB/STL.
 
----
+![Fluid 1D/3D coupler — coupled CFD case output](apps/docs/assets/screenshots/plugins/fluid-cfd-coupler/field-voxels-case-a.png)
 
-## What's inside
+*The Fluid 1D/3D bidirectional coupling solver, the award-winning COMAC CFD
+entry, running inside the workbench.*
 
-### Four workbench modes
+| N-body | Lattice-Boltzmann |
+| --- | --- |
+| <img src="apps/docs/assets/screenshots/plugins/nbody-3d.png" alt="N-body simulation" height="210" /> | <img src="apps/docs/assets/screenshots/plugins/lbm-fluid.png" alt="Lattice-Boltzmann fluid" height="210" /> |
+| *GPU all-pairs N-body gravitation.* | *D2Q9 lattice-Boltzmann flow with curl coloring.* |
+| <img src="apps/docs/assets/screenshots/plugins/wave-interference.png" alt="Wave interference" height="210" /> | <img src="apps/docs/assets/screenshots/plugins/terrain-3d-mesh.png" alt="3D terrain mesh" height="210" /> |
+| *2D wave-equation interference.* | *Three.js terrain mesh in the shared viewport.* |
 
-| Mode | What it is | Under the hood |
+**Query gigabyte-scale CSVs with SQL.** Files up to several GB stream into
+in-browser DuckDB as Arrow batches — a 1 GB CSV (≈5M rows × 20 columns)
+becomes a queryable table with a design target of a `GROUP BY` in about ten
+seconds, peak JS memory under 500 MB, and a responsive UI throughout. The
+working set is always one Arrow batch, so the practical file ceiling tracks
+disk and DuckDB's spill budget rather than tab memory.
+
+**Do Bayesian statistics without leaving the page.** Inference Forge runs
+HMC/NUTS sampling in WebAssembly with the diagnostics desktop tools report —
+94% HDI, MCSE, R-hat/ESS, WAIC/PSIS-LOO model comparison, posterior
+predictive checks and trace plots. Model Lab adds OLS, logistic, ridge and
+polynomial regression with residual diagnostics; Causal Lab computes
+back-door adjustment sets, IPW and difference-in-differences.
+
+![Inference Forge — NUTS posterior in the browser](apps/docs/assets/screenshots/platform/laboratory/inferenceforge-posterior.png)
+
+*Inference Forge: posterior summary, model comparison and trace/density
+plots from an in-browser NUTS run.*
+
+**Produce journal-ready figures and reports.** Figure Studio composes
+multi-panel figures on IEEE / Elsevier templates with SVG / PDF / 600-dpi
+PNG export, a bilingual caption drafter and a journal submission check.
+Every exported panel carries its `sourceResultId`, so each figure in the
+paper traces back to the run — parameters, data fingerprint and backend —
+that produced it. The Report tool bundles narrative, charts, tables and
+interactive filters into one self-contained HTML.
+
+![Figure Studio — multi-panel publication figure](apps/docs/assets/screenshots/platform/laboratory/figurestudio-em.png)
+
+*Figure Studio on the IEEE single-column template.*
+
+**Prove where every number came from.** A notebook saves its output once;
+Ergalics records who computed each number and from what. Every run writes
+an immutable `ResultRecord`: plugin and version, full parameters, the
+SHA-256 fingerprint of its input bytes, environment and export hashes. One
+click produces a `repro.lock`, a standalone `reproduce.py` that re-checks
+the reported numbers against those fingerprints, and a paper-companion
+supplement ZIP with lineage, code and data — the checker ships with the
+claim.
+
+**Engineer on the same workbench.** The industrial suite parses DXF, STEP,
+Gmsh, Abaqus, VTK, Nastran, Ansys and OpenFOAM files into one neutral
+engineering study — nodes, elements, groups, materials, cases and fields —
+shared by every downstream tool, so geometry imported once stays consistent
+through meshing, load cases, the 2D/3D FEM solver, post-processing, design
+scans and the mesh-free quick calculators (pipe pressure drop, thermal
+stack, beam checks, fatigue, tolerance chains, safety factors).
+
+| Structures | Circuits |
+| --- | --- |
+| <img src="apps/docs/assets/screenshots/plugins/eng-truss.png" alt="Engineering truss" height="210" /> | <img src="apps/docs/assets/screenshots/plugins/eng-circuit.png" alt="Circuit analysis" height="210" /> |
+| *Truss member forces and deflection.* | *Interactive circuit analysis.* |
+
+**Own your research record.** Projects are Git-backed (isomorphic-git over
+IndexedDB) with a sidebar Git panel, Conventional-Commit history and
+auto-commit on runs and figures. 35 research tools — uncertainty
+propagation, signal analysis, notebooks, parameter sweeps, data lineage,
+LaTeX authoring, citation management — share the same project, kernels and
+storage, so a figure, a notebook and an exported dataset always point back
+to the same run.
+
+### Across the disciplines
+
+| Chemistry | Astronomy |
+| --- | --- |
+| <img src="apps/docs/assets/screenshots/plugins/chem-titration.png" alt="Chemistry titration plugin" height="210" /> | <img src="apps/docs/assets/screenshots/plugins/astro-hrdiagram.png" alt="Astronomy HR diagram plugin" height="210" /> |
+| *Titration curves with equivalent-point analysis.* | *An HR diagram built from a stellar catalog.* |
+
+| Materials | Economics |
+| --- | --- |
+| <img src="apps/docs/assets/screenshots/plugins/mats-xrd.png" alt="Materials XRD plugin" height="210" /> | <img src="apps/docs/assets/screenshots/plugins/econ-blackscholes.png" alt="Economics Black–Scholes plugin" height="210" /> |
+| *Powder XRD pattern analysis.* | *Black–Scholes option pricing surfaces.* |
+
+### Research tools in the same window
+
+![Signal Lab — Welch PSD of a vibration signal](apps/docs/assets/screenshots/platform/laboratory/signallab-psd.png)
+
+*Signal Lab: a Welch PSD of an acceleration time series with a dominant
+peak, plus FFT spectra, windowing and filtering.*
+
+![SQL Workbench — DuckDB queries over project files](apps/docs/assets/screenshots/platform/laboratory/sql-workbench.png)
+
+*SQL Workbench: DuckDB-WASM queries — joins, aggregates, windows — over
+project files, with results wired into data lineage.*
+
+![Reproducibility Lock — verified reproducibility bundles](apps/docs/assets/screenshots/platform/laboratory/reproducibility-lock.png)
+
+*Reproducibility Lock: `repro.lock` export with drift checks, one-click
+reproduction and verified bundle export.*
+
+| Notebooks | Data lineage |
+| --- | --- |
+| <img src="apps/docs/assets/screenshots/platform/laboratory/notebook.png" alt="Notebook" height="210" /> | <img src="apps/docs/assets/screenshots/platform/laboratory/data-lineage.png" alt="Data lineage" height="210" /> |
+| *Markdown + Python cells re-executed against the live project.* | *File→run lineage DAG rebuilt from run history.* |
+| <img src="apps/docs/assets/screenshots/platform/laboratory/parameter-sweeps.png" alt="Parameter sweeps" height="210" /> | <img src="apps/docs/assets/screenshots/platform/laboratory/report-builder.png" alt="Report builder" height="210" /> |
+| *Grid and Latin-hypercube sweeps with response surfaces.* | *Narrative + charts + tables → one self-contained HTML.* |
+
+## The scientific computing core
+
+The workbench is the surface; the claims above rest on pure-TypeScript
+kernels with their own test suites. Each one targets a failure mode that
+costs researchers real time:
+
+| Research pain point | What the core ships |
+| --- | --- |
+| The wrong test, or skipped corrections | Statistics kernel: hypothesis tests, effect sizes, multiple-comparison corrections, statistical power, special functions — the same routines every plugin calls. |
+| Unit errors that survive to publication | Typed unit system: dimension-safe `Quantity`; `units.check` rejects dimensionally inconsistent combinations before compute, `units.convert` makes conversion explicit. |
+| Dirty data found by the reviewer, after submission | Pandera-style data-quality engine (contracts / profiling / quarantine) plus schema inference: column types, ranges, categorical domains, functional dependencies, JSON Schema generation and schema-drift detection. |
+| Uncertainty quoted but never propagated | Uncertainty tool: bootstrap confidence intervals, Monte Carlo error propagation and MCMC on a CPU or WGSL GPU engine, with R-hat / ESS convergence diagnostics. |
+| Bayesian work stranded in desktop R / Stan | Inference Forge: HMC/NUTS sampling in WebAssembly, WAIC / PSIS-LOO model comparison, posterior predictive checks. |
+| Causal claims drawn from correlational data | Causal kernel: DAG d-separation, back-door path enumeration and minimal adjustment sets, IPW and difference-in-differences estimators. |
+| "Where did this number come from?" six months later | Reproducibility kernel: seeded RNG, stable cross-platform hashing, run manifests and DAG→Python codegen backing `repro.lock` and the incremental build system. |
+| Files too big for a browser tab | Streaming pipeline: incremental CSV parsing with O(1)-memory statistics (Welford, t-digest, HyperLogLog) and Apache Arrow ingestion into DuckDB. |
+| Hand-run chemistry drifting from the notebook | Wet-lab chemistry suite: chemical formula parser (all 118 elements, strict charge notation), equation conservation checks (elements + charge), dilution planning (single and gradient), acid–base and pH calculation for strong electrolytes, mixtures and buffers, yield and atom economy, concentration unit conversion — plus a wet-experiment device model (transfer / mixing / conservation) recorded into run history with bench context. |
+| Means and correlations drifting on cancelling data | Compensated (Kahan-style) summation in the statistics kernel: mean and correlation accumulation fixes relative errors of up to 50% that naive summation incurs on cancelling data. |
+
+On the numerical side, the FEM/solver stack has grown into a small
+finite-element system of its own:
+
+| Layer | What ships |
+| --- | --- |
+| Elements | P2 quadratic triangles (degree-4 quadrature), Hex8 3-D solids (2×2×2 Gauss, patch-tested elasticity), plane-strain elastoplasticity |
+| Direct & iterative solvers | Sparse direct LDLᵀ with RCM and minimum-degree orderings; ILU(0)-preconditioned restarted GMRES for nonsymmetric systems; Jacobi-preconditioned CG; a GPU sparse layer (CSR upload, SpMV, dual-dot reduction) driving CG on the native core |
+| Eigenproblems | Lanczos with full reorthogonalization and deflation restarts; subspace iteration; generalized modal analysis (K, M) with consistent mass matrices |
+| Nonlinearity & dynamics | J2 plasticity with radial return and consistent tangent under a generic Newton driver; Newmark-beta structural dynamics with Rayleigh damping |
+| Post-processing | Rainflow counting with Basquin / Goodman / Miner fatigue assessment |
+| Performance contract | Counting-sort CSR assembly, solves offloaded to a dedicated worker, GPU warm start with f64 CPU refinement — baseline-enforced in `bench/` |
+
+The WGSL kernel library — radix-2 FFT, sparse SpMV, matrix multiply,
+k-means, D2Q9 lattice-Boltzmann collide/stream, all-pairs N-body and
+wave-equation leapfrog — pairs each GPU kernel with a deterministic CPU
+implementation for verification and fallback, and the WGSL-based FEM
+eigensolvers carry the same dual-path contract.
+
+## Built-in plugin catalog
+
+The 165 plugins split into **155 scientific plugins that auto-load with the
+workbench and 10 fun plugins** available on demand, organized into **19
+discipline groups** in the sidebar: charts, mathematics & statistics, physics,
+chemistry, biology, medicine, earth science, environment, astronomy,
+materials, engineering, economics, psychology, social science, data,
+computer science, effects, music & art science, and fun.
+
+Three mechanisms make them research-grade rather than demos:
+
+| Mechanism | Details |
+| --- | --- |
+| Declared contracts | Each plugin manifest carries a research-readiness tier (`research` / `quasi-research` / `demonstration` / `educational`), declared physical units, benchmark ids and a reproducibility flag — rendered as a color-coded badge in the marketplace and detail panel. |
+| Science-output bus | Plugins publish structured conclusions (R², RMSE, LOOCV, confidence intervals, convergence and conservation diagnostics) to a unified output strip under the viewport, so every plot ships with its numbers and a citable result id. |
+| Curated discovery | A marketplace catalog with tags, popularity and category filters, plus one-click **Send to Figure Studio** on every research-grade plugin. |
+
+![EM eigensolver — cavity mode report inside the workbench](apps/docs/assets/screenshots/plugins/em-eigensolver/solve-report.png)
+
+*The electromagnetic eigensolver plugin: a cavity-mode solve with its report,
+diagnostics and export actions.*
+
+A sample of the catalog across groups — quantum mechanics, epidemiology,
+structural engineering, climatology, earth observation and statistics:
+
+| Physics | Biology |
+| --- | --- |
+| <img src="apps/docs/assets/screenshots/plugins/physics-schrodinger.png" alt="Schrödinger solver" height="210" /> | <img src="apps/docs/assets/screenshots/plugins/bio-epidemic/seir.png" alt="SEIR epidemic model" height="210" /> |
+| *Schrödinger equation eigenstates.* | *SEIR epidemic dynamics.* |
+| <img src="apps/docs/assets/screenshots/plugins/eng-control.png" alt="Control systems" height="210" /> | <img src="apps/docs/assets/screenshots/plugins/climatograph.png" alt="Climatograph" height="210" /> |
+| *Control system step response.* | *Climate normals as a climatograph.* |
+| <img src="apps/docs/assets/screenshots/plugins/env-earth3d.png" alt="3D Earth" height="210" /> | <img src="apps/docs/assets/screenshots/plugins/stats-clt.png" alt="Central limit theorem" height="210" /> |
+| *Interactive 3D Earth visualization.* | *Central limit theorem sampling.* |
+
+## Plugin platform
+
+The plugin system serves the built-in catalog and third-party packages
+through one stable SDK v1 contract: a plugin declares inputs, parameters,
+outputs and an optional 3D renderer; the host handles file routing, parameter
+persistence and result recording, and hands data to the plugin through a
+proxied API.
+
+Third-party plugins ship as `.cspkg` packages with a validated manifest and
+an optional **Ed25519 signature**. They execute in a **Web Worker** behind a
+postMessage RPC bridge with transferred `OffscreenCanvas` — plugins get data
+and rendering, while DOM and network access stay with the host. Built-in
+plugins pass through the same contract and the same sandbox, so "installed"
+and "isolated" mean the same thing for first-party and third-party code.
+
+Documentation: [plugin system](apps/docs/technical/03-plugin-system.md) ·
+[plugin guide](apps/docs/guide/plugins.md) ·
+[SDK contract](apps/docs/sdk/v1-contract.md).
+
+## A workbench built for daily scientific work
+
+| Capability | Details |
+| --- | --- |
+| Project shell | Multi-view sidebar (Files / Git / Plugins), tabbed central viewport, right parameter panel, status bar with GPU and performance indicators; projects autosave and restore on relaunch. |
+| File explorer & editors | Workspace-wide search (case / whole-word / regex), drag-in import from the OS with format auto-detection by magic number, Git status badges on changed files; per-extension editors — `.py` / `.js` / `.r` in Monaco, `*.flow.json` in the Flow DAG editor, `*.block.json` in Blockly — each with an open-in-mode bridge into the full workbench mode. |
+| Terminal | A multi-session terminal with a Python REPL (history, block continuation) plus shell-style workspace commands (`ls`, `grep`, `tree`, `run`, …) operating directly on the project file tree. |
+| Command palette | `Ctrl/Cmd+K` jumps to tools, plugins, files and actions; guided first-run tours cover the workbench and project templates. |
+| 3D model viewer | GLB / GLTF / STL / OBJ / PLY import with Draco and meshopt decoding, shaded / wireframe / normal / X-ray views, clipping plane, animation playback and distance measurement. |
+| Central export menu | The active canvas exports as 600-dpi PNG (transparent option), 3D scenes as GLB / STL, research tables as CSV — downloads or writes straight into the project's `figures/` and `data/` directories. |
+
+## AI assistant
+
+A workbench panel with two engines:
+
+| Engine | When it answers | How |
 | --- | --- | --- |
-| **Standard** | Drag files in, pick a plugin, tune parameters, export publication-ready figures | Plugin canvas, per-plugin CSV export, analysis overlays, central PNG export |
-| **Flow** | Visual DAG of data sources, transforms, statistics and plots | 63-node catalog, topological execution, per-node hash cache, partial recompute |
-| **Block** | Scratch-style Blockly editor for the same computation | Blockly 13, shared IR, bidirectional conversion to Flow and Code |
-| **Code** | Monaco editor with Python / R / JavaScript and a translation preview | Real CPython in a Pyodide worker, full webR runtime, JS on the IR engine |
+| **Online agent** | A configured OpenAI-compatible endpoint + user authorization | A tool-calling loop over declarative host tools, streaming intermediate turns and tool events, with optional canvas vision. |
+| **Offline rule engine** | Default mode, and the fallback whenever a network call fails | Intent matching and code synthesis from the current project's data files. |
 
-Switching modes translates the current graph through the shared IR, so an
-analysis started as blocks can be finished as code and re-exported as a flow.
-Details: [Flow](apps/docs/guide/flow-mode.md) ·
-[Block](apps/docs/guide/block-mode.md).
+The agent issues structured calls through JSON-Schema tools — plugin
+activation and parameter setting, canvas snapshots, data-file reads and
+writes, schema-aware data patching with autonomous column mapping, and code
+execution. Numbers come back with their `resultId`, so the assistant quotes
+recorded results verbatim instead of re-deriving them. Mutating tools are
+authorized separately from read-only ones, and individual tools can be
+switched off in a policy panel.
 
-![Flow mode — normalize, histogram, scatter](apps/docs/assets/screenshots/platform/mode-flow.png)
+## Data scale
 
-### Research modules
-
-| Module | What it does |
+| Size | What works |
 | --- | --- |
-| **Uncertainty** | Error propagation and confidence intervals for derived quantities |
-| **Units** | Dimension-checked quantities across unit systems |
-| **Run records** | Wet-lab and simulation runs with bench context, instruments and notes |
-| **Lineage** | Every derived artifact links back to its inputs and parameters |
-| **Figure Studio** | Publication-grade figure composition with panel-level provenance |
-| **Notebook** | Cell-based narrative reports that re-execute against the live project |
-| **Sweeps** | Parameter grids, response surfaces and batch re-runs |
-| **SQL** | Query project datasets without leaving the workspace |
-| **Reports** | One-click PDF/HTML reports with embedded methods and citations |
-| **Repro lock** | Pins data hashes, parameters and environment for an exact re-run |
-| **Inference / Causal** | Bayesian inference, d-separation, back-door adjustment, IPW, DiD |
+| ≤ 24 MB | Every supported format — full-precision in-memory parsing, profiling, plots, ETL. |
+| 24 MB – ~2 GB | CSV/TSV streamed into DuckDB-WASM as Arrow batches; joins, aggregates and window queries run normally. |
+| ~2 – 10 GB | Same streaming import within DuckDB's memory budget, with automatic disk spill; the working set stays one Arrow batch. |
 
-Also included: 35 standalone research tools in 7 groups, a signal-processing
-lab, a profiler, model management and a content-addressed build engine.
-Overview: [research toolset](apps/docs/technical/05-research-toolset.md).
+Streaming statistics (Welford, t-digest, HyperLogLog) run on the same pass,
+so GB-scale column profiles cost O(1) memory per column.
 
-### Plugin ecosystem
+## Testing and quality
 
-165 built-in plugins across 19 disciplines — charts, mathematics &
-statistics, physics, chemistry, biology, medicine, geography, environmental
-science, astronomy, materials, engineering, economics, psychology, social
-science, music & art science, computer science, data & AI, visual FX, and fun
-tools.
+| Quality gate | Coverage |
+| --- | --- |
+| 4500+ unit tests (Vitest) | Data & I/O, the statistics kernel, plugins & sandbox, GPU compute, the Git adapter, the workspace VFS, science-output records and the three-mode IR round-trips. |
+| 14 Playwright E2E scripts | Smoke, UI, 3D, plugins, WebGPU, block/code modes, AI samples and the research modules. |
+| L4 acceptance gate | 30 evidence cards, each requiring default results, a non-default run, export reconciliation, refresh restoration and independent recomputation; `pnpm run l4:gate` fails the release while any card lacks evidence. |
+| Performance benchmarks | Baselines live in `bench/`, enforced in CI. |
 
-- Third-party plugins ship as `.cspkg` packages with a manifest and an
-  optional Ed25519 signature gate.
-- Plugins run inside a dedicated Worker sandbox with a proxied host API.
-- A marketplace catalog drives discovery and one-click installation.
+## The engine underneath
 
-Contract and lifecycle: [plugin system](apps/docs/technical/03-plugin-system.md) ·
-[plugin guide](apps/docs/guide/plugins.md).
+| Layer | Implementation |
+| --- | --- |
+| Numerical kernels | 14 reusable WGSL kernels on WebGPU; Rust core compiled to WebAssembly |
+| Python | CPython via Pyodide in a dedicated worker; scientific packages auto-install on import |
+| R | webR runtime (WASM build of R) |
+| JavaScript / IR | One interpreter shared by Block and Code modes |
+| SQL at scale | DuckDB-WASM over Apache Arrow batches |
+| Storage | IndexedDB with a VFS abstraction; Git-backed project history |
+| Extension | SDK v1 plugin contract; third-party `.cspkg` packages run in a Web Worker behind an RPC bridge, gated by Ed25519 signatures |
 
-![N-body gravity — 4096 particles, fully on WebGPU](apps/docs/assets/screenshots/plugins/nbody-3d.png)
+All computation executes on your device — the same build serves online use,
+offline work and air-gapped deployment alike, and your data lives in your
+browser's own storage.
 
-### Data, provenance and builds
+## Run it locally
 
-Every result is a **trusted computation unit**: result id, `input.dataHash`
-(SHA-256 of the ingested bytes), canonical `params` and `seed`, the real
-execution backend (`webgpu` vs `cpu`), metrics, artifacts and benchmark
-verdicts. Exports carry a JSON sidecar with the same record plus the export
-file's own SHA-256, and a standalone `reproduce.py` rechecks the key numbers.
-
-The build engine handles 10,000-node DAGs with cross-session IndexedDB
-caching, partial recompute, per-step provenance and verifiable attestations.
-Projects are Git-backed (branch, commit, clone, remote sync, auto-commit,
-diff viewer) when a repository is enabled; otherwise they simply live in the
-workspace.
-
-### Deployment and engineering
-
-The same React renderer ships as a web app, a Windows installer, a Linux
-package and an Android APK. GitHub Actions covers CI, benchmarks, deployment,
-release, security scanning and per-platform packaging. A report-only CSP is
-served as a response header (plugins use `new Function` by design), the plugin
-sandbox boundary is documented rather than implied, and the L4 acceptance
-suite publishes an honest baseline: **8 PASS / 22 FAIL**, with every failure
-reason written down in [`bench/l4-report.md`](bench/l4-report.md).
-
----
-
-## Quick start
-
-Prereqs: **Node.js ≥ 22** + **pnpm 12** (pinned by `packageManager`; install
-with `npm install -g pnpm@12.18.0`, or `corepack enable pnpm` on Node 20/22).
-The repository is a pnpm + Turborepo workspace — app workspaces live under
-`apps/`, shared packages under `packages/` — so install and run scripts from
-the repository root. A **Rust toolchain** (`wasm32-unknown-unknown` target +
-`wasm-bindgen-cli`) is optional — `pnpm run build:web` ships a generated WASM
-stub, and at runtime all compute runs on the browser-native WebGPU/CPU paths.
+Ergalics Studio is a pnpm + Turborepo workspace. Requirements: **Node.js 22**
+and **pnpm 12**. Rust is only needed to rebuild the WASM core.
 
 ```bash
-pnpm install        # install every workspace from the repository root
-pnpm dev            # dev run (welcome page hardware self-check: WebGPU/WASM/IndexedDB)
+pnpm install        # install all workspaces
+pnpm dev            # start the development server
 
-pnpm run build      # wasm → typecheck → vite build → docs
-pnpm run build:web  # frontend only (generates the WASM stub and the bundled docs copy, no Rust needed)
-pnpm run build:wasm # compile the Rust core (needs the Rust toolchain)
-
-pnpm run docs:dev   # docs site (apps/docs)
-pnpm run build:docs # docs site → apps/docs/.vitepress/dist
+pnpm run build      # WASM core → typecheck → web build → docs
+pnpm run build:web  # frontend only, no Rust required
+pnpm run build:wasm # rebuild the Rust core (wasm32-unknown-unknown)
 ```
 
-Production builds output to `apps/studio/dist/`; the in-app docs copy lands in
-`apps/studio/dist/docs/`. The desktop and mobile wrappers under `deploy/` keep
-their own `package.json` and npm lockfiles.
+The production build is written to `apps/studio/dist/`. The desktop and
+mobile wrappers under `deploy/` keep their own npm lockfiles.
 
----
+Verification:
+
+```bash
+pnpm run verify     # typecheck + unit tests
+pnpm run test:e2e   # Playwright end-to-end suites
+```
 
 ## Repository layout
 
 | Path | Contents |
 | --- | --- |
-| `apps/studio/` | The workstation — React UI, core engines, plugin host, tests |
-| `apps/docs/` | VitePress documentation (English + 简体中文) |
-| `apps/website/` | Official website: gallery, theme and plugin marketplaces |
-| `packages/sci-kernels/` | Pure statistics / science kernels shared by plugins |
-| `packages/plugin-sdk/` | Plugin contract, host API types, result records |
-| `packages/plugins/` | The 165 built-in plugins and the catalog |
+| `apps/studio/` | The workbench: React UI, core engines, plugin host and tests |
+| `apps/docs/` | VitePress documentation, English and Simplified Chinese |
+| `apps/website/` | Official website, gallery and marketplaces |
+| `packages/sci-kernels/` | Shared science and statistics kernels |
+| `packages/plugin-sdk/` | Plugin contract, host API types and result records |
+| `packages/plugins/` | Built-in plugins and the plugin catalog |
 | `packages/plugin-signing/` | Ed25519 signing and verification |
-| `native/ergalics-core/` | Rust → WASM core (source-delivered) |
-| `deploy/` | Windows / Linux / Android packaging |
-| `tests/` | Vitest suites, acceptance checks and L4 evidence |
-| `bench/` | Performance baselines and the L4 report |
+| `native/ergalics-core/` | Rust → WASM core |
+| `deploy/` | Windows, Linux, Android and desktop packaging |
+| `tests/` | Unit, integration and acceptance suites |
+| `bench/` | Performance baselines and acceptance evidence |
 
----
+## Documentation
 
-## Documentation and community
+- [Getting started](apps/docs/guide/getting-started.md)
+- [Architecture](apps/docs/guide/architecture.md)
+- [Four working modes](apps/docs/technical/04-four-working-modes.md)
+- [Research toolset](apps/docs/technical/05-research-toolset.md)
+- [Testing and quality](apps/docs/guide/testing.md)
+- [Documentation site](https://snowleopard-io.github.io/ErgalicsStudio/app/docs/)
 
-- **Documentation site** — [live docs](https://snowleopard-io.github.io/ErgalicsStudio/app/docs/),
-  sources in [`apps/docs/`](apps/docs/)
-  ([getting started](apps/docs/guide/getting-started.md),
-  [architecture](apps/docs/guide/architecture.md),
-  [plugin SDK](apps/docs/sdk/v1-contract.md),
-  [testing](apps/docs/guide/testing.md))
-- **Official website** — [gallery and marketplaces](https://snowleopard-io.github.io/ErgalicsStudio/)
-- **Gitee mirror** — [gitee.com/cnt-code/ergalics-studio](https://gitee.com/cnt-code/ergalics-studio)
-- **Roadmap** — [what is done and what is next](apps/docs/guide/roadmap.md)
-
----
-
-## Contributing
-
-1. Fork, branch, and keep changes small and test-covered.
-2. `pnpm run verify` (typecheck + unit tests) must stay green; add E2E checks
-   for new plugin or UI work.
-3. Run `pnpm run test:e2e` before opening a pull request.
-4. Re-run `pnpm run build:wasm` after touching `native/ergalics-core`, and
-   `node apps/docs/scripts/gen-plugin-catalog.mjs` after adding a plugin.
-
-Bug reports and feature requests: [GitHub Issues](https://github.com/SnowLeopard-io/ErgalicsStudio/issues).
+Bug reports and feature requests go to
+[GitHub Issues](https://github.com/SnowLeopard-io/ErgalicsStudio/issues).
 Security issues: see [`SECURITY.md`](SECURITY.md).
 
----
-
-## License and citation
+## License
 
 [MIT](LICENSE) © 2026 [SnowLeopard-io](https://github.com/SnowLeopard-io).
-If you use Ergalics Studio in academic work, please cite it as described in
+If you use Ergalics Studio in academic work, cite it as described in
 [`CITATION.cff`](CITATION.cff).

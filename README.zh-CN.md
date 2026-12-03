@@ -1,213 +1,410 @@
 <div align="center">
 
-<img src="apps/studio/public/ico.ico" alt="Ergalics Studio logo" width="88" />
+<img src="apps/studio/public/icon-192.png" alt="Ergalics Studio" width="88" />
 
 <h1>Ergalics Studio</h1>
 
-<p><b>浏览器内的科研计算工作台</b><br/>
-零安装 · 离线可用 · 全部计算在浏览器中完成</p>
+<p><b>运行在浏览器里的科学计算工作站。</b></p>
 
-[![CI](https://github.com/SnowLeopard-io/ErgalicsStudio/actions/workflows/ci.yml/badge.svg)](https://github.com/SnowLeopard-io/ErgalicsStudio/actions/workflows/ci.yml)
-[![文档](https://img.shields.io/badge/docs-live-0891b2?style=flat-square)](https://snowleopard-io.github.io/ErgalicsStudio/app/docs/)
-[![License](https://img.shields.io/badge/license-MIT-blue?style=flat-square)](LICENSE)
-[![Gitee](https://img.shields.io/badge/mirror-Gitee-c71d23?style=flat-square)](https://gitee.com/cnt-code/ergalics-studio)
+<p>交互式数据探索 · 165 个内置插件 · WebGPU 计算 · 可复现研究 · 出版级图表</p>
 
-<a href="https://snowleopard-io.github.io/ErgalicsStudio/app/"><b>▶ 直接在浏览器打开</b></a> ·
-<a href="https://snowleopard-io.github.io/ErgalicsStudio/app/docs/">文档</a> ·
-<a href="https://snowleopard-io.github.io/ErgalicsStudio/">官方网站</a>
+<p>
+  <a href="https://snowleopard-io.github.io/ErgalicsStudio/app/"><b>打开工作台</b></a> ·
+  <a href="https://snowleopard-io.github.io/ErgalicsStudio/app/docs/">文档</a> ·
+  <a href="https://snowleopard-io.github.io/ErgalicsStudio/">官方网站</a> ·
+  <a href="README.md">English</a>
+</p>
+
+<p>
+  <a href="https://github.com/SnowLeopard-io/ErgalicsStudio/actions/workflows/ci.yml"><img src="https://github.com/SnowLeopard-io/ErgalicsStudio/actions/workflows/ci.yml/badge.svg" alt="CI" /></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue?style=flat-square" alt="MIT License" /></a>
+  <a href="https://gitee.com/cnt-code/ergalics-studio"><img src="https://img.shields.io/badge/mirror-Gitee-c71d23?style=flat-square" alt="Gitee 镜像" /></a>
+  <a href="https://snowleopard-io.github.io/ErgalicsStudio/app/docs/"><img src="https://img.shields.io/badge/docs-live-0891b2?style=flat-square" alt="文档" /></a>
+</p>
+
+<p>
+  <a href="https://www.oschina.net/oa2026/winners"><img alt="第四届开放原子开源大赛 · 创新软件奖" src="https://img.shields.io/badge/%F0%9F%8F%86%20%E7%AC%AC%E5%9B%9B%E5%B1%8A%E5%BC%80%E6%94%BE%E5%8E%9F%E5%AD%90%E5%BC%80%E6%BA%90%E5%A4%A7%E8%B5%9B2026-%E5%88%9B%E6%96%B0%E8%BD%AF%E4%BB%B6%E5%A5%96-a9801a?style=for-the-badge&labelColor=8a6716" /></a>
+  <br/>
+  <a href="https://www.oschina.net/os2026/winners"><img alt="2026 上海开源软件应用创新大赛 · 最佳探索奖（商飞 CFD 赛题）" src="https://img.shields.io/badge/%F0%9F%8F%85%20%E4%B8%8A%E6%B5%B7%E5%BC%80%E6%BA%90%E5%A4%A7%E8%B5%9B2026-%E6%9C%80%E4%BD%B3%E6%8E%A2%E7%B4%A2%E5%A5%96%20%C2%B7%20%E5%95%86%E9%A3%9ECFD-1f6fb2?style=for-the-badge&labelColor=143f68" /></a>
+</p>
 
 </div>
 
-![标准模式 —— 拖入数据，直接看到结果](apps/docs/assets/screenshots/platform/mode-standard-welcome.png)
+![标准模式：拖入文件，立即看到结果](apps/docs/assets/screenshots/platform/mode-standard-welcome.png)
 
----
+*标准模式工作台：拖入数据集，选择插件，右侧调参数——可视化、统计结果和
+导出随即呈现。*
 
-## 概述
+## Ergalics Studio 是什么？
 
-Ergalics Studio 是一个完全运行在浏览器里的科研工作台。打开一个网址，你就得到
-完整的工作环境：文件树、标签页画布、参数面板、终端、Git 面板，以及四种可以互相
-切换的分析方式——拖拽、流程图、积木，或者 Python / R / JavaScript 代码。
+打开一个网页，你就拥有了一台完整的科学工作站：导入数据、交互式探索、
+搭建分析管线、运行 GPU 加速仿真、用 Python/R/JavaScript 操作同一个
+项目，最后导出数字可被另一位研究者用一个脚本重新核验的图表与报告。
+全部计算都发生在浏览器内——WebGPU、Rust/WASM 核心、真正的 CPython
+（Pyodide）和 webR——因此作者与读者共享同一套运行时，数据保存在本机
+IndexedDB 中并带有 Git 式版本历史，同一份静态构建覆盖在线、离线与隔离
+网络三类环境。
 
-没有服务端计算，也不上传数据。数值计算走 WebGPU 或 CPU；Python 通过 Pyodide
-Worker 运行真正的 CPython，R 通过内置 webR 运行时执行。项目、文件和结果保存在
-IndexedDB 中，因此同一份安装可以离线使用，也可以部署在隔离网络中。
+**四种工作模式，一套共享中间表示：**
 
-设计上强调可复现：每条结果都带结果 id、输入字节的 SHA-256、完整参数快照和导出
-对账信息，而不只是画布上的一个数字。
-
----
-
-## 获奖与认可 🏆
-
-| 奖项 | 赛事 | 授予对象 |
+| 模式 | 适合 | 你做什么 |
 | --- | --- | --- |
-| **创新软件奖** | 第四届开放原子开源大赛 · 2026 开源产业解决方案创新赛<br/>开放原子开源基金会 · 北京市经济和信息化局 | Ergalics Studio 平台本身 |
-| **最佳探索奖** | 2026 上海开源软件应用创新大赛（OSCHINA）<br/>中国商飞流体 CFD 赛题 | 基于 Ergalics 构建的 Fluid 1D/3D 双向耦合求解器 |
+| **标准** | "我有数据 → 我要看结果" | 把 CSV/HDF5/NetCDF/FITS/Zarr/Parquet 文件拖到插件上，结果即刻渲染。 |
+| **流程** | 可重复的管线 | 把 63 个内置区块连成 DAG；内容寻址的构建引擎只重跑你改过的分支。 |
+| **积木** | 学习与教学 | Scratch 式 Blockly 编辑器，一个绿色"运行"帽启动程序——底层调用同一套 `studio.*` API。 |
+| **代码** | 真正写脚本 | Monaco 中的 Python / R / JavaScript；切换语言时通过共享 IR 翻译整个缓冲区。 |
 
-开放原子大赛按技术创新、实际部署、开源治理与长期维护四个维度评审（权重
-30 / 30 / 20 / 20）。官方获奖名单：
+共享 IR 是关键：一个分析从积木开始、改成流程、最后用代码完成，每次
+转换都是经过测试锁定的往返——同一个分析的教学版本和生产版本是同一个
+对象。
+
+## 获奖
+
+| 奖项 | 赛事 | 主办方 | 获奖对象 |
+| --- | --- | --- | --- |
+| **创新软件奖** | 第四届开放原子开源大赛 · 2026 开源产业解决方案创新赛 | 开放原子开源基金会 / 北京市经济和信息化局 | Ergalics Studio 平台 |
+| **最佳探索奖** | 2026 上海开源软件应用创新大赛 | OSCHINA | Fluid 1D/3D 双向耦合求解器（商飞流体 CFD 赛题） |
+
+官方获奖名单：
 [OpenAtom 2026](https://www.oschina.net/oa2026/winners) ·
 [上海 2026](https://www.oschina.net/os2026/winners)。
 
----
+![积木模式：Scratch 式程序——加载遥测、归一化、绘图](apps/docs/assets/screenshots/platform/mode-block.png)
 
-## 数字一览
+*积木模式：一个"运行"帽启动程序，加载遥测数据、归一化并绘制结果。*
 
-| | |
+![代码模式：Monaco 中的 Python / R / JavaScript](apps/docs/assets/screenshots/platform/mode-code.png)
+
+*代码模式：带 Python / R / JavaScript 切换器的 Monaco 编辑器；切换语言
+时浮动预览对话框先展示等价代码，确认后才应用。*
+
+## 在这里你到底能做什么？
+
+**从一个文件拖放开始，分析真实的科学数据。** 165 个内置插件覆盖 19 个
+学科分组：统计、物理、化学、生物、医学、地球科学、天文、材料、工程、
+经济等。每个插件都在运行前声明所需的列、单位与取值约束——格式不匹配会
+变成可读的错误提示，而不是一个错误的图。结论以结构化数字（R²、RMSE、
+置信区间）发布在图表旁边，可导出为 CSV 或出版级图表。
+
+![流程模式：已编译的管线与逐节点输出](apps/docs/assets/screenshots/platform/mode-flow.png)
+
+*流程模式：Normalize → Histogram / Scatter / Summary，编译为 DAG 后按
+拓扑顺序执行，逐节点缓存。*
+
+### 图表与可视化分析
+
+从快速直方图到复变函数定义域着色曲面，每种可视化都是同一数据模型之上的
+一个插件，带分析叠加层（趋势线、密度直方图、均值标记）与一键 CSV 导出。
+
+| 曲面 | 分布 |
 | --- | --- |
-| **165 个内置插件** | 155 个科学/分析插件随启动自动加载，10 个趣味工具按需加载，分 **19 个学科分组** |
-| **4 种工作模式** | 标准 · 流程 · 积木 · 代码，共享同一套中间表示 |
-| **63 个流程节点** | DAG 编辑器，支持增量执行与内容寻址缓存 |
-| **14 个 WGSL 内核** | 粒子、N 体、LBM、FFT、k-means、稀疏 SpMV、矩阵乘…… |
-| **4,500+ 个测试** | Vitest 单元/集成套件 + 14 个 Playwright E2E 脚本 |
-| **Web · Windows · Linux · Android** | 同一套渲染层，四种分发形态 |
+| <img src="apps/docs/assets/screenshots/plugins/surface-3d.png" alt="3D 曲面图" height="210" /> | <img src="apps/docs/assets/screenshots/plugins/heatmap.png" alt="热力图" height="210" /> |
+| *三维曲面渲染。* | *二维密度热力图。* |
+| <img src="apps/docs/assets/screenshots/plugins/sankey.png" alt="桑基图" height="210" /> | <img src="apps/docs/assets/screenshots/plugins/violin.png" alt="小提琴图" height="210" /> |
+| *桑基流量分解。* | *小提琴分布比较。* |
 
-插件总数与学科列表由 `packages/plugins/src` 生成，见
-[插件全表](apps/docs/technical/12-plugin-catalog.md)。如果 README 或欢迎页写了
-过期数字，测试会直接失败。
+**在 GPU 上运行重负载的数值任务。** 14 个可复用 WGSL 内核加上编译为
+WebAssembly 的 Rust 核心，支撑粒子系统、N 体与格子玻尔兹曼求解器、稀疏
+线性代数、FEM（弹性、塑性、模态分析、瞬态动力学）、特征值问题，以及
+拿下商飞 CFD 赛题的 1D–3D 流体网络双向耦合。每个内核都配有宿主侧 CPU
+实现，结果在有无独立显卡的机器上一致；2D 画布与 Three.js 场景共用一个
+视口，3D 场景可导出为 GLB/STL。
 
----
+![Fluid 1D/3D 耦合器：耦合 CFD 算例输出](apps/docs/assets/screenshots/plugins/fluid-cfd-coupler/field-voxels-case-a.png)
 
-## 功能详解
+*获奖的商飞 CFD 赛题成果——Fluid 1D/3D 双向耦合求解器，直接运行在
+工作台内。*
 
-### 四种工作模式
+| N 体 | 格子玻尔兹曼 |
+| --- | --- |
+| <img src="apps/docs/assets/screenshots/plugins/nbody-3d.png" alt="N 体模拟" height="210" /> | <img src="apps/docs/assets/screenshots/plugins/lbm-fluid.png" alt="格子玻尔兹曼流体" height="210" /> |
+| *GPU 全对全引力 N 体模拟。* | *D2Q9 格子玻尔兹曼流动，按涡量着色。* |
+| <img src="apps/docs/assets/screenshots/plugins/wave-interference.png" alt="波动干涉" height="210" /> | <img src="apps/docs/assets/screenshots/plugins/terrain-3d-mesh.png" alt="三维地形网格" height="210" /> |
+| *二维波动方程干涉。* | *共享视口中的 Three.js 地形网格。* |
 
-| 模式 | 是什么 | 技术实现 |
+**用 SQL 查询 GB 级 CSV。** 数 GB 的文件以 Arrow 批次流式送入浏览器内的
+DuckDB——一个 1 GB 的 CSV（约 500 万行 × 20 列）变成可查询的表，设计
+目标是 `GROUP BY` 十秒左右完成、JS 峰值内存低于 500 MB，全程界面保持
+响应。工作集始终只有一个 Arrow 批次，因此文件上限跟随磁盘与 DuckDB 的
+落盘溢出预算，而不是标签页内存。
+
+**在页面内完成贝叶斯统计。** Inference Forge 在 WebAssembly 中运行
+HMC/NUTS 采样，输出与桌面统计软件同级的诊断——94% HDI、MCSE、R-hat/ESS、
+WAIC/PSIS-LOO 模型比较、后验预测检验和 trace 图。Model Lab 提供 OLS、
+逻辑回归、岭回归与多项式回归及残差诊断；Causal Lab 计算后门调整集、
+IPW 与双重差分。
+
+![Inference Forge：浏览器内的 NUTS 后验](apps/docs/assets/screenshots/platform/laboratory/inferenceforge-posterior.png)
+
+*Inference Forge：浏览器内 NUTS 采样得到的后验摘要、模型比较与
+trace/密度图。*
+
+**产出可直接投稿的图表与报告。** Figure Studio 在 IEEE / Elsevier 模板上
+合成多面板出版图，支持 SVG / PDF / 600 dpi PNG 导出、双语图注起草和期刊
+投稿预检。每个导出的面板都携带其 `sourceResultId`——论文里的每一张图都
+能追溯到产生它的那次运行：参数、数据指纹与执行后端。Report 工具把叙述、
+图表、表格和交互筛选打包成一个自包含的 HTML。
+
+![Figure Studio：多面板出版级图表](apps/docs/assets/screenshots/platform/laboratory/figurestudio-em.png)
+
+*Figure Studio，IEEE 单栏模板。*
+
+**证明每个数字从哪里来。** Notebook 只保存一次输出；Ergalics 记录每个
+数字是谁算出来的、用什么算出来的。每次运行写入一份不可变的
+`ResultRecord`：插件与版本、完整参数、输入字节的 SHA-256 指纹、环境与
+导出哈希。一键生成 `repro.lock`、独立运行的 `reproduce.py`（对照这些
+指纹重新核对报告中的数字），以及包含溯源、代码和数据的论文随附补充包
+ZIP——校验器随结论一起交付。
+
+**在同一个工作台上做工程。** 工业套件把 DXF、STEP、Gmsh、Abaqus、VTK、
+Nastran、Ansys 和 OpenFOAM 文件解析成一个中立工程研究（Engineering
+Study）——节点、单元、分组、材料、工况与场——由所有下游工具共享，
+几何只需导入一次，就能贯穿网格、工况、2D/3D FEM 求解、后处理、设计
+扫描和免网格快速计算器（管路压降、热阻堆叠、梁校核、疲劳、公差链、
+安全系数）。
+
+| 结构 | 电路 |
+| --- | --- |
+| <img src="apps/docs/assets/screenshots/plugins/eng-truss.png" alt="工程桁架" height="210" /> | <img src="apps/docs/assets/screenshots/plugins/eng-circuit.png" alt="电路分析" height="210" /> |
+| *桁架杆件内力与变形。* | *交互式电路分析。* |
+
+**掌握自己的科研记录。** 项目由 Git 管理（isomorphic-git 运行在
+IndexedDB 之上），侧边栏 Git 面板、Conventional-Commit 历史、运行与出图
+自动提交。35 个科研工具——误差传播、信号分析、Notebook、参数扫描、数据
+溯源、LaTeX 写作、文献管理——共享同一套项目、内核和存储，因此图表、
+Notebook 和导出数据集永远指向同一次运行。
+
+### 覆盖各学科
+
+| 化学 | 天文 |
+| --- | --- |
+| <img src="apps/docs/assets/screenshots/plugins/chem-titration.png" alt="化学滴定插件" height="210" /> | <img src="apps/docs/assets/screenshots/plugins/astro-hrdiagram.png" alt="天文 HR 图插件" height="210" /> |
+| *滴定曲线与等当点分析。* | *由恒星星表构建的赫罗图。* |
+
+| 材料 | 经济 |
+| --- | --- |
+| <img src="apps/docs/assets/screenshots/plugins/mats-xrd.png" alt="材料 XRD 插件" height="210" /> | <img src="apps/docs/assets/screenshots/plugins/econ-blackscholes.png" alt="经济 Black–Scholes 插件" height="210" /> |
+| *粉末 XRD 谱图分析。* | *Black–Scholes 期权定价曲面。* |
+
+### 同一窗口内的科研工具
+
+![Signal Lab：振动信号的 Welch PSD](apps/docs/assets/screenshots/platform/laboratory/signallab-psd.png)
+
+*Signal Lab：加速度时间序列的 Welch 功率谱，主峰清晰；另有 FFT 频谱、
+窗函数与滤波。*
+
+![SQL Workbench：对项目文件执行 DuckDB 查询](apps/docs/assets/screenshots/platform/laboratory/sql-workbench.png)
+
+*SQL Workbench：DuckDB-WASM 对项目文件执行连接、聚合与窗口查询，结果
+接入数据溯源。*
+
+![Reproducibility Lock：已验证的可复现捆绑包](apps/docs/assets/screenshots/platform/laboratory/reproducibility-lock.png)
+
+*Reproducibility Lock：`repro.lock` 导出、漂移检查、一键复现与验证过的
+捆绑包导出。*
+
+| Notebook | 数据溯源 |
+| --- | --- |
+| <img src="apps/docs/assets/screenshots/platform/laboratory/notebook.png" alt="Notebook" height="210" /> | <img src="apps/docs/assets/screenshots/platform/laboratory/data-lineage.png" alt="数据溯源" height="210" /> |
+| *Markdown + Python 单元格，可对当前项目重新执行。* | *由运行历史重建的文件→运行溯源 DAG。* |
+| <img src="apps/docs/assets/screenshots/platform/laboratory/parameter-sweeps.png" alt="参数扫描" height="210" /> | <img src="apps/docs/assets/screenshots/platform/laboratory/report-builder.png" alt="报告生成" height="210" /> |
+| *网格与拉丁超立方扫描及响应曲面。* | *叙述 + 图表 + 表格 → 一个自包含 HTML。* |
+
+## 科学计算内核
+
+工作台只是表层；上面的每一项能力都由带独立测试套件的纯 TypeScript
+内核支撑，每个内核都针对一个让研究者付出真实代价的失败模式：
+
+| 科研痛点 | 内核提供 |
+| --- | --- |
+| 选错检验方法，或漏掉多重比较校正 | 统计内核：假设检验、效应量、多重比较校正、统计功效、特殊函数——所有插件调用的都是同一套例程。 |
+| 单位错误一路存活到发表 | 类型化单位系统：量纲安全的 `Quantity`；`units.check` 在计算前拒绝量纲不一致的组合，`units.convert` 让转换显式化。 |
+| 数据问题由审稿人而非作者发现 | Pandera 风格的数据质量引擎（契约 / 画像 / 隔离）加模式推断：列类型、取值范围、类别域、函数依赖、JSON Schema 生成与模式漂移检测。 |
+| 报告了不确定度，却从未传播过 | Uncertainty 工具：自助法置信区间、蒙特卡洛误差传播、CPU 或 WGSL GPU 引擎上的 MCMC，附 R-hat / ESS 收敛诊断。 |
+| 贝叶斯工作流被困在桌面版 R / Stan 里 | Inference Forge：WebAssembly 中的 HMC/NUTS 采样、WAIC / PSIS-LOO 模型比较、后验预测检验。 |
+| 从相关数据得出因果结论 | 因果内核：DAG d-分离、后门路径枚举与最小调整集、IPW 与双重差分估计量。 |
+| 六个月后回答"这个数字是哪来的" | 可复现内核：带种子的随机数、跨平台稳定哈希、运行清单，以及支撑 `repro.lock` 与增量构建系统的 DAG→Python 代码生成。 |
+| 文件大到浏览器装不下 | 流式管线：增量 CSV 解析、O(1) 内存的流式统计（Welford、t-digest、HyperLogLog）与 Apache Arrow 灌入 DuckDB。 |
+| 手工化学计算偏离实验记录本 | 湿实验化学套件：化学式解析器（全部 118 种元素、严格电荷写法）、方程式守恒校验（元素 + 电荷）、稀释配液计算（单次配液与梯度稀释）、强电解质/混合体系/缓冲体系的酸碱与 pH 计算、产率与原子经济性、浓度单位换算——外加湿实验装置模型（转移 / 混匀 / 守恒），带实验台上下文写入运行记录。 |
+| 均值与相关系数在相消数据上漂移 | 统计内核采用补偿求和（Kahan 风格）：均值与相关系数累加修正了朴素求和在相消数据上最高 50% 的相对误差。 |
+
+数值求解一侧，FEM/求解器栈已经长成一个自成体系的小型有限元系统：
+
+| 层 | 内容 |
+| --- | --- |
+| 单元 | P2 二次三角形（4 阶积分）、Hex8 三维实体（2×2×2 高斯积分，通过 patch 检验的弹性）、平面应变弹塑性 |
+| 直接与迭代求解器 | 带 RCM 与最小度排序的稀疏直接 LDLᵀ；面向非对称系统的 ILU(0) 预条件重启 GMRES；Jacobi 预条件 CG；GPU 稀疏层（CSR 上传、SpMV、双点积归约）驱动原生核心上的 CG |
+| 特征值问题 | 带完全重正交化与紧缩重启的 Lanczos；子空间迭代；带一致质量矩阵的广义模态分析 (K, M) |
+| 非线性与动力学 | J2 塑性径向回退 + 一致切线，通用 Newton 驱动；Newmark-β 结构动力学 + Rayleigh 阻尼 |
+| 后处理 | 雨流计数 + Basquin / Goodman / Miner 疲劳评估 |
+| 性能契约 | 计数排序 CSR 组装、求解卸载到专用 Worker、GPU 暖启动 + f64 CPU 精化——由 `bench/` 基线强制约束 |
+
+WGSL 内核库——radix-2 FFT、稀疏 SpMV、矩阵乘、k-means、D2Q9 格子玻尔兹曼
+碰撞/流动、全对全 N 体与波动方程 leapfrog——每个 GPU 内核都配有确定性
+CPU 实现用于验证与回退；基于 WGSL 的 FEM 特征值求解器遵循同样的双路径
+契约。
+
+## 内置插件目录
+
+165 个插件分为**随工作台自动加载的 155 个科学插件**与**按需启用的 10 个
+趣味插件**，在侧边栏按 **19 个学科分组**组织：图表、数学与统计、物理、
+化学、生物、医学、地球科学、环境、天文、材料、工程、经济、心理、社会
+科学、数据、计算机科学、特效、音乐与艺术科学、趣味。
+
+它们成为研究级工具而非演示的三个机制：
+
+| 机制 | 说明 |
+| --- | --- |
+| 声明式契约 | 每个插件清单携带研究就绪等级（`research` / `quasi-research` / `demonstration` / `educational`）、声明的物理单位、基准测试 id 与可复现标志——在插件市场和详情面板中以彩色徽章呈现。 |
+| 科学结论总线 | 插件把结构化结论（R²、RMSE、LOOCV、置信区间、收敛与守恒诊断）发布到视口下方的统一输出条，每张图都自带数字和可引用的 result id。 |
+| 策展式发现 | 带标签、热度与分类筛选的插件市场目录，研究级插件一键「发送到 Figure Studio」。 |
+
+![电磁特征值求解器——工作台内的腔体模式报告](apps/docs/assets/screenshots/plugins/em-eigensolver/solve-report.png)
+
+*电磁特征值求解器插件：腔体模式求解及其报告、诊断与导出操作。*
+
+学科分组抽样一览——量子力学、传染病动力学、结构工程、气候统计、地球
+观测与统计学：
+
+| 物理 | 生物 |
+| --- | --- |
+| <img src="apps/docs/assets/screenshots/plugins/physics-schrodinger.png" alt="薛定谔求解器" height="210" /> | <img src="apps/docs/assets/screenshots/plugins/bio-epidemic/seir.png" alt="SEIR 传染病模型" height="210" /> |
+| *薛定谔方程本征态。* | *SEIR 传染病动力学。* |
+| <img src="apps/docs/assets/screenshots/plugins/eng-control.png" alt="控制系统" height="210" /> | <img src="apps/docs/assets/screenshots/plugins/climatograph.png" alt="气候图" height="210" /> |
+| *控制系统阶跃响应。* | *以气候图呈现的气候常年统计。* |
+| <img src="apps/docs/assets/screenshots/plugins/env-earth3d.png" alt="3D 地球" height="210" /> | <img src="apps/docs/assets/screenshots/plugins/stats-clt.png" alt="中心极限定理" height="210" /> |
+| *交互式 3D 地球可视化。* | *中心极限定理抽样。* |
+
+## 插件平台
+
+插件系统通过一套稳定的 SDK v1 契约同时服务内置目录与第三方包：插件声明
+输入、参数、输出和可选的 3D 渲染器；宿主负责文件路由、参数持久化和结果
+记录，并通过代理 API 把数据交给插件。
+
+第三方插件以 `.cspkg` 包发布，包含经过校验的清单和可选的 **Ed25519
+签名**。它们在 **Web Worker** 中经 postMessage RPC 桥接执行，并使用
+转移的 `OffscreenCanvas`——插件获得数据与渲染能力，DOM 和网络访问权
+保留在宿主一侧。内置插件经过同一套契约与同一个沙箱，因此"已安装"和
+"已隔离"对第一方与第三方代码意味着同一件事。
+
+文档：[插件系统](apps/docs/technical/03-plugin-system.md) ·
+[插件指南](apps/docs/guide/plugins.md) ·
+[SDK 契约](apps/docs/sdk/v1-contract.md)。
+
+## 为日常科研打造的工作台
+
+| 能力 | 说明 |
+| --- | --- |
+| 项目外壳 | 多视图侧边栏（文件 / Git / 插件）、标签页中央视口、右侧参数面板、带 GPU 与性能指标的状态栏；项目自动保存并在下次启动时恢复。 |
+| 文件浏览器与编辑器 | 全工作区搜索（大小写 / 全词 / 正则）、从操作系统拖入文件并按魔数自动识别格式、变更文件带 Git 状态徽章；按扩展名打开对应编辑器——`.py` / `.js` / `.r` 进 Monaco，`*.flow.json` 进 Flow DAG 编辑器，`*.block.json` 进 Blockly——每个都带一键跳转到完整工作模式的桥接。 |
+| 终端 | 多会话终端，包含 Python REPL（历史记录、块续行）和直接操作项目文件树的 shell 风格命令（`ls`、`grep`、`tree`、`run` 等）。 |
+| 命令面板 | `Ctrl/Cmd+K` 跳转到工具、插件、文件与动作；首次运行的引导之旅覆盖工作台与项目模板。 |
+| 3D 模型查看器 | 导入 GLB / GLTF / STL / OBJ / PLY，支持 Draco 与 meshopt 解码、着色 / 线框 / 法线 / X 光视图、裁剪平面、动画播放与距离测量。 |
+| 中央导出菜单 | 当前画布导出为 600 dpi PNG（可选透明背景），3D 场景导出为 GLB / STL，研究表格导出为 CSV；可下载，也可直接写入项目的 `figures/` 与 `data/` 目录。 |
+
+## AI 助手
+
+工作台内的一个面板，两个引擎：
+
+| 引擎 | 何时应答 | 方式 |
 | --- | --- | --- |
-| **标准** | 拖入文件、选择插件、调参数、导出出版级图表 | 插件画布、逐插件 CSV 导出、分析叠加层、中央 PNG 导出 |
-| **流程** | 数据源 → 变换 → 统计 → 图表的可视 DAG | 63 节点目录、拓扑执行、逐节点哈希缓存、局部重算 |
-| **积木** | Scratch 风格的 Blockly 编辑器，计算与流程/代码一致 | Blockly 13、共享 IR、与流程和代码双向转换 |
-| **代码** | Monaco 编辑器，支持 Python / R / JavaScript 与翻译预览 | Pyodide Worker 中的真 CPython、完整 webR 运行时、JS 走 IR |
+| **在线智能体** | 配置了 OpenAI 兼容端点并获得用户授权时 | 基于声明式宿主工具的工具调用循环，流式输出中间推理与工具事件，可选画布视觉。 |
+| **离线规则引擎** | 默认模式，以及网络调用失败时的兜底 | 意图匹配，并从当前项目的数据文件合成代码。 |
 
-切换模式时，当前图会经过共享 IR 转换——从积木开始的分析可以接着用代码完成，
-再导出成流程图。详见 [流程模式](apps/docs/guide/flow-mode.md) ·
-[积木模式](apps/docs/guide/block-mode.md)。
+智能体通过 JSON-Schema 工具发出结构化调用——插件激活与参数设置、画布
+快照、数据文件读写、带自动列映射的模式感知数据修补，以及代码执行。数字
+返回时附带其 `resultId`，助手逐字引用已记录的结果，而不是自行重新推导。
+变更类工具与只读工具分别授权，单个工具可在策略面板中关闭。
 
-![流程模式 —— 归一化、直方图、散点](apps/docs/assets/screenshots/platform/mode-flow.png)
+## 数据规模
 
-### 科研模块
-
-| 模块 | 作用 |
+| 规模 | 能做什么 |
 | --- | --- |
-| **不确定性** | 导出量的误差传播与置信区间 |
-| **单位系统** | 跨单位制的量纲检查 |
-| **实验记录** | 湿实验与仿真运行，含台面上下文、仪器与备注 |
-| **血缘** | 每个派生产物都能追溯回输入与参数 |
-| **Figure Studio** | 出版级图表排版，面板级可追溯 |
-| **Notebook** | 基于单元格的叙述式报告，可对当前项目重新执行 |
-| **参数扫描** | 参数网格、响应面与批量重跑 |
-| **SQL** | 不离开工作区即可查询项目数据集 |
-| **报告** | 一键 PDF/HTML，内嵌方法与引用 |
-| **可复现锁** | 固定数据哈希、参数与环境，保证精确重跑 |
-| **推断 / 因果** | 贝叶斯推断、d-分离、后门调整、IPW、双重差分 |
+| ≤ 24 MB | 全部支持格式——全精度内存解析、画像、绘图、ETL。 |
+| 24 MB – ~2 GB | CSV/TSV 以 Arrow 批次流式送入 DuckDB-WASM；连接、聚合与窗口查询照常运行。 |
+| ~2 – 10 GB | 同样的流式导入，在 DuckDB 内存预算内运行并自动落盘溢出；工作集始终只是一个 Arrow 批次。 |
 
-此外还有 7 组共 35 个独立科研工具、信号处理实验室、性能画像、模型管理，以及
-内容寻址构建引擎。总览见 [科研工具集](apps/docs/technical/05-research-toolset.md)。
+流式统计（Welford、t-digest、HyperLogLog）在同一遍扫描中完成，因此
+GB 级列画像对每列只需 O(1) 内存。
 
-### 插件生态
+## 测试与质量
 
-165 个内置插件覆盖 19 个学科——图表、数学与统计、物理、化学、生物、医学、地理、
-环境、天文、材料、工程仿真、经济、心理、社会科学、音乐与艺术科学、计算机科学、
-数据与 AI、特效渲染，以及趣味工具。
+| 质量防线 | 覆盖范围 |
+| --- | --- |
+| 4500+ 单元测试（Vitest） | 数据与 I/O、统计内核、插件与沙箱、GPU 计算、Git 适配器、工作区 VFS、科学输出记录、三种模式的 IR 往返。 |
+| 14 个 Playwright E2E 脚本 | 冒烟、UI、3D、插件、WebGPU、积木 / 代码模式、AI 样例与科研模块。 |
+| L4 验收门禁 | 30 张证据卡，每张要求默认结果、一次非默认运行、导出对账、刷新恢复与独立重算；任一卡片缺证据时 `pnpm run l4:gate` 使发布失败。 |
+| 性能基准 | 基线保存在 `bench/`，由 CI 强制执行。 |
 
-- 第三方插件以 `.cspkg` 包分发，带清单文件与可选的 Ed25519 签名门禁。
-- 插件运行在独立的 Worker 沙箱中，通过代理宿主 API 访问能力。
-- 市场目录支持插件发现与一键安装。
+## 底层引擎
 
-契约与生命周期见 [插件系统](apps/docs/technical/03-plugin-system.md) ·
-[插件指南](apps/docs/guide/plugins.md)。
+| 层 | 实现 |
+| --- | --- |
+| 数值内核 | WebGPU 上的 14 个可复用 WGSL 内核；Rust 核心编译为 WebAssembly |
+| Python | Pyodide 中的 CPython，独立 Worker；科学包在导入时自动安装 |
+| R | webR 运行时（R 的 WASM 构建） |
+| JavaScript / IR | 积木与代码模式共享的解释器 |
+| 大规模 SQL | DuckDB-WASM 运行于 Apache Arrow 批次 |
+| 存储 | IndexedDB 之上的 VFS 抽象；Git 管理的项目历史 |
+| 扩展 | SDK v1 插件契约；第三方 `.cspkg` 包在 Web Worker 中经 RPC 桥接运行，由 Ed25519 签名把关 |
 
-![N 体引力 —— 4096 个粒子，完全由 WebGPU 计算](apps/docs/assets/screenshots/plugins/nbody-3d.png)
+全部计算都在你的设备上执行——同一份构建同时服务在线使用、离线工作和
+隔离网络部署，数据始终保存在浏览器自己的存储里。
 
-### 数据、溯源与构建
+## 本地运行
 
-每条结果都是一个**可信计算单元**：结果 id、`input.dataHash`（输入字节的
-SHA-256）、规范化参数与随机种子、真实执行后端（`webgpu` 或 `cpu`）、指标、
-产物与基准结论。导出文件附带同名 JSON sidecar，包含同一份记录及导出文件自身的
-SHA-256，独立的 `reproduce.py` 会重新核对关键数字。
-
-构建引擎支持 10,000 节点 DAG、跨会话 IndexedDB 缓存、局部重算、逐步溯源与可验证
-的构建证明。启用仓库后项目由 Git 托管（分支、提交、克隆、远端同步、自动提交、
-差异查看）；未启用时则直接保存在工作区。
-
-### 部署形态与工程化
-
-同一套 React 渲染层可打包为 Web 应用、Windows 安装包、Linux 包与 Android APK。
-GitHub Actions 覆盖 CI、基准、部署、发布、安全扫描与各平台打包。CSP 以响应头形式
-下发（report-only，插件沙箱按设计使用 `new Function`），沙箱边界有明确文档而不是
-默认假设；L4 验收公开诚实的基线：**8 PASS / 22 FAIL**，每条失败原因都写在
-[`bench/l4-report.md`](bench/l4-report.md) 中。
-
----
-
-## 快速开始
-
-前置要求：**Node.js ≥ 22** 与 **pnpm 12**（版本由 `packageManager` 固定，可用 `npm install -g pnpm@12.18.0` 安装；Node 20/22 也可用 `corepack enable pnpm`）。仓库是 pnpm + Turborepo workspace——应用在 `apps/`，共享包在 `packages/`——请在仓库根目录安装依赖并执行脚本。**Rust 工具链**（`wasm32-unknown-unknown` target + `wasm-bindgen-cli`）为可选——`pnpm run build:web` 会注入生成的 WASM stub，运行时全部计算走浏览器原生 WebGPU/CPU 路径。
+Ergalics Studio 是一个 pnpm + Turborepo 工作区。依赖 **Node.js 22** 与
+**pnpm 12**；只有重新构建 WASM 核心时才需要 Rust。
 
 ```bash
-pnpm install        # 在仓库根目录安装所有 workspace 依赖
-pnpm dev            # 开发运行（欢迎页先做硬件自检：WebGPU/WASM/IndexedDB）
+pnpm install        # 安装全部工作区依赖
+pnpm dev            # 启动开发服务器
 
-pnpm run build      # wasm → 类型检查 → vite build → 文档
-pnpm run build:web  # 仅前端（生成 WASM stub，无需 Rust）
-pnpm run build:wasm # 编译 Rust 核心（需要 Rust 工具链）
-
-pnpm run docs:dev   # 文档站点（apps/docs）
-pnpm run build:docs # 文档站点 → apps/docs/.vitepress/dist
+pnpm run build      # WASM 核心 → 类型检查 → Web 构建 → 文档
+pnpm run build:web  # 仅构建前端，无需 Rust
+pnpm run build:wasm # 重新编译 Rust 核心（wasm32-unknown-unknown）
 ```
 
-生产构建产物输出到 `apps/studio/dist/`，内嵌文档副本位于 `apps/studio/dist/docs/`。
-`deploy/` 下的桌面端与移动端包装保留各自的 `package.json` 和 npm lockfile。
+生产构建输出到 `apps/studio/dist/`。`deploy/` 下的桌面端与移动端包装保留
+各自的 npm lockfile。
 
----
+验证改动：
+
+```bash
+pnpm run verify     # 类型检查 + 单元测试
+pnpm run test:e2e   # Playwright 端到端测试
+```
 
 ## 仓库结构
 
 | 路径 | 内容 |
 | --- | --- |
-| `apps/studio/` | 工作台本体——React 界面、核心引擎、插件宿主、测试 |
-| `apps/docs/` | VitePress 文档站（英文 + 简体中文） |
-| `apps/website/` | 官网：画廊、主题市场与插件市场 |
-| `packages/sci-kernels/` | 插件共用的纯统计/科学内核 |
-| `packages/plugin-sdk/` | 插件契约、宿主 API 类型、结果记录 |
-| `packages/plugins/` | 165 个内置插件与插件目录 |
+| `apps/studio/` | 工作台：React 界面、核心引擎、插件宿主与测试 |
+| `apps/docs/` | VitePress 文档站（英文与简体中文） |
+| `apps/website/` | 官网、画廊与市场 |
+| `packages/sci-kernels/` | 共享科学与统计内核 |
+| `packages/plugin-sdk/` | 插件契约、宿主 API 类型与结果记录 |
+| `packages/plugins/` | 内置插件与插件目录 |
 | `packages/plugin-signing/` | Ed25519 签名与校验 |
-| `native/ergalics-core/` | Rust → WASM 核心（源码交付） |
-| `deploy/` | Windows / Linux / Android 打包 |
-| `tests/` | Vitest 套件、验收检查与 L4 证据 |
-| `bench/` | 性能基线与 L4 报告 |
+| `native/ergalics-core/` | Rust → WASM 核心 |
+| `deploy/` | Windows、Linux、Android 与桌面端打包 |
+| `tests/` | 单元、集成与验收测试 |
+| `bench/` | 性能基线与 L4 验收证据 |
 
----
+## 文档
 
-## 文档与社区
+- [快速开始](apps/docs/guide/getting-started.md)
+- [架构](apps/docs/guide/architecture.md)
+- [四种工作模式](apps/docs/technical/04-four-working-modes.md)
+- [科研工具集](apps/docs/technical/05-research-toolset.md)
+- [测试与质量](apps/docs/guide/testing.md)
+- [文档站](https://snowleopard-io.github.io/ErgalicsStudio/app/docs/)
 
-- **文档站** —— [在线文档](https://snowleopard-io.github.io/ErgalicsStudio/app/docs/)，
-  源码在 [`apps/docs/`](apps/docs/)
-  （[快速开始](apps/docs/guide/getting-started.md)、
-  [架构](apps/docs/guide/architecture.md)、
-  [插件 SDK](apps/docs/sdk/v1-contract.md)、
-  [测试](apps/docs/guide/testing.md)）
-- **官网** —— [画廊与市场](https://snowleopard-io.github.io/ErgalicsStudio/)
-- **Gitee 镜像** —— [gitee.com/cnt-code/ergalics-studio](https://gitee.com/cnt-code/ergalics-studio)
-- **路线图** —— [已完成与下一步](apps/docs/guide/roadmap.md)
+缺陷与需求请提交到
+[GitHub Issues](https://github.com/SnowLeopard-io/ErgalicsStudio/issues)。
+安全问题见 [`SECURITY.md`](SECURITY.md)。
 
----
-
-## 参与贡献
-
-1. Fork 并新建分支，保持改动小而可测。
-2. `pnpm run verify`（类型检查 + 单元测试）必须保持全绿；新增插件或界面改动请补
-   E2E 检查。
-3. 提交 PR 前先运行 `pnpm run test:e2e`。
-4. 改动 `native/ergalics-core` 后重新运行 `pnpm run build:wasm`；新增插件后运行
-   `node apps/docs/scripts/gen-plugin-catalog.mjs`。
-
-缺陷与需求：[GitHub Issues](https://github.com/SnowLeopard-io/ErgalicsStudio/issues)。
-安全问题：见 [`SECURITY.md`](SECURITY.md)。
-
----
-
-## 许可证与引用
+## 许可证
 
 [MIT](LICENSE) © 2026 [SnowLeopard-io](https://github.com/SnowLeopard-io)。
 如在学术工作中使用 Ergalics Studio，请按 [`CITATION.cff`](CITATION.cff) 引用。
