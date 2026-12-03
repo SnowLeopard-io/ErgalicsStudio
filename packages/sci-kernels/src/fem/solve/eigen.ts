@@ -28,6 +28,10 @@ export interface EigenOptions {
   cgTol?: number;
   /** Deterministic start basis seed (default 42). */
   seed?: number;
+  /** Lanczos only: maximum Krylov dimension per restart cycle. */
+  maxDim?: number;
+  /** Lanczos only: restart cycles (default 4). */
+  maxRestarts?: number;
 }
 
 export interface EigenResult {
@@ -316,9 +320,10 @@ function orthonormalize(X: Float64Array, n: number, p: number): Float64Array {
 /**
  * Symmetric dense eigensolver via cyclic Jacobi rotations. Returns
  * unsorted eigenvalues with eigenvectors as COLUMNS (vectors[k*p + c] is
- * the c-th component of the k-th eigenvector).
+ * the c-th component of the k-th eigenvector). Exported for reuse by the
+ * Lanczos solver (solve/lanczos.ts).
  */
-function jacobiEigen(A: Float64Array, p: number): { values: Float64Array; vectors: Float64Array } {
+export function jacobiEigen(A: Float64Array, p: number): { values: Float64Array; vectors: Float64Array } {
   const vectors = new Float64Array(p * p);
   for (let i = 0; i < p; i += 1) vectors[i * p + i] = 1;
   const values = Float64Array.from(A);

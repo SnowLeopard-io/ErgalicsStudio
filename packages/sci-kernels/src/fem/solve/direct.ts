@@ -69,27 +69,36 @@ export function rcmOrdering(A: CsrMatrix): Int32Array {
   const n = A.rows;
   if (n === 0) return new Int32Array(0);
   const degree = (v: number): number => adj[v]!.length;
-  // BFS from `start`, enqueueing unvisited neighbours by increasing degree.
-  const bfs = (start: number): { order: number[]; last: number } => {
-    const visited = new Uint8Array(n);
+  // BFS from `start` over unvisited nodes only, enqueueing neighbours by
+  // increasing degree; marks visited nodes and returns the visit order.
+  const bfs = (start: number, visited: Uint8Array): number[] => {
     const order: number[] = [];
     const queue = [start];
     visited[start] = 1;
-    let last = start;
     while (queue.length > 0) {
       const node = queue.shift()!;
       order.push(node);
-      last = node;
       const next = adj[node]!.filter((v) => !visited[v]!);
       next.sort((a, b) => degree(a) - degree(b));
       for (const v of next) visited[v] = 1;
       queue.push(...next);
     }
-    return { order, last };
+    return order;
   };
-  const { last: mid } = bfs(0);
-  const { order } = bfs(mid);
-  order.reverse();
+  // Disconnected graphs (e.g. diagonal mass matrices): process each
+  // component separately with a peripheral start and concatenate.
+  const visited = new Uint8Array(n);
+  const order: number[] = [];
+  for (let s = 0; s < n; s += 1) {
+    if (visited[s]!) continue;
+    // Peripheral heuristic inside the component: farthest node, then BFS.
+    const probe = bfs(s, visited);
+    for (const v of probe) visited[v] = 0; // rewind, then redo from the end
+    const mid = probe[probe.length - 1]!;
+    const component = bfs(mid, visited);
+    component.reverse();
+    order.push(...component);
+  }
   return Int32Array.from(order);
 }
 

@@ -31,6 +31,7 @@ export * from './physics/elasticity3d';
 export * from './solve/cg';
 export * from './solve/stationary';
 export * from './solve/eigen';
+export * from './solve/lanczos';
 export * from './solve/transient';
 export * from './solve/newmark';
 export * from './solve/newton';
