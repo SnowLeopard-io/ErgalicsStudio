@@ -62,6 +62,18 @@ const api = {
       return () => ipcRenderer.removeListener('pty:exit', listener);
     },
   },
+
+  updater: {
+    check: () => ipcRenderer.invoke('updater:check'),
+    download: () => ipcRenderer.invoke('updater:download'),
+    install: () => ipcRenderer.invoke('updater:install'),
+    installOnQuit: () => ipcRenderer.invoke('updater:installOnQuit'),
+    onEvent: (cb: (event: Record<string, unknown>) => void) => {
+      const listener = (_e: IpcRendererEvent, event: Record<string, unknown>) => cb(event);
+      ipcRenderer.on('updater:event', listener);
+      return () => ipcRenderer.removeListener('updater:event', listener);
+    },
+  },
 };
 
 contextBridge.exposeInMainWorld('ergalicsDesktop', api);

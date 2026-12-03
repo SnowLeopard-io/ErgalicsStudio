@@ -8,6 +8,13 @@ copyright: SnowLeopard-io
 directories:
   output: release
   buildResources: build
+# Release channel for electron-updater (AppImage differential updates via
+# latest-linux.yml + .blockmap). deb has no in-app updater; the AppImage
+# target is the update channel.
+publish:
+  provider: github
+  owner: SnowLeopard-io
+  repo: ErgalicsStudio
 files:
   - dist-electron/**/*
   - app-dist/**/*

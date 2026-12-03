@@ -6,7 +6,7 @@ const common = {
   platform: 'node',
   format: 'cjs',
   target: 'node20',
-  external: ['electron', 'simple-git', 'node-pty'],
+  external: ['electron', 'simple-git', 'node-pty', 'electron-updater'],
   sourcemap: false,
   logLevel: 'info',
 };

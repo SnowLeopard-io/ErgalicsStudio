@@ -22,6 +22,7 @@
     "rcedit": "^5.0.2"
   },
   "dependencies": {
+    "electron-updater": "^6.8.11",
     "simple-git": "^4.0.1"
   },
   "overrides": {

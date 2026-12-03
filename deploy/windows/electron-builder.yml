@@ -7,6 +7,12 @@ copyright: SnowLeopard-io
 directories:
   output: release
   buildResources: build
+# Release channel for electron-updater (latest.yml + .blockmap differential
+# deltas are uploaded with the installer artifacts).
+publish:
+  provider: github
+  owner: SnowLeopard-io
+  repo: ErgalicsStudio
 # rcedit-based icon/metadata stamping (see scripts/afterPack.cjs): the
 # built-in executable editing needs winCodeSign, whose macOS symlinks cannot
 # be extracted on this machine without Developer Mode.

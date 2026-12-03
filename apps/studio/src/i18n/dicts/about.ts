@@ -20,6 +20,9 @@ export const aboutZh: LocaleDictionary = {
   'about.team_dev3_role': '开发者',
   'about.team_dev3_intro': '参与 Ergalics Studio 的功能开发。',
   'about.team_zspro_intro': '参与 Ergalics Studio 的界面交互与构建部署，持续打磨日常使用体验。',
+  'about.update_available': '发现新版本 {version}，正在后台增量下载…',
+  'about.update_downloaded': '新版本 {version} 已就绪，将在下次重启时自动安装。',
+  'about.update_failed': '自动更新失败：{message}',
 };
 
 export const aboutEn: LocaleDictionary = {
@@ -40,4 +43,7 @@ export const aboutEn: LocaleDictionary = {
   'about.team_dev3_intro': 'Contributes to Ergalics Studio feature development.',
   'about.team_zspro_intro':
     'Contributes to Ergalics Studio interface interactions, build pipeline and deployment, polishing everyday usability.',
+  'about.update_available': 'Version {version} found — downloading incremental update in the background…',
+  'about.update_downloaded': 'Version {version} is ready and will be installed on next restart.',
+  'about.update_failed': 'Auto-update failed: {message}',
 };

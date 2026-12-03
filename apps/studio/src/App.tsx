@@ -17,6 +17,7 @@ import { initProjectStore } from '@/stores/projectStore';
 import { initExperimentStore } from '@/stores/experimentStore';
 import { initLineageStore } from '@/stores/lineageStore';
 import { initResultStore } from '@/stores/resultStore';
+import { useDesktopUpdater } from '@/core/platform/updater';
 import { RESEARCH_TOOLS } from '@/pages/research/toolRegistry';
 import L4Page from '@/pages/l4/L4Page';
 
@@ -115,6 +116,7 @@ function AppShell() {
 }
 
 export default function App() {
+  useDesktopUpdater();
   return (
     <ErrorBoundary>
       <HashRouter>

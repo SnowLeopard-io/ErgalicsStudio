@@ -12,6 +12,7 @@ import * as path from 'node:path';
 import * as fs from 'node:fs';
 import cspPolicy from '../../../../scripts/csp-policy.json';
 import { registerIpc } from './ipc';
+import { registerUpdater } from './updater';
 
 const isDev = !!process.env.ERGALICS_DEV;
 
@@ -168,6 +169,8 @@ if (!gotLock) {
     installReportOnlyCsp();
     serveRenderer();
     registerIpc();
+    // Incremental (NSIS differential) auto-update channel; prod only.
+    if (!isDev) registerUpdater();
     createWindow();
     app.on('activate', () => {
       if (BrowserWindow.getAllWindows().length === 0) createWindow();

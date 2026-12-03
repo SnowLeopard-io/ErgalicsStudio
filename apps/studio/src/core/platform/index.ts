@@ -62,12 +62,27 @@ interface DesktopPtyApi {
   onExit(cb: (id: string, code: string) => void): () => void;
 }
 
+/** Differential auto-update channel (present only in desktop shells ≥ 2.1). */
+export interface DesktopUpdaterApi {
+  check(): Promise<{ currentVersion: string; updateAvailable: boolean; nextVersion: string | null }>;
+  download(): Promise<{ ok: boolean; error?: string }>;
+  install(): Promise<void>;
+  installOnQuit(): Promise<void>;
+  onEvent(cb: (event: {
+    kind: 'checking' | 'available' | 'not-available' | 'progress' | 'downloaded' | 'error';
+    version?: string;
+    percent?: number;
+    message?: string;
+  }) => void): () => void;
+}
+
 interface DesktopBridge {
   appInfo(): Promise<{ version: string; electron: string; platform: string }>;
   fs: DesktopFsApi;
   git: DesktopGitApi;
   python: DesktopPythonApi;
   pty: DesktopPtyApi;
+  updater?: DesktopUpdaterApi;
 }
 
 function getBridge(): DesktopBridge | null {

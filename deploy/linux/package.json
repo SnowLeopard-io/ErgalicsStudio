@@ -21,6 +21,7 @@
     "esbuild": "^0.28.1"
   },
   "dependencies": {
+    "electron-updater": "^6.8.11",
     "simple-git": "^4.0.1"
   },
   "overrides": {
