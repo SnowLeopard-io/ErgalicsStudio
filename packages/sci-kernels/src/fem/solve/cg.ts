@@ -18,6 +18,14 @@ export interface CgOptions {
    */
   precond?: 'none' | 'jacobi';
   /**
+   * Custom SPD preconditioner: computes z = M⁻¹·r for the preconditioned
+   * residual. Mutually exclusive with `precond: 'jacobi'` (jacobi wins only
+   * when explicitly requested; a custom applier takes precedence over
+   * `'none'`). Used by the geometric multigrid hierarchy; M⁻¹ must be
+   * symmetric positive definite for CG to remain valid.
+   */
+  precondApply?: (r: Float64Array) => Float64Array;
+  /**
    * Initial iterate (physical units, length n). Enables the GPU warm-start
    * contract: a fast f32 GPU solve produces x0 and this f64 CG refines the
    * correction to full precision. A non-finite or wrongly sized guess is
@@ -43,11 +51,12 @@ export function conjugateGradient(A: CsrMatrix, b: ArrayLike<number>, options: C
   const tol = options.tol ?? 1e-10;
   const maxIter = options.maxIter ?? Math.min(n * 10, 20000);
   const jacobi = options.precond === 'jacobi';
+  const customPrecond = !jacobi && options.precondApply !== undefined ? options.precondApply : null;
   const x = new Float64Array(n);
   const r = new Float64Array(n);
   const p = new Float64Array(n);
   const Ap = new Float64Array(n);
-  const z = jacobi ? new Float64Array(n) : null;
+  const z = jacobi || customPrecond ? new Float64Array(n) : null;
   // Diagonal of A for the Jacobi preconditioner (rows without an explicit
   // diagonal entry fall back to 1 = no scaling for that dof).
   const diag = jacobi ? new Float64Array(n).fill(1) : null;
@@ -62,6 +71,25 @@ export function conjugateGradient(A: CsrMatrix, b: ArrayLike<number>, options: C
       }
     }
   }
+
+  // Preconditioner application: z = M⁻¹·r, returns rr = r·z for the PCG
+  // recurrence. Handles jacobi scaling, a custom applier and the identity.
+  const applyPrecond = (src: Float64Array, out: Float64Array): number => {
+    let rr = 0;
+    if (jacobi && diag) {
+      for (let i = 0; i < n; i += 1) {
+        out[i] = src[i]! / diag[i]!;
+        rr += src[i]! * out[i]!;
+      }
+    } else if (customPrecond) {
+      out.set(customPrecond(src));
+      for (let i = 0; i < n; i += 1) rr += src[i]! * out[i]!;
+    } else {
+      out.set(src);
+      for (let i = 0; i < n; i += 1) rr += src[i]! * src[i]!;
+    }
+    return rr;
+  };
 
   // Scale the RHS by max|b| before taking norms. This keeps ‖b‖² from
   // overflowing (1e200²) or underflowing to zero (1e-200²), which would
@@ -111,17 +139,13 @@ export function conjugateGradient(A: CsrMatrix, b: ArrayLike<number>, options: C
   // p = z = M⁻¹ r (z = r when unpreconditioned); rr = r·z is the PCG
   // coefficient, while the convergence test always uses the true ‖r‖.
   let rn = 0;
-  let rr = 0;
-  if (jacobi && z && diag) {
-    for (let i = 0; i < n; i += 1) {
-      z[i] = r[i]! / diag[i]!;
-      p[i] = z[i]!;
-      rn += r[i]! * r[i]!;
-      rr += r[i]! * z[i]!;
-    }
+  let rr: number;
+  for (let i = 0; i < n; i += 1) rn += r[i]! * r[i]!;
+  if (z) {
+    rr = applyPrecond(r, z);
+    p.set(z);
   } else {
     p.set(r);
-    for (let i = 0; i < n; i += 1) rn += r[i]! * r[i]!;
     rr = rn;
   }
 
@@ -148,15 +172,11 @@ export function conjugateGradient(A: CsrMatrix, b: ArrayLike<number>, options: C
       r[i] = r[i]! - alpha * Ap[i]!;
     }
     let rnNew = 0;
-    let rrNew = 0;
-    if (jacobi && z && diag) {
-      for (let i = 0; i < n; i += 1) {
-        z[i] = r[i]! / diag[i]!;
-        rnNew += r[i]! * r[i]!;
-        rrNew += r[i]! * z[i]!;
-      }
+    let rrNew: number;
+    for (let i = 0; i < n; i += 1) rnNew += r[i]! * r[i]!;
+    if (z) {
+      rrNew = applyPrecond(r, z);
     } else {
-      for (let i = 0; i < n; i += 1) rnNew += r[i]! * r[i]!;
       rrNew = rnNew;
     }
     const beta = rrNew / rr;

@@ -38,6 +38,7 @@ export * from './solve/hht';
 export * from './solve/newton';
 export * from './solve/precond';
 export * from './solve/direct';
+export * from './solve/multigrid';
 export * from './solve/gmres';
 export * from './post/stress';
 export * from './post/fatigue';
