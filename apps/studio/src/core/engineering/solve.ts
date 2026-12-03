@@ -19,6 +19,7 @@ import { solvePoisson, solvePoissonAsync, type PoissonProblem } from '@ergalics/
 import { solveHeat } from '@ergalics/sci-kernels/fem/physics/heat';
 import type { FemScalarResult } from '@ergalics/sci-kernels/fem/physics/types';
 import type { WarmStartProvider } from '@ergalics/sci-kernels/fem/solve/stationary';
+import { CgCancelledError, type CgOptions } from '@ergalics/sci-kernels/fem/solve/cg';
 import { rectStructuredMesh } from '@ergalics/sci-kernels/fem/mesh/domain';
 import { coefficientAt } from '@ergalics/sci-kernels/fem/assemble/stiffness';
 import { nodeCount, triangleSignedArea, type EdgeElement, type PlanarMesh } from '@ergalics/sci-kernels/fem/mesh/types';
@@ -56,6 +57,24 @@ export interface SolveEngineeringOptions {
   initialTemperature?: number;
   /** Volumetric source (heat / potential Poisson). */
   source?: number;
+  /**
+   * Cooperative cancel probe, consulted once per CG iteration. When it fires
+   * the solve throws `EngineeringSolveError('solve cancelled by user')` from
+   * the async facade (the raw `CgCancelledError` escapes the sync kernel).
+   */
+  shouldCancel?: () => boolean;
+  /** Live convergence hook (CG iteration, relative residual ‖r‖/‖b‖). */
+  onProgress?: (iteration: number, relativeResidual: number) => void;
+}
+
+/** CG options shared by every step kind: solver config + UI hooks. */
+function cgFor(step: EngineeringStep, options: SolveEngineeringOptions): CgOptions {
+  return {
+    tol: step.solver.tolerance,
+    maxIter: step.solver.maxIterations,
+    ...(options.shouldCancel ? { shouldCancel: options.shouldCancel } : {}),
+    ...(options.onProgress ? { onIteration: options.onProgress } : {}),
+  };
 }
 
 export interface BoundaryConflict {
@@ -325,7 +344,7 @@ function steadyHeatProblem(
     source: () => options.source ?? 0,
     dirichlet: { nodes: prepared.dirichlet.nodes, value: prepared.dirichlet.value },
     neumann: prepared.neumann,
-    cg: { tol: step.solver.tolerance, maxIter: step.solver.maxIterations },
+    cg: cgFor(step, options),
   };
 }
 
@@ -496,10 +515,7 @@ export function solveEngineeringStudy(
       })),
       pressures: pressures.map((pressure) => ({ edges: pressure.edges, p: pressure.p })),
       pointLoads,
-      cg: {
-        tol: step.solver.tolerance,
-        maxIter: step.solver.maxIterations,
-      },
+      cg: cgFor(step, options),
     });
     iterations = result.iterations;
     residual = result.residual;
@@ -564,7 +580,7 @@ export function solveEngineeringStudy(
         dt: step.solver.dt ?? 0.01,
         steps: step.solver.timeSteps ?? 20,
         theta: step.solver.theta ?? 1,
-        cg: { tol: step.solver.tolerance, maxIter: step.solver.maxIterations },
+        cg: cgFor(step, options),
       });
       iterations = result.iterations;
       residual = result.residual;
@@ -598,7 +614,7 @@ export function solveEngineeringStudy(
       k: 1,
       source: () => options.source ?? 0,
       dirichlet: { nodes: dirichlet.nodes, value: dirichlet.value },
-      cg: { tol: step.solver.tolerance, maxIter: step.solver.maxIterations },
+      cg: cgFor(step, options),
     });
     iterations = result.iterations;
     residual = result.residual;
@@ -669,7 +685,13 @@ export async function solveEngineeringStudyAsync(
   validateSolveInputs(study, step);
   const hasTet4 = study.mesh.elements.some((e) => e.type === 'tet4');
   if (hasTet4 || step.kind !== 'steady-heat') {
-    return solveEngineeringStudy(study, options);
+    try {
+      return solveEngineeringStudy(study, options);
+    } catch (err) {
+      // Interactive cancellation is a control-flow event, not a solver failure.
+      if (err instanceof CgCancelledError) throw new EngineeringSolveError('solve cancelled by user');
+      throw err;
+    }
   }
   const planar = toPlanarMesh(study.mesh);
   if (!planar) {
@@ -695,10 +717,17 @@ export async function solveEngineeringStudyAsync(
   }
   const tags = elementTags.size > 0 ? [...elementTags] : [0];
   const prepared = prepareHeat2D(study, planar, tags);
-  const result = await solvePoissonAsync({
-    ...steadyHeatProblem(prepared, planar, step, options),
-    warmStart: options.warmStart,
-  });
+  let asyncResult;
+  try {
+    asyncResult = await solvePoissonAsync({
+      ...steadyHeatProblem(prepared, planar, step, options),
+      warmStart: options.warmStart,
+    });
+  } catch (err) {
+    if (err instanceof CgCancelledError) throw new EngineeringSolveError('solve cancelled by user');
+    throw err;
+  }
+  const result = asyncResult;
   const fin = finishSteadyHeat(result, planar);
   const metrics: Record<string, number> = {
     ...fin.metrics,

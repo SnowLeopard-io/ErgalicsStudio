@@ -38,6 +38,10 @@ export interface RunEngineeringBuildOptions {
   engine?: BuildEngine;
   /** Override request time for deterministic tests. */
   now?: number;
+  /** Cooperative cancel probe forwarded to the CG iterations. */
+  shouldCancel?: () => boolean;
+  /** Live convergence hook forwarded to the CG iterations. */
+  onProgress?: (iteration: number, relativeResidual: number) => void;
 }
 
 /** Build plan for one engineering solve step (nothing graph-specific). */
@@ -110,7 +114,11 @@ export async function runEngineeringBuild(
   const runner: StepRunner = async () => {
     // Async facade: large-mesh solves run in a dedicated worker (no main
     // thread freeze); small meshes and Node tests solve inline as before.
-    const result = await solveEngineeringStudyAsync(study, { step });
+    const result = await solveEngineeringStudyAsync(study, {
+      step,
+      ...(options.shouldCancel ? { shouldCancel: options.shouldCancel } : {}),
+      ...(options.onProgress ? { onProgress: options.onProgress } : {}),
+    });
     computedResult = result;
     const value: DataValue = {
       kind: 'scalar',

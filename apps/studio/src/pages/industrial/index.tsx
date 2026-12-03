@@ -774,6 +774,8 @@ export function SolvePage() {
   const study = useEngineeringStore((s) => s.study);
   const result = useEngineeringStore((s) => s.result);
   const solving = useEngineeringStore((s) => s.solving);
+  const solveProgress = useEngineeringStore((s) => s.solveProgress);
+  const cancelSolve = useEngineeringStore((s) => s.cancelSolve);
   const solveError = useEngineeringStore((s) => s.error);
   const benchmark = useEngineeringStore((s) => s.benchmark);
   const buildStats = useEngineeringStore((s) => s.buildStats);
@@ -822,6 +824,19 @@ export function SolvePage() {
             >
               {solving ? <span className="spinner" /> : t('industrial.solve')}
             </button>
+            {solving && (
+              <button type="button" className="btn btn-sm" onClick={cancelSolve}>
+                {t('industrial.solve_cancel')}
+              </button>
+            )}
+            {solving && solveProgress && (
+              <span className="ind-hint mono">
+                {t('industrial.solve_progress', {
+                  n: solveProgress.iteration,
+                  r: solveProgress.relativeResidual.toExponential(2),
+                })}
+              </span>
+            )}
             {buildStats && (
               <span className={`tag${buildCached ? ' is-hit' : ''}`}>
                 {buildCached

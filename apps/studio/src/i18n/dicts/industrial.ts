@@ -257,6 +257,10 @@ export const industrialZh: LocaleDictionary = {
   'industrial.anim.speed': '动画速度',
   'industrial.anim.frequency': '固有频率 {f} Hz',
   'industrial.mode_count': '模态阶数',
+  // Solve progress / cancellation
+  'industrial.solve_cancel': '取消求解',
+  'industrial.solve_cancelled': '求解已取消',
+  'industrial.solve_progress': '迭代 {n} · 相对残差 {r}',
   // Boundary kinds
   'industrial.boundarykind.displacement': '位移',
   'industrial.boundarykind.force': '集中力',
@@ -720,6 +724,10 @@ export const industrialEn: LocaleDictionary = {
   'industrial.anim.speed': 'Animation speed',
   'industrial.anim.frequency': 'Natural frequency {f} Hz',
   'industrial.mode_count': 'Number of modes',
+  // Solve progress / cancellation
+  'industrial.solve_cancel': 'Cancel solve',
+  'industrial.solve_cancelled': 'Solve cancelled',
+  'industrial.solve_progress': 'Iteration {n} · rel. residual {r}',
   // Boundary kinds
   'industrial.boundarykind.displacement': 'Displacement',
   'industrial.boundarykind.force': 'Force',

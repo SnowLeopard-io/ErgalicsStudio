@@ -57,6 +57,10 @@ import {
   clearEngineeringBuildCache,
   type EngineeringBuild,
 } from '@/core/engineering/build';
+import {
+  cancelEngineeringSolve,
+  setEngineeringSolveProgressListener,
+} from '@/core/engineering/solveAsync';
 import type { BuildStats } from '@/core/build/engine';
 import type {
   BoundaryCondition,
@@ -116,6 +120,9 @@ function localizedSolveError(message: string): string {
   return t('industrial.err_detail', { detail: message });
 }
 
+/** Cooperative cancel flag consulted by the in-flight solve's CG iterations. */
+let solveCancelRequested = false;
+
 interface EngineeringStore {
   study: EngineeringStudy | null;
   result: EngineeringSolveResult | null;
@@ -125,6 +132,8 @@ interface EngineeringStore {
   activeStepId: string | null;
   benchmark: BenchmarkResult | null;
   solving: boolean;
+  /** Live CG convergence of the in-flight solve (null when idle). */
+  solveProgress: { iteration: number; relativeResidual: number } | null;
   error: string | null;
   /** Content-addressed build report of the last solve (hits / recompute). */
   buildStats: BuildStats | null;
@@ -162,11 +171,12 @@ interface EngineeringStore {
   updateStep: (stepId: string, patch: Partial<EngineeringStep>) => void;
   removeStep: (stepId: string) => void;
   selectStep: (stepId: string) => void;
-
   updateCaseDesign: (design: EngineeringCase['design']) => void;
 
   /** Solve through the shared content-addressed build engine (cache + proof). */
   solve: (stepId?: string) => Promise<EngineeringSolveResult | null>;
+  /** Abort the in-flight solve (terminates the worker / flags cancellation). */
+  cancelSolve: () => void;
   /** Clear cached engineering solves. */
   clearBuildCache: () => void;
   runBenchmark: () => BenchmarkResult;
@@ -362,6 +372,7 @@ export const useEngineeringStore = create<EngineeringStore>((set, get) => ({
   activeStepId: null,
   benchmark: null,
   solving: false,
+  solveProgress: null,
   error: null,
   buildStats: null,
   buildCached: false,
@@ -729,9 +740,29 @@ export const useEngineeringStore = create<EngineeringStore>((set, get) => ({
     // or persist this study into another project.
     const session = getProjectSession();
     const projectId = useProjectStore.getState().project?.id;
-    set({ solving: true, error: null });
+    set({ solving: true, error: null, solveProgress: null });
+    solveCancelRequested = false;
+    // Live convergence: worker solves stream progress messages through the
+    // solveAsync sink; inline solves call onProgress directly. Throttled so a
+    // 20k-iteration solve does not re-render the page per iteration.
+    const reportProgress = (iteration: number, relativeResidual: number): void => {
+      if (!get().solving) return;
+      set({ solveProgress: { iteration, relativeResidual } });
+    };
+    let lastProgressAt = 0;
+    const throttled = (iteration: number, relativeResidual: number): void => {
+      const now = performance.now();
+      if (now - lastProgressAt < 80) return;
+      lastProgressAt = now;
+      reportProgress(iteration, relativeResidual);
+    };
+    setEngineeringSolveProgressListener(throttled);
     try {
-      const built: EngineeringBuild = await runEngineeringBuild(study, { step });
+      const built: EngineeringBuild = await runEngineeringBuild(study, {
+        step,
+        shouldCancel: () => solveCancelRequested,
+        onProgress: throttled,
+      });
       const project = useProjectStore.getState().project;
       if (getProjectSession() !== session || project?.id !== projectId) {
         // Project switched mid-solve: drop the result. The switch reset
@@ -752,6 +783,7 @@ export const useEngineeringStore = create<EngineeringStore>((set, get) => ({
         study: next,
         result,
         solving: false,
+        solveProgress: null,
         activeStepId: step.id,
         buildStats: built.stats,
         buildCached: built.cached,
@@ -789,7 +821,13 @@ export const useEngineeringStore = create<EngineeringStore>((set, get) => ({
       );
       return result;
     } catch (err) {
-      const message = localizedSolveError(err instanceof Error ? err.message : String(err));
+      const raw = err instanceof Error ? err.message : String(err);
+      // Cancellation is user control flow, not a failure: no error surface.
+      if (/cancelled/i.test(raw)) {
+        if (getProjectSession() === session) set({ solving: false, solveProgress: null });
+        return null;
+      }
+      const message = localizedSolveError(raw);
       logger.warn('engineering', 'solve failed', err);
       // Same staleness guard as the success path: after a project switch the
       // flag/error surface belongs to the new project's state.
@@ -797,11 +835,21 @@ export const useEngineeringStore = create<EngineeringStore>((set, get) => ({
         getProjectSession() === session &&
         useProjectStore.getState().project?.id === projectId
       ) {
-        set({ solving: false, error: message });
+        set({ solving: false, solveProgress: null, error: message });
         useAppStore.getState().notify('error', message);
       }
       return null;
+    } finally {
+      setEngineeringSolveProgressListener(null);
     }
+  },
+
+  cancelSolve: () => {
+    if (!get().solving) return;
+    solveCancelRequested = true;
+    cancelEngineeringSolve();
+    set({ solving: false, solveProgress: null });
+    useAppStore.getState().notify('info', t('industrial.solve_cancelled'));
   },
 
   clearBuildCache: () => {

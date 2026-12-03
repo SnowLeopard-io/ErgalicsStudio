@@ -23,6 +23,8 @@ export interface SolveWorkerRequest {
   study: EngineeringStudy;
   step?: EngineeringStep;
   options?: Omit<SolveEngineeringOptions, 'step'>;
+  /** When true the worker streams CG convergence progress messages to the host. */
+  reportProgress?: boolean;
 }
 
 export interface SolveWorkerSuccess {
@@ -37,7 +39,15 @@ export interface SolveWorkerFailure {
   error: { name: string; message: string };
 }
 
-export type SolveWorkerResponse = SolveWorkerSuccess | SolveWorkerFailure;
+/** Streaming convergence update (CG iteration / relative residual). */
+export interface SolveWorkerProgress {
+  id: number;
+  kind: 'progress';
+  iteration: number;
+  relativeResidual: number;
+}
+
+export type SolveWorkerResponse = SolveWorkerSuccess | SolveWorkerFailure | SolveWorkerProgress;
 
 export interface SolveWorkerRuntime {
   handleMessage(msg: unknown): void;
@@ -54,6 +64,15 @@ export function createSolveWorkerRuntime(postToHost: (message: unknown) => void)
       void solveCoreAsync(req.study, {
         ...(req.step ? { step: req.step } : {}),
         ...(req.options ?? {}),
+        // Progress callbacks cannot cross structured clone, so the worker
+        // builds its own onProgress from the request flag.
+        ...(req.reportProgress
+          ? {
+              onProgress: (iteration: number, relativeResidual: number) => {
+                postToHost({ id: req.id, kind: 'progress', iteration, relativeResidual } satisfies SolveWorkerProgress);
+              },
+            }
+          : {}),
         ...(provider ? { warmStart: provider } : {}),
       }).then(
         (result: EngineeringSolveResult) => {

@@ -24,10 +24,41 @@ import type {
   EngineeringStep,
   EngineeringStudy,
 } from './types';
-import type { SolveWorkerRequest, SolveWorkerResponse } from './solve-worker';
+import type { SolveWorkerRequest, SolveWorkerResponse, SolveWorkerSuccess, SolveWorkerFailure } from './solve-worker';
 
 /** Below this element count the clone round trip costs more than the solve. */
 const WORKER_ELEMENT_THRESHOLD = 20000;
+
+/** Live CG convergence sink (store subscribes while a solve is in flight). */
+let progressListener: ((iteration: number, relativeResidual: number) => void) | null = null;
+
+/** Subscribe to streaming CG convergence updates (single listener contract). */
+export function setEngineeringSolveProgressListener(
+  listener: ((iteration: number, relativeResidual: number) => void) | null,
+): void {
+  progressListener = listener;
+}
+
+/**
+ * Abort the in-flight solve, if any. The worker path terminates the worker
+ * (the only reliable way to stop a CPU-bound loop) and rejects the pending
+ * promise; inline solves are synchronous on the main thread and finish before
+ * a cancel click can be processed. Returns true when something was cancelled.
+ */
+export function cancelEngineeringSolve(): boolean {
+  if (pending.size === 0) return false;
+  for (const [, entry] of pending) {
+    entry.reject(new EngineeringSolveError('solve cancelled by user'));
+  }
+  pending.clear();
+  try {
+    worker?.terminate();
+  } catch {
+    // already gone
+  }
+  worker = null;
+  return true;
+}
 
 /** Worker constructor injection point (tests fake the worker protocol). */
 type WorkerCtor = new (url: URL, options?: WorkerOptions) => Worker;
@@ -66,16 +97,21 @@ export function disposeEngineeringSolveWorker(): void {
 function attachHandlers(active: Worker): void {
   active.onmessage = (ev: MessageEvent<SolveWorkerResponse>) => {
     const msg = ev.data;
-    const entry = pending.get(msg.id);
+    if ('kind' in msg && msg.kind === 'progress') {
+      progressListener?.(msg.iteration, msg.relativeResidual);
+      return;
+    }
+    const settled = msg as SolveWorkerSuccess | SolveWorkerFailure;
+    const entry = pending.get(settled.id);
     if (!entry) return;
-    pending.delete(msg.id);
-    if (msg.ok) {
-      entry.resolve(msg.result);
+    pending.delete(settled.id);
+    if (settled.ok) {
+      entry.resolve(settled.result);
     } else {
       entry.reject(
-        msg.error.name === 'EngineeringSolveError'
-          ? new EngineeringSolveError(msg.error.message)
-          : new Error(msg.error.message),
+        settled.error.name === 'EngineeringSolveError'
+          ? new EngineeringSolveError(settled.error.message)
+          : new Error(settled.error.message),
       );
     }
   };
@@ -138,6 +174,7 @@ export async function solveEngineeringStudyAsync(
     id,
     kind: 'solve',
     study,
+    reportProgress: true,
     ...(options.step ? { step: options.step as EngineeringStep } : {}),
     ...(options.initialTemperature !== undefined || options.source !== undefined
       ? {

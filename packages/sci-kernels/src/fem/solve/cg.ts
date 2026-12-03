@@ -32,6 +32,25 @@ export interface CgOptions {
    * ignored (zero start), never propagated into the result.
    */
   initialGuess?: ArrayLike<number>;
+  /**
+   * Cooperative cancellation probe, consulted once per iteration. When it
+   * returns true the solver throws `CgCancelledError` (the partial iterate is
+   * discarded) so interactive hosts can abort long solves deterministically.
+   */
+  shouldCancel?: () => boolean;
+  /**
+   * Per-iteration convergence hook: (iteration, relative residual ‖r‖/‖b‖).
+   * Called after every update; hosts use it for live convergence readouts.
+   */
+  onIteration?: (iteration: number, relativeResidual: number) => void;
+}
+
+/** Thrown from `conjugateGradient` when `shouldCancel` fires mid-solve. */
+export class CgCancelledError extends Error {
+  constructor() {
+    super('fem: CG solve cancelled');
+    this.name = 'CgCancelledError';
+  }
 }
 
 export interface CgResult {
@@ -162,6 +181,7 @@ export function conjugateGradient(A: CsrMatrix, b: ArrayLike<number>, options: C
   };
   let valid = allFinite(x) && allFinite(r) && allFinite(p);
   while (!converged && iterations < maxIter && valid) {
+    if (options.shouldCancel?.()) throw new CgCancelledError();
     csrMulVec(A, p, Ap);
     let pAp = 0;
     for (let i = 0; i < n; i += 1) pAp += p[i]! * Ap[i]!;
@@ -184,6 +204,7 @@ export function conjugateGradient(A: CsrMatrix, b: ArrayLike<number>, options: C
     rr = rrNew;
     rn = rnNew;
     iterations += 1;
+    options.onIteration?.(iterations, Math.sqrt(rn) / bNorm);
     converged = Math.sqrt(rn) <= tol * bNorm;
     valid = allFinite(x) && allFinite(r) && allFinite(p);
   }
