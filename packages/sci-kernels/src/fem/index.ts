@@ -29,6 +29,7 @@ export * from './physics/plasticity';
 export * from './physics/plasticity2d';
 export * from './physics/elasticity3d';
 export * from './physics/plasticity3d';
+export * from './physics/nonlinear';
 export * from './solve/cg';
 export * from './solve/stationary';
 export * from './solve/eigen';
