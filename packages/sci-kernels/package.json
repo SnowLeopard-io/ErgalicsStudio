@@ -16,6 +16,8 @@
     "./io/delimited": "./src/io/delimited.ts",
     "./gpu": "./src/gpu/index.ts",
     "./gpu/*": "./src/gpu/*.ts",
+    "./wasm/*": "./src/wasm/*.ts",
+    "./wasm/index": "./src/wasm/index.ts",
     "./raytrace": "./src/raytrace/index.ts",
     "./raytrace/*": "./src/raytrace/*.ts",
     "./chem": "./src/chem/index.ts",
