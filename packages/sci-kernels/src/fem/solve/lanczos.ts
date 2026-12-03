@@ -268,10 +268,20 @@ export function generalizedLanczosEigenpairs(
   // M·z = K·v (the B⁻¹A operator of the M-inner-product Lanczos).
   const Mfac = ldltFactor(M, 'rcm');
   const kx = new Float64Array(n);
+  // ldltSolve works in the factorization's permutation space: permute the RHS
+  // in, solve, then unpermute so the operator stays M⁻¹ in original numbering.
+  const permuted = new Float64Array(n);
+  const solveM = (r: ArrayLike<number>): Float64Array => {
+    for (let k = 0; k < n; k += 1) permuted[k] = r[Mfac.perm[k]!]!;
+    const y = ldltSolve(Mfac, permuted);
+    const z = new Float64Array(n);
+    for (let k = 0; k < n; k += 1) z[Mfac.perm[k]!] = y[k]!;
+    return z;
+  };
   return lanczosDriver(
     n,
     (x, out) => csrMulVec(K, x, out),
-    (r, out) => out.set(ldltSolve(Mfac, r)),
+    (r, out) => out.set(solveM(r)),
     (a, b) => {
       csrMulVec(M, b, kx);
       let dot = 0;
