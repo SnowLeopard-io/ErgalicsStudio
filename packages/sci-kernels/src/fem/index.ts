@@ -34,6 +34,7 @@ export * from './solve/eigen';
 export * from './solve/lanczos';
 export * from './solve/transient';
 export * from './solve/newmark';
+export * from './solve/hht';
 export * from './solve/newton';
 export * from './solve/precond';
 export * from './solve/direct';
