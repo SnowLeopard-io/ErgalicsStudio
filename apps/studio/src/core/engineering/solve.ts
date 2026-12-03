@@ -27,6 +27,7 @@ import { toPlanarMesh } from './mesh';
 import { coefficientByTag, materialProperty, resolveMaterial } from './materials';
 import { ensureCase, normalizeStep } from './cases';
 import { solve3DSteadyHeat } from './solve3d';
+import { solveModalEngineering } from './modal';
 import type {
   BoundaryCondition,
   EngineeringCase,
@@ -386,6 +387,10 @@ export function solveEngineeringStudy(
       residual: result3d.residual,
       solver: { name: SOLVER_NAME, version: SOLVER_VERSION, algorithm: 'tet4-p1-cg', tolerance: step.solver.tolerance },
     } as EngineeringSolveResult;
+  }
+  if (step.kind === 'modal') {
+    // Free vibration: loads are irrelevant, displacement BCs become supports.
+    return solveModalEngineering(study, step);
   }
   const planar = toPlanarMesh(study.mesh);
   if (!planar) {

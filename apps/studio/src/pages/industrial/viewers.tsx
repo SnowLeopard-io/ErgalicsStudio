@@ -303,3 +303,158 @@ function averageElement(field: EngineeringField, mesh: EngineeringMesh, elementI
   }
   return count > 0 ? total / count : 0;
 }
+
+/**
+ * Mode-shape animation canvas: draws the mesh deformed by
+ * u(t) = amp · sin(2π · speed · t) · φ (a nodal vector displacement field),
+ * coloured by displacement magnitude, with the undeformed outline kept as a
+ * faint reference. Phase advances via requestAnimationFrame while `playing`.
+ */
+export function ModeShapeCanvas({
+  mesh,
+  mode,
+  playing,
+  amplitude,
+  speed,
+  height = 430,
+  snapshotRequest = 0,
+  onSnapshotReady,
+}: {
+  mesh: EngineeringMesh;
+  /** Nodal vector displacement field (components ≥ 2; z ignored). */
+  mode: EngineeringField;
+  playing: boolean;
+  /** Deformation exaggeration factor (the raw modal displacements are tiny). */
+  amplitude: number;
+  /** Oscillations per second of the animation clock. */
+  speed: number;
+  height?: number;
+  snapshotRequest?: number;
+  onSnapshotReady?: (url: string) => void;
+}) {
+  const ref = useRef<HTMLCanvasElement>(null);
+  const phaseRef = useRef(0);
+  const readyRef = useRef(onSnapshotReady);
+  readyRef.current = onSnapshotReady;
+  useEffect(() => {
+    if (snapshotRequest === 0) return;
+    const canvas = ref.current;
+    const ready = readyRef.current;
+    if (!canvas || !ready) return;
+    ready(canvas.toDataURL('image/png'));
+  }, [snapshotRequest]);
+  useEffect(() => {
+    const canvas = ref.current;
+    if (!canvas) return;
+
+    const components = mode.components;
+    // Fixed colour scale over the whole mode so the animation does not pulse
+    // with the colour map.
+    let maxMag = 0;
+    for (let i = 0; i < mesh.nodes.length; i += 1) {
+      const magnitude = Math.hypot(mode.values[i * components] ?? 0, mode.values[i * components + 1] ?? 0);
+      if (Number.isFinite(magnitude) && magnitude > maxMag) maxMag = magnitude;
+    }
+    if (!(maxMag > 0)) maxMag = 1;
+
+    const draw = (): void => {
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const width = canvas.clientWidth || 800;
+      canvas.width = Math.round(width * dpr);
+      canvas.height = Math.round(height * dpr);
+      const ctx = canvas.getContext('2d');
+      if (!ctx) return;
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      ctx.clearRect(0, 0, width, height);
+      const [minX, minY, , maxX, maxY] = mesh.bounds;
+      const spanX = maxX - minX || 1;
+      const spanY = maxY - minY || 1;
+      const pad = 18;
+      const scale = Math.min((width - pad * 2) / spanX, (height - pad * 2) / spanY);
+      const offX = (width - spanX * scale) / 2;
+      const offY = (height - spanY * scale) / 2;
+      const px = (x: number) => offX + (x - minX) * scale;
+      const py = (y: number) => height - offY - (y - minY) * scale;
+
+      // Undeformed outline as a faint reference.
+      ctx.lineWidth = 0.7;
+      ctx.strokeStyle = 'rgba(100,116,139,0.35)';
+      for (const element of mesh.elements) {
+        if (element.nodes.length < 3) continue;
+        ctx.beginPath();
+        element.nodes.forEach((nodeIndex, i) => {
+          const node = mesh.nodes[nodeIndex];
+          if (!node) return;
+          if (i === 0) ctx.moveTo(px(node.x), py(node.y));
+          else ctx.lineTo(px(node.x), py(node.y));
+        });
+        ctx.closePath();
+        ctx.stroke();
+      }
+
+      // Deformed positions for the current phase.
+      const factor = amplitude * Math.sin(2 * Math.PI * phaseRef.current);
+      const deformed = new Float64Array(mesh.nodes.length * 2);
+      for (let i = 0; i < mesh.nodes.length; i += 1) {
+        const node = mesh.nodes[i]!;
+        deformed[i * 2] = px(node.x + factor * (mode.values[i * components] ?? 0));
+        deformed[i * 2 + 1] = py(node.y + factor * (mode.values[i * components + 1] ?? 0));
+      }
+      const maxElements = 12000;
+      const stride = Math.max(1, Math.ceil(mesh.elements.length / maxElements));
+      ctx.lineWidth = mesh.elements.length > 4000 ? 0.35 : 0.8;
+      for (let index = 0; index < mesh.elements.length; index += stride) {
+        const element = mesh.elements[index]!;
+        if (element.nodes.length < 3) continue;
+        ctx.beginPath();
+        element.nodes.forEach((nodeIndex, i) => {
+          const ox = deformed[nodeIndex * 2];
+          const oy = deformed[nodeIndex * 2 + 1];
+          if (ox === undefined || oy === undefined) return;
+          if (i === 0) ctx.moveTo(ox, oy);
+          else ctx.lineTo(ox, oy);
+        });
+        ctx.closePath();
+        // Colour by displacement magnitude at the element centroid.
+        let cx = 0;
+        let cy = 0;
+        let hits = 0;
+        for (const nodeIndex of element.nodes) {
+          cx += mode.values[nodeIndex * components] ?? 0;
+          cy += mode.values[nodeIndex * components + 1] ?? 0;
+          hits += 1;
+        }
+        const t = hits > 0 ? Math.hypot(cx / hits, cy / hits) / maxMag : 0;
+        const hue = 220 - 220 * Math.max(0, Math.min(1, t));
+        ctx.fillStyle = `hsla(${hue}, 82%, 55%, 0.55)`;
+        ctx.fill();
+        ctx.strokeStyle = 'rgba(30,41,59,0.35)';
+        ctx.stroke();
+      }
+    };
+
+    draw();
+    let raf = 0;
+    let last = performance.now();
+    const tick = (now: number): void => {
+      const dt = (now - last) / 1000;
+      last = now;
+      if (playing) {
+        phaseRef.current = (phaseRef.current + speed * dt) % 1;
+        draw();
+      }
+      raf = requestAnimationFrame(tick);
+    };
+    raf = requestAnimationFrame(tick);
+    if (typeof ResizeObserver !== 'undefined') {
+      const observer = new ResizeObserver(() => draw());
+      observer.observe(canvas);
+      return () => {
+        observer.disconnect();
+        cancelAnimationFrame(raf);
+      };
+    }
+    return () => cancelAnimationFrame(raf);
+  }, [mesh, mode, playing, amplitude, speed, height]);
+  return <canvas ref={ref} className="ind-mesh-canvas" style={{ height }} />;
+}

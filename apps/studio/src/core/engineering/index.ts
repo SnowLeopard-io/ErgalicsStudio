@@ -16,6 +16,7 @@ export * from './geometry';
 export * from './study';
 export * from './solve';
 export * from './solve3d';
+export * from './modal';
 export * from './volume';
 export * from './report';
 export * from './examples';

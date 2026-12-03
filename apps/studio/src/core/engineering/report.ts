@@ -38,12 +38,14 @@ export interface EngineeringReport {
 const STEP_LABELS: Record<ReportLocale, Record<string, string>> = {
   en: {
     'static-structural': 'Static structural',
+    'modal': 'Modal analysis',
     'steady-heat': 'Steady heat',
     'transient-heat': 'Transient heat',
     'potential-flow': 'Potential flow',
   },
   zh: {
     'static-structural': '静力结构',
+    'modal': '模态分析',
     'steady-heat': '稳态传热',
     'transient-heat': '瞬态传热',
     'potential-flow': '势流',

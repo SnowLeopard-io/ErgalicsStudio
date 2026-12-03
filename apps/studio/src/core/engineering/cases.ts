@@ -70,6 +70,7 @@ export interface CaseIssue {
 
 const STEP_KINDS: readonly EngineeringStepKind[] = [
   'static-structural',
+  'modal',
   'steady-heat',
   'transient-heat',
   'potential-flow',

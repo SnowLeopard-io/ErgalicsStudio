@@ -246,9 +246,17 @@ export const industrialZh: LocaleDictionary = {
   'industrial.summary_mesh': '{n} 节点，{e} 单元（{types}），{g} 组',
   // Solver step kinds
   'industrial.stepkind.static-structural': '静力结构',
+  'industrial.stepkind.modal': '模态分析',
   'industrial.stepkind.steady-heat': '稳态传热',
   'industrial.stepkind.transient-heat': '瞬态传热',
   'industrial.stepkind.potential-flow': '势流',
+  // Mode-shape animation
+  'industrial.anim.play': '播放',
+  'industrial.anim.pause': '暂停',
+  'industrial.anim.amplitude': '振幅',
+  'industrial.anim.speed': '动画速度',
+  'industrial.anim.frequency': '固有频率 {f} Hz',
+  'industrial.mode_count': '模态阶数',
   // Boundary kinds
   'industrial.boundarykind.displacement': '位移',
   'industrial.boundarykind.force': '集中力',
@@ -701,9 +709,17 @@ export const industrialEn: LocaleDictionary = {
   'industrial.summary_mesh': '{n} nodes, {e} elements ({types}), {g} groups',
   // Solver step kinds
   'industrial.stepkind.static-structural': 'Static structural',
+  'industrial.stepkind.modal': 'Modal analysis',
   'industrial.stepkind.steady-heat': 'Steady heat',
   'industrial.stepkind.transient-heat': 'Transient heat',
   'industrial.stepkind.potential-flow': 'Potential flow',
+  // Mode-shape animation
+  'industrial.anim.play': 'Play',
+  'industrial.anim.pause': 'Pause',
+  'industrial.anim.amplitude': 'Amplitude',
+  'industrial.anim.speed': 'Animation speed',
+  'industrial.anim.frequency': 'Natural frequency {f} Hz',
+  'industrial.mode_count': 'Number of modes',
   // Boundary kinds
   'industrial.boundarykind.displacement': 'Displacement',
   'industrial.boundarykind.force': 'Force',

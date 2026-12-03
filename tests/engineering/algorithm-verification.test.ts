@@ -337,7 +337,7 @@ describe('2D 结构静力：解析参考解与边界场景', () => {
   it('不支持的分析类型与退化网格被拒绝', () => {
     const planar = rectStructuredMesh(1, 1, 2, 2);
     const unsupported = buildStudy(planar, {
-      step: { ...makeStep('Modal', 'static-structural'), kind: 'modal' as EngineeringStep['kind'] },
+      step: { ...makeStep('Bogus', 'static-structural'), kind: 'bogus-kind' as EngineeringStep['kind'] },
     });
     expect(() => solveEngineeringStudy(unsupported)).toThrow(/unsupported step kind/);
 

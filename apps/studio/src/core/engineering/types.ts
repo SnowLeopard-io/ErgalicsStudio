@@ -154,6 +154,7 @@ export interface EngineeringGeometry {
 
 export type EngineeringStepKind =
   | 'static-structural'
+  | 'modal'
   | 'steady-heat'
   | 'transient-heat'
   | 'potential-flow';
@@ -166,6 +167,8 @@ export interface EngineeringSolverConfig {
   /** Plane stress / plane strain for structural steps. */
   planeState?: 'plane-stress' | 'plane-strain';
   thickness?: number;
+  /** Modal analysis: number of eigenmodes to extract (default 6). */
+  modeCount?: number;
   /** Transient heat controls. */
   dt?: number;
   timeSteps?: number;

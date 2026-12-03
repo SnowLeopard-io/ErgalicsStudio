@@ -951,6 +951,7 @@ export const useEngineeringStore = create<EngineeringStore>((set, get) => ({
 function defaultStepName(kind: EngineeringStepKind): string {
   switch (kind) {
     case 'static-structural': return 'Static structural';
+    case 'modal': return 'Modal analysis';
     case 'steady-heat': return 'Steady heat';
     case 'transient-heat': return 'Transient heat';
     case 'potential-flow': return 'Potential flow';

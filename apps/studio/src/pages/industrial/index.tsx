@@ -66,7 +66,7 @@ import {
   useSendFigure,
   useStudyReplaceGuard,
 } from './shared';
-import { downloadSnapshot, MeshCanvas, ViewPresetBar, ViewToggle } from './viewers';
+import { downloadSnapshot, MeshCanvas, ModeShapeCanvas, ViewPresetBar, ViewToggle } from './viewers';
 import { openFemLab, runFemLabCheck, type SimulationCheck } from './interop';
 
 // --------------------------------------------------------------------------
@@ -417,7 +417,7 @@ export function MaterialsPage() {
 // --------------------------------------------------------------------------
 
 const STEP_KINDS: EngineeringStepKind[] = [
-  'static-structural', 'steady-heat', 'transient-heat', 'potential-flow',
+  'static-structural', 'modal', 'steady-heat', 'transient-heat', 'potential-flow',
 ];
 
 export function CasesPage() {
@@ -475,6 +475,12 @@ export function CasesPage() {
                         <option value="plane-strain">{t('industrial.plane_strain')}</option>
                       </select>
                     </label>
+                    {step.kind === 'modal' && (
+                      <label className="ind-field"><span>{t('industrial.mode_count')}</span>
+                        <input className="input input-sm" type="number" min={1} max={20} value={step.solver.modeCount ?? 6}
+                          onChange={(e) => updateStep(step.id, { solver: { ...step.solver, modeCount: Math.max(1, Math.min(20, Math.floor(Number(e.target.value) || 6))) } })} />
+                      </label>
+                    )}
                     {step.kind === 'transient-heat' && (
                       <>
                         <label className="ind-field"><span>{t('industrial.dt')}</span>
@@ -983,6 +989,14 @@ export function PostPage() {
   );
   const stem = `${base}-${safeName(field?.name ?? 'field')}`;
   const is3d = study?.mesh.elements.some((e) => e.type === 'tet4') ?? false;
+  // Modal results animate: the active field is a nodal displacement mode.
+  const isModalShape = !is3d
+    && field?.location === 'node'
+    && field.components >= 2
+    && /^mode\d+$/.test(field.name);
+  const [playing, setPlaying] = useState(true);
+  const [amplitude, setAmplitude] = useState(1);
+  const [speed, setSpeed] = useState(0.5);
   const [isoLevel, setIsoLevel] = useState(0.5);
   const isoVolume = useMemo(() => {
     if (!study || !is3d || !field) return null;
@@ -1115,7 +1129,46 @@ export function PostPage() {
           <NoStudy toolId="post-processing" />
         ) : (
           <>
-            {is3d ? (
+            {isModalShape && field ? (
+              <>
+                <div className="ind-toolbar analysis-row">
+                  <button type="button" className="btn btn-sm btn-primary" onClick={() => setPlaying((p) => !p)}>
+                    {playing ? t('industrial.anim.pause') : t('industrial.anim.play')}
+                  </button>
+                  <label className="ind-field">
+                    <span>{t('industrial.anim.amplitude')}</span>
+                    <input
+                      className="input input-sm"
+                      type="range" min={0.1} max={5} step={0.1}
+                      value={amplitude}
+                      onChange={(e) => setAmplitude(Number(e.target.value))}
+                    />
+                    <span className="mono">×{amplitude.toFixed(1)}</span>
+                  </label>
+                  <label className="ind-field">
+                    <span>{t('industrial.anim.speed')}</span>
+                    <input
+                      className="input input-sm"
+                      type="range" min={0.05} max={2} step={0.05}
+                      value={speed}
+                      onChange={(e) => setSpeed(Number(e.target.value))}
+                    />
+                    <span className="mono">{speed.toFixed(2)} Hz</span>
+                  </label>
+                  <span className="ind-hint">
+                    {t('industrial.anim.frequency', { f: (field.time ?? 0).toPrecision(4) })}
+                  </span>
+                </div>
+                <ModeShapeCanvas
+                  mesh={study.mesh}
+                  mode={field}
+                  playing={playing}
+                  amplitude={amplitude}
+                  speed={speed}
+                  height={430}
+                />
+              </>
+            ) : is3d ? (
               <CadViewport
                 mesh={study.mesh}
                 isoVolume={isoVolume}
