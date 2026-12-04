@@ -1,5 +1,5 @@
 // ==========================================================================
-// Ergalics Studio — parametric (DOE) comparison page (V2 / R3.2).
+// Ergalics Studio — parametric (DOE) comparison page ().
 //
 // One page, three views:
 //   * side-by-side field snapshots of two design points (+ their difference),
@@ -10,7 +10,7 @@
 
 import { useMemo, useState } from 'react';
 import { useT } from '@/i18n';
-import { Page, PageHead, NoStudy, SvgPlot } from '../shared';
+import { Page, PageHead, NoStudy, SvgPlot } from './shared';
 import { useEngineeringStore } from '@/stores/engineeringStore';
 import {
   differenceStatistics,
@@ -86,7 +86,7 @@ export function DoeComparePage() {
     return (
       <Page toolId="doe-compare">
         <PageHead toolId="doe-compare" />
-        <div className="ind-page v2-page">
+        <div className="ind-page ind-eng-page">
           <div className="ind-section">
             <div className="callout">{t('industrial.v2.doe.no_scan')}</div>
           </div>
@@ -102,10 +102,10 @@ export function DoeComparePage() {
 
   return (
     <Page toolId="doe-compare">
-      <div className="ind-page v2-page">
+      <div className="ind-page ind-eng-page">
         <PageHead toolId="doe-compare" />
 
-        <div className="v2-seg" role="tablist" aria-label={t('tool.doe-compare.title')}>
+        <div className="ind-eng-seg" role="tablist" aria-label={t('tool.doe-compare.title')}>
           {VIEWS.map((entry) => (
             <button
               key={entry.id}
@@ -121,28 +121,28 @@ export function DoeComparePage() {
 
         {view === 'compare' && (
           <section className="ind-section">
-            <div className="v2-section-head">
+            <div className="ind-eng-section-head">
               <div>
-                <span className="v2-eyebrow">01 / FIELD</span>
+                <span className="ind-eng-eyebrow">01 / FIELD</span>
                 <h3>{t('industrial.v2.doe.compare')}</h3>
               </div>
             </div>
-            <div className="v2-grid-2">
-              <label className="v2-field">
+            <div className="ind-eng-grid-2">
+              <label className="ind-eng-field">
                 <span>{t('industrial.v2.doe.point_a')}</span>
                 <select className="input input-sm" value={left?.id ?? ''} onChange={(e) => setLeftId(e.target.value)}>
                   {scan.map((row) => <option key={row.id} value={row.id}>{row.name}</option>)}
                 </select>
               </label>
-              <label className="v2-field">
+              <label className="ind-eng-field">
                 <span>{t('industrial.v2.doe.point_b')}</span>
                 <select className="input input-sm" value={right?.id ?? ''} onChange={(e) => setRightId(e.target.value)}>
                   {scan.map((row) => <option key={row.id} value={row.id}>{row.name}</option>)}
                 </select>
               </label>
             </div>
-            <div className="v2-grid-2">
-              <div className="v2-figure">
+            <div className="ind-eng-grid-2">
+              <div className="ind-eng-figure">
                 {left && (
                   <div
                     // Projected locally from the active mesh, never a remote asset.
@@ -150,7 +150,7 @@ export function DoeComparePage() {
                   />
                 )}
               </div>
-              <div className="v2-figure">
+              <div className="ind-eng-figure">
                 {right && (
                   <div
                     dangerouslySetInnerHTML={{ __html: FieldFigureSvg(study, right) }}
@@ -186,12 +186,12 @@ export function DoeComparePage() {
 
         {view === 'curves' && (
           <section className="ind-section">
-            <div className="v2-section-head">
+            <div className="ind-eng-section-head">
               <div>
-                <span className="v2-eyebrow">02 / RESPONSE</span>
+                <span className="ind-eng-eyebrow">02 / RESPONSE</span>
                 <h3>{t('industrial.v2.doe.curves')}</h3>
               </div>
-              <label className="v2-field">
+              <label className="ind-eng-field">
                 <span>{t('industrial.v2.doe.metric')}</span>
                 <select className="input input-sm" value={activeMetric} onChange={(e) => setMetricKey(e.target.value)}>
                   {metricKeys.map((key) => <option key={key} value={key}>{key}</option>)}
@@ -204,16 +204,16 @@ export function DoeComparePage() {
 
         {view === 'pareto' && (
           <section className="ind-section">
-            <div className="v2-section-head">
+            <div className="ind-eng-section-head">
               <div>
-                <span className="v2-eyebrow">03 / OPTIMISATION</span>
+                <span className="ind-eng-eyebrow">03 / OPTIMISATION</span>
                 <h3>{t('industrial.v2.doe.pareto')}</h3>
               </div>
             </div>
-            <div className="v2-grid-2">
-              <div className="v2-field">
+            <div className="ind-eng-grid-2">
+              <div className="ind-eng-field">
                 <span>{t('industrial.v2.doe.objective_a')}</span>
-                <div className="v2-row">
+                <div className="ind-eng-row">
                   <select className="input input-sm" value={objectiveA || metricKeys[0] || ''} onChange={(e) => setObjectiveA(e.target.value)}>
                     {metricKeys.map((key) => <option key={key} value={key}>{key}</option>)}
                   </select>
@@ -223,9 +223,9 @@ export function DoeComparePage() {
                   </select>
                 </div>
               </div>
-              <div className="v2-field">
+              <div className="ind-eng-field">
                 <span>{t('industrial.v2.doe.objective_b')}</span>
-                <div className="v2-row">
+                <div className="ind-eng-row">
                   <select className="input input-sm" value={objectiveB || metricKeys[1] || metricKeys[0] || ''} onChange={(e) => setObjectiveB(e.target.value)}>
                     {metricKeys.map((key) => <option key={key} value={key}>{key}</option>)}
                   </select>
@@ -256,7 +256,7 @@ export function DoeComparePage() {
                           <td>{point.id}</td>
                           <td>{point.objectives.map((value) => value.toPrecision(6)).join(' / ')}</td>
                           <td>
-                            <span className={`v2-tag ${point.dominated ? 'is-warning' : 'is-success'}`}>
+                            <span className={`ind-eng-tag ${point.dominated ? 'is-warning' : 'is-success'}`}>
                               {point.dominated ? t('industrial.v2.doe.dominated') : t('industrial.v2.doe.front')}
                             </span>
                           </td>

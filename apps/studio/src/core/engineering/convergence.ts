@@ -1,5 +1,5 @@
 // ==========================================================================
-// V2 / R3.3 — mesh-convergence study.
+// mesh-convergence study.
 //
 // A convergence study answers one question: "is the reported quantity mesh
 // independent, and how fast does it approach the continuum value?" This module

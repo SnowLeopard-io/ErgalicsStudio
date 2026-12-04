@@ -1,5 +1,5 @@
 // ==========================================================================
-// V2 / R4.1 — Gmsh integration contract (no external binary in tests).
+// Gmsh integration contract (no external binary in tests).
 //
 // Covered:
 //   1. deterministic .geo generation (element order, physical groups, size
@@ -17,8 +17,8 @@ import {
   GmshMeshError,
   runGmshMesh,
   type GmshRunner,
-} from '@/core/engineering/v2/gmsh';
-import { createDesktopGmshRunner, createUploadGmshRunner } from '@/core/engineering/v2/gmshRunner';
+} from '@/core/engineering/gmshGeneration';
+import { createDesktopGmshRunner, createUploadGmshRunner } from '@/core/engineering/gmshRunner';
 import type { EngineeringGeometry } from '@/core/engineering/types';
 
 const GEOMETRY: EngineeringGeometry = {
@@ -112,7 +112,7 @@ describe('gmsh runner integration', () => {
     const runner = new FakeGmshRunner();
     const study = await runGmshMesh(GEOMETRY, { dimension: 3, elementOrder: 1 }, runner, { executable: 'gmsh' });
     expect(study.mesh.elements.some((element) => element.type === 'tet4')).toBe(true);
-    expect(study.metadata['generator']).toBe('ergalics-v2-gmsh');
+    expect(study.metadata['generator']).toBe('ergalics-gmsh');
     expect(study.metadata['elementOrder']).toBe('1');
     expect(study.metadata['elementTopology']).toBe('tet4');
     expect(study.metadata['volumeElementCount']).toBe('1');

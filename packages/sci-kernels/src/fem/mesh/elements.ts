@@ -175,11 +175,6 @@ export function solidElementCount(mesh: SolidMeshBase): number {
   return mesh.elements.length;
 }
 
-/** Total number of displacement DOFs (3 per node). */
-export function solidDofCount(mesh: SolidMeshBase): number {
-  return 3 * solidNodeCount(mesh);
-}
-
 /** X coordinate of node `i`. */
 export function solidNodeX(mesh: SolidMeshBase, i: number): number {
   return mesh.nodes[i * 3]!;

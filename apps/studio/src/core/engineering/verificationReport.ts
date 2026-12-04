@@ -1,5 +1,5 @@
 // ==========================================================================
-// V2 / R3.3 — self-contained HTML verification report.
+// Self-contained HTML verification report.
 //
 // The report is a single HTML document with no external asset, no script
 // dependency and no network fetch, so it can be archived in a `.clproj`
@@ -9,11 +9,11 @@
 // instead of being silently dropped.
 // ==========================================================================
 
-import { engineeringFingerprint, type EngineeringFingerprint } from '../study';
-import type { EngineeringSolveResult, EngineeringStudy } from '../types';
+import { engineeringFingerprint, type EngineeringFingerprint } from './study';
+import type { EngineeringSolveResult, EngineeringStudy } from './types';
 import type { ConvergenceLevel, ConvergenceStudy } from './convergence';
 
-export interface V2ReportInput {
+export interface VerificationReportInput {
   study: EngineeringStudy;
   result?: EngineeringSolveResult | null;
   convergence?: ConvergenceStudy | null;
@@ -28,7 +28,7 @@ export interface V2ReportInput {
   generatedAt?: Date;
 }
 
-export interface V2HtmlReport {
+export interface VerificationHtmlReport {
   title: string;
   html: string;
   fingerprint: EngineeringFingerprint;
@@ -94,7 +94,7 @@ function convergenceSvg(convergence: ConvergenceStudy): string {
   ].join('');
 }
 
-export function buildV2HtmlReport(input: V2ReportInput): V2HtmlReport {
+export function buildVerificationHtmlReport(input: VerificationReportInput): VerificationHtmlReport {
   const study = input.study;
   const generatedAt = input.generatedAt ?? new Date();
   const fingerprint = engineeringFingerprint(study);
@@ -221,9 +221,9 @@ export function buildV2HtmlReport(input: V2ReportInput): V2HtmlReport {
 }
 
 /** Browser-only download helper. Safe to import in Node tests (never called there). */
-export function downloadV2HtmlReport(report: V2HtmlReport, filename?: string): void {
+export function downloadVerificationHtmlReport(report: VerificationHtmlReport, filename?: string): void {
   if (typeof document === 'undefined') {
-    throw new Error('downloadV2HtmlReport requires a DOM host; call it from the browser UI');
+    throw new Error('downloadVerificationHtmlReport requires a DOM host; call it from the browser UI');
   }
   const blob = new Blob([report.html], { type: 'text/html;charset=utf-8' });
   const url = URL.createObjectURL(blob);

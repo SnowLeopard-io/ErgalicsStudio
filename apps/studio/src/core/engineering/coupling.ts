@@ -1,5 +1,5 @@
 // ==========================================================================
-// V2 / R3.1 — multiphysics coupling core.
+// multiphysics coupling core.
 //
 // Three concerns live here, deliberately kept framework-free:
 //   1. prestressed modal analysis (static stiffness + geometric stiffness),
@@ -14,16 +14,16 @@
 import { csrFromTriplets, type CsrMatrix } from '@ergalics/sci-kernels/fem/assemble/stiffness';
 import { generalizedLanczosEigenpairs } from '@ergalics/sci-kernels/fem/solve/lanczos';
 import { nodeCount, triangleSignedArea, type PlanarMesh } from '@ergalics/sci-kernels/fem/mesh/types';
-import { toPlanarMesh } from '../mesh';
-import { assembleModalSystem } from '../modal';
-import { solveEngineeringStudy, targetNodeIndices } from '../solve';
+import { toPlanarMesh } from './mesh';
+import { assembleModalSystem } from './modal';
+import { solveEngineeringStudy, targetNodeIndices } from './solve';
 import type {
   EngineeringCase,
   EngineeringField,
   EngineeringStep,
   EngineeringStudy,
   EngineeringSolveResult,
-} from '../types';
+} from './types';
 
 // --------------------------------------------------------------------------
 // Prestressed modal analysis
@@ -413,14 +413,6 @@ export function bridgeStepOutput(
     channel,
     fields: from.fields.filter((field) => wanted.includes(field.name)),
   };
-}
-
-/**
- * Thermal → structural bridge: produce a structural input payload carrying
- * the temperature field from the thermal step.
- */
-export function bridgeThermalToStructural(from: EngineeringSolveResult): BridgePayload {
-  return bridgeStepOutput(from, 'temperature');
 }
 
 // --------------------------------------------------------------------------

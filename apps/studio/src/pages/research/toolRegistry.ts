@@ -269,18 +269,18 @@ export const RESEARCH_TOOLS: ResearchTool[] = [
     icon: 'calc', titleKey: 'tool.engineering-calc.title', group: 'post',
     domains: ['industrial'], kind: 'viewer', rightPanel: 'engineering',
   }),
-  // V2 analysis chain: coupled steps, DOE comparison and verification
-  // reports. They use the same tool route/launcher contract as the P1
+  // Analysis chain: coupled steps, DOE comparison and verification reports.
+  // They use the same tool route/launcher contract as the rest of the
   // workbench so no second navigation system is introduced.
-  tool('coupling-wizard', () => import('@/pages/industrial/v2/CouplingWizardPage').then((m) => ({ default: m.CouplingWizardPage })), {
+  tool('coupling-wizard', () => import('@/pages/industrial/CouplingWizardPage').then((m) => ({ default: m.CouplingWizardPage })), {
     icon: 'solver', titleKey: 'tool.coupling-wizard.title', group: 'solve',
     domains: ['industrial'], kind: 'solver', rightPanel: 'engineering', requireProject: true,
   }),
-  tool('doe-compare', () => import('@/pages/industrial/v2/DoeComparePage').then((m) => ({ default: m.DoeComparePage })), {
+  tool('doe-compare', () => import('@/pages/industrial/DoeComparePage').then((m) => ({ default: m.DoeComparePage })), {
     icon: 'doe', titleKey: 'tool.doe-compare.title', group: 'solve',
     domains: ['industrial'], kind: 'viewer', rightPanel: 'engineering', requireProject: true,
   }),
-  tool('verification-report', () => import('@/pages/industrial/v2/VerificationReportPage').then((m) => ({ default: m.VerificationReportPage })), {
+  tool('verification-report', () => import('@/pages/industrial/VerificationReportPage').then((m) => ({ default: m.VerificationReportPage })), {
     icon: 'report', titleKey: 'tool.verification-report.title', group: 'post',
     domains: ['industrial'], kind: 'viewer', rightPanel: 'engineering', requireProject: true,
   }),

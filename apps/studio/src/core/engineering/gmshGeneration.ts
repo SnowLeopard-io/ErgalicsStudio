@@ -1,5 +1,5 @@
 // ==========================================================================
-// V2 / R4.1 — Gmsh 3D meshing integration (pure TS, no Gmsh dependency)
+// Gmsh 3D meshing integration (pure TS, no Gmsh dependency)
 // ==========================================================================
 //
 // This module separates the two halves of a Gmsh workflow:
@@ -16,12 +16,12 @@
 // parser reused here (../formats/gmsh) supports ASCII MSH 2.2 and 4.1 only.
 // ==========================================================================
 
-import { parseGmsh } from '../formats/gmsh';
+import { parseGmsh } from './formats/gmsh';
 import type {
   EngineeringGeometry,
   EngineeringGroup,
   EngineeringStudy,
-} from '../types';
+} from './types';
 
 /** Options controlling the generated `.geo` script and mesh validation. */
 export interface GmshMeshOptions {
@@ -289,7 +289,7 @@ export async function runGmshMesh(
     : '';
   study.metadata = {
     ...study.metadata,
-    generator: 'ergalics-v2-gmsh',
+    generator: 'ergalics-gmsh',
     meshDimension: '3',
     elementOrder: String(options.elementOrder),
     elementTopology: expectedType,
@@ -392,7 +392,7 @@ export function gmshDistributionDecision(): GmshDistributionDecision {
     execution: 'external-process',
     reason: 'Gmsh is GPL-licensed; this project does not redistribute its binary and expects a user-installed executable via an injected runner.',
     notes: [
-      'Desktop hosts should expose a whitelisted gmsh:run / gmsh:detect IPC channel (see v2/gmshRunner.ts).',
+      'Desktop hosts should expose a whitelisted gmsh:run / gmsh:detect IPC channel (see gmshRunner.ts).',
       'Browser hosts can only consume a user-supplied .msh; no Gmsh code runs in the page.',
       'In-app download or a permissive replacement were considered but not selected for this release.',
     ],

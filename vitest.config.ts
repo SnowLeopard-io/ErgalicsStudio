@@ -9,8 +9,6 @@ export default defineConfig({
       '@ergalics/plugin-sdk/tools': fileURLToPath(new URL('./packages/plugin-sdk/src/tools/index.ts', import.meta.url)),
       '@ergalics/plugin-sdk/plot': fileURLToPath(new URL('./packages/plugin-sdk/src/plot/index.ts', import.meta.url)),
       '@ergalics/plugin-sdk/bridges': fileURLToPath(new URL('./packages/plugin-sdk/src/bridges/index.ts', import.meta.url)),
-      '@ergalics/plugin-sdk/v2/pluginRegistry': fileURLToPath(new URL('./packages/plugin-sdk/src/v2/pluginRegistry.ts', import.meta.url)),
-      '@ergalics/plugin-sdk/v2/validatePlugin': fileURLToPath(new URL('./packages/plugin-sdk/src/v2/validatePlugin.ts', import.meta.url)),
       '@ergalics/plugin-sdk': fileURLToPath(new URL('./packages/plugin-sdk/src/index.ts', import.meta.url)),
       '@ergalics/plugin-signing/crypto': fileURLToPath(new URL('./packages/plugin-signing/src/crypto-primitives.ts', import.meta.url)),
       '@ergalics/plugin-signing': fileURLToPath(new URL('./packages/plugin-signing/src/index.ts', import.meta.url)),

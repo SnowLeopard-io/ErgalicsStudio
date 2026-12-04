@@ -5,5 +5,3 @@ export * from './events';
 export * from './logger';
 export * from './random';
 export * from './plot/index';
-export * from './v2/pluginRegistry';
-export * from './v2/validatePlugin';

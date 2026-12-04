@@ -474,7 +474,7 @@ export const industrialZh: LocaleDictionary = {
   'tool.group.solve': '求解',
   'tool.group.post': '后处理与报告',
 
-  // V2 industrial pages (coupling wizard / DOE comparison / verification).
+  // Industrial analysis pages (coupling wizard / DOE comparison / verification).
   'industrial.v2.next': '下一步',
   'industrial.v2.back': '上一步',
   'industrial.v2.run': '运行',
@@ -1021,7 +1021,7 @@ export const industrialEn: LocaleDictionary = {
   'tool.group.solve': 'Solve',
   'tool.group.post': 'Post & report',
 
-  // V2 industrial pages (coupling wizard / DOE comparison / verification).
+  // Industrial analysis pages (coupling wizard / DOE comparison / verification).
   'industrial.v2.next': 'Next',
   'industrial.v2.back': 'Back',
   'industrial.v2.run': 'Run',

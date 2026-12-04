@@ -22,9 +22,9 @@ All notable changes to Ergalics Studio are documented here. The format follows [
 
 - Platform: prestressed-modal and thermal-structural step dependency graphs, DOE side-by-side field comparison with response-curve families and Pareto fronts, mesh-convergence studies and a self-contained HTML verification report
 
-- 生态：Gmsh 3D 体网格集成（用户自装外部 runner，不随包分发 GPL 二进制）与第三方求解内核 / 后处理工具的声明式注册、沙箱与版本兼容校验
+- 生态：Gmsh 3D 体网格集成（用户自装外部 runner，不随包分发 GPL 二进制）
 
-- Ecosystem: Gmsh 3D volume meshing through a user-installed external runner (no GPL binary bundled), plus declarative third-party solver / post-processing registration with sandbox and version-compatibility validation
+- Ecosystem: Gmsh 3D volume meshing through a user-installed external runner (no GPL binary bundled)
 
 ## [v2.1.0] - 2026-11-09 发布 / Release
 

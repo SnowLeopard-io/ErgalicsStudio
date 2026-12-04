@@ -1,6 +1,6 @@
 // ==========================================================================
-// V2 / R3.2 — unit tests for the pure DOE analytics module.
-// Run: npx vitest run tests/engineering/v2-doe-analytics.test.ts
+// unit tests for the pure DOE analytics module.
+// Run: npx vitest run tests/engineering/doe-analytics.test.ts
 // ==========================================================================
 
 import { describe, expect, it } from 'vitest';
@@ -12,7 +12,7 @@ import {
   syntheticNodalField,
   type ParetoPoint,
   type ScanRowLike,
-} from '../../apps/studio/src/pages/industrial/v2/doeAnalytics';
+} from '../../apps/studio/src/pages/industrial/doeAnalytics';
 
 describe('paretoFront', () => {
   it('returns the correct front for mixed min/max objectives', () => {

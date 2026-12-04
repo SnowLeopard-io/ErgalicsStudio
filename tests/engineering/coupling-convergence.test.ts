@@ -1,5 +1,5 @@
 // ==========================================================================
-// V2 / R3.1 + R3.3 — coupling, convergence and reporting contract.
+// Coupling, convergence and reporting contract.
 //
 // Covered:
 //   1. the geometric stiffness of a prestressed membrane (symmetry, sparsity,
@@ -14,21 +14,20 @@ import { rectStructuredMesh } from '@ergalics/sci-kernels/fem/mesh/domain';
 import {
   assembleGeometricStiffness2D,
   bridgeStepOutput,
-  bridgeThermalToStructural,
   buildStepDependencyGraph,
   solvePrestressedModal,
   solveCoupledChain,
   topologicalOrder,
   validateStepGraph,
   type CoupledStep,
-} from '@/core/engineering/v2/coupling';
+} from '@/core/engineering/coupling';
 import {
   characteristicMeshSize,
   convergenceStudyFromLevels,
   convergenceStudyOnPlanarMesh,
   refinePlanarMeshLevels,
-} from '@/core/engineering/v2/convergence';
-import { buildV2HtmlReport } from '@/core/engineering/v2/htmlReport';
+} from '@/core/engineering/convergence';
+import { buildVerificationHtmlReport } from '@/core/engineering/verificationReport';
 import { makeStudy } from '@/core/engineering';
 import type {
   EngineeringCase,
@@ -200,7 +199,7 @@ describe('coupled step graph', () => {
       residual: 0,
       solver: { name: 'ergalics-fem', version: '1.0.0', algorithm: 'cg', tolerance: 1e-8 },
     };
-    const bridge = bridgeThermalToStructural(result);
+    const bridge = bridgeStepOutput(result, 'temperature');
     expect(bridge.channel).toBe('temperature');
     expect(bridge.fields).toHaveLength(1);
     expect(bridgeStepOutput(result, 'stress').fields).toHaveLength(0);
@@ -279,7 +278,7 @@ describe('v2 html report', () => {
       { h: 0.05, value: 2.0025 },
       { h: 0.025, value: 2.000625 },
     ]);
-    const report = buildV2HtmlReport({
+    const report = buildVerificationHtmlReport({
       study,
       result,
       convergence,

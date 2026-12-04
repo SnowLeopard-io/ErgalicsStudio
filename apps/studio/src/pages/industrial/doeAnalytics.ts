@@ -1,8 +1,8 @@
 // ==========================================================================
-// V2 / R3.2 — pure analytics for parametric (DOE) studies.
+// pure analytics for parametric (DOE) studies.
 //
 // Kept free of React / store / DOM imports so every computation is unit
-// testable in isolation (see tests/engineering/v2-doe-analytics.test.ts).
+// testable in isolation (see tests/engineering/doe-analytics.test.ts).
 // Types are structural: an `EngineeringScanRow` from the engineering store
 // satisfies `ScanRowLike` without this module importing the store.
 // ==========================================================================

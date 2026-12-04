@@ -1,16 +1,16 @@
 // ==========================================================================
-// Ergalics Studio — multiphysics coupling wizard (V2 / R3.1).
+// Ergalics Studio — multiphysics coupling wizard ().
 //
 // Three-step guided flow:
 //   1. pick the step chain (static → modal / steady heat → structural),
 //   2. configure the coupling channels and load factor,
 //   3. run the chain and inspect the dependency DAG plus per-step outputs.
-// The graph validation and execution live in core/engineering/v2/coupling.
+// The graph validation and execution live in core/engineering/coupling.
 // ==========================================================================
 
 import { useMemo, useState } from 'react';
 import { useT } from '@/i18n';
-import { Page, PageHead, NoStudy } from '../shared';
+import { Page, PageHead, NoStudy } from './shared';
 import { useEngineeringStore } from '@/stores/engineeringStore';
 import {
   buildStepDependencyGraph,
@@ -18,8 +18,7 @@ import {
   solvePrestressedModal,
   validateStepGraph,
   type CoupledStep,
-  type CouplingLink,
-} from '@/core/engineering/v2/coupling';
+} from '@/core/engineering/coupling';
 
 type WizardStep = 1 | 2 | 3;
 
@@ -80,16 +79,10 @@ export function CouplingWizardPage() {
     if (!study || !activeCase) return;
     try {
       const analysisCase = { ...activeCase, steps: linkedSteps };
-      const links: CouplingLink[] = linkedSteps.flatMap((step) =>
-        (step.dependsOn ?? []).map((from) => ({
-          fromStepId: from,
-          toStepId: step.id,
-          channel: 'displacement' as const,
-        })),
-      );
-      // Use the freshly solved value: `chain` state is still the previous run
-      // here, so reading it would skip prestressed modal analysis entirely.
-      const solved = solveCoupledChain(study, analysisCase, links);
+      // Let the graph infer each channel from the producing step kind
+      // (heat → temperature, structural → displacement) instead of forcing
+      // every link to displacement.
+      const solved = solveCoupledChain(study, analysisCase);
       setChain(solved);
       const displacement = solved.steps
         .find((entry) => entry.result.kind === 'static-structural')
@@ -128,7 +121,7 @@ export function CouplingWizardPage() {
 
   return (
     <Page toolId="coupling-wizard">
-      <div className="ind-page v2-page">
+      <div className="ind-page ind-eng-page">
         <PageHead toolId="coupling-wizard" />
 
         <ol className="ind-steps" aria-label={t('industrial.v2.wizard.results')}>
@@ -149,52 +142,52 @@ export function CouplingWizardPage() {
 
         {wizardStep === 1 && (
           <section className="ind-section">
-            <div className="v2-section-head">
+            <div className="ind-eng-section-head">
               <div>
-                <span className="v2-eyebrow">01 / {t('industrial.v2.wizard.chain')}</span>
+                <span className="ind-eng-eyebrow">01 / {t('industrial.v2.wizard.chain')}</span>
                 <h3>{t('industrial.v2.wizard.chain.title')}</h3>
-                <p className="v2-section-desc">{t('industrial.v2.wizard.chain.desc')}</p>
+                <p className="ind-eng-section-desc">{t('industrial.v2.wizard.chain.desc')}</p>
               </div>
             </div>
 
-            <span className="v2-field">
+            <span className="ind-eng-field">
               <span>{t('industrial.v2.wizard.preset')}</span>
             </span>
-            <div className="v2-preset-grid" role="radiogroup" aria-label={t('industrial.v2.wizard.preset')}>
+            <div className="ind-eng-preset-grid" role="radiogroup" aria-label={t('industrial.v2.wizard.preset')}>
               {CHAIN_PRESETS.map((preset) => (
                 <button
                   key={preset.id}
                   type="button"
                   role="radio"
                   aria-checked={presetId === preset.id}
-                  className={`v2-preset${presetId === preset.id ? ' is-active' : ''}`}
+                  className={`ind-eng-preset${presetId === preset.id ? ' is-active' : ''}`}
                   onClick={() => setPresetId(preset.id)}
                 >
                   <strong>{t(preset.labelKey)}</strong>
                   <span>{t(preset.descKey)}</span>
                   {preset.steps.length > 0 && (
-                    <span className="v2-preset-path">{preset.steps.join(' → ')}</span>
+                    <span className="ind-eng-preset-path">{preset.steps.join(' → ')}</span>
                   )}
                 </button>
               ))}
             </div>
 
             <div>
-              <span className="v2-field"><span>{t('industrial.v2.wizard.available_steps')}</span></span>
-              <ul className="v2-chain" style={{ marginTop: 8 }}>
+              <span className="ind-eng-field"><span>{t('industrial.v2.wizard.available_steps')}</span></span>
+              <ul className="ind-eng-chain" style={{ marginTop: 8 }}>
                 {linkedSteps.map((step, index) => (
                   <li key={step.id}>
-                    <span className="v2-step-node">
-                      <span className="v2-index">{String(index + 1).padStart(2, '0')}</span>
+                    <span className="ind-eng-step-node">
+                      <span className="ind-eng-index">{String(index + 1).padStart(2, '0')}</span>
                       {step.name}
-                      <span className="v2-tag">{step.kind}</span>
+                      <span className="ind-eng-tag">{step.kind}</span>
                     </span>
                   </li>
                 ))}
               </ul>
             </div>
 
-            <div className="v2-actions">
+            <div className="ind-eng-actions">
               <button type="button" className="btn btn-sm btn-primary" onClick={() => setWizardStep(2)}>
                 {t('industrial.v2.next')}
               </button>
@@ -204,16 +197,16 @@ export function CouplingWizardPage() {
 
         {wizardStep === 2 && (
           <section className="ind-section">
-            <div className="v2-section-head">
+            <div className="ind-eng-section-head">
               <div>
-                <span className="v2-eyebrow">02 / {t('industrial.v2.wizard.coupling')}</span>
+                <span className="ind-eng-eyebrow">02 / {t('industrial.v2.wizard.coupling')}</span>
                 <h3>{t('industrial.v2.wizard.coupling.title')}</h3>
-                <p className="v2-section-desc">{t('industrial.v2.wizard.coupling.desc')}</p>
+                <p className="ind-eng-section-desc">{t('industrial.v2.wizard.coupling.desc')}</p>
               </div>
             </div>
 
-            <div className="v2-row">
-              <label className="v2-field">
+            <div className="ind-eng-row">
+              <label className="ind-eng-field">
                 <span>{t('industrial.v2.wizard.load_factor')}</span>
                 <input
                   className="input input-sm"
@@ -229,17 +222,17 @@ export function CouplingWizardPage() {
             </div>
 
             <div>
-              <span className="v2-field"><span>{t('industrial.v2.wizard.graph')}</span></span>
-              <div className="v2-graph" style={{ marginTop: 8 }}>
+              <span className="ind-eng-field"><span>{t('industrial.v2.wizard.graph')}</span></span>
+              <div className="ind-eng-graph" style={{ marginTop: 8 }}>
                 {linkedSteps.map((step, index) => {
                   const producers = step.dependsOn ?? [];
                   return (
-                    <div className="v2-graph-node" key={step.id}>
-                      <div className="v2-graph-node-head">
+                    <div className="ind-eng-graph-node" key={step.id}>
+                      <div className="ind-eng-graph-node-head">
                         <span>{String(index + 1).padStart(2, '0')} · {step.name}</span>
-                        <span className="v2-tag is-accent">{step.kind}</span>
+                        <span className="ind-eng-tag is-accent">{step.kind}</span>
                       </div>
-                      <div className="v2-graph-link">
+                      <div className="ind-eng-graph-link">
                         {producers.length > 0
                           ? producers.map((id) => `${stepName(id)} → displacement`).join('\n')
                           : 'input: —'}
@@ -256,7 +249,7 @@ export function CouplingWizardPage() {
                 : validation.issues.map((issue) => issue.message).join('; ')}
             </div>
 
-            <div className="v2-actions">
+            <div className="ind-eng-actions">
               <button type="button" className="btn btn-sm" onClick={() => setWizardStep(1)}>
                 {t('industrial.v2.back')}
               </button>
@@ -271,11 +264,11 @@ export function CouplingWizardPage() {
         {wizardStep === 3 && (
           <>
             <section className="ind-section">
-              <div className="v2-section-head">
+              <div className="ind-eng-section-head">
                 <div>
-                  <span className="v2-eyebrow">03 / {t('industrial.v2.wizard.results')}</span>
+                  <span className="ind-eng-eyebrow">03 / {t('industrial.v2.wizard.results')}</span>
                   <h3>{t('industrial.v2.wizard.results.title')}</h3>
-                  <p className="v2-section-desc">{t('industrial.v2.wizard.results.desc')}</p>
+                  <p className="ind-eng-section-desc">{t('industrial.v2.wizard.results.desc')}</p>
                 </div>
                 <button type="button" className="btn btn-sm" onClick={restart}>
                   {t('industrial.v2.restart')}
@@ -284,28 +277,28 @@ export function CouplingWizardPage() {
 
               {chain ? (
                 <>
-                  <div className="v2-metrics">
-                    <div className="v2-metric">
+                  <div className="ind-eng-metrics">
+                    <div className="ind-eng-metric">
                       <span>{t('industrial.v2.wizard.results.steps')}</span>
                       <strong>{chain.steps.length}</strong>
                     </div>
-                    <div className="v2-metric">
+                    <div className="ind-eng-metric">
                       <span>{t('industrial.v2.wizard.results.total_iterations')}</span>
                       <strong>{totalIterations}</strong>
                     </div>
-                    <div className="v2-metric">
+                    <div className="ind-eng-metric">
                       <span>{t('industrial.v2.wizard.results.best_residual')}</span>
                       <strong>{bestResidual.toExponential(2)}</strong>
                     </div>
                   </div>
 
                   <div>
-                    <span className="v2-field"><span>{t('industrial.v2.wizard.results.order')}</span></span>
-                    <ul className="v2-chain" style={{ marginTop: 8 }}>
+                    <span className="ind-eng-field"><span>{t('industrial.v2.wizard.results.order')}</span></span>
+                    <ul className="ind-eng-chain" style={{ marginTop: 8 }}>
                       {chain.order.map((id, index) => (
                         <li key={id}>
-                          <span className="v2-step-node">
-                            <span className="v2-index">{String(index + 1).padStart(2, '0')}</span>
+                          <span className="ind-eng-step-node">
+                            <span className="ind-eng-index">{String(index + 1).padStart(2, '0')}</span>
                             {stepName(id)}
                           </span>
                         </li>
@@ -329,7 +322,7 @@ export function CouplingWizardPage() {
                         {chain.steps.map((entry) => (
                           <tr key={entry.stepId}>
                             <td>{entry.result.stepName}</td>
-                            <td><span className="v2-tag is-success">{entry.result.kind}</span></td>
+                            <td><span className="ind-eng-tag is-success">{entry.result.kind}</span></td>
                             <td>{entry.result.iterations}</td>
                             <td>{entry.result.residual.toPrecision(6)}</td>
                             <td>{Object.keys(entry.inputs).join(', ') || t('industrial.v2.none')}</td>
@@ -346,19 +339,19 @@ export function CouplingWizardPage() {
 
             {prestress && (
               <section className="ind-section">
-                <div className="v2-section-head">
+                <div className="ind-eng-section-head">
                   <div>
-                    <span className="v2-eyebrow">03B / MODAL</span>
+                    <span className="ind-eng-eyebrow">03B / MODAL</span>
                     <h3>{t('industrial.v2.wizard.modal.title')}</h3>
                   </div>
-                  <span className="v2-tag is-accent">{frequencies.length} {t('industrial.v2.wizard.modal.mode')}</span>
+                  <span className="ind-eng-tag is-accent">{frequencies.length} {t('industrial.v2.wizard.modal.mode')}</span>
                 </div>
-                <div className="v2-bars">
+                <div className="ind-eng-bars">
                   {frequencies.map((frequency, index) => (
-                    <div className="v2-bar" key={index}>
+                    <div className="ind-eng-bar" key={index}>
                       <span>#{index + 1}</span>
-                      <span className="v2-bar-track">
-                        <span className="v2-bar-fill" style={{ width: `${(frequency / maxFrequency) * 100}%` }} />
+                      <span className="ind-eng-bar-track">
+                        <span className="ind-eng-bar-fill" style={{ width: `${(frequency / maxFrequency) * 100}%` }} />
                       </span>
                       <strong>{frequency.toPrecision(6)} Hz</strong>
                     </div>

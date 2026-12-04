@@ -10,8 +10,7 @@
     "./types": "./src/types/index.ts",
     "./tools": "./src/tools/index.ts",
     "./plot": "./src/plot/index.ts",
-    "./bridges": "./src/bridges/index.ts",
-    "./v2/*": "./src/v2/*.ts"
+    "./bridges": "./src/bridges/index.ts"
   },
   "scripts": {
     "typecheck": "tsc --noEmit"

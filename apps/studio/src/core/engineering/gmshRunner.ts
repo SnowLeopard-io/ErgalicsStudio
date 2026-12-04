@@ -1,8 +1,8 @@
 // ==========================================================================
-// V2 / R4.1 — injectable Gmsh runners (no Electron or DOM import at runtime)
+// Injectable Gmsh runners (no Electron or DOM import at runtime)
 // ==========================================================================
 //
-// Two concrete strategies implement the GmshRunner contract from ./gmsh:
+// Two concrete strategies implement the GmshRunner contract from ./gmshGeneration:
 //
 //   * createDesktopGmshRunner: forwards a `.geo` script over an injected IPC
 //     bridge. The desktop main process owns the Gmsh binary and the channel
@@ -19,8 +19,8 @@ import type {
   GmshRunner,
   GmshRunOptions,
   GmshRunResult,
-} from './gmsh';
-import { GmshMeshError } from './gmsh';
+} from './gmshGeneration';
+import { GmshMeshError } from './gmshGeneration';
 
 /** Minimal shape of Electron's `ipcRenderer.invoke`, intentionally untyped. */
 export interface GmshIpcBridge {
