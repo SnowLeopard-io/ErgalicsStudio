@@ -1,0 +1,603 @@
+/* ==========================================================================
+   Guided tour (新手引导)
+   ========================================================================== */
+
+/* The whole layer ignores pointer events so the real UI under the spotlight
+   stays clickable �?only the tooltip card captures clicks. Sits above the
+   modal (2000) so it can spotlight elements inside open dialogs. */
+.tour-layer {
+  position: fixed;
+  inset: 0;
+  z-index: 2500;
+  pointer-events: none;
+}
+
+/* Spotlight: a rounded rect around the target; the huge box-shadow paints
+   the dimmed backdrop over everything else. */
+.tour-spot {
+  position: fixed;
+  border-radius: var(--radius-md);
+  box-shadow: 0 0 0 9999px var(--color-bg-overlay);
+  outline: 2px solid var(--color-accent);
+  transition: top 0.25s ease, left 0.25s ease, width 0.25s ease, height 0.25s ease;
+}
+
+/* Pulsing ring that draws the eye to the highlighted element. It fades only �?
+   never scales: a transform scale(1.1) on a viewport-sized box (sidebar,
+   top bar) throws the ring far outside the window. */
+.tour-spot::after {
+  content: '';
+  position: absolute;
+  inset: -5px;
+  border: 2px solid var(--color-accent);
+  border-radius: calc(var(--radius-md) + 5px);
+  animation: tour-pulse 1.6s ease-out infinite;
+}
+
+@keyframes tour-pulse {
+  0% {
+    opacity: 0.95;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
+.tour-tip {
+  position: fixed;
+  pointer-events: auto;
+  padding: var(--space-4);
+  background: var(--color-bg-elevated);
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-3);
+  animation: tour-tip-in 0.2s ease;
+}
+
+@keyframes tour-tip-in {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* Centered variant for steps without a target (welcome / done). Uses the
+   standalone `translate` property �?the tour-tip-in animation animates
+   `transform`, which would otherwise override the centering transform and
+   flash the card off-center for its 0.2s duration. */
+.tour-tip-center {
+  top: 50%;
+  left: 50%;
+  translate: -50% -50%;
+}
+
+.tour-tip-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-3);
+  margin-bottom: var(--space-2);
+}
+
+.tour-tip-title {
+  font-weight: 600;
+  font-size: var(--font-size-md);
+  color: var(--color-text-primary);
+}
+
+.tour-tip-count {
+  flex-shrink: 0;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: var(--color-bg-tertiary);
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-xs);
+  line-height: 18px;
+}
+
+.tour-tip-body {
+  margin: 0 0 var(--space-2);
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-sm);
+  line-height: 1.55;
+}
+
+.tour-tip-hint {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  margin-bottom: var(--space-2);
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--color-accent-soft);
+  color: var(--color-accent-text);
+  font-size: var(--font-size-xs);
+}
+
+.tour-tip-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--space-2);
+}
+
+/* Full-screen dim behind target-less (welcome / done) steps so the centered
+   hero card stands out from the workbench instead of blending into it. */
+.tour-backdrop {
+  position: fixed;
+  inset: 0;
+  background: var(--color-bg-overlay);
+  animation: tour-fade 0.25s ease;
+}
+
+@keyframes tour-fade {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+/* Hero variant for welcome / done: wider, accent-edged, with a soft glow. */
+.tour-tip-hero {
+  width: min(460px, calc(100vw - 48px));
+  padding: var(--space-5);
+  border-top: 3px solid var(--color-accent);
+  box-shadow: var(--shadow-3), 0 0 48px var(--color-accent-soft);
+}
+
+.tour-tip-hero .tour-tip-title {
+  font-size: var(--font-size-lg);
+}
+
+.tour-tip-hero .tour-tip-body {
+  font-size: var(--font-size-md);
+}
+
+/* Menu step (track chooser): the hero card widens further to fit the
+   onboarding parts �?two primary cards, then a 3-up row of extra features. */
+.tour-tip-hero:has(.tour-menu-grid) {
+  width: min(860px, calc(100vw - 48px));
+  max-height: calc(100vh - 32px);
+  overflow-y: auto;
+}
+/* Intro (track briefing) step: multi-line copy, wider hero card. */
+.tour-tip-hero:has(.tour-intro-body) {
+  width: min(640px, calc(100vw - 48px));
+}
+
+.tour-intro-body {
+  white-space: pre-line;
+  text-align: left;
+}
+
+/* Track progress dots (view/click/done steps). */
+.tour-dots {
+  display: flex;
+  gap: 5px;
+  margin-bottom: var(--space-2);
+}
+
+.tour-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--color-border);
+}
+
+.tour-dot.is-active {
+  background: var(--color-accent);
+}
+
+.tour-menu-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-3);
+  margin: var(--space-3) 0 var(--space-3);
+}
+
+.tour-menu-grid.is-more {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.tour-menu-more {
+  margin-top: var(--space-4);
+  color: var(--color-text-tertiary);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+
+@media (max-width: 760px) {
+  .tour-menu-grid.is-more {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 640px) {
+  .tour-menu-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.tour-menu-card {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  padding: var(--space-4);
+  border: 1px solid var(--color-border);
+  border-radius: 12px;
+  background: var(--color-bg-secondary);
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition:
+    border-color var(--transition-fast),
+    background var(--transition-fast),
+    transform var(--transition-fast);
+}
+
+.tour-menu-card:hover {
+  border-color: var(--color-accent);
+  background: var(--color-accent-soft);
+  transform: translateY(-1px);
+}
+
+.tour-menu-badge {
+  align-self: flex-start;
+  padding: 2px 10px;
+  border-radius: 999px;
+  background: var(--color-accent-soft);
+  color: var(--color-accent-text);
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.tour-menu-name {
+  font-size: var(--font-size-md);
+  font-weight: 600;
+  color: var(--color-text-primary);
+  line-height: 1.45;
+}
+
+.tour-menu-desc {
+  font-size: var(--font-size-sm);
+  color: var(--color-text-secondary);
+  line-height: 1.6;
+}
+
+/* Debut completion card: the "result" of the 30-second loop, styled like a
+   small instrument plate rather than a gamified badge. */
+.tour-result-card {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  margin: var(--space-3) 0;
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--color-accent);
+  border-radius: 12px;
+  background:
+    linear-gradient(135deg, var(--color-accent-soft), transparent 62%),
+    var(--color-bg-secondary);
+}
+
+.tour-result-seal {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  flex-shrink: 0;
+  border: 1px solid var(--color-accent);
+  border-radius: 50%;
+  color: var(--color-accent-text);
+  font-size: 18px;
+  line-height: 1;
+}
+
+.tour-result-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.tour-result-title {
+  font-family: var(--font-mono, monospace);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  color: var(--color-accent-text);
+}
+
+.tour-result-meta {
+  font-size: var(--font-size-sm);
+  color: var(--color-text-secondary);
+}
+
+/* ==========================================================================
+   Misc
+   ========================================================================== */
+
+.error-fallback {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-3);
+  /* Full-bleed inside flex parents (.workbench-body etc.): without an explicit
+     width the flex child shrinks to content and the card drifts off-centre. */
+  width: 100%;
+  min-height: 100%;
+  padding: var(--space-5);
+  text-align: center;
+}
+
+.error-fallback-title {
+  font-size: var(--font-size-md);
+  color: var(--color-error);
+}
+
+.error-fallback-code {
+  font-family: var(--font-mono, monospace);
+  font-size: var(--font-size-xs, 11px);
+  opacity: 0.7;
+  user-select: all;
+}
+
+.error-fallback-actions {
+  display: flex;
+  gap: var(--space-2);
+  flex-wrap: wrap;
+  justify-content: center;
+}
+
+/* Chunk-load recovery card: explanation + warned reload choice. */
+.error-fallback-note {
+  max-width: min(560px, 88vw);
+  font-size: var(--font-size-sm, 13px);
+  line-height: 1.5;
+  opacity: 0.85;
+  text-align: center;
+}
+
+.error-fallback-note.error-fallback-warn {
+  color: var(--color-warning, #d97706);
+  opacity: 1;
+}
+
+.error-fallback-detail {
+  max-width: min(720px, 90vw);
+  max-height: 240px;
+  overflow: auto;
+  margin: 0;
+  padding: var(--space-3);
+  font-family: var(--font-mono, monospace);
+  font-size: var(--font-size-xs, 11px);
+  text-align: left;
+  white-space: pre-wrap;
+  word-break: break-word;
+  background: var(--color-bg-hover);
+  border-radius: var(--radius-sm, 6px);
+}
+
+/* Inline field validation (research forms, e.g. sweep plan editor). */
+.sweep-field-error {
+  flex-basis: 100%;
+  margin: 2px 0 0;
+  font-size: var(--font-size-xs, 11px);
+  line-height: 1.4;
+  color: var(--color-error);
+}
+
+/* Route-level lazy-load fallback (App.tsx) �?full-viewport, centred. The
+   App shell has no flex parent, so it must size itself against the viewport. */
+.route-loading {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-4);
+}
+
+/* Quiet placeholder bar beneath the spinner: reads as "a surface is being
+   assembled" without shouting. Driven by the shared shimmer keyframes, so it
+   inherits the reduced-motion dismissal too. */
+.route-loading::after {
+  content: '';
+  width: 200px;
+  height: 6px;
+  border-radius: 999px;
+  background: linear-gradient(
+    90deg,
+    var(--color-bg-tertiary) 25%,
+    var(--color-bg-hover) 50%,
+    var(--color-bg-tertiary) 75%
+  );
+  background-size: 200% 100%;
+  animation: shimmer 1.4s linear infinite;
+}
+
+/* Route swaps use the View Transitions API (App.tsx) purely to atomically
+   swap the DOM. The browser's default *cross-fade* renders old and new page
+   simultaneously — which reads as two pages stacked ("旧标题 + 新内容").
+   Disable both snapshots' animations so the swap is a hard cut; the page
+   chrome never overlaps. */
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+
+/* Mode-level lazy-load fallback (WorkbenchPage.tsx) �?fills the workbench
+   body, centred. The workbench body IS a flex container, so flex:1 works. */
+.workbench-loading {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.plugin-view {
+  height: 100vh;
+  display: flex;
+  flex-direction: column;
+}
+
+.plugin-view-body {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--color-text-secondary);
+}
+
+/* ---- project files dialog ---- */
+
+.project-files {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  min-height: 180px;
+  max-height: 420px;
+}
+
+.project-files.is-dragover {
+  outline: 2px dashed var(--color-accent);
+  outline-offset: 4px;
+  border-radius: var(--radius-md);
+}
+
+.project-files-toolbar {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  flex-wrap: wrap;
+}
+
+.project-files-hint {
+  font-size: var(--font-size-xs);
+  color: var(--color-text-tertiary);
+}
+
+.project-files-warning {
+  font-size: var(--font-size-xs);
+  color: var(--color-warning);
+}
+
+.project-files-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  overflow-y: auto;
+  flex: 1;
+}
+
+.project-file-item {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-bg-secondary);
+}
+
+.project-file-icon {
+  width: 28px;
+  height: 28px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--radius-sm);
+  background: var(--color-bg-tertiary);
+  border: 1px solid var(--color-border);
+  color: var(--color-accent);
+  font-size: var(--font-size-sm);
+  flex-shrink: 0;
+}
+
+.project-file-info {
+  flex: 1;
+  min-width: 0;
+}
+
+.project-file-name {
+  font-size: var(--font-size-sm);
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.project-file-meta {
+  font-size: var(--font-size-xs);
+  color: var(--color-text-tertiary);
+  margin-top: 2px;
+}
+
+.project-file-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  flex-shrink: 0;
+}
+
+.project-file-actions .btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+/* ---- responsive: collapse side panels on narrow screens ---- */
+
+@media (max-width: 900px) {
+  .sidebar {
+    width: 220px;
+  }
+  .right-panel {
+    width: 240px;
+  }
+}
+
+@media (max-width: 720px) {
+  /* The topbar packs mode switch + file ops + settings + share + language +
+     theme in one row; with a fixed height and .workbench's overflow:hidden
+     the trailing buttons were simply cut off on a phone. Let it wrap. */
+  .topbar {
+    height: auto;
+    min-height: var(--topbar-height);
+    flex-wrap: wrap;
+    padding: var(--space-1) var(--space-2);
+    row-gap: var(--space-1);
+  }
+  /* Group separators only add noise once the bar wraps. */
+  .topbar-divider {
+    display: none;
+  }
+  .sidebar {
+    position: absolute;
+    left: 0;
+    z-index: 40;
+    height: 100%;
+    box-shadow: var(--shadow-2);
+  }
+  .right-panel {
+    position: absolute;
+    right: 0;
+    z-index: 40;
+    height: 100%;
+    box-shadow: var(--shadow-2);
+  }
+  .workbench-body {
+    position: relative;
+  }
+}

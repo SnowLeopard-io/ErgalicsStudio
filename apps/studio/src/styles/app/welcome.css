@@ -1,0 +1,306 @@
+/* ==========================================================================
+   Welcome page
+   ========================================================================== */
+
+.welcome {
+  height: 100vh;
+  display: flex;
+  flex-direction: column;
+  background: var(--color-bg-primary);
+}
+
+.welcome-topbar,
+.settings-topbar {
+  height: var(--topbar-height);
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 var(--space-4);
+  border-bottom: 1px solid var(--color-border);
+  background: color-mix(in srgb, var(--color-bg-elevated) 82%, transparent);
+  backdrop-filter: blur(6px);
+  /* Above the cross-site pill (1400) so it retracts behind these headers too
+     (they share --topbar-height with the workbench top bar). */
+  position: relative;
+  z-index: 1401;
+}
+
+.brand {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  color: var(--color-text-primary);
+  font-weight: 600;
+  font-size: var(--font-size-md);
+  letter-spacing: 0.02em;
+}
+
+.brand:hover {
+  color: var(--color-text-primary);
+}
+
+.brand-name {
+  font-family: var(--font-mono);
+  font-weight: 600;
+  letter-spacing: 0.06em;
+}
+
+/* Dynamic package.json version, shown next to the brand on the welcome page. */
+.brand-version {
+  margin-left: var(--space-2);
+  padding: 1px 8px;
+  border: 1px solid var(--color-border);
+  border-radius: 999px;
+  font-family: var(--font-mono);
+  font-size: var(--font-size-xs);
+  font-weight: 500;
+  color: var(--color-text-tertiary);
+}
+
+.topbar-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin-left: auto;
+}
+
+/* Segmented control clusters on the top bar */
+.topbar-cluster {
+  display: flex;
+  align-items: center;
+  height: 30px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  background: var(--color-bg-secondary);
+  /* NOTE: overflow must stay visible so dropdown menus can open downward. */
+  overflow: visible;
+}
+
+.topbar-cluster > * {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 100%;
+}
+
+.topbar-cluster > * + * {
+  border-left: 1px solid var(--color-border);
+}
+
+.topbar-cluster > :first-child,
+.topbar-cluster > :first-child .icon-btn,
+.topbar-cluster > :first-child .btn {
+  border-top-left-radius: calc(var(--radius-sm) - 1px);
+  border-bottom-left-radius: calc(var(--radius-sm) - 1px);
+}
+
+.topbar-cluster > :last-child,
+.topbar-cluster > :last-child .icon-btn,
+.topbar-cluster > :last-child .btn {
+  border-top-right-radius: calc(var(--radius-sm) - 1px);
+  border-bottom-right-radius: calc(var(--radius-sm) - 1px);
+}
+
+.topbar-cluster .cluster-btn,
+.topbar-cluster .icon-btn,
+.topbar-cluster .menu-wrap > .btn {
+  height: 100%;
+  padding: 0 12px;
+  border: none;
+  border-radius: 0;
+  background: transparent;
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-sm);
+  font-weight: 500;
+  /* Two-line topbar labels ("�?�?) read broken �?keep each on one line. */
+  white-space: nowrap;
+  transition: background var(--transition-fast), color var(--transition-fast),
+    transform var(--transition-fast);
+}
+
+.topbar-cluster .cluster-btn:hover,
+.topbar-cluster .icon-btn:hover,
+.topbar-cluster .menu-wrap > .btn:hover {
+  background: var(--color-bg-hover);
+  color: var(--color-text-primary);
+}
+
+/* Quiet press: the button compresses a touch so clicks feel acknowledged. */
+.topbar-cluster .cluster-btn:active:not(:disabled),
+.topbar-cluster .icon-btn:active:not(:disabled),
+.topbar-cluster .menu-wrap > .btn:active:not(:disabled) {
+  transform: scale(0.96);
+}
+
+.topbar-cluster .cluster-btn:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.topbar-cluster .cluster-btn:disabled:hover {
+  background: transparent;
+  color: var(--color-text-secondary);
+}
+
+.topbar-cluster .icon-btn {
+  width: 32px;
+  padding: 0;
+}
+
+.topbar-cluster .menu-wrap {
+  display: flex;
+  height: 100%;
+}
+
+.topbar-cluster .menu-wrap > .btn {
+  transform: none !important;
+}
+
+.more-caret {
+  display: inline-flex;
+  align-items: center;
+  margin-left: 4px;
+  vertical-align: middle;
+  color: var(--color-text-tertiary);
+}
+
+/* Vertical separator between semantic topbar groups
+   (mode · data · project · research · environment). */
+.topbar-divider {
+  width: 1px;
+  height: 18px;
+  margin: 0 2px;
+  flex-shrink: 0;
+  background: var(--color-border);
+}
+
+/* Count badge on topbar entries (e.g. project data files). */
+.cluster-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 16px;
+  height: 16px;
+  margin-left: 6px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: var(--color-accent);
+  color: var(--color-text-inverse);
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.lang-icon {
+  display: inline-flex;
+}
+
+.welcome-main {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  /* `safe` keeps content reachable when it overflows (plain center clips the
+     hero under the fixed topbar and makes the overflow unscrollable). */
+  justify-content: safe center;
+  gap: var(--space-5);
+  padding: var(--space-6) var(--space-5);
+  overflow-y: auto;
+}
+
+.welcome-hero {
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.welcome-title {
+  font-size: clamp(26px, 3vw, 34px);
+  margin: 0;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  line-height: 1.1;
+}
+
+.welcome-subtitle {
+  font-size: var(--font-size-md);
+  color: var(--color-text-secondary);
+  /* Tight: the hero relies on the section gap, not element margins. */
+  margin: var(--space-1) 0 0;
+  min-height: 1.5em;
+}
+
+/* Rotating hero tagline: fades in on each 3 s swap (key-remount replay). */
+.welcome-tagline {
+  animation: tagline-fade 600ms var(--ease-out);
+}
+
+@keyframes tagline-fade {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .welcome-tagline {
+    animation: none;
+  }
+}
+
+.welcome-section-title {
+  margin: 0 0 var(--space-3);
+  font-size: var(--font-size-xs);
+  font-family: var(--font-mono);
+  color: var(--color-text-tertiary);
+  text-transform: uppercase;
+  letter-spacing: 0.18em;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.welcome-section-title::before {
+  content: '';
+  width: 6px;
+  height: 6px;
+  border-radius: 1px;
+  background: var(--color-accent);
+  transform: rotate(45deg);
+}
+
+.welcome-footer {
+  height: 46px;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-6);
+  border-top: 1px solid var(--color-border);
+  font-size: var(--font-size-sm);
+  font-family: var(--font-mono);
+}
+
+.welcome-footer a,
+.welcome-footer .welcome-footer-link {
+  color: var(--color-text-secondary);
+  text-decoration: none;
+  background: none;
+  border: none;
+  padding: 0;
+  font: inherit;
+  cursor: pointer;
+  transition: color 0.15s ease;
+}
+
+.welcome-footer a:hover,
+.welcome-footer .welcome-footer-link:hover {
+  color: var(--color-accent);
+}

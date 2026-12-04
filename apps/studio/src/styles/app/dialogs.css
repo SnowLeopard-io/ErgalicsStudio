@@ -1,0 +1,1047 @@
+/* ==========================================================================
+   Plugin dialog
+   ========================================================================== */
+
+.plugin-dialog {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.plugin-tabs {
+  display: flex;
+  gap: var(--space-1);
+  border-bottom: 1px solid var(--color-border);
+  padding-bottom: var(--space-2);
+}
+
+.plugin-tab {
+  padding: 6px 14px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-sm);
+  cursor: pointer;
+  transition: background var(--transition-fast), color var(--transition-fast),
+    transform var(--transition-fast);
+}
+
+.plugin-tab:hover {
+  color: var(--color-text-primary);
+}
+
+.plugin-tab:active:not(:disabled) {
+  transform: scale(0.95);
+}
+
+.plugin-tab.active {
+  background: var(--color-accent-soft);
+  border-color: var(--color-accent);
+  color: var(--color-accent-text);
+  font-weight: 600;
+}
+
+.plugin-list-pane {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-height: 180px;
+  max-height: 300px;
+  overflow-y: auto;
+}
+
+.plugin-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: var(--space-3);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-bg-secondary);
+  cursor: pointer;
+  transition: border-color var(--transition-fast), transform var(--transition-fast),
+    box-shadow var(--transition-fast);
+}
+
+.plugin-card:hover,
+.plugin-card.active {
+  border-color: var(--color-accent);
+  box-shadow: var(--shadow-2);
+  transform: translateY(-2px);
+}
+
+.plugin-card-main {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+.plugin-card-info {
+  min-width: 0;
+}
+
+.plugin-card-title {
+  font-weight: 600;
+  font-size: var(--font-size-sm);
+}
+
+.plugin-card-meta {
+  font-size: var(--font-size-xs);
+  color: var(--color-text-tertiary);
+  margin-top: 2px;
+}
+
+.plugin-card-actions {
+  display: flex;
+  align-items: center;
+  flex-shrink: 0;
+}
+
+.plugin-market-pane {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-height: 180px;
+  max-height: 320px;
+  overflow-y: auto;
+}
+
+.plugin-cat-filter {
+  display: flex;
+  gap: var(--space-1);
+  flex-wrap: wrap;
+  margin-bottom: var(--space-1);
+}
+
+.plugin-cat {
+  padding: 4px 10px;
+  border: 1px solid var(--color-border);
+  border-radius: 999px;
+  background: var(--color-bg-secondary);
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-xs);
+  cursor: pointer;
+  transition: border-color var(--transition-fast), color var(--transition-fast),
+    transform var(--transition-fast);
+}
+
+.plugin-cat:hover {
+  border-color: var(--color-accent);
+  transform: translateY(-1px);
+}
+
+.plugin-cat:active:not(:disabled) {
+  transform: scale(0.94);
+}
+
+.plugin-cat.active {
+  border-color: var(--color-accent);
+  color: var(--color-accent-text);
+  background: var(--color-accent-soft);
+}
+
+.plugin-card-tags {
+  display: flex;
+  gap: 4px;
+  flex-wrap: wrap;
+  margin-top: 4px;
+}
+
+.plugin-badge {
+  display: inline-block;
+  margin-left: 6px;
+  padding: 1px 7px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 500;
+  vertical-align: middle;
+}
+
+/* Research-readiness tier badges (docs/technical/11-插件科研化整改方�?md). */
+.tier-research {
+  background: var(--color-accent-soft, rgba(46, 158, 91, 0.15));
+  color: var(--color-accent-text);
+}
+
+.tier-quasi-research {
+  background: rgba(46, 134, 193, 0.14);
+  color: #2e86c1;
+}
+
+.tier-demonstration {
+  background: rgba(194, 138, 31, 0.14);
+  color: #c28a1f;
+}
+
+.tier-educational {
+  background: var(--color-border, rgba(128, 128, 128, 0.15));
+  color: var(--color-text-tertiary);
+}
+
+.plugin-detail-research {
+  margin: var(--space-2) 0;
+  padding: var(--space-2) var(--space-3);
+  border-left: 2px solid var(--color-accent);
+  background: var(--color-bg-elevated);
+  border-radius: var(--radius-sm);
+}
+
+.plugin-detail-research .plugin-badge {
+  margin-left: 0;
+}
+
+.plugin-detail-research-notes {
+  margin: var(--space-2) 0 0;
+  font-size: var(--font-size-sm);
+  color: var(--color-text-tertiary);
+}
+
+.plugin-detail-research-units {
+  margin-top: var(--space-2);
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.cat-scientific {
+  background: var(--cat-scientific-soft);
+  color: var(--cat-scientific);
+}
+
+.cat-fun {
+  background: var(--cat-fun-soft);
+  color: var(--cat-fun);
+}
+
+.cat-utility {
+  background: var(--cat-utility-soft);
+  color: var(--cat-utility);
+}
+.example-data-tags {
+  display: flex;
+  gap: var(--space-1);
+  flex-wrap: wrap;
+  margin-top: var(--space-2);
+}
+/* "示例" dialog datasets tab: left type selector + right example list. */
+.example-layout {
+  display: flex;
+  gap: var(--space-3);
+  align-items: stretch;
+  min-height: 320px;
+}
+
+.example-cat-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  flex-shrink: 0;
+  width: 150px;
+  max-height: 340px;
+  overflow-y: auto;
+  padding-right: 2px;
+}
+
+.example-cat {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  padding: 7px 10px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-md);
+  background: transparent;
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-sm);
+  text-align: left;
+  cursor: pointer;
+  transition: background var(--transition-fast), color var(--transition-fast),
+    border-color var(--transition-fast);
+}
+
+.example-cat:hover {
+  background: var(--color-bg-tertiary);
+  color: var(--color-text-primary);
+}
+
+.example-cat.is-active {
+  background: var(--color-accent-soft);
+  border-color: var(--color-accent);
+  color: var(--color-accent-text);
+  font-weight: 600;
+}
+
+.example-cat-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.example-cat-count {
+  flex-shrink: 0;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: var(--color-bg-tertiary);
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-xs);
+  line-height: 18px;
+}
+
+.example-cat.is-active .example-cat-count {
+  background: var(--color-accent-soft);
+  color: var(--color-accent-text);
+}
+
+.example-list-pane {
+  flex: 1;
+  min-width: 0;
+  max-height: 340px;
+}
+
+/* Block data-file picker: project data | bundled examples. */
+.data-file-picker {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--space-3);
+  min-height: 300px;
+}
+
+.data-file-picker-col {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-bg-secondary);
+  overflow: hidden;
+}
+
+.data-file-picker-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--color-border);
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-sm);
+  font-weight: 600;
+}
+
+.data-file-picker-count {
+  flex-shrink: 0;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: var(--color-bg-tertiary);
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-xs);
+  font-weight: 500;
+  line-height: 18px;
+}
+
+.data-file-picker-filter {
+  margin: 6px 12px 0;
+  width: calc(100% - 24px);
+  font-size: var(--font-size-sm);
+  padding: 4px 8px;
+}
+
+.data-file-picker-list {
+  flex: 1;
+  max-height: 320px;
+  overflow-y: auto;
+  padding: var(--space-1);
+}
+
+/* Items carry their own padding; the bare empty hint would otherwise sit
+   flush against the column edge — pad it to align with item text. */
+.data-file-picker-list .empty-hint {
+  padding: var(--space-2);
+  text-align: center;
+}
+
+.data-file-picker-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 7px 9px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-md);
+  background: transparent;
+  color: var(--color-text-primary);
+  font-size: var(--font-size-sm);
+  text-align: left;
+  cursor: pointer;
+  transition: background var(--transition-fast), border-color var(--transition-fast);
+}
+
+.data-file-picker-item:hover {
+  background: var(--color-bg-tertiary);
+}
+
+.data-file-picker-item.is-current {
+  border-color: var(--color-accent);
+  background: var(--color-accent-soft);
+  color: var(--color-accent-text);
+  font-weight: 600;
+}
+
+.data-file-picker-icon {
+  flex-shrink: 0;
+  color: var(--color-text-secondary);
+}
+
+.data-file-picker-item.is-current .data-file-picker-icon {
+  color: var(--color-accent-text);
+}
+
+.data-file-picker-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.data-file-picker-text {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.data-file-picker-desc {
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-xs);
+  font-weight: 400;
+  line-height: 1.35;
+  white-space: normal;
+}
+
+.data-file-picker-item.has-description {
+  align-items: flex-start;
+}
+
+.data-file-picker-item.is-readonly {
+  cursor: default;
+}
+
+.data-file-picker-item.is-readonly:hover {
+  background: transparent;
+}
+
+/* Manage mode reuses the picker list; only the row payload differs:
+   imported files get size + inline actions, workspace files just load. */
+.data-file-manager .data-file-picker-item {
+  cursor: default;
+}
+
+.data-file-manager .data-file-picker-name {
+  flex: 1 1 auto;
+}
+
+.data-file-manager .data-file-picker-item.is-readonly {
+  color: var(--color-text-secondary);
+  cursor: default;
+}
+
+.data-file-manager .data-file-picker-item.is-readonly:hover {
+  background: transparent;
+}
+
+.data-file-row-meta {
+  flex-shrink: 0;
+  color: var(--color-text-tertiary);
+  font-family: var(--font-mono);
+  font-size: var(--font-size-xs);
+}
+
+.data-file-row-actions {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  flex-shrink: 0;
+}
+
+.data-file-row-actions .icon-btn {
+  width: 22px;
+  height: 22px;
+}
+
+@media (max-width: 640px) {
+  .data-file-picker {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* Button-shaped field that opens the floating data file picker (replaces the
+   former grouped `<select>` dropdowns). Sized like a `.input` control so it
+   drops into the existing flex rows (.analysis-row, .research-toolbar) and
+   grid forms (.report-field-grid) without those rows' own rules. */
+.data-file-field {
+  display: inline-flex;
+  align-items: stretch;
+  gap: var(--space-1);
+  min-width: 0;
+  height: 34px;
+  flex: 1 1 18ch;
+  max-width: 46ch;
+  box-sizing: border-box;
+}
+
+.report-field-grid .data-file-field {
+  max-width: none;
+  height: auto;
+}
+
+.data-file-field-btn {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  flex: 1;
+  padding: 7px 10px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  background: var(--color-bg-elevated);
+  color: var(--color-text-primary);
+  font-size: var(--font-size-sm);
+  text-align: left;
+  cursor: pointer;
+  transition: border-color var(--transition-fast), box-shadow var(--transition-fast);
+}
+
+.data-file-field-btn:hover:not(:disabled),
+.data-file-field-btn:focus-visible {
+  border-color: var(--color-accent);
+  box-shadow: 0 0 0 3px var(--color-accent-soft);
+  outline: none;
+}
+
+.data-file-field-btn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.data-file-field-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.data-file-field-clear {
+  flex-shrink: 0;
+  width: 30px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  background: var(--color-bg-elevated);
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-xs);
+  cursor: pointer;
+  transition: border-color var(--transition-fast), color var(--transition-fast);
+}
+
+.data-file-field-clear:hover {
+  border-color: var(--color-error);
+  color: var(--color-error);
+}
+
+.tag-primary {
+  background: var(--color-accent-soft);
+  color: var(--color-accent-text);
+  border: 1px solid var(--color-accent);
+}
+
+.plugin-detail {
+  padding: var(--space-3);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-bg-secondary);
+}
+
+.plugin-detail-title {
+  font-weight: 600;
+}
+
+.plugin-detail-desc {
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-sm);
+}
+
+.plugin-detail-meta {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--space-1);
+  font-size: var(--font-size-xs);
+  color: var(--color-text-tertiary);
+  font-family: var(--font-mono);
+}
+
+.plugin-detail-formats {
+  display: flex;
+  gap: var(--space-1);
+  margin-top: var(--space-2);
+  flex-wrap: wrap;
+}
+
+.plugin-loaded-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.plugin-loaded-list li {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-size: var(--font-size-sm);
+}
+
+.file-router-body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.file-router-body p {
+  margin: 0;
+}
+
+.file-router-options {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  max-height: 320px;
+  overflow-y: auto;
+}
+
+.plugin-local-pane {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+/* ==========================================================================
+   Settings page
+   ========================================================================== */
+
+.settings {
+  height: 100vh;
+  display: flex;
+  flex-direction: column;
+  background:
+    radial-gradient(1000px 480px at 50% -10%, var(--color-accent-soft), transparent 70%),
+    var(--color-bg-primary);
+}
+
+/* 设置页嵌入画布标签：独立页是 100vh + 自带顶栏；嵌入模式由画布标签�?
+   承载标题与关闭按钮（TSX 不渲染顶栏），根容器改为填满标签窗格高度�?*/
+.settings-embedded {
+  height: 100%;
+  min-height: 0;
+}
+
+.settings-embedded .settings-layout {
+  min-height: 0;
+}
+
+.settings-topbar-left {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.settings-back {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  padding: 6px 10px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  background: var(--color-bg-secondary);
+  color: var(--color-text-primary);
+  font-size: var(--font-size-sm);
+  font-weight: 500;
+  transition: background var(--transition-fast), border-color var(--transition-fast);
+}
+
+.settings-back:hover {
+  background: var(--color-bg-hover);
+  border-color: var(--color-border-strong, var(--color-border));
+}
+
+.settings-back-arrow {
+  font-size: var(--font-size-md);
+  line-height: 1;
+}
+
+.settings-topbar-title {
+  font-size: var(--font-size-lg);
+  font-weight: 600;
+  color: var(--color-text-primary);
+  letter-spacing: 0.02em;
+  padding-left: var(--space-4);
+  border-left: 1px solid var(--color-border);
+  white-space: nowrap;
+}
+
+.settings-layout {
+  flex: 1;
+  display: flex;
+  min-height: 0;
+}
+
+.settings-sidebar {
+  flex-shrink: 0;
+  width: 200px;
+  padding: var(--space-8) var(--space-3) var(--space-5) var(--space-5);
+  border-right: 1px solid var(--color-border);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  background: color-mix(in srgb, var(--color-bg-elevated) 40%, transparent);
+}
+
+.settings-nav-item {
+  display: block;
+  width: 100%;
+  text-align: left;
+  padding: var(--space-2) var(--space-3);
+  border: none;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-sm);
+  font-weight: 500;
+  cursor: pointer;
+  transition: background var(--transition-fast), color var(--transition-fast);
+}
+
+.settings-nav-item:hover {
+  background: var(--color-bg-hover);
+  color: var(--color-text-primary);
+}
+
+.settings-nav-item.active {
+  background: var(--color-accent-soft);
+  color: var(--color-text-primary);
+  font-weight: 600;
+}
+
+.settings-content {
+  flex: 1;
+  overflow-y: auto;
+  min-width: 0;
+}
+
+.settings-content-inner {
+  max-width: 1000px;
+  width: 100%;
+  margin: 0 auto;
+  padding: var(--space-6) var(--space-6) var(--space-8);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+/* ---- 设置�?· 主题市场卡片网格 ----------------------------------------
+   行式布局在大屏上留白过多；主题条目改为自适应两列卡片，信息密度更高�?*/
+.theme-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+  gap: var(--space-4);
+}
+
+.theme-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-4);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg, 12px);
+  background: var(--color-bg-secondary);
+  transition:
+    border-color var(--transition-fast),
+    background var(--transition-fast);
+}
+
+.theme-card:hover {
+  border-color: var(--color-border-strong);
+}
+
+.theme-card.is-applied {
+  border-color: var(--color-accent);
+  box-shadow: 0 0 0 1px var(--color-accent);
+}
+
+.theme-card-head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.theme-card-name {
+  font-size: var(--font-size-md);
+  font-weight: 600;
+  color: var(--color-text-primary);
+}
+
+.theme-card-desc {
+  font-size: var(--font-size-xs);
+  line-height: 1.55;
+  color: var(--color-text-secondary);
+}
+
+.theme-card-meta {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-2);
+  font-size: 11px;
+  color: var(--color-text-tertiary);
+}
+
+.theme-card-actions {
+  margin-top: auto;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  padding-top: var(--space-2);
+}
+
+.settings-title {
+  font-size: var(--font-size-lg);
+  margin: 0 0 var(--space-1);
+  letter-spacing: -0.02em;
+}
+
+@media (max-width: 640px) {
+  .settings-layout {
+    flex-direction: column;
+  }
+  .settings-sidebar {
+    width: auto;
+    flex-direction: row;
+    flex-wrap: wrap;
+    border-right: none;
+    border-bottom: 1px solid var(--color-border);
+    padding: var(--space-3);
+  }
+  .settings-nav-item {
+    width: auto;
+  }
+}
+
+.settings-section {
+  padding: var(--space-5);
+}
+
+.settings-section-title {
+  margin: 0 0 var(--space-3);
+  font-size: var(--font-size-xs);
+  font-family: var(--font-mono);
+  color: var(--color-text-tertiary);
+  text-transform: uppercase;
+  letter-spacing: 0.16em;
+}
+
+.settings-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-4);
+  padding: var(--space-2) 0;
+}
+
+.settings-label {
+  font-size: var(--font-size-sm);
+  color: var(--color-text-secondary);
+}
+
+/* Quiet helper line under a settings field (e.g. "also used as the Git
+   commit author name"). */
+.settings-hint {
+  font-size: var(--font-size-xs);
+  color: var(--color-text-tertiary);
+}
+
+/* Aligned two-column form grid (used by the user-profile panel): labels in
+   a fixed left rail, controls in the right column with their helper hint
+   directly underneath. The default .settings-row flex (label far left,
+   control far right) cannot host a third hint element cleanly. */
+.settings-form-row {
+  display: grid;
+  grid-template-columns: 110px minmax(0, 420px);
+  align-items: center;
+  gap: 4px var(--space-4);
+  padding: var(--space-2) 0;
+}
+
+.settings-form-row .settings-control {
+  width: 100%;
+}
+
+.settings-form-row .settings-hint {
+  grid-column: 2;
+  margin: 0;
+}
+
+.settings-control {
+  width: 220px;
+}
+
+.settings-value {
+  font-size: var(--font-size-sm);
+  color: var(--color-text-primary);
+  font-family: var(--font-mono);
+}
+
+/* Python package panel (Settings �?Python environment): one action button
+   width everywhere so 安装 / 卸载 / 启动 line up instead of each sizing to its
+   own label; block headings keep the label left and the action right. */
+.python-packages .btn {
+  min-width: 104px;
+  justify-content: center;
+}
+
+.python-packages .py-block {
+  margin: var(--space-3) 0;
+}
+
+.python-packages .py-block-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: var(--space-2) 0;
+}
+
+.python-packages .py-inline {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.python-packages .sweep-table {
+  margin: var(--space-3) 0 var(--space-2);
+}
+
+.python-packages .sweep-table td {
+  padding: 4px var(--space-2);
+  font-size: var(--font-size-sm);
+}
+
+.python-packages .sweep-table .py-name {
+  font-family: var(--font-mono);
+}
+
+.python-packages .sweep-table .py-action {
+  width: 1%;
+  text-align: right;
+}
+
+/* FR-10 citation previews on the Settings "About" section */
+.citation-preview {
+  margin: 0 0 var(--space-3) 0;
+  padding: var(--space-3);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md, 6px);
+  background: var(--color-bg-secondary);
+  color: var(--color-text-primary);
+  font-family: var(--font-mono);
+  font-size: var(--font-size-sm);
+  white-space: pre-wrap;
+  word-break: break-all;
+  overflow-x: auto;
+}
+
+/* ==========================================================================
+   Settings "About" �?repositories, project status & development team
+   ========================================================================== */
+
+.about-links {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-2);
+}
+
+.about-link {
+  color: var(--color-accent);
+  font-family: var(--font-mono);
+  font-size: var(--font-size-sm);
+  text-decoration: none;
+  word-break: break-all;
+  transition: color var(--transition-fast);
+}
+
+.about-link:hover {
+  color: var(--color-accent-hover);
+  text-decoration: underline;
+}
+
+.about-status {
+  max-width: 58ch;
+  line-height: 1.6;
+}
+
+.about-team {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  gap: var(--space-3);
+  margin-top: var(--space-3);
+}
+
+.about-member {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-3);
+}
+
+.about-member-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.about-member-handle {
+  font-family: var(--font-mono);
+  font-size: var(--font-size-sm);
+  color: var(--color-text-primary);
+}
+
+.about-member-links {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-1);
+}
+
+.about-member-links a {
+  color: var(--color-accent);
+  font-family: var(--font-mono);
+  font-size: var(--font-size-xs);
+  text-decoration: none;
+  transition: color var(--transition-fast);
+}
+
+.about-member-links a:hover {
+  color: var(--color-accent-hover);
+  text-decoration: underline;
+}
+
+.about-member-intro {
+  margin-top: auto;
+  line-height: 1.6;
+}

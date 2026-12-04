@@ -1,0 +1,848 @@
+/* ==========================================================================
+   FR-13 �?course mode tool page
+   ========================================================================== */
+
+.course-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.course-list-item {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  flex-wrap: wrap;
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-bg-elevated);
+}
+
+.course-assignment-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-3);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-bg-elevated);
+  margin-bottom: var(--space-3);
+}
+
+.course-badge {
+  display: inline-block;
+  padding: 1px 8px;
+  border-radius: 999px;
+  font-size: var(--font-size-xs);
+  border: 1px solid var(--color-border);
+  color: var(--color-text-secondary);
+}
+
+.course-overdue {
+  color: var(--color-error);
+  border-color: var(--color-error);
+}
+
+.course-matrix {
+  border-collapse: collapse;
+  font-size: var(--font-size-xs);
+  margin-bottom: var(--space-2);
+}
+
+.course-matrix th,
+.course-matrix td {
+  padding: 4px 10px;
+  text-align: left;
+  border-bottom: 1px solid var(--color-border);
+}
+
+.course-matrix th {
+  color: var(--color-text-tertiary);
+  font-weight: 600;
+}
+
+.course-cell {
+  min-width: 34px;
+  padding: 3px 8px;
+  border-radius: var(--radius-sm);
+  border: 1px solid transparent;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  cursor: default;
+}
+
+.course-cell.course-state-pass {
+  color: var(--color-success);
+  background: var(--color-success-soft);
+}
+
+.course-cell.course-state-drift {
+  color: var(--color-error);
+  background: var(--color-error-soft);
+}
+
+.course-cell.course-state-missing {
+  color: var(--color-text-tertiary);
+  background: var(--color-bg-hover);
+}
+
+/* ---- Fr-13 course page redesign: sign-in screen + sectioned layout ---- */
+
+/* Course shell is a narrow, readable column (sign-in) or a full-width,
+   sectioned stack (workbench). */
+.course-shell {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.course-shell.course-signin {
+  align-items: center;
+  justify-content: flex-start;
+  padding-top: var(--space-6);
+}
+
+/* Sign-in card */
+.course-signin-card {
+  width: 100%;
+  max-width: 460px;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  padding: var(--space-5);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  background: var(--color-bg-elevated);
+  box-shadow: 0 8px 28px -12px rgba(0, 0, 0, 0.35);
+}
+
+.course-signin-title {
+  margin: 0;
+  font-size: var(--font-size-xl);
+  font-weight: 700;
+  color: var(--color-text-primary);
+}
+
+.course-signin-desc {
+  margin: 0;
+  font-size: var(--font-size-sm);
+  line-height: 1.55;
+  color: var(--color-text-secondary);
+}
+
+.course-field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.course-field-label {
+  font-size: var(--font-size-xs);
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--color-text-tertiary);
+}
+
+.course-role-options {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--space-2);
+}
+
+.course-role-option {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  text-align: left;
+  padding: var(--space-3);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-bg-primary);
+  color: var(--color-text-secondary);
+  cursor: pointer;
+}
+
+.course-role-option:hover {
+  border-color: var(--color-accent);
+}
+
+.course-role-option.is-active {
+  border-color: var(--color-accent);
+  background: var(--color-accent-soft);
+  color: var(--color-text-primary);
+}
+
+.course-role-name {
+  font-size: var(--font-size-md);
+  font-weight: 600;
+  color: inherit;
+}
+
+.course-role-hint {
+  font-size: var(--font-size-xs);
+  line-height: 1.4;
+  color: var(--color-text-tertiary);
+}
+
+.course-signin-cta {
+  align-self: stretch;
+  justify-content: center;
+  padding: var(--space-3);
+  font-size: var(--font-size-md);
+}
+
+.course-signin-back {
+  align-self: center;
+  color: var(--color-text-secondary);
+}
+
+/* Identity bar on the workbench header */
+.course-identitybar {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  flex-wrap: wrap;
+}
+
+.course-identity-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: 4px 12px;
+  border: 1px solid var(--color-border);
+  border-radius: 999px;
+  font-size: var(--font-size-sm);
+  color: var(--color-text-primary);
+  background: var(--color-bg-elevated);
+}
+
+.course-chip-role {
+  padding: 1px 8px;
+  border-radius: 999px;
+  font-size: var(--font-size-xs);
+  font-weight: 600;
+}
+
+/* Role badges must read in both themes, so they pair a tinted surface with
+   its matching text colour instead of the old bg-as-foreground trick (which
+   had no background at all and vanished in dark mode). */
+.course-chip-teacher {
+  background: var(--color-accent-soft);
+  color: var(--color-accent-text);
+  border: 1px solid var(--color-accent);
+}
+
+.course-chip-student {
+  background: var(--color-bg-tertiary);
+  color: var(--color-text-primary);
+  border: 1px solid var(--color-border);
+}
+.course-change-btn {
+  color: var(--color-text-secondary);
+}
+
+.course-warn {
+  color: var(--color-warning, var(--color-error));
+}
+
+/* Open-course breadcrumb bar */
+.course-openbar {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  flex-wrap: wrap;
+  padding-bottom: var(--space-2);
+  border-bottom: 1px solid var(--color-border);
+}
+
+.course-open-title {
+  margin: 0;
+}
+
+/* Consistent vertical rhythm between sections */
+.course-section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.course-section .share-section-title {
+  margin: 0;
+}
+
+/* Assignment cards: title on one row with badges pushed right */
+.course-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  flex-wrap: wrap;
+}
+
+.course-card-badges {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  flex-wrap: wrap;
+  margin-left: auto;
+}
+
+.course-card-head strong {
+  font-size: var(--font-size-md);
+}
+
+.course-assignment-form .input:first-child {
+  flex: 1 1 220px;
+}
+
+.course-assignment-form .input[type='datetime-local'] {
+  max-width: 200px;
+}
+
+.course-assignment-desc {
+  max-width: 720px;
+}
+
+.course-reasons {
+  color: var(--color-warning, var(--color-text-secondary));
+}
+
+.course-actions,
+.course-foot-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  flex-wrap: wrap;
+}
+
+.course-foot-actions {
+  margin-top: var(--space-2);
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--color-border);
+}
+
+.course-meta {
+  font-family: var(--font-mono);
+  font-size: var(--font-size-xs);
+}
+
+.course-danger {
+  color: var(--color-error) !important;
+  border-color: var(--color-error) !important;
+}
+
+/* ==========================================================================
+   FR-14 �?data cleaning wizard tool page
+   ========================================================================== */
+
+.clean-stepper {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  flex-wrap: wrap;
+  margin-bottom: var(--space-3);
+}
+
+.clean-step-dot {
+  width: 28px;
+  height: 28px;
+  border-radius: 999px;
+  border: 1px solid var(--color-border);
+  background: var(--color-bg-elevated);
+  color: var(--color-text-secondary);
+  font-family: var(--font-mono);
+  font-size: var(--font-size-xs);
+  cursor: pointer;
+  transition: all var(--transition-fast);
+}
+
+.clean-step-dot.is-done {
+  color: var(--color-accent-text);
+  border-color: var(--color-accent);
+}
+
+.clean-step-dot.is-active {
+  background: var(--color-accent);
+  border-color: var(--color-accent);
+  color: var(--color-accent-text);
+  font-weight: 700;
+}
+
+.clean-step-list {
+  list-style: none;
+  margin: 0 0 var(--space-3);
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.clean-step-list li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  padding: 3px var(--space-2);
+  border-left: 2px solid var(--color-border);
+  font-size: var(--font-size-xs);
+  color: var(--color-text-secondary);
+}
+
+.clean-step-list li.is-current {
+  border-left-color: var(--color-accent);
+  color: var(--color-text-primary);
+}
+
+.clean-preview {
+  padding: var(--space-3);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-bg-elevated);
+  margin-bottom: var(--space-3);
+}
+
+.clean-preview-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: var(--space-3);
+}
+
+.clean-mini-table {
+  overflow-x: auto;
+}
+
+.clean-mini-table h5 {
+  margin: 0 0 var(--space-1);
+  font-size: var(--font-size-xs);
+  color: var(--color-text-tertiary);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+
+.clean-mini-table table {
+  border-collapse: collapse;
+  font-family: var(--font-mono);
+  font-size: 11px;
+}
+
+.clean-mini-table th,
+.clean-mini-table td {
+  padding: 2px 10px;
+  text-align: left;
+  border-bottom: 1px solid var(--color-border);
+  white-space: nowrap;
+}
+
+.clean-add {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-3);
+  border: 1px dashed var(--color-border);
+  border-radius: var(--radius-md);
+  margin-bottom: var(--space-3);
+}
+
+.clean-script {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  line-height: 1.5;
+  resize: vertical;
+  min-height: 260px;
+}
+
+.clean-done {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+/* ==========================================================================
+   FR-19 �?Work gallery (ToolShell page)
+   ========================================================================== */
+
+.gallery-body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.gallery-tabs {
+  display: flex;
+  gap: 6px;
+  border-bottom: 1px solid var(--color-border);
+  padding-bottom: 8px;
+}
+
+.gallery-tab {
+  padding: 5px 14px;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--color-text-secondary);
+  font: inherit;
+  font-size: var(--font-size-sm);
+  cursor: pointer;
+  transition: background var(--transition-fast), color var(--transition-fast);
+}
+
+.gallery-tab:hover {
+  color: var(--color-text-primary);
+}
+
+.gallery-tab.is-active {
+  background: var(--color-accent-soft);
+  color: var(--color-accent-text);
+  border-color: var(--color-accent);
+}
+
+.gallery-privacy {
+  margin: 0;
+  font-size: var(--font-size-xs);
+  color: var(--color-text-tertiary);
+}
+
+.gallery-filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.gallery-filters .input {
+  width: auto;
+  min-width: 130px;
+}
+
+.gallery-filters .analysis-label {
+  margin: 0;
+}
+
+.gallery-search {
+  flex: 1 1 200px;
+  min-width: 160px;
+}
+
+.gallery-list-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.gallery-storage-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  margin-top: 6px;
+}
+
+.gallery-show-td {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: var(--font-size-xs);
+  color: var(--color-text-secondary);
+  cursor: pointer;
+}
+
+.gallery-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));
+  gap: var(--space-3);
+}
+
+.gallery-card {
+  display: flex;
+  min-width: 0;
+  padding: 0;
+  overflow: hidden;
+}
+
+.gallery-card-hit {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  width: 100%;
+  padding: var(--space-3);
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.gallery-cover {
+  width: 100%;
+  height: 110px;
+  border-radius: var(--radius-sm);
+  display: block;
+}
+
+.gallery-cover-bg {
+  fill: var(--color-bg-tertiary);
+}
+
+/* Real-snapshot thumbnail: a sandboxed, script-less iframe rendered at 25%
+   so the card shows the actual figure instead of decorative cover art. */
+.gallery-snap-thumb {
+  position: relative;
+  width: 100%;
+  height: 110px;
+  border-radius: var(--radius-sm);
+  overflow: hidden;
+  background: var(--color-bg-tertiary);
+}
+
+.gallery-snap-thumb iframe {
+  width: 400%;
+  height: 440px;
+  border: 0;
+  transform: scale(0.25);
+  transform-origin: 0 0;
+  pointer-events: none;
+}
+
+.gallery-card-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.gallery-card-title {
+  margin: 0;
+  font-size: var(--font-size-base);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.gallery-card-summary {
+  margin: 0;
+  font-size: var(--font-size-sm);
+  color: var(--color-text-tertiary);
+  line-height: 1.5;
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.gallery-card-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  margin-top: auto;
+}
+.gallery-detail {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.gallery-detail .gallery-cover {
+  height: 140px;
+}
+
+.gallery-detail .gallery-snap-thumb {
+  height: 140px;
+}
+
+.gallery-detail .gallery-snap-thumb iframe {
+  height: 560px;
+}
+
+.gallery-detail-meta {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+  gap: 6px 16px;
+  margin: 0;
+}
+
+.gallery-detail-meta dt {
+  font-size: var(--font-size-xs);
+  color: var(--color-text-tertiary);
+}
+
+.gallery-detail-meta dd {
+  margin: 0 0 4px;
+  font-size: var(--font-size-sm);
+  overflow-wrap: anywhere;
+}
+
+.gallery-detail-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: var(--space-3);
+}
+
+/* Share dialog: gallery section controls */
+.gallery-share-form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.gallery-share-form .input {
+  width: 100%;
+}
+
+/* ==========================================================================
+   Lab / tool surfaces �?professional polish
+   Conservative additive refinements shared by every research tool that renders
+   inside the ToolShell (.tool-content) �?i.e. every /studio/<tool> page.
+   Aim: a clearer section hierarchy, a calmer less edge-to-edge look, uniform
+   interactive sizing for easy operation, and full keyboard operability �?
+   without restyling any single page's bespoke card language, and without
+   touching modal dialogs (which share some class names but not .tool-content).
+   ========================================================================== */
+
+/* Steady vertical rhythm so panels read as blocks instead of a dense wall. */
+.tool-content {
+  gap: var(--space-5);
+}
+
+/* Tool pages scroll in the shell �?clear the dialog-era inner height cap so
+   a lab never renders a nested scrollbar inside the page scroll. The rules
+   below also zero the rows' modal-era bottom margins, so give the flex
+   container itself a column gap or buttons / result blocks stack with no
+   vertical breathing room (pressed against the row above or below). */
+.tool-content .analysis-body {
+  max-height: none;
+  overflow: visible;
+  gap: var(--space-3);
+}
+
+/* Section headers: a quiet accent tick + clear separation, calmer than the
+   raw property row they sat beside before. */
+.tool-content .share-section-title {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin: var(--space-1) 0 var(--space-3);
+  font-family: var(--font-mono);
+  font-size: var(--font-size-xs);
+  font-weight: 600;
+  color: var(--color-text-secondary);
+  text-transform: uppercase;
+  letter-spacing: 0.16em;
+}
+
+.tool-content .share-section-title::before {
+  content: '';
+  flex-shrink: 0;
+  width: 3px;
+  height: 13px;
+  border-radius: 2px;
+  background: var(--color-accent);
+  opacity: 0.85;
+}
+
+.tool-content .share-section-title:first-child {
+  margin-top: 0;
+}
+
+/* Toolbar rows become a contained control strip, separating inputs from
+   results and lowering perceived density. Inputs stretch to share the row but
+   cap their width so the associated action button stays on the same line. */
+.tool-content .analysis-row {
+  align-items: center;
+  gap: var(--space-2);
+  margin: 0;
+  padding: var(--space-2);
+  background: color-mix(in srgb, var(--color-bg-elevated) 60%, transparent);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+}
+
+.tool-content .analysis-row > .input,
+.tool-content .analysis-row > select,
+.tool-content .analysis-row > input {
+  flex: 1 1 12ch;
+  min-width: 9ch;
+  max-width: 46ch;
+  height: 34px;
+  box-sizing: border-box;
+}
+
+/* A textarea holds a full paragraph (result narrative), not a one-line
+   control: let it use the whole row width and grow with its content. */
+.tool-content .analysis-row > textarea.input {
+  max-width: none;
+  height: auto;
+  resize: vertical;
+  line-height: 1.55;
+}
+
+.tool-content .analysis-row > .btn {
+  flex: 0 0 auto;
+  height: 34px;
+  box-sizing: border-box;
+}
+
+/* Uniform interactive sizing so clicks/taps land on a comfortable target. */
+.tool-content .input,
+.tool-content select,
+.tool-content textarea {
+  min-height: 34px;
+  box-sizing: border-box;
+}
+
+.tool-content .btn {
+  min-height: 34px;
+}
+
+/* Results read as a quiet elevated card, not a bare outline. */
+.tool-content .analysis-output {
+  margin: 0;
+  background: var(--color-bg-elevated);
+  color: var(--color-text-secondary);
+  line-height: 1.55;
+}
+
+/* Figure galleries align and lift each chart slightly off the page. */
+.tool-content .research-charts {
+  gap: var(--space-3);
+}
+
+.tool-content .research-chart-card {
+  background: var(--color-bg-elevated);
+  box-shadow: var(--shadow-1);
+}
+
+/* Data tables: roomier rows and a subtle hover so rows are trackable. */
+.tool-content .sweep-table th,
+.tool-content .sweep-table td {
+  padding: 6px var(--space-2);
+}
+
+.tool-content .sweep-table tbody tr:hover {
+  background: var(--color-bg-hover);
+}
+
+/* Action footers: keep the gap, drop any stray bottom margin. */
+.tool-content .sweep-actions,
+.tool-content .analysis-actions {
+  gap: var(--space-2);
+  margin-bottom: 0;
+}
+
+/* Keyboard operability: always-visible brand focus ring on interactive
+   elements (the panel body shouldn't steal focus affordance). */
+.tool-content a:focus-visible,
+.tool-content button:focus-visible,
+.tool-content select:focus-visible,
+.tool-content textarea:focus-visible,
+.tool-content input:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 2px;
+}

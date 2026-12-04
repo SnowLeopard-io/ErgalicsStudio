@@ -1,0 +1,295 @@
+/* ==========================================================================
+   Share
+   ========================================================================== */
+
+.share-project {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: var(--space-3);
+}
+
+.share-section-title {
+  margin: var(--space-3) 0 var(--space-2);
+  font-size: var(--font-size-xs);
+  font-family: var(--font-mono);
+  color: var(--color-text-tertiary);
+  text-transform: uppercase;
+  letter-spacing: 0.14em;
+}
+
+.share-options {
+  display: flex;
+  gap: var(--space-4);
+  margin-bottom: var(--space-3);
+}
+
+.share-option {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  font-size: var(--font-size-sm);
+}
+
+.share-option input {
+  accent-color: var(--color-accent);
+}
+
+.share-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin-bottom: var(--space-3);
+}
+
+/* FR-09: snapshot / classic share mode toggle + staged export progress */
+.share-mode-picker {
+  display: flex;
+  gap: var(--space-1);
+  margin-bottom: var(--space-3);
+}
+
+.share-snapshot-progress {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  font-size: var(--font-size-xs);
+  color: var(--color-text-tertiary, #888);
+  margin-bottom: var(--space-3);
+}
+
+.share-snapshot-progress .stage.active {
+  color: var(--color-accent, #1a56c4);
+  font-weight: 600;
+}
+
+.share-link-row {
+  display: flex;
+  gap: var(--space-2);
+}
+
+.share-link-row .input {
+  flex: 1;
+  font-size: var(--font-size-xs);
+  font-family: var(--font-mono);
+}
+
+.share-export-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--space-2);
+}
+
+.share-hint {
+  /* No negative top margin: this hint follows checkboxes as well as headings,
+     and the old -1*space-2 pull-up painted it over the control above. */
+  margin: 0 0 var(--space-3);
+  font-size: var(--font-size-xs);
+  color: var(--color-text-tertiary);
+}
+
+/* Share dialog: the "share to gallery" block keeps its own vertical rhythm so
+   heading / checkbox / hint never lean on each other's margins. */
+.share-gallery-block {
+  margin: var(--space-3) 0 var(--space-4);
+}
+
+.share-gallery-block .share-section-title {
+  margin: 0 0 var(--space-2);
+  line-height: 1.6;
+}
+
+.share-gallery-block .share-option {
+  margin: 0 0 var(--space-2);
+  line-height: 1.6;
+}
+
+.share-gallery-block .share-hint {
+  margin: 0 0 var(--space-2);
+  line-height: 1.6;
+}
+
+/* ==========================================================================
+   Analyze dialog
+   ========================================================================== */
+
+.analysis-body {
+  max-height: 72vh;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+}
+
+.analysis-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  margin-bottom: var(--space-2);
+}
+
+.analysis-label {
+  font-size: var(--font-size-sm);
+  color: var(--color-text-secondary);
+  min-width: 56px;
+}
+
+.analysis-note {
+  font-size: var(--font-size-sm);
+  color: var(--color-text-tertiary);
+}
+
+.analysis-error {
+  margin: 0 0 var(--space-2);
+  font-size: var(--font-size-xs);
+  color: var(--color-error);
+}
+
+.analysis-warning {
+  margin: 0 0 var(--space-2);
+  padding: var(--space-3);
+  font-size: var(--font-size-sm);
+  line-height: 1.5;
+  color: var(--color-warning-strong, var(--color-warning));
+  background: var(--color-warning-soft, var(--color-accent-soft));
+  border: 1px solid var(--color-warning, var(--color-border));
+  border-radius: var(--radius-md);
+}
+
+.analysis-preview {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin-bottom: var(--space-3);
+}
+
+.analysis-svg {
+  max-height: 360px;
+  overflow: auto;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  padding: var(--space-2);
+}
+
+.analysis-svg svg {
+  max-width: 100%;
+  height: auto;
+}
+
+/* Research plots are rendered black-on-white for publication export. In dark
+   mode the axis labels and title live outside the white plot area, so give
+   the whole chart a white "page" or the dark text vanishes on the dark UI. */
+:root[data-theme='dark'] .analysis-svg,
+:root[data-theme='dark'] .figures-preview-svg {
+  background: #ffffff;
+}
+
+.analysis-actions {
+  display: flex;
+  gap: var(--space-2);
+}
+
+.analysis-output {
+  margin: 0 0 var(--space-2);
+  padding: var(--space-2) var(--space-3);
+  font-family: var(--font-mono);
+  font-size: var(--font-size-xs);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  white-space: pre-wrap;
+  color: var(--color-text-secondary);
+}
+/* AnalysisPage now renders as a full-page /studio/<tool> inside ToolShell,
+   which scrolls the whole body (tool-body: overflow-y:auto). Drop the
+   modal-era 72vh cap there too, or the content is squeezed to the top, the
+   "run" button lands on the clipped edge and a big empty pocket opens below
+   it. */
+.tool-shell .analysis-body {
+  max-height: none;
+  overflow: visible;
+}
+
+/* ==========================================================================
+   FR-08 �?model inference tool page
+   ========================================================================== */
+
+.infer-device-badge {
+  font-family: var(--font-mono);
+  font-size: var(--font-size-xs);
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  padding: 3px 10px;
+  border-radius: 999px;
+  border: 1px solid var(--color-border);
+}
+
+.infer-device-badge.is-webgpu {
+  color: var(--color-accent-text);
+  border-color: var(--color-accent);
+  background: var(--color-accent-soft);
+}
+
+.infer-device-badge.is-cpu {
+  color: var(--color-text-secondary);
+}
+
+.infer-device-warning {
+  font-size: var(--font-size-xs);
+  color: var(--color-warning);
+}
+
+.infer-textarea {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  line-height: 1.5;
+  resize: vertical;
+  margin-bottom: var(--space-2);
+}
+
+.infer-progress {
+  flex: 1;
+  min-width: 120px;
+  height: 6px;
+  border-radius: 999px;
+  background: var(--color-bg-hover);
+  overflow: hidden;
+}
+
+.infer-progress-bar {
+  height: 100%;
+  background: var(--color-accent);
+  transition: width 120ms linear;
+}
+
+.infer-table {
+  border-collapse: collapse;
+  font-family: var(--font-mono);
+  font-size: var(--font-size-xs);
+  margin-bottom: var(--space-2);
+}
+
+.infer-table th,
+.infer-table td {
+  padding: 4px 12px;
+  text-align: left;
+  border-bottom: 1px solid var(--color-border);
+}
+
+.infer-table th {
+  color: var(--color-text-tertiary);
+  font-weight: 600;
+}
+
+.infer-table tr.is-top td {
+  color: var(--color-accent);
+  font-weight: 700;
+}
+
+.share-loading {
+  height: 100vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-3);
+  color: var(--color-text-secondary);
+}

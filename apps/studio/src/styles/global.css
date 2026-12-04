@@ -46,7 +46,7 @@
   --sidebar-width: 248px;
   --right-panel-width: 284px;
   --central-tabs-height: 34px;
-  /* Master geometry scale for the compact (landscape-phone) tier in app.css:
+  /* Master geometry scale for the compact (landscape-phone) tier in app/responsive.css:
      every structural token there is derived from its desktop value through
      this factor, so the chrome scales as one system. 1 = stock desktop. */
   --ui-scale: 1;

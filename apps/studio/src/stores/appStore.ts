@@ -380,7 +380,7 @@ function compactTouchViewport(): boolean {
 }
 
 /** First-paint defaults: a phone has no room for both side panels docked —
- *  they float over the canvas on that tier (app.css compact block), so they
+ *  they float over the canvas on that tier (app/responsive.css compact block), so they
  *  start collapsed and are one tap away. A persisted user choice always
  *  wins over this. */
 function defaultPanelPrefs(): typeof PANEL_DEFAULTS {

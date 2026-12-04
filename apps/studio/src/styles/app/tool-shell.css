@@ -1,0 +1,852 @@
+/* ==========================================================================
+   P3/P4 UI restructure �?tool shell, launcher, welcome grid, topbar zones
+   ========================================================================== */
+
+/* ---- ToolShell (/studio/<tool>) ------------------------------------------ */
+
+.tool-shell {
+  height: 100vh;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  background: var(--color-bg-primary);
+}
+
+.tool-topbar {
+  flex-shrink: 0;
+  height: var(--topbar-height);
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: 0 var(--space-2);
+  border-bottom: 1px solid var(--color-border);
+  background: var(--color-bg-elevated);
+  /* Above the cross-site pill (1400): same height as the workbench top bar,
+     so the pill retracts behind it the same way. */
+  position: relative;
+  z-index: 1401;
+}
+
+.tool-topbar-main {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.tool-back {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+}
+
+.tool-title-icon {
+  display: inline-flex;
+  align-items: center;
+  color: var(--color-accent);
+  flex-shrink: 0;
+}
+
+.tool-title {
+  margin: 0;
+  font-size: var(--font-size-lg);
+  font-weight: 600;
+  color: var(--color-text-primary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.tool-topbar-extra {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin-left: var(--space-2);
+  flex-wrap: wrap;
+}
+
+.tool-topbar-actions {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  flex-shrink: 0;
+}
+
+.tool-body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+/* Embedded variant: the suite is rendered inside the workbench CentralArea
+   (overlay over the canvas), which already owns the top bar and status bar �?
+   fill the host instead of the viewport. */
+.tool-shell.embedded {
+  height: 100%;
+  background: var(--color-bg-primary);
+}
+
+/* Slim action bar that preserves a suite's headerExtra (sheet switcher,
+   caption generator, submission check, add-cell �? when the full tool
+   topbar is dropped in embedded mode. */
+.tool-embedded-bar {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  min-height: 40px;
+  padding: var(--space-1) var(--space-4);
+  border-bottom: 1px solid var(--color-border);
+  background: var(--color-bg-elevated);
+}
+
+.tool-embedded-bar .tool-topbar-extra {
+  margin-left: 0;
+}
+
+.tool-content {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  min-height: 100%;
+  max-width: none;
+  margin: 0 auto;
+  /* Every research suite uses the full width of its pane, with a 15px gutter
+     on each side instead of the old centred 1400px reading column. */
+  padding: var(--space-4) 15px;
+}
+
+/* Notebook and every other suite share the same full-width gutter policy. */
+
+/* The publishing suites are workspace surfaces: use the full available width
+   instead of the centred reading column, so the editor/preview split has no
+   dead space on either side. A 15px gutter keeps content off the pane edges
+   (inherited from the base `.tool-content` rule above). The content box is
+   also a size container so the split can collapse when the *pane* �?not the
+   viewport �?gets narrow (e.g. inside a resized workbench panel). */
+.tool-content:has(.publish-page) {
+  max-width: none;
+  padding-left: 15px;
+  padding-right: 15px;
+  container-type: inline-size;
+}
+
+/* Center the project gate / unknown-tool empty state in the viewport. */
+.tool-content > .empty-state {
+  margin: auto;
+}
+
+/* ---- Tool loading skeleton ----------------------------------------------- */
+
+.skeleton {
+  display: block;
+  border-radius: var(--radius-sm);
+  background: var(--color-bg-tertiary);
+  animation: skeleton-pulse 1.4s ease-in-out infinite;
+}
+
+.skeleton-btn {
+  width: 88px;
+  height: 28px;
+}
+
+.skeleton-title {
+  width: 170px;
+  height: 18px;
+}
+
+.skeleton-line {
+  width: 100%;
+  height: 13px;
+}
+
+.skeleton-line-lg {
+  width: 260px;
+  height: 20px;
+}
+
+.skeleton-line-md {
+  width: 55%;
+}
+
+.tool-skeleton-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.tool-skeleton-name {
+  color: var(--color-text-tertiary);
+  font-size: var(--font-size-sm);
+}
+
+@keyframes skeleton-pulse {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.45;
+  }
+}
+
+/* ---- EmptyState / ConfirmDialog ------------------------------------------ */
+
+.empty-state {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-5) var(--space-4);
+  text-align: center;
+  color: var(--color-text-secondary);
+}
+
+.empty-state-icon {
+  display: inline-flex;
+  color: var(--color-text-tertiary);
+  margin-bottom: var(--space-1);
+}
+
+.empty-state-title {
+  margin: 0;
+  font-size: var(--font-size-base);
+  font-weight: 600;
+  color: var(--color-text-primary);
+}
+
+.empty-state-desc {
+  margin: 0;
+  max-width: 420px;
+  font-size: var(--font-size-sm);
+  line-height: 1.6;
+}
+
+.empty-state-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--space-2);
+  margin-top: var(--space-2);
+}
+
+.empty-state-actions .btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.sidebar-plugin-empty {
+  padding: var(--space-3) var(--space-2);
+  gap: 4px;
+}
+
+.sidebar-plugin-empty .empty-state-title {
+  font-size: var(--font-size-xs);
+  font-weight: 500;
+  color: var(--color-text-tertiary);
+}
+
+.confirm-dialog-message {
+  line-height: 1.6;
+  color: var(--color-text-secondary);
+}
+
+.confirm-dialog-message strong {
+  color: var(--color-text-primary);
+}
+
+/* ---- Rich dropdown menus (research launcher) ----------------------------- */
+
+.menu-filter {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 6px;
+  margin: calc(-1 * var(--space-1)) calc(-1 * var(--space-1)) 4px;
+  /* Stay visible when the rich launcher scrolls internally. */
+  position: sticky;
+  top: calc(-1 * var(--space-1));
+  z-index: 1;
+  background: var(--color-bg-elevated);
+  border-bottom: 1px solid var(--color-border);
+  color: var(--color-text-tertiary);
+}
+
+.menu-filter-input {
+  flex: 1;
+  min-width: 0;
+  border: none !important;
+  background: transparent !important;
+  padding: 4px 2px !important;
+  font-size: var(--font-size-sm);
+  box-shadow: none !important;
+}
+
+.menu-filter-input:focus {
+  outline: none;
+}
+
+.menu-empty {
+  padding: var(--space-3) var(--space-2);
+  text-align: center;
+  font-size: var(--font-size-sm);
+  color: var(--color-text-tertiary);
+}
+
+.menu-group-label {
+  padding: 6px 10px 3px;
+  font-size: 11px;
+  font-family: var(--font-mono);
+  text-transform: uppercase;
+  letter-spacing: 0.12em;
+  color: var(--color-text-tertiary);
+}
+
+.menu-item-rich {
+  gap: 10px;
+  padding: 7px 10px;
+}
+
+.menu-item-kbd,
+.menu-item-rich.menu-item-kbd {
+  background: var(--color-accent-soft);
+  color: var(--color-accent-text);
+}
+
+.menu-item-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  flex-shrink: 0;
+  border-radius: var(--radius-sm);
+  background: var(--color-bg-tertiary);
+  color: var(--color-accent);
+}
+
+.menu-item-text {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+  flex: 1;
+}
+
+.menu-item-label {
+  font-size: var(--font-size-sm);
+  font-weight: 500;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.menu-item-desc {
+  font-size: var(--font-size-xs);
+  color: var(--color-text-tertiary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.menu-item-badge {
+  flex-shrink: 0;
+  align-self: flex-start;
+}
+
+.menu-item-tag {
+  display: inline-block;
+  padding: 1px 7px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 500;
+  background: var(--color-accent-soft);
+  color: var(--color-accent-text);
+}
+
+.launcher-menu {
+  width: 380px;
+  max-width: 92vw;
+  /* Fallback before the Dropdown measures the real available space;
+     inline max-height set on open is authoritative. */
+  max-height: calc(100vh - 84px);
+  overflow-y: auto;
+}
+
+.launcher-trigger-inner {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+/* ---- Top bar: mode buttons, icon-only actions, overflow ------------------ */
+
+.topbar-cluster.mode-switch .mode-btn {
+  height: 100%;
+  padding: 0 13px;
+  border: none;
+  background: transparent;
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-sm);
+  font-weight: 500;
+  white-space: nowrap;
+  cursor: pointer;
+  position: relative;
+  transition: background var(--transition-fast), color var(--transition-fast),
+    transform var(--transition-fast);
+}
+
+.topbar-cluster.mode-switch .mode-btn:hover {
+  background: var(--color-bg-hover);
+  color: var(--color-text-primary);
+}
+
+.topbar-cluster.mode-switch .mode-btn:active:not(:disabled) {
+  transform: scale(0.96);
+}
+
+/* Double indication: filled chip + underline. */
+.topbar-cluster.mode-switch .mode-btn.is-on {
+  background: var(--color-accent-soft);
+  color: var(--color-accent-text);
+}
+
+.topbar-cluster.mode-switch .mode-btn.is-on::after {
+  content: '';
+  position: absolute;
+  left: 9px;
+  right: 9px;
+  bottom: 0;
+  height: 2px;
+  border-radius: 1px;
+  background: var(--color-accent);
+  transform-origin: left center;
+  animation: underline-in 0.2s var(--ease-out) backwards;
+}
+
+/* ---- Top bar: shared conversion menu ------------------------------------- */
+.topbar-cluster .convert-trigger {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.topbar-cluster .convert-trigger svg {
+  flex: none;
+  opacity: 0.85;
+}
+
+.topbar-cluster .convert-trigger:hover svg {
+  opacity: 1;
+}
+
+.topbar-cluster .cluster-btn.icon-only {
+  width: 32px;
+  padding: 0;
+  gap: 0;
+  position: relative;
+}
+
+/* Active (on) state for the sidebar / params-panel toggle handles �?the same
+   accent chip used by the mode buttons so a pressed rail is visually clear. */
+.topbar-cluster .icon-btn.is-active,
+.topbar-cluster .cluster-btn.icon-only.is-active {
+  background: var(--color-accent-soft);
+  color: var(--color-accent-text);
+}
+
+.perf-indicator-dot {
+  position: absolute;
+  top: 5px;
+  right: 5px;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--color-success);
+  box-shadow: 0 0 5px var(--color-success);
+}
+
+.perf-entry.perf-warn {
+  color: var(--color-warning);
+}
+
+.perf-entry.perf-warn .perf-indicator-dot {
+  background: var(--color-warning);
+  box-shadow: 0 0 5px var(--color-warning);
+  animation: blink 1s ease-in-out infinite;
+}
+
+/* �?overflow trigger �?hidden until the narrow breakpoint needs it. */
+.topbar-overflow {
+  display: none;
+  width: 34px;
+  height: 30px;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  background: var(--color-bg-secondary);
+  color: var(--color-text-secondary);
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.topbar-overflow:hover {
+  background: var(--color-bg-hover);
+  color: var(--color-text-primary);
+}
+
+/* ---- Welcome: CTA row + quiet secondary links ----------------------------- */
+
+.welcome-cta-row {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-3);
+  margin-top: var(--space-3);
+  flex-wrap: wrap;
+}
+
+/* The primary action carries the most visual weight on the page. */
+.welcome-cta-row .btn-primary {
+  padding: 10px 28px;
+  font-weight: 600;
+}
+
+.welcome-cta-row .btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+/* Low-weight secondary entries (open folder / browse examples) under the
+   CTA row �?clickable but visually quiet. */
+.welcome-quiet-row {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-3);
+  font-size: var(--font-size-sm);
+}
+
+.welcome-quiet-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 0;
+  border: none;
+  background: none;
+  font: inherit;
+  color: var(--color-text-secondary);
+  cursor: pointer;
+  text-decoration: none;
+  text-underline-offset: 3px;
+  transition: color var(--transition-fast);
+}
+
+/* Read as links, not inert text: accent + underline on hover (and a visible
+   underline at rest is avoided so the row stays quiet). */
+.welcome-quiet-link:hover {
+  color: var(--color-accent);
+  text-decoration: underline;
+}
+
+.welcome-quiet-link:disabled {
+  color: var(--color-text-tertiary);
+  cursor: default;
+  text-decoration: none;
+}
+
+.welcome-quiet-link:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 2px;
+  border-radius: 2px;
+}
+
+.welcome-quiet-sep {
+  color: var(--color-border-strong);
+}
+
+/* ---- FR-01: subject template browser + guided tour ----------------------- */
+
+.template-panel-desc {
+  margin: 0 0 var(--space-3);
+  color: var(--color-text-tertiary);
+  font-size: var(--font-size-sm);
+  line-height: 1.5;
+}
+
+.template-panel-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+  margin-bottom: var(--space-4);
+}
+
+.template-subject-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  min-width: 0;
+}
+
+.template-subject-chips .chip {
+  padding: 3px 12px;
+  border: 1px solid var(--color-border);
+  border-radius: 999px;
+  background: var(--color-bg-secondary);
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-xs);
+  white-space: nowrap;
+  cursor: pointer;
+  transition: border-color var(--transition-fast), color var(--transition-fast),
+    background var(--transition-fast);
+}
+
+.template-subject-chips .chip:hover {
+  border-color: var(--color-accent);
+  color: var(--color-accent-text);
+}
+
+.template-subject-chips .chip.is-active {
+  background: var(--color-accent-soft);
+  border-color: var(--color-accent);
+  color: var(--color-accent-text);
+}
+
+.template-search {
+  margin-left: auto;
+  flex: 0 1 240px;
+  min-width: 160px;
+}
+
+.template-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));
+  gap: var(--space-3);
+}
+
+.template-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-3);
+  min-width: 0;
+}
+
+.template-card-tags {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.template-card-minutes {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--color-text-tertiary);
+  font-size: var(--font-size-xs);
+  white-space: nowrap;
+}
+
+.template-card-title {
+  margin: 0;
+  font-size: var(--font-size-base);
+  font-weight: 600;
+  color: var(--color-text-primary);
+  overflow-wrap: anywhere;
+}
+
+.template-card-summary {
+  margin: 0;
+  font-size: var(--font-size-sm);
+  color: var(--color-text-tertiary);
+  line-height: 1.5;
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.template-card-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  color: var(--color-text-secondary);
+}
+
+.template-card-tool {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  border-radius: var(--radius-sm);
+  background: var(--color-bg-tertiary);
+  color: var(--color-accent);
+}
+
+.template-card-foot {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: auto;
+}
+
+/* Guided tour: compact card pinned top-right, under the toast stack. */
+.template-tour {
+  position: fixed;
+  top: calc(var(--topbar-height, 48px) + 12px);
+  right: 16px;
+  z-index: 1800;
+  width: min(340px, calc(100vw - 32px));
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-3) var(--space-4);
+  background: var(--color-bg-elevated);
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-3);
+  animation: tour-tip-in 0.2s ease;
+}
+
+.template-tour-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.template-tour-brand {
+  font-size: var(--font-size-xs);
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--color-accent);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.template-tour-step-title {
+  margin: 0 0 4px;
+  font-size: var(--font-size-base);
+  font-weight: 600;
+  color: var(--color-text-primary);
+}
+
+.template-tour-step-body {
+  margin: 0;
+  font-size: var(--font-size-sm);
+  line-height: 1.6;
+  color: var(--color-text-secondary);
+}
+
+.template-tour-goto {
+  margin-top: var(--space-2);
+}
+
+.template-tour-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  border-top: 1px solid var(--color-border);
+  padding-top: var(--space-2);
+}
+
+.template-tour-progress {
+  font-size: var(--font-size-xs);
+  color: var(--color-text-tertiary);
+  white-space: nowrap;
+}
+
+.template-tour-dots {
+  display: inline-flex;
+  gap: 4px;
+}
+
+.template-tour-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--color-border-strong);
+}
+
+.template-tour-dot.is-active {
+  background: var(--color-accent);
+}
+
+.template-tour-actions {
+  display: inline-flex;
+  gap: 6px;
+  margin-left: auto;
+}
+
+/* ---- Responsive: topbar overflow, tool chrome, welcome stacking ---------- */
+
+@media (max-width: 1180px) {
+  .topbar-hide-narrow {
+    display: none !important;
+  }
+  .topbar-overflow {
+    display: inline-flex;
+  }
+  .project-name {
+    max-width: 150px;
+  }
+}
+
+@media (max-width: 720px) {
+  .tool-topbar {
+    height: auto;
+    min-height: var(--topbar-height);
+    flex-wrap: wrap;
+    padding: var(--space-1) var(--space-2);
+    row-gap: var(--space-1);
+  }
+  .tool-topbar-extra {
+    margin-left: 0;
+  }
+  .tool-content {
+    padding: var(--space-3) 15px;
+  }
+  .welcome-recent,
+  .welcome-envbar {
+    width: 100%;
+  }
+  .welcome-envbar {
+    border-radius: var(--radius-md);
+  }
+}
+
+/* ---- FR-16/FR-17: virtual result table + chunk storage usage bar ---------- */
+
+.virtual-table-scroll {
+  overflow: auto;
+}
+
+.virtual-table {
+  table-layout: fixed;
+}
+
+.storage-usage-bar {
+  display: flex;
+  height: 8px;
+  border-radius: 999px;
+  overflow: hidden;
+  background: var(--color-accent-soft);
+  margin: var(--space-2) 0;
+}
+
+.storage-usage-idb {
+  height: 100%;
+  background: var(--color-accent);
+  transition: width var(--transition-fast);
+}

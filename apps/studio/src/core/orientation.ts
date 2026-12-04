@@ -8,7 +8,7 @@
 //      re-attempted whenever the device rotates back to portrait. Android
 //      Chrome honours it in standalone/fullscreen contexts; every other
 //      engine rejects, which is expected and swallowed.
-//   3. The CSS portrait guard (PortraitGuard in App.tsx + app.css) — on
+//   3. The CSS portrait guard (PortraitGuard in App.tsx + app/responsive.css) — on
 //      engines with no lock API at all (iOS Safari) a blocking
 //      "rotate to landscape" overlay stands in for the lock.
 //
@@ -22,7 +22,7 @@
  *  may rotate the phone either way while portrait stays refused. */
 export const LANDSCAPE_LOCK_MODE = 'landscape';
 
-/** Phone-sized viewport query — mirrors the compact media block in app.css.
+/** Phone-sized viewport query — mirrors the compact media block in app/responsive.css.
  *  Exported so tests can assert the TS constant and the CSS stay in sync
  *  (the panel-overlay + scale tiers key off this exact query). */
 export const COMPACT_VIEWPORT_QUERY = '(max-width: 1024px) and (max-height: 560px)';

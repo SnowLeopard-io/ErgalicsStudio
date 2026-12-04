@@ -84,13 +84,13 @@ describe('wiring (source-level)', () => {
   });
 
   it('mirrors COMPACT_VIEWPORT_QUERY in the compact stylesheet tier', () => {
-    const css = read('src/styles/app.css');
+    const css = read('src/styles/app/responsive.css');
     expect(COMPACT_VIEWPORT_QUERY).toBe('(max-width: 1024px) and (max-height: 560px)');
     expect(css).toContain(`@media ${COMPACT_VIEWPORT_QUERY}`);
   });
 
   it('ships the portrait guard, floating panels and touch targets', () => {
-    const css = read('src/styles/app.css');
+    const css = read('src/styles/app/responsive.css');
     expect(css).toContain('.portrait-guard');
     // Panels float over the canvas on the compact tier instead of squeezing it.
     expect(css).toContain('.panel-wrap:has(> .sidebar)');
