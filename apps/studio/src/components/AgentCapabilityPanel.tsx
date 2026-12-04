@@ -85,9 +85,6 @@ export function AgentCapabilityPanel() {
           {t('agent.cap.enable_all')}
         </button>
       </div>
-
-      <p className="agent-cap-note">{t('agent.cap.mcp_note')}</p>
-      <p className="agent-cap-note">{t('agent.cap.hidden_note')}</p>
     </div>
   );
 }

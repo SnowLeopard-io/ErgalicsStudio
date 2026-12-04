@@ -15,10 +15,6 @@ export const aiZh: LocaleDictionary = {
   'agent.cap.write': '写入',
   'agent.cap.tool': '工具',
   'agent.cap.enable_all': '全部启用',
-  'agent.cap.mcp_note':
-    'MCP：工具注册表已按来源区分 host / mcp，并支持整批替换；但浏览器侧的 MCP 客户端尚未接入，这里不显示"未连接"的假条目。接入后工具会直接出现在上面的列表里。',
-  'agent.cap.hidden_note':
-    '关闭的工具不会出现在模型的可调用清单里——不是调用时再拒绝，而是让它根本看不见。',
   'agent.tool.list_plugins.name': '查看插件',
   'agent.tool.list_plugins.desc': '列出工作区里的科研工具、加载状态与当前激活项。',
   'agent.tool.activate_plugin.name': '切换插件',
@@ -149,10 +145,6 @@ export const aiEn: LocaleDictionary = {
   'agent.cap.write': 'Writes',
   'agent.cap.tool': 'Tool',
   'agent.cap.enable_all': 'Enable all',
-  'agent.cap.mcp_note':
-    'MCP: the tool registry already distinguishes host / mcp sources and supports whole-set replacement, but the browser-side MCP client is not wired up yet — fake "disconnected" entries are deliberately omitted. Once connected, tools will appear in the list above.',
-  'agent.cap.hidden_note':
-    'Disabled tools disappear from the model’s callable list — they are hidden up front, not rejected at call time.',
   'agent.tool.list_plugins.name': 'List plugins',
   'agent.tool.list_plugins.desc': 'Browse the workspace tools, their load state and the active one.',
   'agent.tool.activate_plugin.name': 'Activate plugin',

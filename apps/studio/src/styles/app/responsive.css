@@ -1572,4 +1572,3 @@ input[data-keypad-active] {
 .agent-cap-tag.is-write { color: #d97706; border-color: rgba(217, 119, 6, 0.5); background: rgba(217, 119, 6, 0.08); }
 
 .agent-cap-foot { display: flex; justify-content: flex-end; }
-.agent-cap-note { font-size: 10px; line-height: 1.6; color: var(--color-text-tertiary); margin: 0; }
