@@ -7,6 +7,9 @@ overrides:
   # GHSA-ghv9-86vm-4v8m (critical): cross-spawn command injection, fixed in
   # 7.0.5. Transitive dep via execa-style tooling; force the patched line.
   cross-spawn: ^7.0.7
+  # GHSA-hrxw-jjj6-2g2j (high): DOMPurify SAFE_FOR_TEMPLATES bypass fixed in
+  # 3.5.0. monaco-editor still pins 3.4.17, so lift the transitive copy.
+  dompurify: ^3.5.0
 
 allowBuilds:
   esbuild: true

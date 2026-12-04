@@ -25,7 +25,7 @@
     "apache-arrow": "^21.2.0",
     "blockly": "^13.5.0",
     "buffer": "^6.0.3",
-    "dompurify": "^3.4.18",
+    "dompurify": "^3.5.0",
     "fflate": "^0.8.2",
     "fitsjs": "^0.6.6",
     "h5wasm": "^0.10.3",
