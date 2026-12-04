@@ -8,6 +8,24 @@ All notable changes to Ergalics Studio are documented here. The format follows [
 
 `1.0.0` corresponds to the **SDK v1 contract freeze** (commit `c7b7327`, 2026-09-12). Everything before it belongs to the v0 experimental period, consistent with the "experimental v0 → SDK v1" phase division in the plugin SDK migration guide.
 
+## [Unreleased]
+
+- 物理内核升级：新增 Tet10 / Hex20 二阶单元与单元类型注册表，四阶求积与 3×3×3 高斯积分；3D 全拉格朗日几何非线性 + J2 弹塑性合并求解；面元随动法向压力、远程力 / 点质量与热-力耦合载荷
+
+- Physics kernel upgrade: second-order Tet10 / Hex20 elements with an element-type registry, fourth-order tetrahedral and 3×3×3 hexahedral quadrature; merged 3-D total-Lagrangian geometric nonlinearity with J2 elastoplasticity; face-normal pressure, remote force / point mass and thermal-structural loads
+
+- 求解链增强：结构 HHT-α 瞬态 + 逐步 Newton 非线性迭代与自适应步长；SA-AMG 代数多重网格预条件（非结构网格迭代数不随规模增长）；worker-pool 并行组装与 GPU / WASM 优先的混合求解回退
+
+- Solver chain: structural HHT-α transient with per-step Newton iteration and adaptive time stepping; SA-AMG algebraic multigrid preconditioning with grid-independent iteration counts on unstructured meshes; worker-pool parallel assembly with GPU / WASM-first hybrid solving and CPU fallback
+
+- 平台能力：预应力模态与热-结构耦合步骤依赖图、参数化 DOE 并排云图 / 响应曲线族 / Pareto 前沿、网格收敛性研究与自包含 HTML 验证报告
+
+- Platform: prestressed-modal and thermal-structural step dependency graphs, DOE side-by-side field comparison with response-curve families and Pareto fronts, mesh-convergence studies and a self-contained HTML verification report
+
+- 生态：Gmsh 3D 体网格集成（用户自装外部 runner，不随包分发 GPL 二进制）与第三方求解内核 / 后处理工具的声明式注册、沙箱与版本兼容校验
+
+- Ecosystem: Gmsh 3D volume meshing through a user-installed external runner (no GPL binary bundled), plus declarative third-party solver / post-processing registration with sandbox and version-compatibility validation
+
 ## [v2.1.0] - 2026-11-09 发布 / Release
 
 - LaTeX 手稿工作流：稿件导出为按期刊模板排版的 PDF（双栏 / 单栏、标题与摘要跨栏、模板字号与行距），嵌入 CJK 字体，图表以 300 DPI 栅格化后写入 PDF；工作区 `.tex` / `.pdf` 文件随稿件命名，改名时同步重命名，从文件管理器打开时定位到原稿件
