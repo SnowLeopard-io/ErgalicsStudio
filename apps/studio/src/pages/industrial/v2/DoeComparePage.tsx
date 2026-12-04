@@ -9,6 +9,7 @@
 // ==========================================================================
 
 import { useMemo, useState } from 'react';
+import { useT } from '@/i18n';
 import { Page, PageHead, NoStudy, SvgPlot } from '../shared';
 import { useEngineeringStore } from '@/stores/engineeringStore';
 import {
@@ -25,10 +26,10 @@ import type { EngineeringField } from '@/core/engineering/types';
 
 type ViewMode = 'compare' | 'curves' | 'pareto';
 
-const VIEWS: Array<{ id: ViewMode; label: string }> = [
-  { id: 'compare', label: 'Field compare' },
-  { id: 'curves', label: 'Response curves' },
-  { id: 'pareto', label: 'Pareto front' },
+const VIEWS: Array<{ id: ViewMode; labelKey: string }> = [
+  { id: 'compare', labelKey: 'industrial.v2.doe.compare' },
+  { id: 'curves', labelKey: 'industrial.v2.doe.curves' },
+  { id: 'pareto', labelKey: 'industrial.v2.doe.pareto' },
 ];
 
 /** Field contour for one scan row, projected onto the active mesh. */
@@ -40,6 +41,7 @@ function FieldFigureSvg(
 }
 
 export function DoeComparePage() {
+  const t = useT();
   const study = useEngineeringStore((s) => s.study);
   const scan = useEngineeringStore((s) => s.scan);
   const [view, setView] = useState<ViewMode>('compare');
@@ -84,8 +86,10 @@ export function DoeComparePage() {
     return (
       <Page toolId="doe-compare">
         <PageHead toolId="doe-compare" />
-        <div className="ind-empty">
-          <p className="muted">No design-scan rows yet. Run the design-scan tool first, then come back here to compare.</p>
+        <div className="ind-page v2-page">
+          <div className="ind-section">
+            <div className="callout">{t('industrial.v2.doe.no_scan')}</div>
+          </div>
         </div>
       </Page>
     );
@@ -98,134 +102,177 @@ export function DoeComparePage() {
 
   return (
     <Page toolId="doe-compare">
-      <PageHead toolId="doe-compare" />
-      <div className="ind-toolbar analysis-row" role="tablist">
-        {VIEWS.map((entry) => (
-          <button
-            key={entry.id}
-            type="button"
-            role="tab"
-            aria-selected={view === entry.id}
-            className={`btn btn-sm${view === entry.id ? ' btn-primary' : ''}`}
-            onClick={() => setView(entry.id)}
-          >
-            {entry.label}
-          </button>
-        ))}
-      </div>
+      <div className="ind-page v2-page">
+        <PageHead toolId="doe-compare" />
 
-      {view === 'compare' && (
-        <section className="ind-section">
-          <div className="ind-grid-2">
-            <div>
-              <h3>Design point A</h3>
-              <select className="input input-sm" value={left?.id ?? ''} onChange={(e) => setLeftId(e.target.value)}>
-                {scan.map((row) => <option key={row.id} value={row.id}>{row.name}</option>)}
-              </select>
-            </div>
-            <div>
-              <h3>Design point B</h3>
-              <select className="input input-sm" value={right?.id ?? ''} onChange={(e) => setRightId(e.target.value)}>
-                {scan.map((row) => <option key={row.id} value={row.id}>{row.name}</option>)}
-              </select>
-            </div>
-          </div>
-          <div className="ind-grid-2">
-            <div className="analysis-svg ind-chart">
-              {left && (
-                <div
-                  // Projected locally from the active mesh, never a remote asset.
-                  dangerouslySetInnerHTML={{ __html: FieldFigureSvg(study, left) }}
-                />
-              )}
-            </div>
-            <div className="analysis-svg ind-chart">
-              {right && (
-                <div
-                  dangerouslySetInnerHTML={{ __html: FieldFigureSvg(study, right) }}
-                />
-              )}
-            </div>
-          </div>
-          {diff && (
-            <table className="ind-table">
-              <caption>A − B difference statistics</caption>
-              <thead><tr><th>count</th><th>max</th><th>min</th><th>max |Δ|</th><th>L2</th><th>RMS</th><th>mean</th></tr></thead>
-              <tbody>
-                <tr>
-                  <td>{diff.count}</td>
-                  <td>{diff.max.toPrecision(6)}</td>
-                  <td>{diff.min.toPrecision(6)}</td>
-                  <td>{diff.maxAbs.toPrecision(6)}</td>
-                  <td>{diff.l2.toPrecision(6)}</td>
-                  <td>{diff.rms.toPrecision(6)}</td>
-                  <td>{diff.mean.toPrecision(6)}</td>
-                </tr>
-              </tbody>
-            </table>
-          )}
-        </section>
-      )}
+        <div className="v2-seg" role="tablist" aria-label={t('tool.doe-compare.title')}>
+          {VIEWS.map((entry) => (
+            <button
+              key={entry.id}
+              type="button"
+              role="tab"
+              aria-selected={view === entry.id}
+              onClick={() => setView(entry.id)}
+            >
+              {t(entry.labelKey)}
+            </button>
+          ))}
+        </div>
 
-      {view === 'curves' && (
-        <section className="ind-section">
-          <label className="ind-field">
-            <span>Metric</span>
-            <select className="input input-sm" value={activeMetric} onChange={(e) => setMetricKey(e.target.value)}>
-              {metricKeys.map((key) => <option key={key} value={key}>{key}</option>)}
-            </select>
-          </label>
-          <SvgPlot spec={scanMetricSpec(scan, activeMetric, { title: `${activeMetric} vs ${curveFamily.parameter || 'design point'}` })} />
-        </section>
-      )}
-
-      {view === 'pareto' && (
-        <section className="ind-section">
-          <div className="ind-grid-2">
-            <label className="ind-field">
-              <span>Objective A</span>
-              <select className="input input-sm" value={objectiveA || metricKeys[0] || ''} onChange={(e) => setObjectiveA(e.target.value)}>
-                {metricKeys.map((key) => <option key={key} value={key}>{key}</option>)}
-              </select>
-              <select className="input input-sm" value={directionA} onChange={(e) => setDirectionA(e.target.value as ObjectiveDirection)}>
-                <option value="min">minimise</option>
-                <option value="max">maximise</option>
-              </select>
-            </label>
-            <label className="ind-field">
-              <span>Objective B</span>
-              <select className="input input-sm" value={objectiveB || metricKeys[1] || metricKeys[0] || ''} onChange={(e) => setObjectiveB(e.target.value)}>
-                {metricKeys.map((key) => <option key={key} value={key}>{key}</option>)}
-              </select>
-              <select className="input input-sm" value={directionB} onChange={(e) => setDirectionB(e.target.value as ObjectiveDirection)}>
-                <option value="min">minimise</option>
-                <option value="max">maximise</option>
-              </select>
-            </label>
-          </div>
-          {pareto ? (
-            <>
-              <SvgPlot spec={paretoSpec(pareto)} />
-              <table className="ind-table">
-                <caption>Pareto front ({pareto.front.length} of {pareto.classified.length} points)</caption>
-                <thead><tr><th>id</th><th>objectives</th><th>status</th><th>dominated by</th></tr></thead>
-                <tbody>
-                  {pareto.classified.map((point) => (
-                    <tr key={point.id}>
-                      <td>{point.id}</td>
-                      <td>{point.objectives.map((value) => value.toPrecision(6)).join(' / ')}</td>
-                      <td>{point.dominated ? 'dominated' : 'front'}</td>
-                      <td>{point.dominatedBy.join(', ') || '—'}</td>
+        {view === 'compare' && (
+          <section className="ind-section">
+            <div className="v2-section-head">
+              <div>
+                <span className="v2-eyebrow">01 / FIELD</span>
+                <h3>{t('industrial.v2.doe.compare')}</h3>
+              </div>
+            </div>
+            <div className="v2-grid-2">
+              <label className="v2-field">
+                <span>{t('industrial.v2.doe.point_a')}</span>
+                <select className="input input-sm" value={left?.id ?? ''} onChange={(e) => setLeftId(e.target.value)}>
+                  {scan.map((row) => <option key={row.id} value={row.id}>{row.name}</option>)}
+                </select>
+              </label>
+              <label className="v2-field">
+                <span>{t('industrial.v2.doe.point_b')}</span>
+                <select className="input input-sm" value={right?.id ?? ''} onChange={(e) => setRightId(e.target.value)}>
+                  {scan.map((row) => <option key={row.id} value={row.id}>{row.name}</option>)}
+                </select>
+              </label>
+            </div>
+            <div className="v2-grid-2">
+              <div className="v2-figure">
+                {left && (
+                  <div
+                    // Projected locally from the active mesh, never a remote asset.
+                    dangerouslySetInnerHTML={{ __html: FieldFigureSvg(study, left) }}
+                  />
+                )}
+              </div>
+              <div className="v2-figure">
+                {right && (
+                  <div
+                    dangerouslySetInnerHTML={{ __html: FieldFigureSvg(study, right) }}
+                  />
+                )}
+              </div>
+            </div>
+            {diff && (
+              <div className="ind-table-wrap">
+                <table className="ind-table ind-table-compact">
+                  <caption>{t('industrial.v2.doe.difference')}</caption>
+                  <thead>
+                    <tr>
+                      <th>count</th><th>max</th><th>min</th><th>max |Δ|</th><th>L2</th><th>RMS</th><th>mean</th>
                     </tr>
-                  ))}
-                </tbody>
-              </table>
-            </>
-          ) : (
-            <p className="muted">Pick two metrics to build the Pareto front.</p>
-          )}
-        </section>
-      )}
+                  </thead>
+                  <tbody>
+                    <tr>
+                      <td>{diff.count}</td>
+                      <td>{diff.max.toPrecision(6)}</td>
+                      <td>{diff.min.toPrecision(6)}</td>
+                      <td>{diff.maxAbs.toPrecision(6)}</td>
+                      <td>{diff.l2.toPrecision(6)}</td>
+                      <td>{diff.rms.toPrecision(6)}</td>
+                      <td>{diff.mean.toPrecision(6)}</td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </section>
+        )}
+
+        {view === 'curves' && (
+          <section className="ind-section">
+            <div className="v2-section-head">
+              <div>
+                <span className="v2-eyebrow">02 / RESPONSE</span>
+                <h3>{t('industrial.v2.doe.curves')}</h3>
+              </div>
+              <label className="v2-field">
+                <span>{t('industrial.v2.doe.metric')}</span>
+                <select className="input input-sm" value={activeMetric} onChange={(e) => setMetricKey(e.target.value)}>
+                  {metricKeys.map((key) => <option key={key} value={key}>{key}</option>)}
+                </select>
+              </label>
+            </div>
+            <SvgPlot spec={scanMetricSpec(scan, activeMetric, { title: `${activeMetric} vs ${curveFamily.parameter || 'design point'}` })} />
+          </section>
+        )}
+
+        {view === 'pareto' && (
+          <section className="ind-section">
+            <div className="v2-section-head">
+              <div>
+                <span className="v2-eyebrow">03 / OPTIMISATION</span>
+                <h3>{t('industrial.v2.doe.pareto')}</h3>
+              </div>
+            </div>
+            <div className="v2-grid-2">
+              <div className="v2-field">
+                <span>{t('industrial.v2.doe.objective_a')}</span>
+                <div className="v2-row">
+                  <select className="input input-sm" value={objectiveA || metricKeys[0] || ''} onChange={(e) => setObjectiveA(e.target.value)}>
+                    {metricKeys.map((key) => <option key={key} value={key}>{key}</option>)}
+                  </select>
+                  <select className="input input-sm" value={directionA} onChange={(e) => setDirectionA(e.target.value as ObjectiveDirection)}>
+                    <option value="min">{t('industrial.v2.doe.minimise')}</option>
+                    <option value="max">{t('industrial.v2.doe.maximise')}</option>
+                  </select>
+                </div>
+              </div>
+              <div className="v2-field">
+                <span>{t('industrial.v2.doe.objective_b')}</span>
+                <div className="v2-row">
+                  <select className="input input-sm" value={objectiveB || metricKeys[1] || metricKeys[0] || ''} onChange={(e) => setObjectiveB(e.target.value)}>
+                    {metricKeys.map((key) => <option key={key} value={key}>{key}</option>)}
+                  </select>
+                  <select className="input input-sm" value={directionB} onChange={(e) => setDirectionB(e.target.value as ObjectiveDirection)}>
+                    <option value="min">{t('industrial.v2.doe.minimise')}</option>
+                    <option value="max">{t('industrial.v2.doe.maximise')}</option>
+                  </select>
+                </div>
+              </div>
+            </div>
+            {pareto ? (
+              <>
+                <SvgPlot spec={paretoSpec(pareto)} />
+                <div className="ind-table-wrap">
+                  <table className="ind-table ind-table-compact">
+                    <caption>{t('industrial.v2.doe.pareto')} ({pareto.front.length} / {pareto.classified.length})</caption>
+                    <thead>
+                      <tr>
+                        <th>id</th>
+                        <th>{t('industrial.v2.doe.objective_a')} / B</th>
+                        <th>status</th>
+                        <th>{t('industrial.v2.doe.dominated_by')}</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {pareto.classified.map((point) => (
+                        <tr key={point.id}>
+                          <td>{point.id}</td>
+                          <td>{point.objectives.map((value) => value.toPrecision(6)).join(' / ')}</td>
+                          <td>
+                            <span className={`v2-tag ${point.dominated ? 'is-warning' : 'is-success'}`}>
+                              {point.dominated ? t('industrial.v2.doe.dominated') : t('industrial.v2.doe.front')}
+                            </span>
+                          </td>
+                          <td>{point.dominatedBy.join(', ') || t('industrial.v2.none')}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </>
+            ) : (
+              <div className="callout">{t('industrial.v2.doe.pareto_hint')}</div>
+            )}
+          </section>
+        )}
+      </div>
     </Page>
   );
 }

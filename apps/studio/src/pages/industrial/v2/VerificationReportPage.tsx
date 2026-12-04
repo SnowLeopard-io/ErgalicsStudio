@@ -6,7 +6,8 @@
 // with the reproducibility fingerprint.
 // ==========================================================================
 
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
+import { useT } from '@/i18n';
 import { Page, PageHead, NoStudy } from '../shared';
 import { useEngineeringStore } from '@/stores/engineeringStore';
 import { toPlanarMesh } from '@/core/engineering/mesh';
@@ -19,9 +20,14 @@ import { solveElasticity, type PlaneState } from '@ergalics/sci-kernels/fem/phys
 import type { PlanarMesh } from '@ergalics/sci-kernels/fem/mesh/types';
 
 export function VerificationReportPage() {
+  const t = useT();
   const study = useEngineeringStore((s) => s.study);
   const result = useEngineeringStore((s) => s.result);
-  const fingerprint = useEngineeringStore((s) => s.fingerprint());
+  // `fingerprint()` hashes the whole study and returns a NEW object on every
+  // call. As a zustand selector it makes useSyncExternalStore re-render
+  // forever ("Maximum update depth exceeded"). Compute it on study changes
+  // only, by reading the store method imperatively.
+  const fingerprint = useMemo(() => useEngineeringStore.getState().fingerprint(), [study]);
   const [levels, setLevels] = useState(3);
   const [convergence, setConvergence] = useState<ConvergenceStudy | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -68,72 +74,121 @@ export function VerificationReportPage() {
 
   return (
     <Page toolId="verification-report">
-      <PageHead toolId="verification-report" />
-      <section className="ind-section">
-        <h3>Mesh-convergence study</h3>
-        <label className="ind-field">
-          <span>Refinement levels</span>
-          <input
-            className="input input-sm"
-            type="number"
-            min={2}
-            max={6}
-            value={levels}
-            onChange={(e) => setLevels(Math.max(2, Math.min(6, Number(e.target.value) || 3)))}
-          />
-        </label>
-        <button type="button" className="btn btn-sm btn-primary" onClick={runStudy} disabled={running}>
-          {running ? 'Running…' : 'Run study'}
-        </button>
-        {error && <div className="callout error">{error}</div>}
+      <div className="ind-page v2-page">
+        <PageHead toolId="verification-report" />
 
-        {convergence && (
-          <>
-            <table className="ind-table">
-              <caption>Refinement ladder</caption>
-              <thead><tr><th>h</th><th>value</th><th>nodes</th><th>elements</th><th>solve time (ms)</th></tr></thead>
-              <tbody>
-                {convergence.levels.map((level, index) => (
-                  <tr key={index}>
-                    <td>{level.h}</td>
-                    <td>{level.value.toPrecision(6)}</td>
-                    <td>{level.nodes ?? '—'}</td>
-                    <td>{level.elements ?? '—'}</td>
-                    <td>{level.solveTimeMs?.toFixed(1) ?? '—'}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-            <p className="muted">
-              rates: {convergence.rates.map((rate) => Number.isFinite(rate) ? rate.toFixed(3) : '—').join(', ')} ·
-              extrapolated: {convergence.extrapolatedValue?.toPrecision(6) ?? '—'} ·
-              finest change: {convergence.finestChange.toPrecision(6)} ·
-              converged: {convergence.converged ? 'yes' : 'no'}
-            </p>
-          </>
-        )}
-      </section>
+        <section className="ind-section">
+          <div className="v2-section-head">
+            <div>
+              <span className="v2-eyebrow">01 / CONVERGENCE</span>
+              <h3>{t('industrial.v2.verify.title')}</h3>
+              <p className="v2-section-desc">{t('industrial.v2.verify.desc')}</p>
+            </div>
+          </div>
 
-      <section className="ind-section">
-        <h3>HTML report</h3>
-        <p className="muted">
-          The report embeds the mesh, materials, boundary conditions, metrics, convergence ladder and the
-          reproducibility fingerprint. No external assets.
-        </p>
-        <button type="button" className="btn btn-sm" onClick={exportReport}>
-          Export HTML report
-        </button>
-        {fingerprint && (
-          <table className="ind-table">
-            <caption>Reproducibility fingerprint</caption>
-            <tbody>
-              <tr><th>mesh</th><td>{fingerprint.meshHash.slice(0, 16)}…</td></tr>
-              <tr><th>case</th><td>{fingerprint.caseHash.slice(0, 16)}…</td></tr>
-              <tr><th>solver</th><td>{fingerprint.solver.name} {fingerprint.solver.version}</td></tr>
-            </tbody>
-          </table>
-        )}
-      </section>
+          <div className="v2-row">
+            <label className="v2-field">
+              <span>{t('industrial.v2.verify.levels')}</span>
+              <input
+                className="input input-sm"
+                type="number"
+                min={2}
+                max={6}
+                value={levels}
+                onChange={(e) => setLevels(Math.max(2, Math.min(6, Number(e.target.value) || 3)))}
+              />
+            </label>
+            <div className="v2-actions">
+              <button type="button" className="btn btn-sm btn-primary" onClick={runStudy} disabled={running}>
+                {running ? t('industrial.v2.verify.running') : t('industrial.v2.run')}
+              </button>
+            </div>
+          </div>
+
+          {error && <div className="callout error">{error}</div>}
+
+          {convergence && (
+            <>
+              <div className="v2-metrics">
+                <div className="v2-metric">
+                  <span>{t('industrial.v2.verify.rates')}</span>
+                  <strong>{convergence.rates.length
+                    ? convergence.rates.map((rate) => Number.isFinite(rate) ? rate.toFixed(3) : '—').join(' · ')
+                    : '—'}</strong>
+                </div>
+                <div className="v2-metric">
+                  <span>{t('industrial.v2.verify.extrapolated')}</span>
+                  <strong>{convergence.extrapolatedValue?.toPrecision(6) ?? '—'}</strong>
+                </div>
+                <div className="v2-metric">
+                  <span>{t('industrial.v2.verify.finest_change')}</span>
+                  <strong>{convergence.finestChange.toPrecision(6)}</strong>
+                </div>
+                <div className="v2-metric">
+                  <span>{t('industrial.v2.verify.converged')}</span>
+                  <strong>
+                    <span className={`v2-tag ${convergence.converged ? 'is-success' : 'is-warning'}`}>
+                      {convergence.converged ? t('industrial.v2.verify.yes') : t('industrial.v2.verify.no')}
+                    </span>
+                  </strong>
+                </div>
+              </div>
+
+              <div className="ind-table-wrap">
+                <table className="ind-table">
+                  <caption>{t('industrial.v2.verify.ladder')}</caption>
+                  <thead>
+                    <tr>
+                      <th>h</th>
+                      <th>value</th>
+                      <th>nodes</th>
+                      <th>elements</th>
+                      <th>solve time (ms)</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {convergence.levels.map((level, index) => (
+                      <tr key={index}>
+                        <td>{level.h}</td>
+                        <td>{level.value.toPrecision(6)}</td>
+                        <td>{level.nodes ?? '—'}</td>
+                        <td>{level.elements ?? '—'}</td>
+                        <td>{level.solveTimeMs?.toFixed(1) ?? '—'}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </>
+          )}
+        </section>
+
+        <section className="ind-section">
+          <div className="v2-section-head">
+            <div>
+              <span className="v2-eyebrow">02 / REPORT</span>
+              <h3>{t('industrial.v2.verify.report')}</h3>
+              <p className="v2-section-desc">{t('industrial.v2.verify.report.desc')}</p>
+            </div>
+            <button type="button" className="btn btn-sm btn-primary" onClick={exportReport}>
+              {t('industrial.v2.verify.export')}
+            </button>
+          </div>
+
+          {fingerprint && (
+            <div className="ind-table-wrap">
+              <table className="ind-table ind-table-compact">
+                <caption>{t('industrial.v2.verify.fingerprint')}</caption>
+                <tbody>
+                  <tr><th>mesh</th><td>{fingerprint.meshHash.slice(0, 16)}…</td></tr>
+                  <tr><th>case</th><td>{fingerprint.caseHash.slice(0, 16)}…</td></tr>
+                  <tr><th>solver</th><td>{fingerprint.solver.name} {fingerprint.solver.version}</td></tr>
+                </tbody>
+              </table>
+            </div>
+          )}
+        </section>
+      </div>
     </Page>
   );
 }

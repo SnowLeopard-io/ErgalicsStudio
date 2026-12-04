@@ -9,6 +9,7 @@
 // ==========================================================================
 
 import { useMemo, useState } from 'react';
+import { useT } from '@/i18n';
 import { Page, PageHead, NoStudy } from '../shared';
 import { useEngineeringStore } from '@/stores/engineeringStore';
 import {
@@ -23,14 +24,34 @@ import {
 type WizardStep = 1 | 2 | 3;
 
 const CHAIN_PRESETS = [
-  { id: 'static-modal', label: 'Static → prestressed modal', steps: ['static-structural', 'modal'] },
-  { id: 'thermal-structural', label: 'Steady heat → structural', steps: ['steady-heat', 'static-structural'] },
-  { id: 'custom', label: 'Custom chain', steps: [] },
+  {
+    id: 'static-modal',
+    labelKey: 'industrial.v2.wizard.preset.static_modal',
+    descKey: 'industrial.v2.wizard.preset.static_modal.desc',
+    steps: ['static-structural', 'modal'],
+  },
+  {
+    id: 'thermal-structural',
+    labelKey: 'industrial.v2.wizard.preset.thermal_structural',
+    descKey: 'industrial.v2.wizard.preset.thermal_structural.desc',
+    steps: ['steady-heat', 'static-structural'],
+  },
+  {
+    id: 'custom',
+    labelKey: 'industrial.v2.wizard.preset.custom',
+    descKey: 'industrial.v2.wizard.preset.custom.desc',
+    steps: [],
+  },
 ] as const;
 
 export function CouplingWizardPage() {
+  const t = useT();
   const study = useEngineeringStore((s) => s.study);
-  const activeCase = useEngineeringStore((s) => s.activeCase());
+  // `activeCase()` builds a fresh object when the study has no cases. Using
+  // it directly as a zustand selector returns a new reference on every store
+  // check and sends useSyncExternalStore into an infinite render loop. Read
+  // it imperatively and memoize on the stable study reference instead.
+  const activeCase = useMemo(() => useEngineeringStore.getState().activeCase(), [study]);
   const [wizardStep, setWizardStep] = useState<WizardStep>(1);
   const [presetId, setPresetId] = useState<string>('static-modal');
   const [loadFactor, setLoadFactor] = useState<number>(0);
@@ -52,27 +73,43 @@ export function CouplingWizardPage() {
     }));
   }, [steps, presetId]);
 
+  const stepName = (id: string) => steps.find((step) => step.id === id)?.name ?? id;
+
   const runChain = () => {
     setError(null);
     if (!study || !activeCase) return;
     try {
       const analysisCase = { ...activeCase, steps: linkedSteps };
-      const links: CouplingLink[] = linkedSteps
-        .flatMap((step) => ((step as CoupledStep).dependsOn ?? []).map((from) => ({
+      const links: CouplingLink[] = linkedSteps.flatMap((step) =>
+        (step.dependsOn ?? []).map((from) => ({
           fromStepId: from,
           toStepId: step.id,
           channel: 'displacement' as const,
-        })));
-      setChain(solveCoupledChain(study, analysisCase, links));
-      const displacement = chain?.steps.find((entry) => entry.result.kind === 'static-structural')
+        })),
+      );
+      // Use the freshly solved value: `chain` state is still the previous run
+      // here, so reading it would skip prestressed modal analysis entirely.
+      const solved = solveCoupledChain(study, analysisCase, links);
+      setChain(solved);
+      const displacement = solved.steps
+        .find((entry) => entry.result.kind === 'static-structural')
         ?.result.fields.find((field) => field.name === 'displacement');
       if (displacement) {
         setPrestress(solvePrestressedModal(study, { displacement, loadFactor }));
+      } else {
+        setPrestress(null);
       }
       setWizardStep(3);
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : String(cause));
     }
+  };
+
+  const restart = () => {
+    setChain(null);
+    setPrestress(null);
+    setError(null);
+    setWizardStep(1);
   };
 
   if (!study || !activeCase) {
@@ -84,106 +121,254 @@ export function CouplingWizardPage() {
     );
   }
 
+  const frequencies = prestress?.frequenciesHz ?? [];
+  const maxFrequency = Math.max(...frequencies, 1);
+  const bestResidual = chain ? Math.min(...chain.steps.map((entry) => entry.result.residual)) : 0;
+  const totalIterations = chain?.steps.reduce((sum, entry) => sum + entry.result.iterations, 0) ?? 0;
+
   return (
     <Page toolId="coupling-wizard">
-      <PageHead toolId="coupling-wizard" />
-      <ol className="ind-steps">
-        <li className={wizardStep === 1 ? 'active' : ''}>Chain</li>
-        <li className={wizardStep === 2 ? 'active' : ''}>Coupling</li>
-        <li className={wizardStep === 3 ? 'active' : ''}>Results</li>
-      </ol>
+      <div className="ind-page v2-page">
+        <PageHead toolId="coupling-wizard" />
 
-      {wizardStep === 1 && (
-        <section className="ind-section">
-          <h3>1 · Choose the step chain</h3>
-          <label className="ind-field">
-            <span>Preset</span>
-            <select className="input input-sm" value={presetId} onChange={(e) => setPresetId(e.target.value)}>
-              {CHAIN_PRESETS.map((preset) => <option key={preset.id} value={preset.id}>{preset.label}</option>)}
-            </select>
-          </label>
-          <ul className="ind-list">
-            {steps.map((step) => (
-              <li key={step.id}>
-                <span className="tag">{step.kind}</span>
-                {step.name}
-              </li>
-            ))}
-          </ul>
-          <button type="button" className="btn btn-sm btn-primary" onClick={() => setWizardStep(2)}>
-            Next
-          </button>
-        </section>
-      )}
+        <ol className="ind-steps" aria-label={t('industrial.v2.wizard.results')}>
+          {([
+            [1, 'industrial.v2.wizard.chain'],
+            [2, 'industrial.v2.wizard.coupling'],
+            [3, 'industrial.v2.wizard.results'],
+          ] as const).map(([index, labelKey]) => (
+            <li
+              key={index}
+              className={wizardStep === index ? 'is-active' : wizardStep > index ? 'is-done' : ''}
+              aria-current={wizardStep === index ? 'step' : undefined}
+            >
+              {t(labelKey)}
+            </li>
+          ))}
+        </ol>
 
-      {wizardStep === 2 && (
-        <section className="ind-section">
-          <h3>2 · Configure the coupling</h3>
-          <p className="muted">
-            The chain runs in dependency order. Each step receives the fields of its producers as inputs.
-          </p>
-          <label className="ind-field">
-            <span>Pre-stress load factor (0 = unstressed)</span>
-            <input
-              className="input input-sm"
-              type="number"
-              step="any"
-              value={loadFactor}
-              onChange={(e) => setLoadFactor(Number(e.target.value) || 0)}
-            />
-          </label>
-          <div className="callout">
-            {validation.ok ? 'Graph valid.' : validation.issues.map((issue) => issue.message).join('; ')}
-          </div>
-          <div className="ind-toolbar analysis-row">
-            <button type="button" className="btn btn-sm" onClick={() => setWizardStep(1)}>Back</button>
-            <button type="button" className="btn btn-sm btn-primary" onClick={runChain} disabled={!validation.ok}>
-              Run chain
-            </button>
-          </div>
-          {error && <div className="callout error">{error}</div>}
-        </section>
-      )}
+        {wizardStep === 1 && (
+          <section className="ind-section">
+            <div className="v2-section-head">
+              <div>
+                <span className="v2-eyebrow">01 / {t('industrial.v2.wizard.chain')}</span>
+                <h3>{t('industrial.v2.wizard.chain.title')}</h3>
+                <p className="v2-section-desc">{t('industrial.v2.wizard.chain.desc')}</p>
+              </div>
+            </div>
 
-      {wizardStep === 3 && (
-        <section className="ind-section">
-          <h3>3 · Chain result</h3>
-          {chain ? (
-            <>
-              <p className="muted">Dependency order: {chain.order.join(' → ')}</p>
-              <table className="ind-table">
-                <caption>Step results</caption>
-                <thead><tr><th>step</th><th>kind</th><th>iterations</th><th>residual</th><th>inputs</th></tr></thead>
-                <tbody>
-                  {chain.steps.map((entry) => (
-                    <tr key={entry.stepId}>
-                      <td>{entry.result.stepName}</td>
-                      <td>{entry.result.kind}</td>
-                      <td>{entry.result.iterations}</td>
-                      <td>{entry.result.residual.toPrecision(6)}</td>
-                      <td>{Object.keys(entry.inputs).join(', ') || '—'}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-              {prestress && (
-                <table className="ind-table">
-                  <caption>Prestressed modal frequencies (Hz)</caption>
-                  <thead><tr><th>mode</th><th>frequency</th></tr></thead>
-                  <tbody>
-                    {prestress.frequenciesHz.map((frequency, index) => (
-                      <tr key={index}><td>{index + 1}</td><td>{frequency.toPrecision(6)}</td></tr>
-                    ))}
-                  </tbody>
-                </table>
+            <span className="v2-field">
+              <span>{t('industrial.v2.wizard.preset')}</span>
+            </span>
+            <div className="v2-preset-grid" role="radiogroup" aria-label={t('industrial.v2.wizard.preset')}>
+              {CHAIN_PRESETS.map((preset) => (
+                <button
+                  key={preset.id}
+                  type="button"
+                  role="radio"
+                  aria-checked={presetId === preset.id}
+                  className={`v2-preset${presetId === preset.id ? ' is-active' : ''}`}
+                  onClick={() => setPresetId(preset.id)}
+                >
+                  <strong>{t(preset.labelKey)}</strong>
+                  <span>{t(preset.descKey)}</span>
+                  {preset.steps.length > 0 && (
+                    <span className="v2-preset-path">{preset.steps.join(' → ')}</span>
+                  )}
+                </button>
+              ))}
+            </div>
+
+            <div>
+              <span className="v2-field"><span>{t('industrial.v2.wizard.available_steps')}</span></span>
+              <ul className="v2-chain" style={{ marginTop: 8 }}>
+                {linkedSteps.map((step, index) => (
+                  <li key={step.id}>
+                    <span className="v2-step-node">
+                      <span className="v2-index">{String(index + 1).padStart(2, '0')}</span>
+                      {step.name}
+                      <span className="v2-tag">{step.kind}</span>
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+
+            <div className="v2-actions">
+              <button type="button" className="btn btn-sm btn-primary" onClick={() => setWizardStep(2)}>
+                {t('industrial.v2.next')}
+              </button>
+            </div>
+          </section>
+        )}
+
+        {wizardStep === 2 && (
+          <section className="ind-section">
+            <div className="v2-section-head">
+              <div>
+                <span className="v2-eyebrow">02 / {t('industrial.v2.wizard.coupling')}</span>
+                <h3>{t('industrial.v2.wizard.coupling.title')}</h3>
+                <p className="v2-section-desc">{t('industrial.v2.wizard.coupling.desc')}</p>
+              </div>
+            </div>
+
+            <div className="v2-row">
+              <label className="v2-field">
+                <span>{t('industrial.v2.wizard.load_factor')}</span>
+                <input
+                  className="input input-sm"
+                  type="number"
+                  step="any"
+                  value={loadFactor}
+                  onChange={(e) => setLoadFactor(Number(e.target.value) || 0)}
+                />
+              </label>
+              <p className="muted" style={{ flex: '1 1 260px', margin: 0 }}>
+                {t('industrial.v2.wizard.load_factor_hint')}
+              </p>
+            </div>
+
+            <div>
+              <span className="v2-field"><span>{t('industrial.v2.wizard.graph')}</span></span>
+              <div className="v2-graph" style={{ marginTop: 8 }}>
+                {linkedSteps.map((step, index) => {
+                  const producers = step.dependsOn ?? [];
+                  return (
+                    <div className="v2-graph-node" key={step.id}>
+                      <div className="v2-graph-node-head">
+                        <span>{String(index + 1).padStart(2, '0')} · {step.name}</span>
+                        <span className="v2-tag is-accent">{step.kind}</span>
+                      </div>
+                      <div className="v2-graph-link">
+                        {producers.length > 0
+                          ? producers.map((id) => `${stepName(id)} → displacement`).join('\n')
+                          : 'input: —'}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+
+            <div className={`callout${validation.ok ? ' success' : ' error'}`}>
+              {validation.ok
+                ? t('industrial.v2.wizard.graph.valid')
+                : validation.issues.map((issue) => issue.message).join('; ')}
+            </div>
+
+            <div className="v2-actions">
+              <button type="button" className="btn btn-sm" onClick={() => setWizardStep(1)}>
+                {t('industrial.v2.back')}
+              </button>
+              <button type="button" className="btn btn-sm btn-primary" onClick={runChain} disabled={!validation.ok}>
+                {t('industrial.v2.run')}
+              </button>
+            </div>
+            {error && <div className="callout error"><strong>{t('industrial.v2.wizard.error')}:</strong> {error}</div>}
+          </section>
+        )}
+
+        {wizardStep === 3 && (
+          <>
+            <section className="ind-section">
+              <div className="v2-section-head">
+                <div>
+                  <span className="v2-eyebrow">03 / {t('industrial.v2.wizard.results')}</span>
+                  <h3>{t('industrial.v2.wizard.results.title')}</h3>
+                  <p className="v2-section-desc">{t('industrial.v2.wizard.results.desc')}</p>
+                </div>
+                <button type="button" className="btn btn-sm" onClick={restart}>
+                  {t('industrial.v2.restart')}
+                </button>
+              </div>
+
+              {chain ? (
+                <>
+                  <div className="v2-metrics">
+                    <div className="v2-metric">
+                      <span>{t('industrial.v2.wizard.results.steps')}</span>
+                      <strong>{chain.steps.length}</strong>
+                    </div>
+                    <div className="v2-metric">
+                      <span>{t('industrial.v2.wizard.results.total_iterations')}</span>
+                      <strong>{totalIterations}</strong>
+                    </div>
+                    <div className="v2-metric">
+                      <span>{t('industrial.v2.wizard.results.best_residual')}</span>
+                      <strong>{bestResidual.toExponential(2)}</strong>
+                    </div>
+                  </div>
+
+                  <div>
+                    <span className="v2-field"><span>{t('industrial.v2.wizard.results.order')}</span></span>
+                    <ul className="v2-chain" style={{ marginTop: 8 }}>
+                      {chain.order.map((id, index) => (
+                        <li key={id}>
+                          <span className="v2-step-node">
+                            <span className="v2-index">{String(index + 1).padStart(2, '0')}</span>
+                            {stepName(id)}
+                          </span>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+
+                  <div className="ind-table-wrap">
+                    <table className="ind-table">
+                      <caption>{t('industrial.v2.wizard.results.title')}</caption>
+                      <thead>
+                        <tr>
+                          <th>{t('industrial.v2.step')}</th>
+                          <th>{t('industrial.v2.kind')}</th>
+                          <th>{t('industrial.v2.iterations')}</th>
+                          <th>{t('industrial.v2.residual')}</th>
+                          <th>{t('industrial.v2.inputs')}</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {chain.steps.map((entry) => (
+                          <tr key={entry.stepId}>
+                            <td>{entry.result.stepName}</td>
+                            <td><span className="v2-tag is-success">{entry.result.kind}</span></td>
+                            <td>{entry.result.iterations}</td>
+                            <td>{entry.result.residual.toPrecision(6)}</td>
+                            <td>{Object.keys(entry.inputs).join(', ') || t('industrial.v2.none')}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                </>
+              ) : (
+                <div className="callout">{t('industrial.v2.wizard.results.empty')}</div>
               )}
-            </>
-          ) : (
-            <p className="muted">Nothing solved yet.</p>
-          )}
-          <button type="button" className="btn btn-sm" onClick={() => setWizardStep(1)}>Restart</button>
-        </section>
-      )}
+            </section>
+
+            {prestress && (
+              <section className="ind-section">
+                <div className="v2-section-head">
+                  <div>
+                    <span className="v2-eyebrow">03B / MODAL</span>
+                    <h3>{t('industrial.v2.wizard.modal.title')}</h3>
+                  </div>
+                  <span className="v2-tag is-accent">{frequencies.length} {t('industrial.v2.wizard.modal.mode')}</span>
+                </div>
+                <div className="v2-bars">
+                  {frequencies.map((frequency, index) => (
+                    <div className="v2-bar" key={index}>
+                      <span>#{index + 1}</span>
+                      <span className="v2-bar-track">
+                        <span className="v2-bar-fill" style={{ width: `${(frequency / maxFrequency) * 100}%` }} />
+                      </span>
+                      <strong>{frequency.toPrecision(6)} Hz</strong>
+                    </div>
+                  ))}
+                </div>
+              </section>
+            )}
+          </>
+        )}
+      </div>
     </Page>
   );
 }
