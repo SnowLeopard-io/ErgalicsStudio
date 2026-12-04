@@ -119,6 +119,11 @@ export function CadViewport({
     scene.add(content);
     const grid = new THREE.GridHelper(10, 10, 0x475569, 0x1e293b);
     grid.rotation.x = Math.PI / 2; // XY plane is the default engineering sketch plane.
+    // The grid is a reference surface, not geometry: keep it from writing depth
+    // so it can never fight with the coplanar sketch entities. The content
+    // effect also pushes it just behind the model's sketch plane.
+    grid.material.depthWrite = false;
+    grid.renderOrder = -1;
     scene.add(grid);
     handleRef.current = { renderer, scene, camera, controls, content, grid };
 
@@ -135,6 +140,9 @@ export function CadViewport({
       renderer.setSize(width, height, false);
       camera.aspect = width / height;
       camera.updateProjectionMatrix();
+      // setSize clears the drawing buffer; redraw before the browser presents
+      // it, otherwise resizing shows a blank frame.
+      renderer.render(scene, camera);
     };
     const observer = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(resize) : null;
     observer?.observe(host);
@@ -176,10 +184,20 @@ export function CadViewport({
     const radius = Math.max(size.x, size.y, size.z, 1) * 0.5;
     // Scale the grid to the model so it never dwarfs or disappears under it.
     handle.grid.scale.setScalar(Math.max(radius / 5, 0.01));
+    // Place the grid just behind the sketch plane. Coplanar geometry and grid
+    // lines z-fight while orbiting, which reads as a constant flicker.
+    handle.grid.position.z = box.min.z - Math.max(radius * 0.002, 0.001);
     fitCameraToObject(handle.content, handle.camera, handle.controls, {
       direction: PRESET_DIRECTIONS[preset],
       margin: 1.4,
     });
+    // A fixed 0.01..100000 range wastes depth precision on model-sized scenes
+    // and amplifies z-fighting. Tie the clip planes to the framed extent.
+    const extent = Math.max(size.x, size.y, size.z, 1e-3);
+    handle.camera.near = Math.max(extent * 1e-3, 1e-5);
+    handle.camera.far = Math.max(extent * 200, 10);
+    handle.camera.updateProjectionMatrix();
+    handle.controls.update();
     handle.grid.visible = showGrid;
   }, [geometry, mesh, field, wireframe, layers, preset, showGrid, ready, isoVolume, isoLevel]);
 
