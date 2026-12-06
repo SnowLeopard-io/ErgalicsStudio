@@ -12,7 +12,7 @@ import { useT } from '@/i18n';
 import { Modal } from '@/components/Modal';
 import { ConfirmDialog } from '@/components/ConfirmDialog';
 import { EmptyState } from '@/components/EmptyState';
-import { ExportChannels } from '@/components/ExportChannels';
+import { ExportArtifacts } from '@/components/ExportArtifacts';
 import { ResultPickerModal } from '@/components/ResultPickerModal';
 import { LayersIcon } from '@/components/icons';
 import { ToolShell } from '@/components/ToolShell';
@@ -43,7 +43,9 @@ import {
   dataTableToScatter,
 } from '@ergalics/plugin-sdk/plot';
 import type { PlotSpec, ChartKind } from '@ergalics/plugin-sdk/plot';
-import { downloadPaperPackage } from '@/core/package/paper';
+import { buildPaperPackage, zipPaperPackage, type PaperPackageOptions } from '@/core/package/paper';
+import { downloadBlob } from '@/core/download';
+import { saveBinaryArtifact } from '@/core/workspace-artifacts';
 
 /** Resolve the ResultRecord behind a sheet's panels for export sidecars.
  *
@@ -494,44 +496,51 @@ export default function FigureStudioPage() {
     }
   };
 
-  /** Save in every submission format (SVG + PDF + 600-dpi PNG). */
-  const saveSheetAllFormats = async () => {
-    for (const format of ['svg', 'pdf', 'png600'] as FigureExportFormat[]) {
-      await saveSheetToWorkspace(format);
-    }
-  };
-
   /** FR-8: one stable-named zip with figure, caption, provenance, script and checklist. */
-  const exportPaper = async () => {
-    if (!active || paperBusy) return;
+  const paperPackageOptions = (): PaperPackageOptions | null => {
+    if (!active) return null;
     const prov = figureProvenance(active.panels, exportSettings.colorMode);
     if (!prov.record) {
       notify('error', t('prov.noRecord'));
-      return;
+      return null;
     }
-    const provRecord = prov.record;
+    return {
+      figure: { templateId: active.templateId, caption: active.caption, panels: active.panels },
+      record: prov.record,
+      caption: active.caption,
+      dpi: exportSettings.rasterDpi,
+      pdfMode: pdfVector ? 'vector' : 'raster',
+      sourceResultIds: prov.sourceResultIds,
+      check: submissionDoc
+        ? runSubmissionCheck(
+            { ...submissionDoc, export: { ...exportSettings, format: pdfVector ? 'pdf' : 'svg' } },
+            submitTarget,
+          )
+        : undefined,
+      t: (key, params) => t(key, params),
+    };
+  };
+
+  /** Build once; both channels consume the same bytes. */
+  const buildPaperZip = async (): Promise<Uint8Array | null> => {
+    const opts = paperPackageOptions();
+    return opts ? zipPaperPackage(await buildPaperPackage(opts)) : null;
+  };
+
+  const paperZipName = () =>
+    `${(active?.name || 'figure').replace(/[^\w.-]+/g, '_')}-paper.zip`;
+
+  const exportPaper = async () => {
+    if (!active || paperBusy) return;
     setPaperBusy(true);
     try {
-      await trackTask(
+      const bytes = await trackTask(
         t('figure.task_paper'),
-        () =>
-          downloadPaperPackage(active.name || 'figure', {
-            figure: { templateId: active.templateId, caption: active.caption, panels: active.panels },
-            record: provRecord,
-            caption: active.caption,
-            dpi: exportSettings.rasterDpi,
-            pdfMode: pdfVector ? 'vector' : 'raster',
-            sourceResultIds: prov.sourceResultIds,
-            check: submissionDoc
-              ? runSubmissionCheck(
-                  { ...submissionDoc, export: { ...exportSettings, format: pdfVector ? 'pdf' : 'svg' } },
-                  submitTarget,
-                )
-              : undefined,
-            t: (key, params) => t(key, params),
-          }),
+        buildPaperZip,
         () => void exportPaper(),
       );
+      if (!bytes) return;
+      await downloadBlob(paperZipName(), bytes, 'application/zip');
       notify('success', t('figure.paper_exported'));
     } catch (err) {
       notify('error', t('figure.paper_failed', { reason: String(err) }));
@@ -540,15 +549,29 @@ export default function FigureStudioPage() {
     }
   };
 
-  const handleExport = async (format: FigureExportFormat) => {
-    if (!active) return;
-    // FR-03: a failing checklist never blocks export, but asks for a second
-    // confirmation first (the check uses the format the user is exporting).
-    if (failingFor(format) > 0) {
-      setPendingExport(format);
+  /** Same paper package, written into the project's `results/` folder. */
+  const savePaperToWorkspace = async () => {
+    const project = useProjectStore.getState().project;
+    if (!active || paperBusy) return;
+    if (!project) {
+      notify('error', t('labs.no_project'));
       return;
     }
-    await doExport(format);
+    setPaperBusy(true);
+    try {
+      const bytes = await trackTask(
+        t('figure.task_paper'),
+        buildPaperZip,
+        () => void savePaperToWorkspace(),
+      );
+      if (!bytes) return;
+      const path = await saveBinaryArtifact(project, 'results', paperZipName(), bytes);
+      notify('success', t('labs.saved_ws', { path }));
+    } catch (err) {
+      notify('error', t('figure.paper_failed', { reason: String(err) }));
+    } finally {
+      setPaperBusy(false);
+    }
   };
 
   const confirmPendingExport = async () => {
@@ -798,50 +821,42 @@ export default function FigureStudioPage() {
             </div>
 
             <div id="figure-export-row" className="figures-export" tabIndex={-1}>
-              <ExportChannels
-                download={
-                  <>
-                    {(['svg', 'pdf', 'png600'] as FigureExportFormat[]).map((format) => (
-                      <button
-                        key={format}
-                        type="button"
-                        className="btn btn-sm"
-                        disabled={active.panels.length === 0}
-                        onClick={() => void handleExport(format)}
-                      >
-                        {exportLabel(format)}
-                      </button>
-                    ))}
-                    <label className="figures-vector-toggle" title={t('figure.vector_pdf')}>
-                      <input
-                        type="checkbox"
-                        checked={pdfVector}
-                        onChange={(e) => setPdfVector(e.target.checked)}
-                      />
-                      {t('figure.vector_pdf')}
-                    </label>
-                    <button
-                      type="button"
-                      className="btn btn-sm"
-                      disabled={active.panels.length === 0 || paperBusy}
-                      onClick={() => void exportPaper()}
-                    >
-                      {t('figure.paper_package')}
-                    </button>
-                  </>
-                }
-                workspace={
-                  <button
-                    type="button"
-                    className="btn btn-sm btn-primary"
-                    disabled={active.panels.length === 0 || !project}
-                    title={project ? t('labs.save_ws') : t('labs.no_project')}
-                    onClick={() => void saveSheetAllFormats()}
-                    data-tour="figure-save-ws"
-                  >
-                    {t('figure.save_ws')}
-                  </button>
-                }
+              <ExportArtifacts
+                artifacts={[
+                  ...(['svg', 'pdf', 'png600'] as FigureExportFormat[]).map((format) => ({
+                    key: format,
+                    label: exportLabel(format),
+                    filename: `${(active?.name || 'figure').replace(/[^\w.-]+/g, '_')}.${format === 'png600' ? 'png' : format}`,
+                    mime: format === 'svg' ? 'image/svg+xml' : format === 'pdf' ? 'application/pdf' : 'image/png',
+                    dir: 'figures' as const,
+                    disabled: active.panels.length === 0,
+                    downloadAction: () =>
+                      failingFor(format) > 0 ? setPendingExport(format) : doExport(format),
+                    workspaceAction: () => saveSheetToWorkspace(format),
+                    content: () => null,
+                    extra: format === 'pdf' ? (
+                      <label className="figures-vector-toggle" title={t('figure.vector_pdf')}>
+                        <input
+                          type="checkbox"
+                          checked={pdfVector}
+                          onChange={(e) => setPdfVector(e.target.checked)}
+                        />
+                        {t('figure.vector_pdf')}
+                      </label>
+                    ) : undefined,
+                  })),
+                  {
+                    key: 'paper',
+                    label: t('figure.paper_package'),
+                    filename: paperZipName(),
+                    mime: 'application/zip',
+                    dir: 'results',
+                    disabled: active.panels.length === 0 || paperBusy,
+                    downloadAction: () => exportPaper(),
+                    workspaceAction: () => savePaperToWorkspace(),
+                    content: () => null,
+                  },
+                ]}
               />
             </div>
           </section>

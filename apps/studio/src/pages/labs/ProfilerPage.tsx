@@ -22,9 +22,7 @@ import { fingerprint } from '@/core/chunked/reader';
 import { resolveDataFile } from '@/core/dataFiles';
 import { DataFilePickField } from '@/components/DataFilePickerModal';
 import { parseDataText } from '@/blocks/fileData';
-import { downloadBlob } from '@/core/download';
-import { SaveArtifactButton } from '@/components/SaveArtifactButton';
-import { ExportChannels } from '@/components/ExportChannels';
+import { ExportArtifacts } from '@/components/ExportArtifacts';
 import { sendSpecToFigure, fmt } from '../research/researchUi';
 import { ToolShell } from '@/components/ToolShell';
 
@@ -196,16 +194,6 @@ export default function ProfilerPage() {
 
   const cancel = () => abortRef.current?.abort();
 
-  const exportMd = () => {
-    if (!state) return;
-    downloadBlob(
-      `${file.replace(/\.[^.]+$/, '')}.profile.md`,
-      new TextEncoder().encode(profileMarkdown(file, state.profile)),
-      'text/markdown',
-    );
-    notify('success', t('profile.exported'));
-  };
-
   const sendHistograms = () => {
     if (!state) return;
     const nums = state.profile.columns.filter((c) => c.kind === 'numeric').slice(0, 6);
@@ -265,18 +253,18 @@ export default function ProfilerPage() {
               <span>{t('profile.rows')}: <strong>{p.rows}</strong></span>
               <span>{t('profile.columns')}: <strong>{p.columns.length}</strong></span>
               <span>{t('profile.duplicates')}: <strong>{(p.duplicates.duplicateRate * 100).toFixed(1)}%</strong></span>
-              <ExportChannels
-                download={
-                  <button type="button" className="btn btn-sm" onClick={exportMd}>{t('profile.export_md')}</button>
-                }
-                workspace={
-                  <SaveArtifactButton
-                    dir="runs"
-                    filename={`${file.replace(/\.[^.]+$/, '')}.profile.md`}
-                    content={state ? profileMarkdown(file, state.profile) : null}
-                    className="btn btn-sm btn-primary"
-                  />
-                }
+              <ExportArtifacts
+                artifacts={[
+                  {
+                    key: 'profile-md',
+                    label: t('profile.export_md'),
+                    filename: `${file.replace(/\.[^.]+$/, '')}.profile.md`,
+                    mime: 'text/markdown',
+                    dir: 'runs',
+                    disabled: !state,
+                    content: () => (state ? profileMarkdown(file, state.profile) : null),
+                  },
+                ]}
               />
               <button type="button" className="btn btn-sm" onClick={sendHistograms}>{t('profile.to_figure')}</button>
             </div>

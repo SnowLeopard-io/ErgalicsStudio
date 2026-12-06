@@ -596,6 +596,25 @@
   white-space: nowrap;
 }
 
+.result-picker-toolbar {
+  justify-content: space-between;
+}
+
+.result-picker-toolbar .project-files-hint {
+  flex: 1;
+  min-width: 220px;
+}
+
+.result-picker-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  font-size: var(--font-size-xs);
+  color: var(--color-text-secondary);
+  cursor: pointer;
+  white-space: nowrap;
+}
+
 .figures-panel-actions {
   display: flex;
   gap: var(--space-1);
@@ -650,34 +669,66 @@
   flex-wrap: wrap;
 }
 
-/* ---- 统一导出通道（下载 / 保存到工作区），见 ExportChannels.tsx ---- */
+/* ---- 统一导出产物卡片（下载 / 保存到工作区），见 ExportArtifacts.tsx ---- */
 
 .export-channels {
   display: flex;
+  flex-direction: row;
+  flex-wrap: nowrap;
+  gap: var(--space-2);
+  align-items: stretch;
+  width: 100%;
+  min-width: 0;
+  overflow-x: auto;
+}
+
+.export-card {
+  display: flex;
+  flex: 1 0 190px;
   flex-direction: column;
   gap: var(--space-2);
+  min-width: 0;
+  padding: var(--space-3);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-bg-secondary);
 }
 
-.export-channel {
+.export-card-head {
   display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  flex-wrap: wrap;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
 }
 
-.export-channel-label {
-  font-size: 11px;
+.export-card-title {
+  font-size: var(--font-size-sm);
+  font-weight: 600;
+  color: var(--color-text-primary);
+}
+
+.export-card-file {
+  font-family: var(--font-mono);
+  font-size: var(--font-size-xs);
   color: var(--color-text-tertiary);
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
+  overflow: hidden;
+  text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-.export-channel-row {
+.export-card-actions {
   display: flex;
-  align-items: center;
+  flex-direction: row;
   gap: 6px;
-  flex-wrap: wrap;
+  margin-top: auto;
+}
+
+.export-card-actions .btn {
+  flex: 1 1 0;
+  min-width: 0;
+  padding-inline: 4px;
+  font-size: var(--font-size-xs);
+  white-space: nowrap;
 }
 
 .figures-field {

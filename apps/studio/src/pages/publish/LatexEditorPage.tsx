@@ -11,7 +11,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useT } from '@/i18n';
 import { ToolShell } from '@/components/ToolShell';
-import { ExportChannels } from '@/components/ExportChannels';
+import { ExportArtifacts } from '@/components/ExportArtifacts';
 import { ConfirmDialog } from '@/components/ConfirmDialog';
 import { PaperPreview } from '@/components/PaperPreview';
 import { useAppStore } from '@/stores/appStore';
@@ -45,10 +45,8 @@ import {
   manuscriptStem,
   nextWorkspaceStem,
 } from '@/core/publish/unique';
-import { downloadBlob } from '@/core/download';
 import type { FigureSheet } from '@/types/project';
 import {
-  downloadText,
   usePublishState,
   writePublishArtifacts,
 } from './shared';
@@ -198,38 +196,14 @@ export default function LatexEditorPage() {
     notify('success', t('publish.latex.equation_inserted'));
   };
 
-  const handleExportTex = async () => {
-    const safe = (name || 'manuscript').replace(/[^\w.-]+/g, '_');
-    downloadText(`${safe}.tex`, source, 'application/x-tex;charset=utf-8');
-    // "Export manuscript" means the compiled-looking PDF too, not just the
-    // source. Keep the .tex download above even if PDF layout fails.
-    try {
-      const pdf = await buildManuscriptPdf(source, {
-        entries: library,
-        style,
-        templateId,
-        resolveFigure,
-      });
-      await downloadBlob(`${safe}.pdf`, pdf, 'application/pdf');
-    } catch {
-      notify('warning', t('publish.latex.pdf_failed'));
-    }
-  };
-
-  const handleExportPdf = async () => {
-    const safe = (name || 'manuscript').replace(/[^\w.-]+/g, '_');
-    try {
-      const pdf = await buildManuscriptPdf(source, {
-        entries: library,
-        style,
-        templateId,
-        resolveFigure,
-      });
-      await downloadBlob(`${safe}.pdf`, pdf, 'application/pdf');
-    } catch {
-      notify('warning', t('publish.latex.pdf_failed'));
-    }
-  };
+  const texStem = (name || 'manuscript').replace(/[^\w.-]+/g, '_');
+  const buildPdf = () =>
+    buildManuscriptPdf(source, {
+      entries: library,
+      style,
+      templateId,
+      resolveFigure,
+    });
 
   const handleSaveWorkspace = async () => {
     if (!project) {
@@ -445,27 +419,40 @@ export default function LatexEditorPage() {
                 >
                   ∑ {t('publish.latex.insert_equation')}
                 </button>
-                <ExportChannels
-                  download={
-                    <>
-                      <button type="button" className="btn btn-sm" onClick={handleExportTex}>
-                        {t('publish.latex.export_tex')}
-                      </button>
-                      <button type="button" className="btn btn-sm" onClick={() => void handleExportPdf()}>
-                        {t('publish.latex.export_pdf')}
-                      </button>
-                    </>
-                  }
-                  workspace={
-                    <button
-                      type="button"
-                      className="btn btn-sm btn-primary"
-                      data-tour="publish-save"
-                      onClick={handleSaveWorkspace}
-                    >
-                      {t('publish.latex.save_workspace')}
-                    </button>
-                  }
+                <ExportArtifacts
+                  artifacts={[
+                    {
+                      key: 'tex',
+                      label: t('publish.latex.export_tex'),
+                      filename: `${texStem}.tex`,
+                      mime: 'application/x-tex',
+                      dir: 'manuscript',
+                      content: () => source,
+                    },
+                    {
+                      key: 'pdf',
+                      label: t('publish.latex.export_pdf'),
+                      filename: `${texStem}.pdf`,
+                      mime: 'application/pdf',
+                      dir: 'manuscript',
+                      content: () => buildPdf(),
+                    },
+                    {
+                      key: 'bundle',
+                      label: t('export.bundle.manuscript'),
+                      dataTour: 'publish-save',
+                      filename: `${texStem}-bundle.zip`,
+                      mime: 'application/zip',
+                      dir: 'manuscript',
+                      downloadDisabled: true,
+                      // The complete submission bundle is a multi-file write
+                      // (tex + bib + pdf + referenced figures + git-style
+                      // rename cleanup) plus a store update — not a single
+                      // blob. Both channels call the same application action.
+                      content: () => null,
+                      workspaceAction: () => handleSaveWorkspace(),
+                    },
+                  ]}
                 />
               </div>
 

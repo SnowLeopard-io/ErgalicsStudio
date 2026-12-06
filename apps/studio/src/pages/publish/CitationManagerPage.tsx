@@ -12,7 +12,7 @@ import { useMemo, useState } from 'react';
 import { useT } from '@/i18n';
 import { ToolShell } from '@/components/ToolShell';
 import { ConfirmDialog } from '@/components/ConfirmDialog';
-import { ExportChannels } from '@/components/ExportChannels';
+import { ExportArtifacts } from '@/components/ExportArtifacts';
 import { useAppStore } from '@/stores/appStore';
 import { useProjectStore } from '@/stores/projectStore';
 import { usePublishStore } from '@/stores/publishStore';
@@ -37,7 +37,6 @@ import {
   type BibEntry,
 } from '@/core/publish/bibtex';
 import {
-  downloadText,
   readTextFile,
   usePublishState,
   writePublishArtifacts,
@@ -313,26 +312,28 @@ export default function CitationManagerPage() {
           {filtered.length === 0 && <p className="publish-muted">{t('publish.common.none')}</p>}
 
           <div className="publish-row">
-            <ExportChannels
-              download={
-                <button
-                  type="button"
-                  className="btn btn-sm"
-                  onClick={() => downloadText('references.bib', toBibtex(library), 'application/x-bibtex')}
-                  disabled={library.length === 0}
-                >
-                  {t('publish.citation.export_bib')}
-                </button>
-              }
-              workspace={
-                <button
-                  type="button"
-                  className="btn btn-sm btn-primary"
-                  onClick={() => void saveWorkspace()}
-                >
-                  {t('publish.citation.save_workspace')}
-                </button>
-              }
+            <ExportArtifacts
+              artifacts={[
+                {
+                  key: 'bib',
+                  label: t('publish.citation.export_bib'),
+                  filename: 'references.bib',
+                  mime: 'application/x-bibtex',
+                  dir: 'manuscript',
+                  disabled: library.length === 0,
+                  content: () => toBibtex(library),
+                },
+                {
+                  key: 'bundle',
+                  label: t('export.bundle.citation'),
+                  filename: 'citation-bundle.zip',
+                  mime: 'application/zip',
+                  dir: 'manuscript',
+                  downloadDisabled: true,
+                  content: () => null,
+                  workspaceAction: () => saveWorkspace(),
+                },
+              ]}
             />
           </div>
         </aside>

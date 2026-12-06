@@ -2,10 +2,11 @@ import { useMemo, useRef, useState } from 'react';
 import { useT } from '@/i18n';
 import { useProjectStore } from '@/stores/projectStore';
 import { useAppStore } from '@/stores/appStore';
-import { saveBinaryArtifact, saveTextArtifact } from '@/core/workspace-artifacts';
+import { saveTextArtifact } from '@/core/workspace-artifacts';
 import { useAnalysisStore } from '@/stores/analysisStore';
 import { listDataFilesGrouped, resolveDataFile, DATA_EXTS_SERIES } from '@/core/dataFiles';
 import { DataFilePickField } from '@/components/DataFilePickerModal';
+import { ExportArtifacts } from '@/components/ExportArtifacts';
 import { parseDataText } from '@/blocks/fileData';
 import { asFloat64, isNumericType } from '@/blocks/ops';
 import {
@@ -14,8 +15,6 @@ import {
   dataTableToScatter,
   dataTableToHistogram,
   dataTableToBar,
-  exportSVG,
-  exportPDF,
   buildPDF,
 } from '@ergalics/plugin-sdk/plot';
 import { summary } from '@ergalics/sci-kernels/stats/descriptive';
@@ -316,61 +315,6 @@ export default function AnalysisPage() {
   const baseName = () => {
     const p = useProjectStore.getState().project?.name ?? 'ergalics';
     return chartTitle ? `${p}-${chartTitle}` : `${p}-chart`;
-  };
-
-  const onExportSvg = () => {
-    if (preview) exportSVG(preview.markup, `${safeName(baseName())}.svg`);
-  };
-  const onExportPdf = () => {
-    if (preview) void exportPDF(preview.markup, `${safeName(baseName())}.pdf`);
-  };
-
-  /** Save the chart into the project workspace as SVG + PDF (figures/). */
-  const onSaveToWorkspace = async () => {
-    if (!preview) return;
-    const p = useProjectStore.getState().project;
-    if (!p) {
-      setParseError(t('labs.no_project'));
-      return;
-    }
-    const base = safeName(baseName());
-    try {
-      const written = [await saveTextArtifact(p, 'figures', `${base}.svg`, preview.markup)];
-      // The chart's PDF export belongs beside the SVG, exactly like the
-      // figure studio's "save all formats" action.
-      try {
-        written.push(
-          await saveBinaryArtifact(p, 'figures', `${base}.pdf`, await buildPDF(preview.markup)),
-        );
-      } catch {
-        // A layout failure must not lose the SVG that was already written.
-      }
-      notify('success', t('labs.saved_ws', { path: written.join(', ') }));
-    } catch (err) {
-      setParseError(err instanceof Error ? err.message : String(err));
-    }
-  };
-
-  /** Save the statistical test result into the workspace (runs/) as a JSON
-   *  snapshot — one file per run, matching the repo's runs/ convention. */
-  const onSaveTestResult = () => {
-    const p = useProjectStore.getState().project;
-    if (!p) {
-      notify('error', t('labs.no_project'));
-      return;
-    }
-    const snapshot = {
-      kind: 'stats-test',
-      savedAt: new Date().toISOString(),
-      source: file,
-      test: testKind,
-      columns: testB ? [testA, testB] : [testA],
-      result: testResult,
-    };
-    const name = `${safeName(baseName())}-${testKind}.json`;
-    void saveTextArtifact(p, 'runs', name, JSON.stringify(snapshot, null, 2))
-      .then((path) => notify('success', t('labs.saved_ws', { path })))
-      .catch(() => notify('error', t('labs.save_failed')));
   };
 
   const showSummary = () => {
@@ -741,19 +685,32 @@ export default function AnalysisPage() {
                   dangerouslySetInnerHTML={{ __html: preview.markup }}
                 />
                 <div className="analysis-actions">
-                  <button type="button" className="btn" onClick={onExportSvg}>
-                    {t('analysis.export_svg')}
-                  </button>
-                  <button type="button" className="btn" onClick={onExportPdf}>
-                    {t('analysis.export_pdf')}
-                  </button>
                   <button type="button" className="btn" onClick={sendToFigure}>
                     {t('figure.send_to')}
                   </button>
-                  <button type="button" className="btn btn-primary" onClick={onSaveToWorkspace}>
-                    {t('labs.save_ws')}
-                  </button>
                 </div>
+                <ExportArtifacts
+                  artifacts={[
+                    {
+                      key: 'svg',
+                      label: t('analysis.export_svg'),
+                      filename: `${safeName(baseName())}.svg`,
+                      mime: 'image/svg+xml',
+                      dir: 'figures',
+                      disabled: !preview,
+                      content: () => preview?.markup ?? null,
+                    },
+                    {
+                      key: 'pdf',
+                      label: t('analysis.export_pdf'),
+                      filename: `${safeName(baseName())}.pdf`,
+                      mime: 'application/pdf',
+                      dir: 'figures',
+                      disabled: !preview,
+                      content: () => (preview ? buildPDF(preview.markup) : null),
+                    },
+                  ]}
+                />
               </div>
             )}
 
@@ -820,11 +777,30 @@ export default function AnalysisPage() {
             {testResult && (
               <>
                 <pre className="analysis-output">{`${t('analysis.result')}: ${testResult}`}</pre>
-                <div className="analysis-actions">
-                  <button type="button" className="btn btn-primary" onClick={onSaveTestResult}>
-                    {t('labs.save_ws')}
-                  </button>
-                </div>
+                <ExportArtifacts
+                  artifacts={[
+                    {
+                      key: 'test-json',
+                      label: t('export.json'),
+                      filename: `${safeName(baseName())}-${testKind}.json`,
+                      mime: 'application/json',
+                      dir: 'runs',
+                      content: () =>
+                        JSON.stringify(
+                          {
+                            kind: 'stats-test',
+                            savedAt: new Date().toISOString(),
+                            source: file,
+                            test: testKind,
+                            columns: testB ? [testA, testB] : [testA],
+                            result: testResult,
+                          },
+                          null,
+                          2,
+                        ),
+                    },
+                  ]}
+                />
               </>
             )}
             <NarrativePanel input={narrativeInput} />

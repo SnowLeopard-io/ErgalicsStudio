@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useT, getLocale } from '@/i18n';
 import { Modal } from '@/components/Modal';
-import { SaveArtifactButton } from '@/components/SaveArtifactButton';
+import { ExportArtifacts } from '@/components/ExportArtifacts';
 import { useProjectStore } from '@/stores/projectStore';
 import { useAnalysisStore } from '@/stores/analysisStore';
 import { useExperimentStore } from '@/stores/experimentStore';
@@ -9,7 +9,7 @@ import { formatBytes } from '@/core/storage';
 import { useAppStore } from '@/stores/appStore';
 import { serializeProject, DEFAULT_PROJECT_NAME } from '@/types/project';
 import { compressToEncodedURIComponent } from 'lz-string';
-import { exportSVG, exportPDF } from '@ergalics/plugin-sdk/plot';
+import { buildPDF } from '@ergalics/plugin-sdk/plot';
 import { buildLock } from '@/core/repro/lock';
 import { buildReproSnapshot } from '@/core/repro/snapshot';
 import { downloadBlob } from '@/core/download';
@@ -217,16 +217,6 @@ export function ShareDialog({ open, onClose }: ShareDialogProps) {
     a.href = canvas.toDataURL('image/png');
     a.download = `${project?.name ?? 'ergalics'}-screenshot.png`;
     a.click();
-  };
-
-  const exportChartSvg = () => {
-    if (!currentPlot) return;
-    exportSVG(currentPlot.markup, `${project?.name ?? 'ergalics'}-chart.svg`);
-  };
-
-  const exportChartPdf = () => {
-    if (!currentPlot) return;
-    void exportPDF(currentPlot.markup, `${project?.name ?? 'ergalics'}-chart.pdf`);
   };
 
   const copyLink = async () => {
@@ -451,29 +441,28 @@ export function ShareDialog({ open, onClose }: ShareDialogProps) {
           <button type="button" className="btn" onClick={exportScreenshot}>
             {t('share.export_screenshot')}
           </button>
-          <button
-            type="button"
-            className="btn"
-            onClick={exportChartSvg}
-            disabled={!currentPlot}
-            title={currentPlot ? undefined : t('share.no_chart')}
-          >
-            {t('share.export_chart_svg')}
-          </button>
-          <button
-            type="button"
-            className="btn"
-            onClick={exportChartPdf}
-            disabled={!currentPlot}
-            title={currentPlot ? undefined : t('share.no_chart')}
-          >
-            {t('share.export_chart_pdf')}
-          </button>
-          <SaveArtifactButton
-            dir="figures"
-            filename={`${project?.name ?? 'ergalics'}-chart.svg`.replace(/[^\w.-]+/g, '-')}
-            content={currentPlot?.markup ?? null}
-            className="btn"
+          <ExportArtifacts
+            className="share-export-grid"
+            artifacts={[
+              {
+                key: 'chart-svg',
+                label: t('share.export_chart_svg'),
+                filename: `${project?.name ?? 'ergalics'}-chart.svg`.replace(/[^\w.-]+/g, '-'),
+                mime: 'image/svg+xml',
+                dir: 'figures',
+                disabled: !currentPlot,
+                content: () => currentPlot?.markup ?? null,
+              },
+              {
+                key: 'chart-pdf',
+                label: t('share.export_chart_pdf'),
+                filename: `${project?.name ?? 'ergalics'}-chart.pdf`.replace(/[^\w.-]+/g, '-'),
+                mime: 'application/pdf',
+                dir: 'figures',
+                disabled: !currentPlot,
+                content: () => (currentPlot ? buildPDF(currentPlot.markup) : null),
+              },
+            ]}
           />
         </div>
         {!currentPlot && <p className="share-hint">{t('share.no_chart')}</p>}

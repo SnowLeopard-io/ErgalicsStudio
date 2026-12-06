@@ -38,7 +38,7 @@ import { parseDataText } from '@/blocks/fileData';
 import { isNumericType } from '@/blocks/ops';
 import { takeLabHandoff } from '@/core/labHandoff';
 import { ToolShell } from '@/components/ToolShell';
-import { SaveArtifactButton } from '@/components/SaveArtifactButton';
+import { ExportArtifacts } from '@/components/ExportArtifacts';
 import { NarrativePanel } from '@/components/NarrativePanel';
 
 type ModelKind = 'ols' | 'logistic' | 'ridge' | 'poly' | 'nonlinear';
@@ -525,22 +525,29 @@ export default function ModelLabPage() {
           <>
             <pre className="analysis-output">{outcome.lines.join('\n')}</pre>
             <div className="sweep-actions">
-              <SaveArtifactButton
-                dir="runs"
-                filename={`${(file || 'model').replace(/\.[^.]+$/, '')}-${outcome.kind}-fit.json`}
-                content={JSON.stringify(
+              <ExportArtifacts
+                artifacts={[
                   {
-                    kind: 'model-fit',
-                    savedAt: new Date().toISOString(),
-                    source: file,
-                    model: outcome.kind,
-                    summaryLines: outcome.lines,
-                    coefficients: outcome.coefficients,
+                    key: 'fit-json',
+                    label: t('export.json'),
+                    filename: `${(file || 'model').replace(/\.[^.]+$/, '')}-${outcome.kind}-fit.json`,
+                    mime: 'application/json',
+                    dir: 'runs',
+                    content: () =>
+                      JSON.stringify(
+                        {
+                          kind: 'model-fit',
+                          savedAt: new Date().toISOString(),
+                          source: file,
+                          model: outcome.kind,
+                          summaryLines: outcome.lines,
+                          coefficients: outcome.coefficients,
+                        },
+                        null,
+                        2,
+                      ),
                   },
-                  null,
-                  2,
-                )}
-                className="btn btn-sm"
+                ]}
               />
             </div>
             <div className="sweep-table-wrap">

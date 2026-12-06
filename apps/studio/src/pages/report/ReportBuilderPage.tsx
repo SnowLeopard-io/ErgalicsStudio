@@ -19,8 +19,7 @@ import { useTaskStore } from '@/stores/taskStore';
 import { buildReportHtml } from '@/core/report/builder';
 import type { ReportSection, ReportSpec, ReportTheme, ReportLang } from '@/core/report/builder';
 import { downloadBlob } from '@/core/download';
-import { SaveArtifactButton } from '@/components/SaveArtifactButton';
-import { ExportChannels } from '@/components/ExportChannels';
+import { ExportArtifacts } from '@/components/ExportArtifacts';
 import { DataFilePickField } from '@/components/DataFilePickerModal';
 
 type SectionType = ReportSection['type'];
@@ -531,20 +530,18 @@ export default function ReportBuilderPage() {
 
             <div className="sweep-actions">
               <button type="button" className="btn" onClick={handleSave}>{t('report.save')}</button>
-              <ExportChannels
-                download={
-                  <button type="button" className="btn btn-sm" disabled={exporting} onClick={() => void handleExport()}>
-                    {t('report.export')}
-                  </button>
-                }
-                workspace={
-                  <SaveArtifactButton
-                    dir="manuscript"
-                    filename={`${(spec?.name || 'report').replace(/[^\w.-]+/g, '_')}.html`}
-                    content={html}
-                    className="btn btn-sm btn-primary"
-                  />
-                }
+              <ExportArtifacts
+                artifacts={[
+                  {
+                    key: 'html',
+                    label: t('report.export'),
+                    filename: `${(spec?.name || 'report').replace(/[^\w.-]+/g, '_')}.html`,
+                    mime: 'text/html',
+                    dir: 'manuscript',
+                    disabled: exporting || !html,
+                    content: () => html,
+                  },
+                ]}
               />
             </div>
           </aside>

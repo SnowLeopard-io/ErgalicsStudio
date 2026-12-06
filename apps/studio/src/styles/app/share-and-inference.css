@@ -74,7 +74,8 @@
   font-family: var(--font-mono);
 }
 
-.share-export-grid {
+.share-export-grid,
+.export-channels.share-export-grid {
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: var(--space-2);

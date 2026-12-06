@@ -6,7 +6,7 @@
 // feels identical to choosing a project data file.
 // ==========================================================================
 
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import { useT, useLocale } from '@/i18n';
 import { FilesManagerModal } from './FilesManagerModal';
 import { FilePickerPanel, type FilePickerColumn } from './FilePicker';
@@ -29,14 +29,23 @@ export function ResultPickerModal({ open, value, onChoose, onClose }: ResultPick
   const { locale } = useLocale();
   const records = useResultStore((s) => s.records);
   const registry = usePluginStore((s) => s.registry);
+  const [showAll, setShowAll] = useState(false);
 
   const columns = useMemo<FilePickerColumn[]>(() => {
     const nameOf = (pluginId: string) => {
       const entry = registry.find((e) => e.id === pluginId);
       return entry?.nameI18n?.[locale] ?? entry?.name ?? pluginId;
     };
-    // Newest first — the result a user just computed is the one they want.
-    const items = [...records].reverse().map((r) => {
+    // Newest first. The picker defaults to one row per plugin: repeated
+    // development runs leave dozens of historical records per plugin, and a
+    // flat 800-row list is unusable. The full history stays one click away.
+    const newestFirst = [...records].reverse();
+    const latestByPlugin = new Map<string, (typeof records)[number]>();
+    for (const r of newestFirst) {
+      if (!latestByPlugin.has(r.pluginId)) latestByPlugin.set(r.pluginId, r);
+    }
+    const visible = showAll ? newestFirst : [...latestByPlugin.values()];
+    const items = visible.map((r) => {
       const shown = r.metrics
         .slice(0, 2)
         .map((m) => `${m.label} ${m.display ?? m.value}${m.unit ?? ''}`)
@@ -55,7 +64,9 @@ export function ResultPickerModal({ open, value, onChoose, onClose }: ResultPick
     return [
       {
         key: 'results',
-        title: t('figure.source_picker_records'),
+        title: showAll
+          ? t('figure.source_picker_records_all', { count: records.length })
+          : t('figure.source_picker_records'),
         items,
         empty: t('figure.source_picker_empty'),
       },
@@ -73,7 +84,7 @@ export function ResultPickerModal({ open, value, onChoose, onClose }: ResultPick
         empty: '',
       },
     ];
-  }, [records, registry, locale, t]);
+  }, [records, registry, locale, t, showAll]);
 
   return (
     <FilesManagerModal
@@ -82,7 +93,21 @@ export function ResultPickerModal({ open, value, onChoose, onClose }: ResultPick
       onClose={onClose}
       bodyClassName="project-files result-picker"
     >
-      <div className="project-files-hint">{t('figure.source_picker_hint')}</div>
+      <div className="project-files-toolbar result-picker-toolbar">
+        <span className="project-files-hint">
+          {showAll
+            ? t('figure.source_picker_show_all_hint')
+            : t('figure.source_picker_latest_hint')}
+        </span>
+        <label className="result-picker-toggle">
+          <input
+            type="checkbox"
+            checked={showAll}
+            onChange={(e) => setShowAll(e.target.checked)}
+          />
+          <span>{t('figure.source_picker_show_all', { count: records.length })}</span>
+        </label>
+      </div>
       <FilePickerPanel
         columns={columns}
         value={value || MANUAL}

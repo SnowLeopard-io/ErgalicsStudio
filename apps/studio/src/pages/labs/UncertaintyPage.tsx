@@ -23,7 +23,7 @@ import {
 } from '@/core/uncertainty/gpu-engine';
 import { mcmcEngine, type McmcEngineResult } from '@/core/uncertainty/gpu-mcmc';
 import { ToolShell } from '@/components/ToolShell';
-import { SaveArtifactButton } from '@/components/SaveArtifactButton';
+import { ExportArtifacts } from '@/components/ExportArtifacts';
 
 type StatKind = GpuStat;
 type DistKind = 'normal' | 'uniform' | 'lognormal' | 'triangular';
@@ -546,15 +546,22 @@ export default function UncertaintyPage() {
               <>
                 <pre className="analysis-output">{bsResult}</pre>
                 <div className="analysis-actions">
-                  <SaveArtifactButton
-                    dir="runs"
-                    filename={`${file.replace(/\.[^.]+$/, '') || 'data'}-bootstrap.json`}
-                    content={JSON.stringify(
-                      { kind: 'bootstrap', savedAt: new Date().toISOString(), source: file, stat: bsStat, result: bsResult },
-                      null,
-                      2,
-                    )}
-                    className="btn btn-sm"
+                  <ExportArtifacts
+                    artifacts={[
+                      {
+                        key: 'bootstrap-json',
+                        label: t('export.json'),
+                        filename: `${file.replace(/\.[^.]+$/, '') || 'data'}-bootstrap.json`,
+                        mime: 'application/json',
+                        dir: 'runs',
+                        content: () =>
+                          JSON.stringify(
+                            { kind: 'bootstrap', savedAt: new Date().toISOString(), source: file, stat: bsStat, result: bsResult },
+                            null,
+                            2,
+                          ),
+                      },
+                    ]}
                   />
                 </div>
               </>
@@ -566,11 +573,17 @@ export default function UncertaintyPage() {
                   <button type="button" className="btn btn-sm" onClick={() => sendChart(bsChart)}>
                     {t('figure.send_to')}
                   </button>
-                  <SaveArtifactButton
-                    dir="figures"
-                    filename={`${file.replace(/\.[^.]+$/, '') || 'data'}-bootstrap.svg`}
-                    content={bsChart.payload.markup}
-                    className="btn btn-sm"
+                  <ExportArtifacts
+                    artifacts={[
+                      {
+                        key: 'bootstrap-svg',
+                        label: t('analysis.export_svg'),
+                        filename: `${file.replace(/\.[^.]+$/, '') || 'data'}-bootstrap.svg`,
+                        mime: 'image/svg+xml',
+                        dir: 'figures',
+                        content: () => bsChart.payload.markup,
+                      },
+                    ]}
                   />
                 </div>
               </div>
@@ -638,32 +651,45 @@ export default function UncertaintyPage() {
                   <button type="button" className="btn btn-sm" onClick={() => sendChart(mcChart)}>
                     {t('figure.send_to')}
                   </button>
-                  <SaveArtifactButton
-                    dir="figures"
-                    filename={`${dist}-sample.svg`}
-                    content={mcChart.payload.markup}
-                    className="btn btn-sm"
+                  <ExportArtifacts
+                    artifacts={[
+                      {
+                        key: 'mc-svg',
+                        label: t('analysis.export_svg'),
+                        filename: `${dist}-sample.svg`,
+                        mime: 'image/svg+xml',
+                        dir: 'figures',
+                        content: () => mcChart.payload.markup,
+                      },
+                    ]}
                   />
                 </div>
               </div>
             )}
             {mcResult && (
               <div className="analysis-actions">
-                <SaveArtifactButton
-                  dir="runs"
-                  filename={`monte-carlo-${dist}.json`}
-                  content={JSON.stringify(
+                <ExportArtifacts
+                  artifacts={[
                     {
-                      kind: 'monte-carlo',
-                      savedAt: new Date().toISOString(),
-                      dist,
-                      params: { p1, p2, p3, n: mcN, seed: mcSeed },
-                      result: mcResult,
+                      key: 'mc-json',
+                      label: t('export.json'),
+                      filename: `monte-carlo-${dist}.json`,
+                      mime: 'application/json',
+                      dir: 'runs',
+                      content: () =>
+                        JSON.stringify(
+                          {
+                            kind: 'monte-carlo',
+                            savedAt: new Date().toISOString(),
+                            dist,
+                            params: { p1, p2, p3, n: mcN, seed: mcSeed },
+                            result: mcResult,
+                          },
+                          null,
+                          2,
+                        ),
                     },
-                    null,
-                    2,
-                  )}
-                  className="btn btn-sm"
+                  ]}
                 />
               </div>
             )}
@@ -726,23 +752,30 @@ export default function UncertaintyPage() {
             )}
             {mcmcEngineResult && (
               <div className="analysis-actions">
-                <SaveArtifactButton
-                  dir="runs"
-                  filename={`${mcmcCol.replace(/[^\w.-]+/g, '-') || 'chain'}-mcmc.json`}
-                  content={JSON.stringify(
+                <ExportArtifacts
+                  artifacts={[
                     {
-                      kind: 'mcmc',
-                      savedAt: new Date().toISOString(),
-                      source: file,
-                      column: mcmcCol,
-                      params: { iters: mcmcIters, burn: mcmcBurn, seed: mcmcSeed, engine },
-                      diagnostics: mcmcEngineResult.diagnostics,
-                      result: mcmcResult,
+                      key: 'mcmc-json',
+                      label: t('export.json'),
+                      filename: `${mcmcCol.replace(/[^\w.-]+/g, '-') || 'chain'}-mcmc.json`,
+                      mime: 'application/json',
+                      dir: 'runs',
+                      content: () =>
+                        JSON.stringify(
+                          {
+                            kind: 'mcmc',
+                            savedAt: new Date().toISOString(),
+                            source: file,
+                            column: mcmcCol,
+                            params: { iters: mcmcIters, burn: mcmcBurn, seed: mcmcSeed, engine },
+                            diagnostics: mcmcEngineResult.diagnostics,
+                            result: mcmcResult,
+                          },
+                          null,
+                          2,
+                        ),
                     },
-                    null,
-                    2,
-                  )}
-                  className="btn btn-sm"
+                  ]}
                 />
               </div>
             )}
@@ -784,11 +817,17 @@ export default function UncertaintyPage() {
                   <button type="button" className="btn btn-sm" onClick={() => sendChart(mcmcChart)}>
                     {t('figure.send_to')}
                   </button>
-                  <SaveArtifactButton
-                    dir="figures"
-                    filename={`${mcmcCol.replace(/[^\w.-]+/g, '-') || 'chain'}-mcmc.svg`}
-                    content={mcmcChart.payload.markup}
-                    className="btn btn-sm"
+                  <ExportArtifacts
+                    artifacts={[
+                      {
+                        key: 'mcmc-svg',
+                        label: t('analysis.export_svg'),
+                        filename: `${mcmcCol.replace(/[^\w.-]+/g, '-') || 'chain'}-mcmc.svg`,
+                        mime: 'image/svg+xml',
+                        dir: 'figures',
+                        content: () => mcmcChart.payload.markup,
+                      },
+                    ]}
                   />
                 </div>
               </div>

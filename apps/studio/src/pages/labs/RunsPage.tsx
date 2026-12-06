@@ -1,16 +1,13 @@
 import { useEffect, useState } from 'react';
 import { useT } from '@/i18n';
 import { useExperimentStore } from '@/stores/experimentStore';
-import { useAppStore } from '@/stores/appStore';
 import {
   diffRuns,
   runDiffToJson,
   type RunDiff,
 } from '@/core/repro/lock';
 import type { RunRecord, RunBuildStats } from '@ergalics/plugin-sdk/types';
-import { downloadBlob } from '@/core/download';
-import { SaveArtifactButton } from '@/components/SaveArtifactButton';
-import { ExportChannels } from '@/components/ExportChannels';
+import { ExportArtifacts } from '@/components/ExportArtifacts';
 import { ConfirmDialog } from '@/components/ConfirmDialog';
 import { CloseIcon } from '@/components/icons';
 import { ToolShell } from '@/components/ToolShell';
@@ -80,7 +77,6 @@ function buildTitle(build: RunBuildStats | undefined, t: ReturnType<typeof useT>
  */
 export default function RunsPage() {
   const t = useT();
-  const notify = useAppStore((s) => s.notify);
   const runs = useExperimentStore((s) => s.runs);
   const loading = useExperimentStore((s) => s.loading);
   const loadRuns = useExperimentStore((s) => s.loadRuns);
@@ -113,12 +109,6 @@ export default function RunsPage() {
   const handleCompare = () => {
     if (!a || !b) return;
     setDiff(diffRuns(a, b));
-  };
-
-  const handleExportDiff = () => {
-    if (!diff) return;
-    downloadBlob('run-diff.json', new TextEncoder().encode(runDiffToJson(diff)), 'application/json');
-    notify('success', t('repro2.diff_exported'));
   };
 
   return (
@@ -186,25 +176,18 @@ export default function RunsPage() {
           >
             {t('repro2.compare')}
           </button>
-          <ExportChannels
-            download={
-              <button
-                type="button"
-                className="btn btn-sm"
-                disabled={!diff}
-                onClick={handleExportDiff}
-              >
-                {t('repro2.export_diff')}
-              </button>
-            }
-            workspace={
-              <SaveArtifactButton
-                dir="runs"
-                filename={`run-diff-${diff?.runA.id ?? ''}-vs-${diff?.runB.id ?? ''}.json`}
-                content={diff ? runDiffToJson(diff) : null}
-                className="btn btn-sm btn-primary"
-              />
-            }
+          <ExportArtifacts
+            artifacts={[
+              {
+                key: 'diff-json',
+                label: t('repro2.export_diff'),
+                filename: `run-diff-${diff?.runA.id ?? ''}-vs-${diff?.runB.id ?? ''}.json`,
+                mime: 'application/json',
+                dir: 'runs',
+                disabled: !diff,
+                content: () => (diff ? runDiffToJson(diff) : null),
+              },
+            ]}
           />
           <button
             type="button"

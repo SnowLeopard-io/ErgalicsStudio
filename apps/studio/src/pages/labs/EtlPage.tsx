@@ -32,8 +32,8 @@ import type {
   NormalizeMethod,
   StepStat,
 } from '@/core/dataeng/etl';
-import { downloadBlob } from '@/core/download';
 import { ToolShell } from '@/components/ToolShell';
+import { ExportArtifacts } from '@/components/ExportArtifacts';
 
 const STEP_KINDS: readonly EtlStepKind[] = [
   'filter',
@@ -233,35 +233,11 @@ export default function EtlPage() {
 
   // ---- exports ----------------------------------------------------------------
 
-  const exportCode = (lang: 'pandas' | 'r' | 'sql'): void => {
-    if (steps.length === 0) {
-      notify('warning', t('etl.export_none'));
-      return;
-    }
-    const opts = {
-      source: sourceName || 'data.csv',
-      joinSource: joinName || 'join.csv',
-      table: sourceName || 'source',
-      joinTable: joinName || 'source2',
-    };
-    if (lang === 'pandas') {
-      void downloadBlob('etl-pipeline.py', toPandasCode(steps, opts), 'text/plain');
-    } else if (lang === 'r') {
-      void downloadBlob('etl-pipeline.R', toRCode(steps, opts), 'text/plain');
-    } else {
-      void downloadBlob('etl-pipeline.sql', toSqlCode(steps, opts), 'text/plain');
-    }
-    notify('success', t('etl.export_done', { name: `etl-pipeline.${lang === 'pandas' ? 'py' : lang === 'r' ? 'R' : 'sql'}` }));
-  };
-
-  const exportFlow = (): void => {
-    if (steps.length === 0) {
-      notify('warning', t('etl.export_none'));
-      return;
-    }
-    const graph = stepsToFlowGraph(steps, { source: sourceName || 'data.csv' });
-    void downloadBlob('etl-flow.json', JSON.stringify(graph, null, 2), 'application/json');
-    notify('success', t('etl.export_done', { name: 'etl-flow.json' }));
+  const etlOpts = {
+    source: sourceName || 'data.csv',
+    joinSource: joinName || 'join.csv',
+    table: sourceName || 'source',
+    joinTable: joinName || 'source2',
   };
 
   // ---- rendering ---------------------------------------------------------------
@@ -424,12 +400,46 @@ export default function EtlPage() {
           </div>
         </div>
 
-        <div className="analysis-row">
-          <button type="button" className="btn" onClick={() => exportCode('pandas')}>{t('etl.export_pandas')}</button>
-          <button type="button" className="btn" onClick={() => exportCode('r')}>{t('etl.export_r')}</button>
-          <button type="button" className="btn" onClick={() => exportCode('sql')}>{t('etl.export_sql')}</button>
-          <button type="button" className="btn" onClick={exportFlow}>{t('etl.export_flow')}</button>
-        </div>
+        <ExportArtifacts
+          artifacts={[
+            {
+              key: 'pandas',
+              label: t('etl.export_pandas'),
+              filename: 'etl-pipeline.py',
+              mime: 'text/plain',
+              dir: 'code',
+              disabled: steps.length === 0,
+              content: () => toPandasCode(steps, etlOpts),
+            },
+            {
+              key: 'r',
+              label: t('etl.export_r'),
+              filename: 'etl-pipeline.R',
+              mime: 'text/plain',
+              dir: 'code',
+              disabled: steps.length === 0,
+              content: () => toRCode(steps, etlOpts),
+            },
+            {
+              key: 'sql',
+              label: t('etl.export_sql'),
+              filename: 'etl-pipeline.sql',
+              mime: 'text/plain',
+              dir: 'code',
+              disabled: steps.length === 0,
+              content: () => toSqlCode(steps, etlOpts),
+            },
+            {
+              key: 'flow',
+              label: t('etl.export_flow'),
+              filename: 'etl-flow.json',
+              mime: 'application/json',
+              dir: 'results',
+              disabled: steps.length === 0,
+              content: () => JSON.stringify(stepsToFlowGraph(steps, { source: sourceName || 'data.csv' }), null, 2),
+            },
+          ]}
+        />
       </div>
     </ToolShell>
   );

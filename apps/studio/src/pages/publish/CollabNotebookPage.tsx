@@ -36,10 +36,8 @@ import {
   notebookToIpynb,
 } from '@/core/publish/export';
 import { buildNotebookPdf } from '@/core/publish/pdf';
-import { downloadBlob } from '@/core/download';
-import { ExportChannels } from '@/components/ExportChannels';
+import { ExportArtifacts } from '@/components/ExportArtifacts';
 import {
-  downloadText,
   readTextFile,
   usePublishState,
   writePublishArtifacts,
@@ -258,28 +256,6 @@ export default function CollabNotebookPage() {
     return diffText(before, after);
   }, [note, selectedCheckpoint]);
 
-  const exportDocx = () => {
-    if (!note) return;
-    downloadBlob(
-      `${notebookFileStem(note)}.docx`,
-      notebookToDocx(note),
-      'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
-    );
-  };
-
-  const exportPdf = async () => {
-    if (!note) return;
-    try {
-      downloadBlob(
-        `${notebookFileStem(note)}.pdf`,
-        await buildNotebookPdf(note),
-        'application/pdf',
-      );
-    } catch (err) {
-      notify('error', t('publish.common.error', { reason: String(err) }));
-    }
-  };
-
   const saveWorkspace = async () => {
     if (!note) return;
     try {
@@ -387,47 +363,64 @@ export default function CollabNotebookPage() {
                     </button>
                   </div>
                   <div className="publish-row publish-wrap">
-                    <ExportChannels
-                      download={
-                        <>
-                          <button
-                            type="button"
-                            className="btn btn-sm"
-                            onClick={() => downloadText(`${notebookFileStem(note)}.md`, notebookToMarkdown(note), 'text/markdown;charset=utf-8')}
-                          >
-                            {t('publish.collab.export_md')}
-                          </button>
-                          <button
-                            type="button"
-                            className="btn btn-sm"
-                            onClick={() => downloadText(`${notebookFileStem(note)}.html`, notebookToHtml(note), 'text/html;charset=utf-8')}
-                          >
-                            {t('publish.collab.export_html')}
-                          </button>
-                          <button type="button" className="btn btn-sm" onClick={exportDocx}>
-                            {t('publish.collab.export_docx')}
-                          </button>
-                          <button
-                            type="button"
-                            className="btn btn-sm"
-                            onClick={() => downloadText(`${notebookFileStem(note)}.ipynb`, notebookToIpynb(note), 'application/x-ipynb+json')}
-                          >
-                            {t('publish.collab.export_ipynb')}
-                          </button>
-                          <button
-                            type="button"
-                            className="btn btn-sm"
-                            onClick={() => void exportPdf()}
-                          >
-                            {t('publish.collab.export_pdf')}
-                          </button>
-                        </>
-                      }
-                      workspace={
-                        <button type="button" className="btn btn-sm btn-primary" onClick={() => void saveWorkspace()}>
-                          {t('publish.collab.save_workspace')}
-                        </button>
-                      }
+                    <ExportArtifacts
+                      artifacts={[
+                        {
+                          key: 'md',
+                          label: t('publish.collab.export_md'),
+                          filename: `${notebookFileStem(note)}.md`,
+                          mime: 'text/markdown',
+                          dir: 'manuscript',
+                          disabled: !note,
+                          content: () => (note ? notebookToMarkdown(note) : null),
+                        },
+                        {
+                          key: 'html',
+                          label: t('publish.collab.export_html'),
+                          filename: `${notebookFileStem(note)}.html`,
+                          mime: 'text/html',
+                          dir: 'manuscript',
+                          disabled: !note,
+                          content: () => (note ? notebookToHtml(note) : null),
+                        },
+                        {
+                          key: 'docx',
+                          label: t('publish.collab.export_docx'),
+                          filename: `${notebookFileStem(note)}.docx`,
+                          mime: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+                          dir: 'manuscript',
+                          disabled: !note,
+                          content: () => (note ? notebookToDocx(note) : null),
+                        },
+                        {
+                          key: 'ipynb',
+                          label: t('publish.collab.export_ipynb'),
+                          filename: `${notebookFileStem(note)}.ipynb`,
+                          mime: 'application/x-ipynb+json',
+                          dir: 'manuscript',
+                          disabled: !note,
+                          content: () => (note ? notebookToIpynb(note) : null),
+                        },
+                        {
+                          key: 'pdf',
+                          label: t('publish.collab.export_pdf'),
+                          filename: `${notebookFileStem(note)}.pdf`,
+                          mime: 'application/pdf',
+                          dir: 'manuscript',
+                          disabled: !note,
+                          content: () => (note ? buildNotebookPdf(note) : null),
+                        },
+                        {
+                          key: 'bundle',
+                          label: t('export.bundle.notebook'),
+                          filename: 'notebook-bundle.zip',
+                          mime: 'application/zip',
+                          dir: 'manuscript',
+                          downloadDisabled: true,
+                          content: () => null,
+                          workspaceAction: () => saveWorkspace(),
+                        },
+                      ]}
                     />
                   </div>
                 </div>

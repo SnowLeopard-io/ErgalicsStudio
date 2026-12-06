@@ -25,9 +25,9 @@ import {
   validateAgainstSchema,
 } from '@/core/dataeng/schema';
 import type { DataContract, DriftItem, TableSchema, ValidationResult } from '@/core/dataeng/schema';
-import { downloadBlob } from '@/core/download';
 import { resolveDataFile } from '@/core/dataFiles';
 import { ToolShell } from '@/components/ToolShell';
+import { ExportArtifacts } from '@/components/ExportArtifacts';
 import { DataFilePickField } from '@/components/DataFilePickerModal';
 
 const CONTRACT_KEY_PREFIX = 'ergalics:schema-contract';
@@ -146,16 +146,6 @@ export default function SchemaPage() {
     loadSecond(name, text);
   };
 
-  const downloadJsonSchema = (): void => {
-    if (!schema) return;
-    void downloadBlob(
-      `${sourceName.replace(/\.[^.]+$/, '') || 'schema'}.schema.json`,
-      JSON.stringify(toJsonSchema(schema), null, 2),
-      'application/json',
-    );
-    notify('success', t('etl.export_done', { name: 'schema.json' }));
-  };
-
   const saveContract = (): void => {
     if (!schema) return;
     const doc = suggestContract(schema);
@@ -169,11 +159,26 @@ export default function SchemaPage() {
     }
   };
 
-  const downloadContract = (): void => {
-    if (!contract) return;
-    void downloadBlob('data-contract.json', serializeContract(contract), 'application/json');
-    notify('success', t('etl.export_done', { name: 'data-contract.json' }));
-  };
+  const exportArtifacts = [
+    {
+      key: 'json-schema',
+      label: t('schema.json_schema'),
+      filename: `${sourceName.replace(/\.[^.]+$/, '') || 'schema'}.schema.json`,
+      mime: 'application/json',
+      dir: 'results' as const,
+      disabled: !schema,
+      content: () => (schema ? JSON.stringify(toJsonSchema(schema), null, 2) : null),
+    },
+    {
+      key: 'contract',
+      label: t('schema.contract_download'),
+      filename: 'data-contract.json',
+      mime: 'application/json',
+      dir: 'results' as const,
+      disabled: !contract,
+      content: () => (contract ? serializeContract(contract) : null),
+    },
+  ];
 
   return (
     <ToolShell toolId="schema">
@@ -209,12 +214,7 @@ export default function SchemaPage() {
 
         {schema && (
           <>
-            <h4 className="share-section-title">
-              {t('schema.overview')}
-              <button type="button" className="btn btn-sm" style={{ marginLeft: 'auto' }} onClick={downloadJsonSchema}>
-                {t('schema.json_schema')}
-              </button>
-            </h4>
+            <h4 className="share-section-title">{t('schema.overview')}</h4>
             <div className="schema-tablewrap">
               <table className="sweep-table">
                 <thead>
@@ -283,11 +283,6 @@ export default function SchemaPage() {
               <button type="button" className="btn btn-sm" style={{ marginLeft: 'auto' }} onClick={saveContract}>
                 {t('schema.contract_save')}
               </button>
-              {contract && (
-                <button type="button" className="btn btn-sm" onClick={downloadContract}>
-                  {t('schema.contract_download')}
-                </button>
-              )}
             </h4>
             {contract ? (
               <p className="analysis-note">
@@ -298,6 +293,8 @@ export default function SchemaPage() {
             ) : (
               <p className="analysis-note">{t('schema.contract_none')}</p>
             )}
+
+            <ExportArtifacts artifacts={exportArtifacts} />
 
             <h4 className="share-section-title">{t('schema.second_title')}</h4>
             <div className="analysis-row">

@@ -28,8 +28,8 @@ import {
 } from '@/core/dataeng/synth';
 import type { Cell, PrivacyMode, SynthMode, SynthResult, SynthTable } from '@/core/dataeng/synth';
 import { extent } from '@ergalics/sci-kernels/stats';
-import { downloadBlob } from '@/core/download';
 import { ToolShell } from '@/components/ToolShell';
+import { ExportArtifacts } from '@/components/ExportArtifacts';
 import { DataFilePickField } from '@/components/DataFilePickerModal';
 
 const MODES: readonly SynthMode[] = ['copula', 'independent', 'timeseries'];
@@ -272,45 +272,27 @@ export function SynthPage() {
     notify('success', t('synth.done', { rows: out.table.rows.length, ms: out.runtimeMs }));
   };
 
-  const exportCsv = async (): Promise<void> => {
-    if (!result) {
-      notify('error', t('synth.export_none'));
-      return;
-    }
-    await downloadBlob('synthetic-data.csv', toCsv(result.table), 'text/csv;charset=utf-8');
-    notify('success', t('synth.export_done', { name: 'synthetic-data.csv' }));
-  };
-
-  const exportMetrics = async (): Promise<void> => {
-    if (!result) {
-      notify('error', t('synth.export_none'));
-      return;
-    }
-    const payload = {
-      generatedAt: new Date().toISOString(),
-      seed: result.seed,
-      mode: result.mode,
-      requestedRows: result.requestedRows,
-      privacy: result.privacy,
-      skipped: result.skipped,
-      runtimeMs: result.runtimeMs,
-      quality: {
-        overall: result.report.overall,
-        meanKs: result.report.meanKs,
-        meanTvd: result.report.meanTvd,
-        corrAbsDiff: result.report.corrAbsDiff,
-        missingRateDiff: result.report.missingRateDiff,
-        perColumn: result.report.perColumn,
-        skippedColumns: result.report.skippedColumns,
-      },
-    };
-    await downloadBlob(
-      'synthetic-quality.json',
-      JSON.stringify(payload, null, 2),
-      'application/json;charset=utf-8',
-    );
-    notify('success', t('synth.export_done', { name: 'synthetic-quality.json' }));
-  };
+  const qualityPayload = () =>
+    result
+      ? {
+          generatedAt: new Date().toISOString(),
+          seed: result.seed,
+          mode: result.mode,
+          requestedRows: result.requestedRows,
+          privacy: result.privacy,
+          skipped: result.skipped,
+          runtimeMs: result.runtimeMs,
+          quality: {
+            overall: result.report.overall,
+            meanKs: result.report.meanKs,
+            meanTvd: result.report.meanTvd,
+            corrAbsDiff: result.report.corrAbsDiff,
+            missingRateDiff: result.report.missingRateDiff,
+            perColumn: result.report.perColumn,
+            skippedColumns: result.report.skippedColumns,
+          },
+        }
+      : null;
 
   const histColumns = useMemo(
     () => (source && result ? sharedNumericColumns(source, result.table) : []),
@@ -581,14 +563,31 @@ export function SynthPage() {
           </>
         )}
 
-        <div className="analysis-row">
-          <button type="button" className="btn" onClick={() => void exportCsv()}>
-            {t('synth.export_csv')}
-          </button>
-          <button type="button" className="btn" onClick={() => void exportMetrics()}>
-            {t('synth.export_metrics')}
-          </button>
-        </div>
+        <ExportArtifacts
+          artifacts={[
+            {
+              key: 'csv',
+              label: t('synth.export_csv'),
+              filename: 'synthetic-data.csv',
+              mime: 'text/csv',
+              dir: 'data',
+              disabled: !result,
+              content: () => (result ? toCsv(result.table) : null),
+            },
+            {
+              key: 'metrics',
+              label: t('synth.export_metrics'),
+              filename: 'synthetic-quality.json',
+              mime: 'application/json',
+              dir: 'results',
+              disabled: !result,
+              content: () => {
+                const p = qualityPayload();
+                return p ? JSON.stringify(p, null, 2) : null;
+              },
+            },
+          ]}
+        />
       </div>
     </ToolShell>
   );

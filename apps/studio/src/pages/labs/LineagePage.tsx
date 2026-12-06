@@ -13,6 +13,7 @@ import { useT } from '@/i18n';
 import { LineageCanvas } from '@/components/LineageCanvas';
 import { useLineageStore } from '@/stores/lineageStore';
 import { ToolShell } from '@/components/ToolShell';
+import { ExportArtifacts } from '@/components/ExportArtifacts';
 import {
   annotateVersions,
   impactAnalysis,
@@ -22,14 +23,11 @@ import {
 import type { ImpactAnalysisResult, LineageVersionInfo } from '@/core/lineage/analysis';
 import { getGitAdapter } from '@/core/git';
 import { getProjectRepoPath, useProjectStore } from '@/stores/projectStore';
-import { useAppStore } from '@/stores/appStore';
-import { downloadBlob } from '@/core/download';
 
 const GIT_LOG_LIMIT = 50;
 
 export default function LineagePage() {
   const t = useT();
-  const notify = useAppStore((s) => s.notify);
   const graph = useLineageStore((s) => s.graph);
   const version = useLineageStore((s) => s.version);
   const loading = useLineageStore((s) => s.loading);
@@ -105,20 +103,6 @@ export default function LineagePage() {
     [impact],
   );
 
-  const exportJson = async (): Promise<void> => {
-    await downloadBlob(
-      'lineage.json',
-      JSON.stringify(toLineageJson(graph, versions), null, 2),
-      'application/json;charset=utf-8',
-    );
-    notify('success', t('lineage.export_done', { name: 'lineage.json' }));
-  };
-
-  const exportGraphml = async (): Promise<void> => {
-    await downloadBlob('lineage.graphml', toGraphml(graph, versions), 'application/xml;charset=utf-8');
-    notify('success', t('lineage.export_done', { name: 'lineage.graphml' }));
-  };
-
   const versionedCount = Object.keys(versions).length;
   const versionedNodes = graph.nodes.filter((n) => versions[n.id] !== undefined);
 
@@ -146,13 +130,29 @@ export default function LineagePage() {
             </div>
             <div className="analysis-row">
               <span className="figures-panel-meta">{t('lineage.click_hint')}</span>
-              <button type="button" className="btn" onClick={() => void exportJson()}>
-                {t('lineage.export_json')}
-              </button>
-              <button type="button" className="btn" onClick={() => void exportGraphml()}>
-                {t('lineage.export_graphml')}
-              </button>
             </div>
+            <ExportArtifacts
+              artifacts={[
+                {
+                  key: 'json',
+                  label: t('lineage.export_json'),
+                  filename: 'lineage.json',
+                  mime: 'application/json',
+                  dir: 'results',
+                  disabled: graph.nodes.length === 0,
+                  content: () => JSON.stringify(toLineageJson(graph, versions), null, 2),
+                },
+                {
+                  key: 'graphml',
+                  label: t('lineage.export_graphml'),
+                  filename: 'lineage.graphml',
+                  mime: 'application/xml',
+                  dir: 'results',
+                  disabled: graph.nodes.length === 0,
+                  content: () => toGraphml(graph, versions),
+                },
+              ]}
+            />
             <div className="lineage-scroll" key={version}>
               <LineageCanvas
                 graph={graph}

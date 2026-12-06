@@ -25,7 +25,6 @@ import { SUBJECT_TEMPLATES, getTemplate, pickLocale } from '@/core/templates/cat
 import { buildLock, lockToJson } from '@/core/repro/lock';
 import { listRuns } from '@/core/storage';
 import { zipSync, strToU8 } from 'fflate';
-import { downloadBlob } from '@/core/download';
 import { serializeProject } from '@/types/project';
 import {
   createAssignment,
@@ -46,6 +45,7 @@ import {
 import { loadCourseData, saveCourseData } from '@/core/course/store';
 import { buildCoursePackage, writePackage, type PackageEntry } from '@/core/course/export';
 import { buildCourseMatrix, verifySubmission, type SubmissionState } from '@/core/course/verify';
+import { ExportArtifacts } from '@/components/ExportArtifacts';
 
 const IDENTITY_KEY = 'ergalics:course:identity';
 const ROLE_KEY = 'ergalics:course:role';
@@ -243,29 +243,22 @@ export default function CoursePage() {
     setNote(t('course.review_saved'));
   };
 
-  const exportPackage = async () => {
-    if (!data || !openCourse) return;
-    if (data.submissions.every((s) => s.courseId !== openCourse.id)) {
-      setNote(t('course.export_empty'));
-      return;
-    }
-    try {
-      const entries = buildCoursePackage(data, openCourse.id);
-      const zip = writePackage(entries, (list: PackageEntry[]) =>
-        zipSync(
-          Object.fromEntries(list.map((e) => [e.path, strToU8(e.content)])),
-          { level: 6 },
-        ),
-      );
-      downloadBlob(
-        `${openCourse.name.replace(/[^\w.-]+/g, '_')}-submissions.zip`,
-        new Blob([zip], { type: 'application/zip' }),
-      );
-      setNote(t('course.exported', { n: entries.length }));
-    } catch (err) {
-      setNote(t('course.export_failed', { msg: err instanceof Error ? err.message : String(err) }));
-    }
+  const buildPackage = (): Uint8Array => {
+    if (!data || !openCourse) return new Uint8Array();
+    const entries = buildCoursePackage(data, openCourse.id);
+    return writePackage(entries, (list: PackageEntry[]) =>
+      zipSync(
+        Object.fromEntries(list.map((e) => [e.path, strToU8(e.content)])),
+        { level: 6 },
+      ),
+    );
   };
+
+  const packageFilename = openCourse
+    ? `${openCourse.name.replace(/[^\w.-]+/g, '_')}-submissions.zip`
+    : 'submissions.zip';
+  const packageEmpty =
+    !data || !openCourse || data.submissions.every((s) => s.courseId !== openCourse.id);
 
   // ---- student actions --------------------------------------------------------
 
@@ -580,8 +573,20 @@ export default function CoursePage() {
                   </section>
                 )}
 
+                <ExportArtifacts
+                  artifacts={[
+                    {
+                      key: 'submissions',
+                      label: t('course.export'),
+                      filename: packageFilename,
+                      mime: 'application/zip',
+                      dir: 'results',
+                      disabled: packageEmpty,
+                      content: () => (packageEmpty ? null : buildPackage()),
+                    },
+                  ]}
+                />
                 <div className="course-foot-actions">
-                  <button type="button" className="btn" onClick={() => void exportPackage()}>{t('course.export')}</button>
                   <button type="button" className="btn course-danger" onClick={() => void deleteCourseClick()}>{t('course.delete')}</button>
                 </div>
               </>

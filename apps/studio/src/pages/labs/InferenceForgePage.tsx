@@ -34,7 +34,7 @@ import {
 } from '../research/researchUi';
 import { DataFilePickField } from '@/components/DataFilePickerModal';
 import { ToolShell } from '@/components/ToolShell';
-import { SaveArtifactButton } from '@/components/SaveArtifactButton';
+import { ExportArtifacts } from '@/components/ExportArtifacts';
 
 const PALETTE = ['#0072B2', '#D55E00', '#009E73', '#CC79A7'];
 const MAX_CHART_PARAMS = 4;
@@ -444,34 +444,41 @@ export default function InferenceForgePage() {
             </div>
 
             <div className="sweep-actions">
-              <SaveArtifactButton
-                dir="runs"
-                filename={`${outcome.ctx.file.replace(/\.[^.]+$/, '').replace(/[^\w.-]+/g, '-') || 'forge'}-${outcome.ctx.kind}-posterior.json`}
-                content={JSON.stringify(
+              <ExportArtifacts
+                artifacts={[
                   {
-                    kind: 'inference-forge',
-                    savedAt: new Date().toISOString(),
-                    // Freeze the artifact header to the run's own context —
-                    // the live form state may already have been changed.
-                    template: outcome.ctx.kind,
-                    algorithm: outcome.ctx.algorithm,
-                    params: outcome.params,
-                    summary: outcome.result.summary,
-                    diagnostics: outcome.result.diagnostics,
-                    chains: outcome.chains.map((c) => ({
-                      acceptRate: c.acceptRate,
-                      stepSize: c.stepSize,
-                      divergences: c.divergences,
-                    })),
-                    timing: outcome.result.timing,
-                    waic: outcome.waic,
-                    loo: outcome.loo,
-                    ppc: outcome.ppc,
+                    key: 'posterior-json',
+                    label: t('export.json'),
+                    filename: `${outcome.ctx.file.replace(/\.[^.]+$/, '').replace(/[^\w.-]+/g, '-') || 'forge'}-${outcome.ctx.kind}-posterior.json`,
+                    mime: 'application/json',
+                    dir: 'runs',
+                    content: () =>
+                      JSON.stringify(
+                        {
+                          kind: 'inference-forge',
+                          savedAt: new Date().toISOString(),
+                          // Freeze the artifact header to the run's own context —
+                          // the live form state may already have been changed.
+                          template: outcome.ctx.kind,
+                          algorithm: outcome.ctx.algorithm,
+                          params: outcome.params,
+                          summary: outcome.result.summary,
+                          diagnostics: outcome.result.diagnostics,
+                          chains: outcome.chains.map((c) => ({
+                            acceptRate: c.acceptRate,
+                            stepSize: c.stepSize,
+                            divergences: c.divergences,
+                          })),
+                          timing: outcome.result.timing,
+                          waic: outcome.waic,
+                          loo: outcome.loo,
+                          ppc: outcome.ppc,
+                        },
+                        null,
+                        2,
+                      ),
                   },
-                  null,
-                  2,
-                )}
-                className="btn btn-sm"
+                ]}
               />
             </div>
 
