@@ -19,7 +19,7 @@ import { ToolShell } from '@/components/ToolShell';
 import { useAppStore } from '@/stores/appStore';
 import { useProjectStore } from '@/stores/projectStore';
 import { useResultStore } from '@/stores/resultStore';
-import { useTaskStore, useTrackedTask } from '@/stores/taskStore';
+import { useTrackedTask } from '@/stores/taskStore';
 import {
   useFigureStore,
 } from '@/stores/figureStore';
