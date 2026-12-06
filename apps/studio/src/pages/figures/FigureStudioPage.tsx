@@ -7,17 +7,19 @@
 // project.state.figureSheets via figureStore.
 // ==========================================================================
 
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useT } from '@/i18n';
 import { Modal } from '@/components/Modal';
 import { ConfirmDialog } from '@/components/ConfirmDialog';
 import { EmptyState } from '@/components/EmptyState';
+import { ExportChannels } from '@/components/ExportChannels';
+import { ResultPickerModal } from '@/components/ResultPickerModal';
 import { LayersIcon } from '@/components/icons';
 import { ToolShell } from '@/components/ToolShell';
 import { useAppStore } from '@/stores/appStore';
 import { useProjectStore } from '@/stores/projectStore';
 import { useResultStore } from '@/stores/resultStore';
-import { usePluginStore } from '@/stores/pluginStore';
+import { useTaskStore } from '@/stores/taskStore';
 import {
   useFigureStore,
 } from '@/stores/figureStore';
@@ -43,15 +45,20 @@ import {
 import type { PlotSpec, ChartKind } from '@ergalics/plugin-sdk/plot';
 import { downloadPaperPackage } from '@/core/package/paper';
 
-/** Resolve the ResultRecord behind a sheet's panels for export sidecars. */
+/** Resolve the ResultRecord behind a sheet's panels for export sidecars.
+ *
+ *  Only explicitly bound panels count. The previous fallback to the active
+ *  plugin's latest result made the provenance check pass for a figure whose
+ *  numbers never came from that result (and fail on Figure Studio itself,
+ *  where no plugin is active), so the checklist could not be trusted. */
 function figureProvenance(panels: import('@/types/project').FigureSheet['panels'], colorMode: 'rgb' | 'cmyk') {
   const results = useResultStore.getState();
   const ids = panels
     .map((p) => p.sourceResultId)
     .filter((id): id is string => Boolean(id));
-  const record =
-    ids.map((id) => results.getResult(id)).find((r): r is NonNullable<typeof r> => Boolean(r)) ??
-    results.getLatest(usePluginStore.getState().activeId ?? '');
+  const record = ids
+    .map((id) => results.getResult(id))
+    .find((r): r is NonNullable<typeof r> => Boolean(r));
   return { record, sourceResultIds: ids, colorSpace: colorMode };
 }
 
@@ -68,6 +75,8 @@ interface PanelDraft {
   dataText: string;
   row: string;
   col: string;
+  /** ResultRecord whose numbers this panel shows ('' = manual data). */
+  sourceResultId: string;
 }
 
 const EMPTY_DRAFT: PanelDraft = {
@@ -80,6 +89,7 @@ const EMPTY_DRAFT: PanelDraft = {
   dataText: '',
   row: '',
   col: '',
+  sourceResultId: '',
 };
 
 interface ParsedData {
@@ -209,7 +219,12 @@ export function buildPanelSpec(draft: PanelDraft): PlotSpec | null {
 }
 
 /** Draft from an existing panel spec (round-trip for editing). */
-function draftFromSpec(spec: PlotSpec, row: number, col: number): PanelDraft {
+function draftFromSpec(
+  spec: PlotSpec,
+  row: number,
+  col: number,
+  sourceResultId = '',
+): PanelDraft {
   const s = spec.series[0];
   const kind: PanelKind = (s?.kind as PanelKind) ?? 'line';
   let dataText = '';
@@ -238,6 +253,7 @@ function draftFromSpec(spec: PlotSpec, row: number, col: number): PanelDraft {
     dataText,
     row: String(row),
     col: String(col),
+    sourceResultId,
   };
 }
 
@@ -252,15 +268,20 @@ export default function FigureStudioPage() {
   const [paperBusy, setPaperBusy] = useState(false);
 
   const notify = useAppStore((s) => s.notify);
+  const addTask = useTaskStore((s) => s.addTask);
+  const finishTask = useTaskStore((s) => s.finishTask);
   const project = useProjectStore((s) => s.project);
+  const results = useResultStore((s) => s.records);
   const activeSheetId = useFigureStore((s) => s.activeSheetId);
   const setActive = useFigureStore((s) => s.setActive);
   const createSheet = useFigureStore((s) => s.createSheet);
   const deleteSheet = useFigureStore((s) => s.deleteSheet);
+  const restoreSheet = useFigureStore((s) => s.restoreSheet);
   const updateSheet = useFigureStore((s) => s.updateSheet);
   const addPanel = useFigureStore((s) => s.addPanel);
   const updatePanel = useFigureStore((s) => s.updatePanel);
   const removePanel = useFigureStore((s) => s.removePanel);
+  const restorePanel = useFigureStore((s) => s.restorePanel);
   const exportSheet = useFigureStore((s) => s.exportSheet);
 
   const sheets = project?.state.figureSheets ?? [];
@@ -271,8 +292,39 @@ export default function FigureStudioPage() {
   }, [active, activeSheetId, setActive]);
 
   const [editorOpen, setEditorOpen] = useState(false);
+  const [sourceOpen, setSourceOpen] = useState(false);
   const [editIndex, setEditIndex] = useState<number | null>(null);
   const [draft, setDraft] = useState<PanelDraft>(EMPTY_DRAFT);
+
+  // Destructive edits stay instant and reversible: each deletion pushes a
+  // restore closure, offered both as a toast action and through Ctrl+Z.
+  const undoStack = useRef<Array<{ run: () => void }>>([]);
+  const pushUndo = useCallback((run: () => void) => {
+    undoStack.current.push({ run });
+    if (undoStack.current.length > 20) undoStack.current.shift();
+  }, []);
+  const runUndo = useCallback(() => {
+    const item = undoStack.current.pop();
+    if (!item) return;
+    item.run();
+  }, []);
+
+  /** Register long work in the status-bar task center; failures stay listed
+   *  with a retry action instead of vanishing with the toast. */
+  const trackTask = useCallback(
+    async <T,>(label: string, run: () => Promise<T>, retry?: () => void): Promise<T> => {
+      const id = addTask({ label, ...(retry ? { retry } : {}) });
+      try {
+        const out = await run();
+        finishTask(id, 'done');
+        return out;
+      } catch (err) {
+        finishTask(id, 'error', err instanceof Error ? err.message : String(err));
+        throw err;
+      }
+    },
+    [addTask, finishTask],
+  );
 
   // FR-03 submission assistant state.
   const [submitTarget, setSubmitTarget] = useState<SubmissionTargetId>('ieee');
@@ -340,7 +392,7 @@ export default function FigureStudioPage() {
     const panel = active.panels[index];
     if (!panel) return;
     setEditIndex(index);
-    setDraft(draftFromSpec(panel.spec, panel.row, panel.col));
+    setDraft(draftFromSpec(panel.spec, panel.row, panel.col, panel.sourceResultId ?? ''));
     setEditorOpen(true);
   };
 
@@ -356,11 +408,25 @@ export default function FigureStudioPage() {
     const placement = {
       ...(row !== undefined ? { row } : {}),
       ...(col !== undefined ? { col } : {}),
+      // '' means the user explicitly chose "manual data" — pass null so the
+      // store does not substitute an unrelated latest result.
+      sourceResultId: draft.sourceResultId === '' ? null : draft.sourceResultId,
     };
     if (editIndex === null) addPanel(active.id, spec, placement);
     else updatePanel(active.id, editIndex, spec, placement);
     setEditorOpen(false);
   };
+
+  const draftSourceRecord = draft.sourceResultId
+    ? results.find((r) => r.resultId === draft.sourceResultId)
+    : undefined;
+  const draftSourceLabel = draft.sourceResultId
+    ? draftSourceRecord
+      ? `${draftSourceRecord.pluginId} · ${
+          draftSourceRecord.metrics[0]?.label ?? draftSourceRecord.resultId.slice(0, 8)
+        }`
+      : t('figure.source_result_missing')
+    : t('figure.source_result_none');
 
   const submissionDoc: SubmissionDoc | null = active
     ? {
@@ -387,9 +453,14 @@ export default function FigureStudioPage() {
       // The chosen raster resolution must reach the exporter — the PDF
       // carries a raster too, so a hard-coded dpi made the export disagree
       // with the submission check.
-      await exportSheet(active.id, format, exportSettings.rasterDpi, {
-        pdfMode: pdfVector ? 'vector' : 'raster',
-      });
+      await trackTask(
+        t('figure.task_export', { format: exportLabel(format) }),
+        () =>
+          exportSheet(active.id, format, exportSettings.rasterDpi, {
+            pdfMode: pdfVector ? 'vector' : 'raster',
+          }),
+        () => void doExport(format),
+      );
       notify('success', t('figure.exported', { format: exportLabel(format) }));
     } catch (err) {
       notify('error', t('figure.export_failed', { reason: String(err) }));
@@ -404,13 +475,18 @@ export default function FigureStudioPage() {
       return;
     }
     try {
-      const path = await saveFigureToWorkspace(
-        project,
-        { templateId: active.templateId, caption: active.caption, panels: active.panels },
-        format,
-        active.name || 'figure',
-        exportSettings.rasterDpi,
-        { ...figureProvenance(active.panels, exportSettings.colorMode), pdfMode: pdfVector ? 'vector' : 'raster' },
+      const path = await trackTask(
+        t('figure.task_save', { format: exportLabel(format) }),
+        () =>
+          saveFigureToWorkspace(
+            project,
+            { templateId: active.templateId, caption: active.caption, panels: active.panels },
+            format,
+            active.name || 'figure',
+            exportSettings.rasterDpi,
+            { ...figureProvenance(active.panels, exportSettings.colorMode), pdfMode: pdfVector ? 'vector' : 'raster' },
+          ),
+        () => void saveSheetToWorkspace(format),
       );
       notify('success', t('labs.saved_ws', { path }));
     } catch (err) {
@@ -433,23 +509,29 @@ export default function FigureStudioPage() {
       notify('error', t('prov.noRecord'));
       return;
     }
+    const provRecord = prov.record;
     setPaperBusy(true);
     try {
-      await downloadPaperPackage(active.name || 'figure', {
-        figure: { templateId: active.templateId, caption: active.caption, panels: active.panels },
-        record: prov.record,
-        caption: active.caption,
-        dpi: exportSettings.rasterDpi,
-        pdfMode: pdfVector ? 'vector' : 'raster',
-        sourceResultIds: prov.sourceResultIds,
-        check: submissionDoc
-          ? runSubmissionCheck(
-              { ...submissionDoc, export: { ...exportSettings, format: pdfVector ? 'pdf' : 'svg' } },
-              submitTarget,
-            )
-          : undefined,
-        t: (key, params) => t(key, params),
-      });
+      await trackTask(
+        t('figure.task_paper'),
+        () =>
+          downloadPaperPackage(active.name || 'figure', {
+            figure: { templateId: active.templateId, caption: active.caption, panels: active.panels },
+            record: provRecord,
+            caption: active.caption,
+            dpi: exportSettings.rasterDpi,
+            pdfMode: pdfVector ? 'vector' : 'raster',
+            sourceResultIds: prov.sourceResultIds,
+            check: submissionDoc
+              ? runSubmissionCheck(
+                  { ...submissionDoc, export: { ...exportSettings, format: pdfVector ? 'pdf' : 'svg' } },
+                  submitTarget,
+                )
+              : undefined,
+            t: (key, params) => t(key, params),
+          }),
+        () => void exportPaper(),
+      );
       notify('success', t('figure.paper_exported'));
     } catch (err) {
       notify('error', t('figure.paper_failed', { reason: String(err) }));
@@ -476,19 +558,49 @@ export default function FigureStudioPage() {
     await doExport(format);
   };
 
-  const [deleteSheetOpen, setDeleteSheetOpen] = useState(false);
-  const handleDeleteSheet = () => setDeleteSheetOpen(true);
-  const confirmDeleteSheet = () => {
-    if (active) deleteSheet(active.id);
+  // Delete instantly and offer undo — a modal confirm for a reversible edit
+  // only adds friction. Ctrl+Z replays the most recent deletion while focus
+  // is not in a text field.
+  const handleDeleteSheet = () => {
+    if (!active) return;
+    const sheet = active;
+    const index = sheets.findIndex((s) => s.id === sheet.id);
+    deleteSheet(sheet.id);
+    const restore = () => restoreSheet(sheet, index);
+    pushUndo(restore);
+    notify('info', t('figure.sheet_deleted', { name: sheet.name }), {
+      label: t('common.undo'),
+      run: restore,
+    });
   };
 
-  // Remove-panel is destructive too — confirm before collapsing panels.
-  const [removePanelIndex, setRemovePanelIndex] = useState<number | null>(null);
-  const handleRemovePanel = (index: number) => setRemovePanelIndex(index);
-  const confirmRemovePanel = () => {
-    if (active && removePanelIndex !== null) removePanel(active.id, removePanelIndex);
-    setRemovePanelIndex(null);
+  const handleRemovePanel = (index: number) => {
+    if (!active) return;
+    const sheetId = active.id;
+    const panel = active.panels[index];
+    if (!panel) return;
+    const tag = panelTags.get(index) ?? autoPanelTag(index);
+    removePanel(sheetId, index);
+    const restore = () => restorePanel(sheetId, panel, index);
+    pushUndo(restore);
+    notify('info', t('figure.panel_removed', { tag }), {
+      label: t('common.undo'),
+      run: restore,
+    });
   };
+
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (!(e.ctrlKey || e.metaKey) || e.shiftKey || e.key.toLowerCase() !== 'z') return;
+      const target = e.target as HTMLElement | null;
+      if (target?.closest('input, textarea, select, [contenteditable="true"]')) return;
+      if (undoStack.current.length === 0) return;
+      e.preventDefault();
+      runUndo();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [runUndo]);
 
   const sheetActions =
     project && sheets.length > 0 ? (
@@ -609,6 +721,9 @@ export default function FigureStudioPage() {
                 const tag = panelTags.get(index) ?? autoPanelTag(index);
                 const kind = panel.spec.series[0]?.kind ?? '';
                 const name = panel.spec.series[0]?.name ?? '';
+                const bound = panel.sourceResultId
+                  ? results.find((r) => r.resultId === panel.sourceResultId)
+                  : undefined;
                 return (
                   <li key={index} className="figures-panel-item">
                     <span className="figures-panel-tag">{tag}</span>
@@ -618,6 +733,16 @@ export default function FigureStudioPage() {
                       </div>
                       <div className="figures-panel-meta">
                         {kind} · {t('figure.panel_row')} {panel.row} · {t('figure.panel_col')} {panel.col}
+                      </div>
+                      <div
+                        className={`figures-panel-source${panel.sourceResultId ? (bound ? '' : ' is-missing') : ' is-unbound'}`}
+                        title={panel.sourceResultId ?? t('figure.source_result_none')}
+                      >
+                        {panel.sourceResultId
+                          ? bound
+                            ? `${bound.pluginId} · ${bound.metrics[0]?.label ?? bound.resultId.slice(0, 8)}`
+                            : t('figure.source_result_missing')
+                          : t('figure.source_result_unbound')}
                       </div>
                     </div>
                     <div className="figures-panel-actions">
@@ -673,44 +798,51 @@ export default function FigureStudioPage() {
             </div>
 
             <div id="figure-export-row" className="figures-export" tabIndex={-1}>
-              <span className="figures-label">{t('figure.export')}</span>
-              {(['svg', 'pdf', 'png600'] as FigureExportFormat[]).map((format) => (
-                <button
-                  key={format}
-                  type="button"
-                  className="btn btn-sm"
-                  disabled={active.panels.length === 0}
-                  onClick={() => void handleExport(format)}
-                >
-                  {exportLabel(format)}
-                </button>
-              ))}
-              <label className="figures-vector-toggle" title={t('figure.vector_pdf')}>
-                <input
-                  type="checkbox"
-                  checked={pdfVector}
-                  onChange={(e) => setPdfVector(e.target.checked)}
-                />
-                {t('figure.vector_pdf')}
-              </label>
-              <button
-                type="button"
-                className="btn btn-sm"
-                disabled={active.panels.length === 0 || paperBusy}
-                onClick={() => void exportPaper()}
-              >
-                {t('figure.paper_package')}
-              </button>
-              <button
-                type="button"
-                className="btn btn-sm btn-primary"
-                disabled={active.panels.length === 0 || !project}
-                title={project ? t('labs.save_ws') : t('labs.no_project')}
-                onClick={() => void saveSheetAllFormats()}
-                data-tour="figure-save-ws"
-              >
-                {t('figure.save_ws')}
-              </button>
+              <ExportChannels
+                download={
+                  <>
+                    {(['svg', 'pdf', 'png600'] as FigureExportFormat[]).map((format) => (
+                      <button
+                        key={format}
+                        type="button"
+                        className="btn btn-sm"
+                        disabled={active.panels.length === 0}
+                        onClick={() => void handleExport(format)}
+                      >
+                        {exportLabel(format)}
+                      </button>
+                    ))}
+                    <label className="figures-vector-toggle" title={t('figure.vector_pdf')}>
+                      <input
+                        type="checkbox"
+                        checked={pdfVector}
+                        onChange={(e) => setPdfVector(e.target.checked)}
+                      />
+                      {t('figure.vector_pdf')}
+                    </label>
+                    <button
+                      type="button"
+                      className="btn btn-sm"
+                      disabled={active.panels.length === 0 || paperBusy}
+                      onClick={() => void exportPaper()}
+                    >
+                      {t('figure.paper_package')}
+                    </button>
+                  </>
+                }
+                workspace={
+                  <button
+                    type="button"
+                    className="btn btn-sm btn-primary"
+                    disabled={active.panels.length === 0 || !project}
+                    title={project ? t('labs.save_ws') : t('labs.no_project')}
+                    onClick={() => void saveSheetAllFormats()}
+                    data-tour="figure-save-ws"
+                  >
+                    {t('figure.save_ws')}
+                  </button>
+                }
+              />
             </div>
           </section>
         </div>
@@ -721,6 +853,7 @@ export default function FigureStudioPage() {
         title={editIndex === null ? t('figure.add_panel') : t('figure.edit_panel')}
         width={520}
         onClose={() => setEditorOpen(false)}
+        closeOnEscape={!sourceOpen}
         footer={
           <>
             <button type="button" className="btn" onClick={() => setEditorOpen(false)}>
@@ -838,6 +971,27 @@ export default function FigureStudioPage() {
           </div>
 
           <div className="figures-field">
+            <label className="figures-label" htmlFor="panel-source">
+              {t('figure.source_result')}
+            </label>
+            <button
+              id="panel-source"
+              type="button"
+              className="input figures-source-trigger"
+              onClick={() => setSourceOpen(true)}
+            >
+              <span
+                className={`figures-source-icon${draft.sourceResultId ? '' : ' is-unbound'}`}
+                aria-hidden="true"
+              >
+                {draft.sourceResultId ? '∑' : '▾'}
+              </span>
+              <span className="figures-source-label">{draftSourceLabel}</span>
+            </button>
+            <span className="figures-field-hint">{t('figure.source_result_hint')}</span>
+          </div>
+
+          <div className="figures-field">
             <label className="figures-label" htmlFor="panel-data">
               {t('figure.panel_data')}
             </label>
@@ -858,22 +1012,11 @@ export default function FigureStudioPage() {
         </div>
       </Modal>
 
-      <ConfirmDialog
-        open={deleteSheetOpen}
-        title={t('figure.delete_sheet')}
-        message={t('figure.delete_confirm', { name: active?.name ?? '' })}
-        confirmLabel={t('common.delete')}
-        onConfirm={confirmDeleteSheet}
-        onClose={() => setDeleteSheetOpen(false)}
-      />
-
-      <ConfirmDialog
-        open={removePanelIndex !== null}
-        title={t('figure.remove_panel_title')}
-        message={t('figure.remove_panel_confirm')}
-        confirmLabel={t('common.delete')}
-        onConfirm={confirmRemovePanel}
-        onClose={() => setRemovePanelIndex(null)}
+      <ResultPickerModal
+        open={sourceOpen}
+        value={draft.sourceResultId}
+        onChoose={(resultId) => setDraft((d) => ({ ...d, sourceResultId: resultId }))}
+        onClose={() => setSourceOpen(false)}
       />
 
       {submissionDoc && (

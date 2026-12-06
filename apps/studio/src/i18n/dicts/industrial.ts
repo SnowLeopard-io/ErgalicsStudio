@@ -545,7 +545,7 @@ export const industrialZh: LocaleDictionary = {
   'industrial.v2.verify.no': '否',
   'industrial.v2.verify.report': 'HTML 验证报告',
   'industrial.v2.verify.report.desc': '报告内嵌网格、材料、边界条件、指标、收敛阶梯与复现指纹，不依赖外部资源。',
-  'industrial.v2.verify.export': '导出 HTML 报告',
+  'industrial.v2.verify.export': '下载 HTML 报告',
   'industrial.v2.verify.fingerprint': '复现指纹',
 };
 
@@ -1092,6 +1092,6 @@ export const industrialEn: LocaleDictionary = {
   'industrial.v2.verify.no': 'no',
   'industrial.v2.verify.report': 'HTML verification report',
   'industrial.v2.verify.report.desc': 'The report embeds the mesh, materials, boundary conditions, metrics, convergence ladder and the reproducibility fingerprint. No external assets.',
-  'industrial.v2.verify.export': 'Export HTML report',
+  'industrial.v2.verify.export': 'Download HTML report',
   'industrial.v2.verify.fingerprint': 'Reproducibility fingerprint',
 };

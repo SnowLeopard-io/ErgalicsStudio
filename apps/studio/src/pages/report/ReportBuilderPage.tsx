@@ -7,7 +7,7 @@
 // project.state.reports via the research store.
 // ==========================================================================
 
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useT } from '@/i18n';
 import { ToolShell } from '@/components/ToolShell';
 import { PaperPreview } from '@/components/PaperPreview';
@@ -15,12 +15,13 @@ import { useAppStore } from '@/stores/appStore';
 import { useProjectStore } from '@/stores/projectStore';
 import { useExperimentStore } from '@/stores/experimentStore';
 import { useResearchStore } from '@/stores/researchStore';
+import { useTaskStore } from '@/stores/taskStore';
 import { buildReportHtml } from '@/core/report/builder';
 import type { ReportSection, ReportSpec, ReportTheme, ReportLang } from '@/core/report/builder';
 import { downloadBlob } from '@/core/download';
 import { SaveArtifactButton } from '@/components/SaveArtifactButton';
+import { ExportChannels } from '@/components/ExportChannels';
 import { DataFilePickField } from '@/components/DataFilePickerModal';
-import { ConfirmDialog } from '@/components/ConfirmDialog';
 
 type SectionType = ReportSection['type'];
 
@@ -131,6 +132,8 @@ export default function ReportBuilderPage() {
   const loadRuns = useExperimentStore((s) => s.loadRuns);
   const saveReportStore = useResearchStore((s) => s.saveReport);
   const deleteReportStore = useResearchStore((s) => s.deleteReport);
+  const addTask = useTaskStore((s) => s.addTask);
+  const finishTask = useTaskStore((s) => s.finishTask);
 
   const reports = useMemo(() => project?.state.reports ?? [], [project]);
   const sheets = project?.state.figureSheets ?? [];
@@ -139,8 +142,6 @@ export default function ReportBuilderPage() {
   // lives in the shared picker (DataFilePickField) now.
 
   const [selectedId, setSelectedId] = useState<string | null>(null);
-  const [deleteTarget, setDeleteTarget] = useState<{ id: string; name: string } | null>(null);
-
   const [name, setName] = useState('');
   const [title, setTitle] = useState('');
   const [subtitle, setSubtitle] = useState('');
@@ -153,6 +154,35 @@ export default function ReportBuilderPage() {
    *  existing srcdoc iframe, which left the preview blank until a reload). */
   const [buildId, setBuildId] = useState(0);
   const [exporting, setExporting] = useState(false);
+
+  // Undo for structural edits (add / move / delete). Text editing keeps the
+  // browser's native undo; Ctrl+Z here only fires when focus is outside fields.
+  const draftsRef = useRef(drafts);
+  draftsRef.current = drafts;
+  const undoStack = useRef<Array<() => void>>([]);
+  const pushUndo = useCallback((run: () => void) => {
+    undoStack.current.push(run);
+    if (undoStack.current.length > 30) undoStack.current.shift();
+  }, []);
+  const runUndo = useCallback(() => {
+    const item = undoStack.current.pop();
+    if (item) item();
+  }, []);
+
+  const trackTask = useCallback(
+    async <T,>(label: string, run: () => Promise<T>, retry?: () => void): Promise<T> => {
+      const id = addTask({ label, ...(retry ? { retry } : {}) });
+      try {
+        const out = await run();
+        finishTask(id, 'done');
+        return out;
+      } catch (err) {
+        finishTask(id, 'error', err instanceof Error ? err.message : String(err));
+        throw err;
+      }
+    },
+    [addTask, finishTask],
+  );
 
   useEffect(() => {
     void loadRuns();
@@ -230,6 +260,8 @@ export default function ReportBuilderPage() {
   }, [reports, selectedId, openReport]);
 
   const addSection = (type: SectionType) => {
+    const prev = draftsRef.current;
+    pushUndo(() => setDrafts(prev));
     setDrafts((arr) => [
       ...arr,
       // Fresh ids per section (EG4-35) — never the shared constant's.
@@ -242,15 +274,57 @@ export default function ReportBuilderPage() {
   };
 
   const move = (i: number, dir: -1 | 1) => {
+    const prev = draftsRef.current;
+    const j = i + dir;
+    if (j < 0 || j >= prev.length) return;
+    pushUndo(() => setDrafts(prev));
     setDrafts((arr) => {
-      const j = i + dir;
-      if (j < 0 || j >= arr.length) return arr;
       const next = arr.slice();
       const [item] = next.splice(i, 1);
       next.splice(j, 0, item!);
       return next;
     });
   };
+
+  const removeSection = (i: number) => {
+    const prev = draftsRef.current;
+    const removed = prev[i];
+    if (!removed) return;
+    pushUndo(() => setDrafts(prev));
+    setDrafts((arr) => arr.filter((_, j) => j !== i));
+    notify('info', t('report.section_removed', { type: t(`report.section_${removed.type}`) }), {
+      label: t('common.undo'),
+      run: () => setDrafts(prev),
+    });
+  };
+
+  const deleteReport = (report: ReportSpec) => {
+    if (!report.id) return;
+    deleteReportStore(report.id);
+    if (selectedId === report.id) beginNew();
+    const restore = () => {
+      saveReportStore(report);
+      openReport(report);
+    };
+    pushUndo(restore);
+    notify('info', t('report.deleted', { name: report.name || report.title }), {
+      label: t('common.undo'),
+      run: restore,
+    });
+  };
+
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (!(e.ctrlKey || e.metaKey) || e.shiftKey || e.key.toLowerCase() !== 'z') return;
+      const target = e.target as HTMLElement | null;
+      if (target?.closest('input, textarea, select, [contenteditable="true"]')) return;
+      if (undoStack.current.length === 0) return;
+      e.preventDefault();
+      runUndo();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [runUndo]);
 
   const handleSave = () => {
     if (!spec) return;
@@ -264,9 +338,15 @@ export default function ReportBuilderPage() {
     if (!project || !spec || exporting) return;
     setExporting(true);
     try {
-      const out = await buildReportHtml(project, spec, { runs });
-      const safeName = (spec.name || 'report').replace(/[^\w.-]+/g, '_');
-      downloadBlob(`${safeName}.html`, new TextEncoder().encode(out), 'text/html');
+      await trackTask(
+        t('report.task_export'),
+        async () => {
+          const out = await buildReportHtml(project, spec, { runs });
+          const safeName = (spec.name || 'report').replace(/[^\w.-]+/g, '_');
+          downloadBlob(`${safeName}.html`, new TextEncoder().encode(out), 'text/html');
+        },
+        () => void handleExport(),
+      );
       notify('success', t('report.export_done'));
     } catch (err) {
       notify('error', t('report.export_failed', { reason: String(err) }));
@@ -300,7 +380,7 @@ export default function ReportBuilderPage() {
                     <button
                       type="button"
                       className="btn btn-sm btn-danger"
-                      onClick={() => r.id && setDeleteTarget({ id: r.id, name: r.name || r.title })}
+                      onClick={() => deleteReport(r)}
                     >
                       {t('common.delete')}
                     </button>
@@ -347,12 +427,30 @@ export default function ReportBuilderPage() {
                     <span className="figures-panel-tag">{i + 1}</span>
                     <strong>{t(`report.section_${d.type}`)}</strong>
                     <span className="report-section-buttons">
-                      <button type="button" className="btn btn-sm" onClick={() => move(i, -1)}>↑</button>
-                      <button type="button" className="btn btn-sm" onClick={() => move(i, 1)}>↓</button>
+                      <button
+                        type="button"
+                        className="btn btn-sm"
+                        aria-label={t('report.move_up')}
+                        title={t('report.move_up')}
+                        onClick={() => move(i, -1)}
+                      >
+                        ↑
+                      </button>
+                      <button
+                        type="button"
+                        className="btn btn-sm"
+                        aria-label={t('report.move_down')}
+                        title={t('report.move_down')}
+                        onClick={() => move(i, 1)}
+                      >
+                        ↓
+                      </button>
                       <button
                         type="button"
                         className="btn btn-sm btn-danger"
-                        onClick={() => setDrafts((arr) => arr.filter((_, j) => j !== i))}
+                        aria-label={t('report.remove_section')}
+                        title={t('report.remove_section')}
+                        onClick={() => removeSection(i)}
                       >
                         ×
                       </button>
@@ -433,14 +531,20 @@ export default function ReportBuilderPage() {
 
             <div className="sweep-actions">
               <button type="button" className="btn" onClick={handleSave}>{t('report.save')}</button>
-              <button type="button" className="btn btn-primary" disabled={exporting} onClick={() => void handleExport()}>
-                {t('report.export')}
-              </button>
-              <SaveArtifactButton
-                dir="manuscript"
-                filename={`${(spec?.name || 'report').replace(/[^\w.-]+/g, '_')}.html`}
-                content={html}
-                className="btn"
+              <ExportChannels
+                download={
+                  <button type="button" className="btn btn-sm" disabled={exporting} onClick={() => void handleExport()}>
+                    {t('report.export')}
+                  </button>
+                }
+                workspace={
+                  <SaveArtifactButton
+                    dir="manuscript"
+                    filename={`${(spec?.name || 'report').replace(/[^\w.-]+/g, '_')}.html`}
+                    content={html}
+                    className="btn btn-sm btn-primary"
+                  />
+                }
               />
             </div>
           </aside>
@@ -457,16 +561,6 @@ export default function ReportBuilderPage() {
           </section>
         </div>
       )}
-
-      <ConfirmDialog
-        open={deleteTarget !== null}
-        title={t('report.delete')}
-        message={t('report.delete_confirm')}
-        name={deleteTarget?.name}
-        confirmLabel={t('common.delete')}
-        onConfirm={() => deleteTarget && deleteReportStore(deleteTarget.id)}
-        onClose={() => setDeleteTarget(null)}
-      />
     </ToolShell>
   );
 }

@@ -12,6 +12,7 @@ import { useMemo, useState } from 'react';
 import { useT } from '@/i18n';
 import { ToolShell } from '@/components/ToolShell';
 import { ConfirmDialog } from '@/components/ConfirmDialog';
+import { ExportChannels } from '@/components/ExportChannels';
 import { useAppStore } from '@/stores/appStore';
 import { useProjectStore } from '@/stores/projectStore';
 import { usePublishStore } from '@/stores/publishStore';
@@ -312,21 +313,27 @@ export default function CitationManagerPage() {
           {filtered.length === 0 && <p className="publish-muted">{t('publish.common.none')}</p>}
 
           <div className="publish-row">
-            <button
-              type="button"
-              className="btn btn-sm"
-              onClick={() => downloadText('references.bib', toBibtex(library), 'application/x-bibtex')}
-              disabled={library.length === 0}
-            >
-              {t('publish.citation.export_bib')}
-            </button>
-            <button
-              type="button"
-              className="btn btn-sm btn-primary"
-              onClick={() => void saveWorkspace()}
-            >
-              {t('publish.citation.save_workspace')}
-            </button>
+            <ExportChannels
+              download={
+                <button
+                  type="button"
+                  className="btn btn-sm"
+                  onClick={() => downloadText('references.bib', toBibtex(library), 'application/x-bibtex')}
+                  disabled={library.length === 0}
+                >
+                  {t('publish.citation.export_bib')}
+                </button>
+              }
+              workspace={
+                <button
+                  type="button"
+                  className="btn btn-sm btn-primary"
+                  onClick={() => void saveWorkspace()}
+                >
+                  {t('publish.citation.save_workspace')}
+                </button>
+              }
+            />
           </div>
         </aside>
 

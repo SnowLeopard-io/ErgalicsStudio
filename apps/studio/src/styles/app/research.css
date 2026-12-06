@@ -542,6 +542,60 @@
   margin-top: 1px;
 }
 
+.figures-panel-source {
+  margin-top: 2px;
+  font-size: 10px;
+  color: var(--color-text-secondary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.figures-panel-source.is-unbound {
+  color: var(--color-warning);
+}
+
+.figures-panel-source.is-missing {
+  color: var(--color-danger);
+}
+
+.figures-source-trigger {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  width: 100%;
+  text-align: left;
+  cursor: pointer;
+}
+
+.figures-source-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  flex-shrink: 0;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--color-accent);
+  background: var(--color-accent-soft);
+  color: var(--color-accent);
+  font-size: var(--font-size-xs);
+}
+
+.figures-source-icon.is-unbound {
+  border-color: var(--color-border);
+  background: transparent;
+  color: var(--color-text-tertiary);
+}
+
+.figures-source-label {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .figures-panel-actions {
   display: flex;
   gap: var(--space-1);
@@ -593,6 +647,36 @@
   display: flex;
   align-items: center;
   gap: var(--space-2);
+  flex-wrap: wrap;
+}
+
+/* ---- 统一导出通道（下载 / 保存到工作区），见 ExportChannels.tsx ---- */
+
+.export-channels {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.export-channel {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  flex-wrap: wrap;
+}
+
+.export-channel-label {
+  font-size: 11px;
+  color: var(--color-text-tertiary);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.export-channel-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
   flex-wrap: wrap;
 }
 

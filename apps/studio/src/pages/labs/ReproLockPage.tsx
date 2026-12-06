@@ -33,6 +33,7 @@ import { downloadBlob } from '@/core/download';
 import { attestationToJson } from '@/core/build/provenance';
 import { buildSupplement, verifySupplementBundle } from '@/core/package/supplement';
 import { SaveArtifactButton } from '@/components/SaveArtifactButton';
+import { ExportChannels } from '@/components/ExportChannels';
 import { fmt } from '../research/researchUi';
 import { ToolShell } from '@/components/ToolShell';
 
@@ -269,14 +270,20 @@ export default function ReproLockPage() {
           <button type="button" className="btn btn-primary" disabled={selected.size === 0} onClick={handleBuild}>
             {t('reprolock.build')}
           </button>
-          <button type="button" className="btn" disabled={!lock} onClick={handleDownload}>
-            {lock && lock.lockVersion >= 2 ? t('repro2.export_v2') : t('reprolock.download')}
-          </button>
-          <SaveArtifactButton
-            dir=""
-            filename="repro.lock"
-            content={lock ? lockToJson(lock) : null}
-            className="btn"
+          <ExportChannels
+            download={
+              <button type="button" className="btn btn-sm" disabled={!lock} onClick={handleDownload}>
+                {lock && lock.lockVersion >= 2 ? t('repro2.export_v2') : t('reprolock.download')}
+              </button>
+            }
+            workspace={
+              <SaveArtifactButton
+                dir=""
+                filename="repro.lock"
+                content={lock ? lockToJson(lock) : null}
+                className="btn btn-sm btn-primary"
+              />
+            }
           />
           <button
             type="button"

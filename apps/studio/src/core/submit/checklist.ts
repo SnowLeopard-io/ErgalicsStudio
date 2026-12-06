@@ -319,7 +319,7 @@ export function runSubmissionCheck(
       // Legacy callers that do not model provenance are not penalised; an
       // explicit false (no ResultRecord/sidecar) is a real failure.
       doc.hasProvenance !== false,
-      'figure-export-row',
+      'figure-panel-list',
     ),
   );
 

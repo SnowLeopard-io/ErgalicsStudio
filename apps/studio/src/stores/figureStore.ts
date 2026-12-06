@@ -27,7 +27,8 @@ interface PanelPlacement {
   row?: number;
   col?: number;
   tag?: string;
-  sourceResultId?: string;
+  /** Bind to a result; `null` explicitly leaves the panel unbound. */
+  sourceResultId?: string | null;
 }
 
 interface FigureStore {
@@ -36,6 +37,10 @@ interface FigureStore {
   /** Create a sheet and make it active; returns its id (null without a project). */
   createSheet: (name?: string) => string | null;
   deleteSheet: (id: string) => void;
+  /** Re-insert a sheet removed by `deleteSheet` (undo); restores focus. */
+  restoreSheet: (sheet: FigureSheet, index?: number) => void;
+  /** Re-insert a panel removed by `removePanel` at its old index (undo). */
+  restorePanel: (sheetId: string, panel: FigurePanel, index: number) => void;
   updateSheet: (
     id: string,
     patch: Partial<Pick<FigureSheet, 'name' | 'templateId' | 'caption'>>,
@@ -60,7 +65,10 @@ interface FigureStore {
   ) => Promise<void>;
 }
 
-/** Resolve the provenance record bound to a sheet (first bound panel wins). */
+/** Resolve the provenance record bound to a sheet (first bound panel wins).
+ *  No active-plugin fallback: an unbound figure must stay unbound so the
+ *  submission check and the export sidecar cannot claim a relationship the
+ *  user never made. Plugin-created panels bind at add time instead. */
 function resolveSheetRecord(panels: FigurePanel[]) {
   const results = useResultStore.getState();
   for (const panel of panels) {
@@ -68,7 +76,7 @@ function resolveSheetRecord(panels: FigurePanel[]) {
     const found = results.getResult(panel.sourceResultId);
     if (found) return found;
   }
-  return results.getLatest(usePluginStore.getState().activeId ?? '');
+  return undefined;
 }
 
 function nextFreeCell(panels: FigurePanel[]): { row: number; col: number } {
@@ -187,6 +195,30 @@ export const useFigureStore = create<FigureStore>((set) => ({
     saveNow();
   },
 
+  restoreSheet: (sheet, index) => {
+    const { project } = useProjectStore.getState();
+    if (!project) return;
+    const sheets = project.state.figureSheets ?? [];
+    if (sheets.some((s) => s.id === sheet.id)) return;
+    const next = sheets.slice();
+    const at = Math.max(0, Math.min(index ?? next.length, next.length));
+    next.splice(at, 0, sheet);
+    writeSheets(next);
+    set({ activeSheetId: sheet.id });
+    scheduleFigureAutoCommit(sheet.name || 'figure');
+    saveNow();
+  },
+
+  restorePanel: (sheetId, panel, index) => {
+    mutateSheet(sheetId, (sheet) => {
+      const panels = sheet.panels.slice();
+      const at = Math.max(0, Math.min(index, panels.length));
+      panels.splice(at, 0, panel);
+      return { ...sheet, panels };
+    });
+    saveNow();
+  },
+
   updateSheet: (id, patch) => {
     mutateSheet(id, (sheet) => ({ ...sheet, ...patch }));
   },
@@ -211,11 +243,16 @@ export const useFigureStore = create<FigureStore>((set) => ({
         row: cell.row,
         col: cell.col,
         tag: placement?.tag,
-        // Bind the panel to the result that produced its numbers. Callers
-        // may override; otherwise the active plugin's latest record is used.
-        sourceResultId:
-          placement?.sourceResultId ??
-          useResultStore.getState().getLatest(usePluginStore.getState().activeId ?? '')?.resultId,
+        // Bind the panel to the result that produced its numbers. Plugin
+        // callers get the active plugin's latest record by default; the UI
+        // passes `null` when the panel holds manual data.
+        ...(placement?.sourceResultId === null
+          ? {}
+          : {
+              sourceResultId:
+                placement?.sourceResultId ??
+                useResultStore.getState().getLatest(usePluginStore.getState().activeId ?? '')?.resultId,
+            }),
         spec,
       };
       return { ...sheet, panels: [...sheet.panels, panel] };
@@ -239,10 +276,12 @@ export const useFigureStore = create<FigureStore>((set) => ({
         row,
         col,
         tag: placement?.tag !== undefined ? placement.tag : panel.tag,
-        ...(placement?.sourceResultId !== undefined
-          ? { sourceResultId: placement.sourceResultId }
-          : {}),
       };
+      if (placement?.sourceResultId === null) {
+        delete next.sourceResultId;
+      } else if (placement?.sourceResultId !== undefined) {
+        next.sourceResultId = placement.sourceResultId;
+      }
       const panels = sheet.panels.slice();
       panels[index] = next;
       return { ...sheet, panels };

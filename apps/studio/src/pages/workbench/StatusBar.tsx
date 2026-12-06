@@ -8,6 +8,7 @@ import { getGpuBackend } from '@/core/gpu';
 import { subscribeGpuActivity } from '@/core/compute';
 import { formatCpuLabel } from '@/core/cpu-info';
 import { useCpuInfo } from '@/hooks/useCpuInfo';
+import { TaskCenter } from '@/components/TaskCenter';
 
 export function StatusBar() {
   const t = useT();
@@ -162,6 +163,7 @@ export function StatusBar() {
             ) : null}
           </div>
         )}
+        <TaskCenter />
         <button
           type="button"
           className={`gpu-chip statusbar-btn${gpuActive ? ' gpu-active' : ''}`}

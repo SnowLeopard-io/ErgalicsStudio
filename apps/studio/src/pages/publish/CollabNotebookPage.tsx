@@ -37,6 +37,7 @@ import {
 } from '@/core/publish/export';
 import { buildNotebookPdf } from '@/core/publish/pdf';
 import { downloadBlob } from '@/core/download';
+import { ExportChannels } from '@/components/ExportChannels';
 import {
   downloadText,
   readTextFile,
@@ -386,40 +387,48 @@ export default function CollabNotebookPage() {
                     </button>
                   </div>
                   <div className="publish-row publish-wrap">
-                    <button
-                      type="button"
-                      className="btn btn-sm"
-                      onClick={() => downloadText(`${notebookFileStem(note)}.md`, notebookToMarkdown(note), 'text/markdown;charset=utf-8')}
-                    >
-                      {t('publish.collab.export_md')}
-                    </button>
-                    <button
-                      type="button"
-                      className="btn btn-sm"
-                      onClick={() => downloadText(`${notebookFileStem(note)}.html`, notebookToHtml(note), 'text/html;charset=utf-8')}
-                    >
-                      {t('publish.collab.export_html')}
-                    </button>
-                    <button type="button" className="btn btn-sm" onClick={exportDocx}>
-                      {t('publish.collab.export_docx')}
-                    </button>
-                    <button
-                      type="button"
-                      className="btn btn-sm"
-                      onClick={() => downloadText(`${notebookFileStem(note)}.ipynb`, notebookToIpynb(note), 'application/x-ipynb+json')}
-                    >
-                      {t('publish.collab.export_ipynb')}
-                    </button>
-                    <button
-                      type="button"
-                      className="btn btn-sm"
-                      onClick={() => void exportPdf()}
-                    >
-                      {t('publish.collab.export_pdf')}
-                    </button>
-                    <button type="button" className="btn btn-sm btn-primary" onClick={() => void saveWorkspace()}>
-                      {t('publish.collab.save_workspace')}
-                    </button>
+                    <ExportChannels
+                      download={
+                        <>
+                          <button
+                            type="button"
+                            className="btn btn-sm"
+                            onClick={() => downloadText(`${notebookFileStem(note)}.md`, notebookToMarkdown(note), 'text/markdown;charset=utf-8')}
+                          >
+                            {t('publish.collab.export_md')}
+                          </button>
+                          <button
+                            type="button"
+                            className="btn btn-sm"
+                            onClick={() => downloadText(`${notebookFileStem(note)}.html`, notebookToHtml(note), 'text/html;charset=utf-8')}
+                          >
+                            {t('publish.collab.export_html')}
+                          </button>
+                          <button type="button" className="btn btn-sm" onClick={exportDocx}>
+                            {t('publish.collab.export_docx')}
+                          </button>
+                          <button
+                            type="button"
+                            className="btn btn-sm"
+                            onClick={() => downloadText(`${notebookFileStem(note)}.ipynb`, notebookToIpynb(note), 'application/x-ipynb+json')}
+                          >
+                            {t('publish.collab.export_ipynb')}
+                          </button>
+                          <button
+                            type="button"
+                            className="btn btn-sm"
+                            onClick={() => void exportPdf()}
+                          >
+                            {t('publish.collab.export_pdf')}
+                          </button>
+                        </>
+                      }
+                      workspace={
+                        <button type="button" className="btn btn-sm btn-primary" onClick={() => void saveWorkspace()}>
+                          {t('publish.collab.save_workspace')}
+                        </button>
+                      }
+                    />
                   </div>
                 </div>
                 {mergedNotice && <p className="publish-success">{t('publish.collab.merge_remote')}</p>}

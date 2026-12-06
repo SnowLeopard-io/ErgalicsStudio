@@ -10,6 +10,7 @@ import {
 import type { RunRecord, RunBuildStats } from '@ergalics/plugin-sdk/types';
 import { downloadBlob } from '@/core/download';
 import { SaveArtifactButton } from '@/components/SaveArtifactButton';
+import { ExportChannels } from '@/components/ExportChannels';
 import { ConfirmDialog } from '@/components/ConfirmDialog';
 import { CloseIcon } from '@/components/icons';
 import { ToolShell } from '@/components/ToolShell';
@@ -185,19 +186,25 @@ export default function RunsPage() {
           >
             {t('repro2.compare')}
           </button>
-          <button
-            type="button"
-            className="btn"
-            disabled={!diff}
-            onClick={handleExportDiff}
-          >
-            {t('repro2.export_diff')}
-          </button>
-          <SaveArtifactButton
-            dir="runs"
-            filename={`run-diff-${diff?.runA.id ?? ''}-vs-${diff?.runB.id ?? ''}.json`}
-            content={diff ? runDiffToJson(diff) : null}
-            className="btn"
+          <ExportChannels
+            download={
+              <button
+                type="button"
+                className="btn btn-sm"
+                disabled={!diff}
+                onClick={handleExportDiff}
+              >
+                {t('repro2.export_diff')}
+              </button>
+            }
+            workspace={
+              <SaveArtifactButton
+                dir="runs"
+                filename={`run-diff-${diff?.runA.id ?? ''}-vs-${diff?.runB.id ?? ''}.json`}
+                content={diff ? runDiffToJson(diff) : null}
+                className="btn btn-sm btn-primary"
+              />
+            }
           />
           <button
             type="button"

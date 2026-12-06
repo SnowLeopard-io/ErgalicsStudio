@@ -12,6 +12,12 @@ interface ModalProps {
   footer?: ReactNode;
   /** Preferred width in px. The viewport width always wins (see `.modal`). */
   width?: number;
+  /**
+   * Let a dialog stacked on top handle Escape alone. Without this the lower
+   * dialog's document listener also fires (stopPropagation does not stop
+   * sibling listeners), so one Escape closed both windows.
+   */
+  closeOnEscape?: boolean;
 }
 
 const FOCUSABLE =
@@ -38,7 +44,7 @@ function unlockScroll(): void {
   if (scrollLocks === 0) document.body.style.overflow = savedOverflow;
 }
 
-export function Modal({ open, title, onClose, children, footer, width }: ModalProps) {
+export function Modal({ open, title, onClose, children, footer, width, closeOnEscape = true }: ModalProps) {
   const t = useT();
   // Keep the handler in a ref so the effect below doesn't re-subscribe on
   // every parent render when `onClose` is an inline arrow (new identity).
@@ -68,6 +74,7 @@ export function Modal({ open, title, onClose, children, footer, width }: ModalPr
     if (!open) return;
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
+        if (!closeOnEscape) return;
         // Stop the event here so window/document-level Escape handlers on
         // lower layers (AI assistant overlay, shortcuts popover) do not close
         // at the same time as the modal.
@@ -110,7 +117,7 @@ export function Modal({ open, title, onClose, children, footer, width }: ModalPr
       window.clearTimeout(timer);
       previouslyFocused?.focus?.();
     };
-  }, [open]);
+  }, [open, closeOnEscape]);
 
   if (!open) return null;
 

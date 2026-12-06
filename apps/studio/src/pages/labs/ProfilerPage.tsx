@@ -24,6 +24,7 @@ import { DataFilePickField } from '@/components/DataFilePickerModal';
 import { parseDataText } from '@/blocks/fileData';
 import { downloadBlob } from '@/core/download';
 import { SaveArtifactButton } from '@/components/SaveArtifactButton';
+import { ExportChannels } from '@/components/ExportChannels';
 import { sendSpecToFigure, fmt } from '../research/researchUi';
 import { ToolShell } from '@/components/ToolShell';
 
@@ -264,12 +265,18 @@ export default function ProfilerPage() {
               <span>{t('profile.rows')}: <strong>{p.rows}</strong></span>
               <span>{t('profile.columns')}: <strong>{p.columns.length}</strong></span>
               <span>{t('profile.duplicates')}: <strong>{(p.duplicates.duplicateRate * 100).toFixed(1)}%</strong></span>
-              <button type="button" className="btn btn-sm" onClick={exportMd}>{t('profile.export_md')}</button>
-              <SaveArtifactButton
-                dir="runs"
-                filename={`${file.replace(/\.[^.]+$/, '')}.profile.md`}
-                content={state ? profileMarkdown(file, state.profile) : null}
-                className="btn btn-sm"
+              <ExportChannels
+                download={
+                  <button type="button" className="btn btn-sm" onClick={exportMd}>{t('profile.export_md')}</button>
+                }
+                workspace={
+                  <SaveArtifactButton
+                    dir="runs"
+                    filename={`${file.replace(/\.[^.]+$/, '')}.profile.md`}
+                    content={state ? profileMarkdown(file, state.profile) : null}
+                    className="btn btn-sm btn-primary"
+                  />
+                }
               />
               <button type="button" className="btn btn-sm" onClick={sendHistograms}>{t('profile.to_figure')}</button>
             </div>

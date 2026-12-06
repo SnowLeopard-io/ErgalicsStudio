@@ -90,7 +90,7 @@ export const courseZh: LocaleDictionary = {
   'course.graded': '已批改',
   'course.ungraded': '未批改',
   // ---- export ----
-  'course.export': '导出全班作业包',
+  'course.export': '下载全班作业包',
   'course.exporting': '打包中…',
   'course.exported': '作业包已导出（{n} 个文件）',
   'course.export_failed': '导出失败：{msg}',
@@ -191,7 +191,7 @@ export const courseEn: LocaleDictionary = {
   'course.graded': 'Graded',
   'course.ungraded': 'Ungraded',
   // ---- export ----
-  'course.export': 'Export class package',
+  'course.export': 'Download class package',
   'course.exporting': 'Packaging…',
   'course.exported': 'Class package exported ({n} files)',
   'course.export_failed': 'Export failed: {msg}',

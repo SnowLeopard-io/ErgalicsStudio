@@ -11,6 +11,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useT } from '@/i18n';
 import { ToolShell } from '@/components/ToolShell';
+import { ExportChannels } from '@/components/ExportChannels';
 import { ConfirmDialog } from '@/components/ConfirmDialog';
 import { PaperPreview } from '@/components/PaperPreview';
 import { useAppStore } from '@/stores/appStore';
@@ -444,15 +445,28 @@ export default function LatexEditorPage() {
                 >
                   ∑ {t('publish.latex.insert_equation')}
                 </button>
-                <button type="button" className="btn btn-sm" onClick={handleExportTex}>
-                  {t('publish.latex.export_tex')}
-                </button>
-                <button type="button" className="btn btn-sm" onClick={() => void handleExportPdf()}>
-                  {t('publish.latex.export_pdf')}
-                </button>
-                <button type="button" className="btn btn-sm btn-primary" data-tour="publish-save" onClick={handleSaveWorkspace}>
-                  {t('publish.latex.save_workspace')}
-                </button>
+                <ExportChannels
+                  download={
+                    <>
+                      <button type="button" className="btn btn-sm" onClick={handleExportTex}>
+                        {t('publish.latex.export_tex')}
+                      </button>
+                      <button type="button" className="btn btn-sm" onClick={() => void handleExportPdf()}>
+                        {t('publish.latex.export_pdf')}
+                      </button>
+                    </>
+                  }
+                  workspace={
+                    <button
+                      type="button"
+                      className="btn btn-sm btn-primary"
+                      data-tour="publish-save"
+                      onClick={handleSaveWorkspace}
+                    >
+                      {t('publish.latex.save_workspace')}
+                    </button>
+                  }
+                />
               </div>
 
               {equationOpen && (
