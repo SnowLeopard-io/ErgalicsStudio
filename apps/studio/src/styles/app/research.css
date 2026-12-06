@@ -741,6 +741,26 @@
   color: var(--color-warning);
 }
 
+/* "Locate the issue" destination: a short explicit ring, because programmatic
+   focus on a row/field does not reliably light up :focus-visible. The class is
+   removed by the modal after ~1.8 s; the animation fades it out meanwhile. */
+.is-located {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 3px;
+  border-radius: var(--radius-sm);
+  animation: locate-flash 1.8s ease-out forwards;
+}
+
+@keyframes locate-flash {
+  0%,
+  60% {
+    outline-color: var(--color-accent);
+  }
+  100% {
+    outline-color: transparent;
+  }
+}
+
 .submit-caption-gen {
   display: flex;
   flex-direction: column;

@@ -9,7 +9,7 @@
 // first, then scroll + focus.
 // ==========================================================================
 
-import { useMemo } from 'react';
+import { useEffect, useMemo, useRef } from 'react';
 import { Modal } from '@/components/Modal';
 import { NumField } from '@/components/NumField';
 import { useT } from '@/i18n';
@@ -50,22 +50,45 @@ export function SubmissionCheckModal({
 }: SubmissionCheckModalProps) {
   const t = useT();
   const result = useMemo(() => runSubmissionCheck(doc, targetId), [doc, targetId]);
+  const locatedTimer = useRef<number | null>(null);
+
+  useEffect(
+    () => () => {
+      if (locatedTimer.current !== null) window.clearTimeout(locatedTimer.current);
+    },
+    [],
+  );
+
+  // Programmatic focus on a div/row does not reliably trigger :focus-visible,
+  // so the destination gets an explicit short-lived ring. Without it "locate"
+  // only closes the dialog and the user sees no feedback when the target is
+  // already in view.
+  const reveal = (el: HTMLElement) => {
+    for (const node of document.querySelectorAll('.is-located')) {
+      node.classList.remove('is-located');
+    }
+    el.classList.add('is-located');
+    el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    el.focus({ preventScroll: true });
+    if (locatedTimer.current !== null) window.clearTimeout(locatedTimer.current);
+    locatedTimer.current = window.setTimeout(() => {
+      el.classList.remove('is-located');
+      locatedTimer.current = null;
+    }, 1800);
+  };
 
   const locate = (target: string) => {
     const el = document.getElementById(target);
     if (!el) return;
     if (el.closest('.modal')) {
-      el.scrollIntoView({ block: 'center' });
-      (el as HTMLElement).focus?.();
+      reveal(el as HTMLElement);
       return;
     }
     // Page control: release the dialog first, then scroll + focus.
     onClose();
     window.setTimeout(() => {
       const pageEl = document.getElementById(target);
-      if (!pageEl) return;
-      pageEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
-      (pageEl as HTMLElement).focus?.();
+      if (pageEl) reveal(pageEl as HTMLElement);
     }, 60);
   };
 
