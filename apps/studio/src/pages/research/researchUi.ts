@@ -142,7 +142,10 @@ export function sendSpecToFigure(sheetName: string, spec: PlotSpec, caption?: st
   }
   if (!sheetId) return false;
   if (caption) store.updateSheet(sheetId, { caption });
-  store.addPanel(sheetId, spec);
+  // These specs come from a page's live data, not necessarily from the
+  // currently active plugin. Leaving the panel unbound is the honest default:
+  // the user can attach the real source record in Figure Studio afterwards.
+  store.addPanel(sheetId, spec, { sourceResultId: null });
   return true;
 }
 

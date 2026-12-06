@@ -6,7 +6,7 @@
 // feels identical to choosing a project data file.
 // ==========================================================================
 
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useT, useLocale } from '@/i18n';
 import { FilesManagerModal } from './FilesManagerModal';
 import { FilePickerPanel, type FilePickerColumn } from './FilePicker';
@@ -31,6 +31,12 @@ export function ResultPickerModal({ open, value, onChoose, onClose }: ResultPick
   const registry = usePluginStore((s) => s.registry);
   const [showAll, setShowAll] = useState(false);
 
+  // Each panel opens with the compact "latest per plugin" view. The toggle is
+  // a per-open convenience, not a sticky preference.
+  useEffect(() => {
+    if (open) setShowAll(false);
+  }, [open]);
+
   const columns = useMemo<FilePickerColumn[]>(() => {
     const nameOf = (pluginId: string) => {
       const entry = registry.find((e) => e.id === pluginId);
@@ -45,6 +51,14 @@ export function ResultPickerModal({ open, value, onChoose, onClose }: ResultPick
       if (!latestByPlugin.has(r.pluginId)) latestByPlugin.set(r.pluginId, r);
     }
     const visible = showAll ? newestFirst : [...latestByPlugin.values()];
+    // An older result can already be bound to this panel. Keep it visible so
+    // the current selection is never silently dropped from the compact view.
+    if (!showAll && value) {
+      const current = newestFirst.find((r) => r.resultId === value);
+      if (current && !visible.some((r) => r.resultId === current.resultId)) {
+        visible.unshift(current);
+      }
+    }
     const items = visible.map((r) => {
       const shown = r.metrics
         .slice(0, 2)
@@ -84,7 +98,7 @@ export function ResultPickerModal({ open, value, onChoose, onClose }: ResultPick
         empty: '',
       },
     ];
-  }, [records, registry, locale, t, showAll]);
+  }, [records, registry, locale, t, showAll, value]);
 
   return (
     <FilesManagerModal

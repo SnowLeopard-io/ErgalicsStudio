@@ -78,8 +78,9 @@ interface FilePickerPanelProps {
 /** Below this count a filter input costs more than scrolling. */
 const FILTER_THRESHOLD = 12;
 
-/** One column with an optional name filter (185 bundled examples made the
- *  plain list unusable). The filter matches names case-insensitively. */
+/** One column with an optional filter (185 bundled examples made the plain
+ *  list unusable). Matching covers the name plus any description/meta text —
+ *  result pickers put metric names in the description. */
 function PickerColumn({
   column,
   value,
@@ -95,7 +96,10 @@ function PickerColumn({
   const items =
     needle === ''
       ? column.items
-      : column.items.filter((item) => item.name.toLowerCase().includes(needle));
+      : column.items.filter((item) =>
+          [item.name, item.description, item.meta]
+            .some((text) => text?.toLowerCase().includes(needle)),
+        );
   return (
     <section className="data-file-picker-col">
       <div className="data-file-picker-head">
