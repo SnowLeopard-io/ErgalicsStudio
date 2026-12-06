@@ -19,7 +19,7 @@ import { ToolShell } from '@/components/ToolShell';
 import { useAppStore } from '@/stores/appStore';
 import { useProjectStore } from '@/stores/projectStore';
 import { useResultStore } from '@/stores/resultStore';
-import { useTaskStore } from '@/stores/taskStore';
+import { useTaskStore, useTrackedTask } from '@/stores/taskStore';
 import {
   useFigureStore,
 } from '@/stores/figureStore';
@@ -270,8 +270,6 @@ export default function FigureStudioPage() {
   const [paperBusy, setPaperBusy] = useState(false);
 
   const notify = useAppStore((s) => s.notify);
-  const addTask = useTaskStore((s) => s.addTask);
-  const finishTask = useTaskStore((s) => s.finishTask);
   const project = useProjectStore((s) => s.project);
   const results = useResultStore((s) => s.records);
   const activeSheetId = useFigureStore((s) => s.activeSheetId);
@@ -313,20 +311,7 @@ export default function FigureStudioPage() {
 
   /** Register long work in the status-bar task center; failures stay listed
    *  with a retry action instead of vanishing with the toast. */
-  const trackTask = useCallback(
-    async <T,>(label: string, run: () => Promise<T>, retry?: () => void): Promise<T> => {
-      const id = addTask({ label, ...(retry ? { retry } : {}) });
-      try {
-        const out = await run();
-        finishTask(id, 'done');
-        return out;
-      } catch (err) {
-        finishTask(id, 'error', err instanceof Error ? err.message : String(err));
-        throw err;
-      }
-    },
-    [addTask, finishTask],
-  );
+  const trackTask = useTrackedTask();
 
   // FR-03 submission assistant state.
   const [submitTarget, setSubmitTarget] = useState<SubmissionTargetId>('ieee');

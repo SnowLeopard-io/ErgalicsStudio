@@ -15,7 +15,7 @@ import { useAppStore } from '@/stores/appStore';
 import { useProjectStore } from '@/stores/projectStore';
 import { useExperimentStore } from '@/stores/experimentStore';
 import { useResearchStore } from '@/stores/researchStore';
-import { useTaskStore } from '@/stores/taskStore';
+import { useTrackedTask } from '@/stores/taskStore';
 import { buildReportHtml } from '@/core/report/builder';
 import type { ReportSection, ReportSpec, ReportTheme, ReportLang } from '@/core/report/builder';
 import { downloadBlob } from '@/core/download';
@@ -131,8 +131,6 @@ export default function ReportBuilderPage() {
   const loadRuns = useExperimentStore((s) => s.loadRuns);
   const saveReportStore = useResearchStore((s) => s.saveReport);
   const deleteReportStore = useResearchStore((s) => s.deleteReport);
-  const addTask = useTaskStore((s) => s.addTask);
-  const finishTask = useTaskStore((s) => s.finishTask);
 
   const reports = useMemo(() => project?.state.reports ?? [], [project]);
   const sheets = project?.state.figureSheets ?? [];
@@ -168,20 +166,7 @@ export default function ReportBuilderPage() {
     if (item) item();
   }, []);
 
-  const trackTask = useCallback(
-    async <T,>(label: string, run: () => Promise<T>, retry?: () => void): Promise<T> => {
-      const id = addTask({ label, ...(retry ? { retry } : {}) });
-      try {
-        const out = await run();
-        finishTask(id, 'done');
-        return out;
-      } catch (err) {
-        finishTask(id, 'error', err instanceof Error ? err.message : String(err));
-        throw err;
-      }
-    },
-    [addTask, finishTask],
-  );
+  const trackTask = useTrackedTask();
 
   useEffect(() => {
     void loadRuns();

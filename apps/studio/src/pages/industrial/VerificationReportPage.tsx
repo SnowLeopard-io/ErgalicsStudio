@@ -30,7 +30,10 @@ export function VerificationReportPage() {
   // call. As a zustand selector it makes useSyncExternalStore re-render
   // forever ("Maximum update depth exceeded"). Compute it on study changes
   // only, by reading the store method imperatively.
-  const fingerprint = useMemo(() => useEngineeringStore.getState().fingerprint(), [study]);
+  const fingerprint = useMemo(() => {
+    void study; // the memo exists to recompute when the study reference flips
+    return useEngineeringStore.getState().fingerprint();
+  }, [study]);
   const [levels, setLevels] = useState(3);
   const [convergence, setConvergence] = useState<ConvergenceStudy | null>(null);
   const [error, setError] = useState<string | null>(null);

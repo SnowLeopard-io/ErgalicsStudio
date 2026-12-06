@@ -50,7 +50,10 @@ export function CouplingWizardPage() {
   // it directly as a zustand selector returns a new reference on every store
   // check and sends useSyncExternalStore into an infinite render loop. Read
   // it imperatively and memoize on the stable study reference instead.
-  const activeCase = useMemo(() => useEngineeringStore.getState().activeCase(), [study]);
+  const activeCase = useMemo(() => {
+    void study; // the memo exists to recompute when the study reference flips
+    return useEngineeringStore.getState().activeCase();
+  }, [study]);
   const [wizardStep, setWizardStep] = useState<WizardStep>(1);
   const [presetId, setPresetId] = useState<string>('static-modal');
   const [loadFactor, setLoadFactor] = useState<number>(0);
