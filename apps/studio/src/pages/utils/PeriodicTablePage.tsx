@@ -6,7 +6,7 @@
 // for the selected element. Pure static dataset, no project data involved.
 // ==========================================================================
 
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { useLocale, useT } from '@/i18n';
 import { ToolShell } from '@/components/ToolShell';
 import { CATEGORY_ORDER, ELEMENTS, F_BLOCK_MARKERS, periodOf, type ElementCategory, type ElementRow } from './periodic-data';
@@ -29,6 +29,43 @@ export default function PeriodicTablePage() {
   const { locale } = useLocale();
   const [query, setQuery] = useState('');
   const [selected, setSelected] = useState<ElementRow | null>(null);
+  const [anchor, setAnchor] = useState<{ left: number; top: number; below: boolean } | null>(null);
+  const [closing, setClosing] = useState(false);
+  const closeTimer = useRef<number | null>(null);
+
+  // Floating detail card: anchored to the clicked tile, above it when there
+  // is room (rows 3+), otherwise below. Clamped horizontally to the grid.
+  const openAt = (e: ElementRow, el: HTMLElement) => {
+    // Clicking the active tile again plays the exit animation, then unmounts.
+    if (selected?.z === e.z) {
+      closePop();
+      return;
+    }
+    if (closeTimer.current !== null) {
+      window.clearTimeout(closeTimer.current);
+      closeTimer.current = null;
+    }
+    setClosing(false);
+    const grid = el.offsetParent as HTMLElement | null;
+    const popW = 248;
+    const gridW = grid?.clientWidth ?? popW;
+    const left = Math.min(Math.max(el.offsetLeft + el.offsetWidth / 2, popW / 2), gridW - popW / 2);
+    const below = e.row <= 2;
+    const top = below ? el.offsetTop + el.offsetHeight + 6 : el.offsetTop - 6;
+    setSelected(e);
+    setAnchor({ left, top, below });
+  };
+
+  const closePop = () => {
+    if (closeTimer.current !== null) return;
+    setClosing(true);
+    closeTimer.current = window.setTimeout(() => {
+      closeTimer.current = null;
+      setSelected(null);
+      setAnchor(null);
+      setClosing(false);
+    }, 180);
+  };
 
   const matches = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -56,7 +93,7 @@ export default function PeriodicTablePage() {
         type="button"
         className={`pt-tile ${CAT_TILE_CLASS[e.cat]}${dimmed ? ' pt-dim' : ''}${active ? ' pt-active' : ''}`}
         style={{ gridRow: e.row, gridColumn: e.col }}
-        onClick={() => setSelected(e)}
+        onClick={(ev) => openAt(e, ev.currentTarget)}
         title={`${e.z} · ${name(e)}`}
       >
         <span className="pt-z">{e.z}</span>
@@ -82,7 +119,7 @@ export default function PeriodicTablePage() {
               aria-label={t('pt.search')}
             />
             {selected && (
-              <button type="button" className="btn btn-sm btn-ghost" onClick={() => setSelected(null)}>
+              <button type="button" className="btn btn-sm btn-ghost" onClick={closePop}>
                 {t('pt.clear')}
               </button>
             )}
@@ -98,6 +135,33 @@ export default function PeriodicTablePage() {
               ))}
               <div className="pt-gap" style={{ gridRow: 8, gridColumn: '1 / 19' }} />
               {ELEMENTS.filter((e) => e.row >= 9).map(cell)}
+              {selected && anchor && (
+                <div
+                  key={selected.z}
+                  className={`pt-pop ${CAT_TILE_CLASS[selected.cat]}${anchor.below ? ' pt-pop-below' : ''}${closing ? ' pt-pop-closing' : ''}`}
+                  style={{ left: anchor.left, top: anchor.top }}
+                >
+                  <div className="pt-detail-head">
+                    <span className="pt-detail-sym">{selected.sym}</span>
+                    <div>
+                      <div className="pt-detail-name">{name(selected)}</div>
+                      <div className="pt-detail-cat">{catLabel(selected.cat)}</div>
+                    </div>
+                  </div>
+                  <div className="pt-pop-rows">
+                    <div><span>{t('pt.z')}</span><span className="util-mono">{selected.z}</span></div>
+                    <div><span>{t('pt.mass')}</span><span className="util-mono">{selected.mass} u</span></div>
+                    <div>
+                      <span>{t('pt.family')}</span>
+                      <span className="util-mono">
+                        {t('pt.period_n', { n: periodOf(selected) })}
+                        {' · '}
+                        {t('pt.group_n', { n: selected.col })}
+                      </span>
+                    </div>
+                  </div>
+                </div>
+              )}
             </div>
           </div>
 
@@ -109,33 +173,6 @@ export default function PeriodicTablePage() {
             ))}
           </div>
 
-          {selected && (
-            <div className={`pt-detail ${CAT_TILE_CLASS[selected.cat]}`}>
-              <div className="pt-detail-head">
-                <span className="pt-detail-sym">{selected.sym}</span>
-                <div>
-                  <div className="pt-detail-name">{name(selected)}</div>
-                  <div className="pt-detail-cat">{catLabel(selected.cat)}</div>
-                </div>
-              </div>
-              <div className="util-table-wrap">
-                <table className="util-table">
-                  <tbody>
-                    <tr><th>{t('pt.z')}</th><td className="util-mono">{selected.z}</td></tr>
-                    <tr><th>{t('pt.mass')}</th><td className="util-mono">{selected.mass} u</td></tr>
-                    <tr>
-                      <th>{t('pt.family')}</th>
-                      <td className="util-mono">
-                        {t('pt.period_n', { n: periodOf(selected) })}
-                        {' · '}
-                        {t('pt.group_n', { n: selected.col })}
-                      </td>
-                    </tr>
-                  </tbody>
-                </table>
-              </div>
-            </div>
-          )}
           {matches && matches.size === 0 && <p className="util-error">{t('pt.no_match')}</p>}
         </div>
       </div>

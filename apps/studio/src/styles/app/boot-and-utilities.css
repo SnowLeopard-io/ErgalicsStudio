@@ -575,6 +575,7 @@
 }
 
 .pt-grid {
+  position: relative;
   display: grid;
   grid-template-columns: repeat(18, minmax(38px, 1fr));
   grid-template-rows: repeat(7, 52px) 8px repeat(2, 52px);
@@ -687,6 +688,116 @@
   padding: var(--space-3);
   border: 1px solid var(--color-border);
   border-radius: var(--radius-sm);
+}
+
+/* Floating detail card anchored to the clicked tile. */
+.pt-pop {
+  position: absolute;
+  z-index: 4;
+  width: 248px;
+  padding: var(--space-3);
+  /* No background here: the category class supplies the tinted fill. */
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  box-shadow: var(--shadow-3);
+  backdrop-filter: blur(4px);
+  transform: translate(-50%, calc(-100% - 6px));
+  animation: pt-pop-in 320ms cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+/* Spring pop-in: slight overshoot before settling at scale 1. */
+@keyframes pt-pop-in {
+  from {
+    opacity: 0;
+    transform: translate(-50%, calc(-100% - 6px)) scale(0.7);
+  }
+  60% {
+    opacity: 1;
+    transform: translate(-50%, calc(-100% - 6px)) scale(1.06);
+  }
+  to {
+    opacity: 1;
+    transform: translate(-50%, calc(-100% - 6px)) scale(1);
+  }
+}
+
+.pt-pop.pt-pop-below {
+  transform: translate(-50%, 0);
+  animation-name: pt-pop-in-below;
+}
+
+/* Exit animation: shrink back toward the tile, then unmount (180ms). */
+.pt-pop.pt-pop-closing {
+  animation: pt-pop-out 180ms ease-in forwards;
+}
+
+@keyframes pt-pop-out {
+  from {
+    opacity: 1;
+    transform: translate(-50%, calc(-100% - 6px)) scale(1);
+  }
+  to {
+    opacity: 0;
+    transform: translate(-50%, calc(-100% - 6px)) scale(0.7);
+  }
+}
+
+.pt-pop-below.pt-pop-closing {
+  animation-name: pt-pop-out-below;
+}
+
+@keyframes pt-pop-out-below {
+  from {
+    opacity: 1;
+    transform: translate(-50%, 0) scale(1);
+  }
+  to {
+    opacity: 0;
+    transform: translate(-50%, 0) scale(0.7);
+  }
+}
+
+@keyframes pt-pop-in-below {
+  from {
+    opacity: 0;
+    transform: translate(-50%, 0) scale(0.7);
+  }
+  60% {
+    opacity: 1;
+    transform: translate(-50%, 0) scale(1.06);
+  }
+  to {
+    opacity: 1;
+    transform: translate(-50%, 0) scale(1);
+  }
+}
+
+.pt-pop-rows {
+  display: flex;
+  flex-direction: column;
+}
+
+.pt-pop-rows > div {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: 3px 0;
+  border-bottom: 1px solid var(--color-border);
+  font-size: var(--font-size-xs);
+}
+
+.pt-pop-rows > div:last-child {
+  border-bottom: none;
+}
+
+.pt-pop-rows span:first-child {
+  color: var(--color-text-tertiary);
+  white-space: nowrap;
+}
+
+.pt-pop-rows span:last-child {
+  color: var(--color-text-primary);
+  text-align: right;
 }
 
 .pt-detail-head {
