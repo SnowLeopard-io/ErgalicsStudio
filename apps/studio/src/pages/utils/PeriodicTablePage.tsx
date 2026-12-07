@@ -46,12 +46,20 @@ export default function PeriodicTablePage() {
       closeTimer.current = null;
     }
     setClosing(false);
-    const grid = el.offsetParent as HTMLElement | null;
+    // Anchor to the tile's viewport position and render the card with
+    // position: fixed outside the scrollable grid — a fixed element never
+    // contributes scrollable overflow, so the pop-in scale bounce cannot
+    // stretch the table or flash scrollbars, at any viewport edge.
+    const rect = el.getBoundingClientRect();
     const popW = 248;
-    const gridW = grid?.clientWidth ?? popW;
-    const left = Math.min(Math.max(el.offsetLeft + el.offsetWidth / 2, popW / 2), gridW - popW / 2);
-    const below = e.row <= 2;
-    const top = below ? el.offsetTop + el.offsetHeight + 6 : el.offsetTop - 6;
+    const margin = 8;
+    const left = Math.min(
+      Math.max(rect.left + rect.width / 2, margin + popW / 2),
+      window.innerWidth - margin - popW / 2,
+    );
+    // Flip downward near the viewport top so the card stays fully on screen.
+    const below = rect.top < 200;
+    const top = below ? rect.bottom + 6 : rect.top - 6;
     setSelected(e);
     setAnchor({ left, top, below });
   };
@@ -135,35 +143,36 @@ export default function PeriodicTablePage() {
               ))}
               <div className="pt-gap" style={{ gridRow: 8, gridColumn: '1 / 19' }} />
               {ELEMENTS.filter((e) => e.row >= 9).map(cell)}
-              {selected && anchor && (
-                <div
-                  key={selected.z}
-                  className={`pt-pop ${CAT_TILE_CLASS[selected.cat]}${anchor.below ? ' pt-pop-below' : ''}${closing ? ' pt-pop-closing' : ''}`}
-                  style={{ left: anchor.left, top: anchor.top }}
-                >
-                  <div className="pt-detail-head">
-                    <span className="pt-detail-sym">{selected.sym}</span>
-                    <div>
-                      <div className="pt-detail-name">{name(selected)}</div>
-                      <div className="pt-detail-cat">{catLabel(selected.cat)}</div>
-                    </div>
-                  </div>
-                  <div className="pt-pop-rows">
-                    <div><span>{t('pt.z')}</span><span className="util-mono">{selected.z}</span></div>
-                    <div><span>{t('pt.mass')}</span><span className="util-mono">{selected.mass} u</span></div>
-                    <div>
-                      <span>{t('pt.family')}</span>
-                      <span className="util-mono">
-                        {t('pt.period_n', { n: periodOf(selected) })}
-                        {' · '}
-                        {t('pt.group_n', { n: selected.col })}
-                      </span>
-                    </div>
-                  </div>
-                </div>
-              )}
             </div>
           </div>
+
+          {selected && anchor && (
+            <div
+              key={selected.z}
+              className={`pt-pop ${CAT_TILE_CLASS[selected.cat]}${anchor.below ? ' pt-pop-below' : ''}${closing ? ' pt-pop-closing' : ''}`}
+              style={{ left: anchor.left, top: anchor.top }}
+            >
+              <div className="pt-detail-head">
+                <span className="pt-detail-sym">{selected.sym}</span>
+                <div>
+                  <div className="pt-detail-name">{name(selected)}</div>
+                  <div className="pt-detail-cat">{catLabel(selected.cat)}</div>
+                </div>
+              </div>
+              <div className="pt-pop-rows">
+                <div><span>{t('pt.z')}</span><span className="util-mono">{selected.z}</span></div>
+                <div><span>{t('pt.mass')}</span><span className="util-mono">{selected.mass} u</span></div>
+                <div>
+                  <span>{t('pt.family')}</span>
+                  <span className="util-mono">
+                    {t('pt.period_n', { n: periodOf(selected) })}
+                    {' · '}
+                    {t('pt.group_n', { n: selected.col })}
+                  </span>
+                </div>
+              </div>
+            </div>
+          )}
 
           <div className="pt-legend">
             {CATEGORY_ORDER.map((c) => (

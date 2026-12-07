@@ -124,41 +124,40 @@ export default function BaseConvertPage() {
           </div>
 
           {parsed.ok && parsed.value !== null ? (
-            <>
-              <div className="util-table-wrap">
-                <table className="util-table">
-                  <tbody>
-                    {COMMON_BASES.map((b) => (
-                      <tr key={b}>
-                        <th className="bc-base-th">{t('bc.base_n', { n: b })}</th>
-                        <td className="util-mono">{formatInBase(parsed.value!, b)}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
+            <div className="qs-grid">
+              {COMMON_BASES.map((b) => (
+                <div key={b} className="qs-stat">
+                  <span className="qs-stat-label">{t('bc.base_n', { n: b })}</span>
+                  <span className="qs-stat-value util-mono">{formatInBase(parsed.value!, b)}</span>
+                </div>
+              ))}
+              <div className="qs-stat bc-stat-custom">
+                <span className="qs-stat-label">{t('bc.custom_base')}</span>
+                <div className="bc-custom-row">
+                  <input
+                    className="input util-mono bc-custom-base"
+                    type="number"
+                    min={2}
+                    max={36}
+                    value={customBase}
+                    onChange={(e) => {
+                      const n = Number(e.target.value);
+                      if (Number.isInteger(n) && n >= 2 && n <= 36) setCustomBase(n);
+                    }}
+                    aria-label={t('bc.custom_base')}
+                  />
+                  <span className="util-mono bc-custom-out">
+                    {formatInBase(parsed.value, customBase)}
+                  </span>
+                </div>
               </div>
-              <div className="util-row">
-                <span className="util-note">{t('bc.custom_base')}</span>
-                <input
-                  className="input util-mono"
-                  type="number"
-                  min={2}
-                  max={36}
-                  value={customBase}
-                  onChange={(e) => {
-                    const n = Number(e.target.value);
-                    if (Number.isInteger(n) && n >= 2 && n <= 36) setCustomBase(n);
-                  }}
-                  aria-label={t('bc.custom_base')}
-                />
-                <span className="util-mono util-grow bc-custom-out">
-                  {formatInBase(parsed.value, customBase)}
+              <div className="qs-stat">
+                <span className="qs-stat-label">{t('bc.bit_length')}</span>
+                <span className="qs-stat-value util-mono">
+                  {bitLength(parsed.value)} · 2<sup>{bitLength(parsed.value) - 1}</sup>
                 </span>
               </div>
-              <p className="util-note">
-                {t('bc.bit_length')} — {bitLength(parsed.value)} · 2<sup>{bitLength(parsed.value) - 1}</sup>
-              </p>
-            </>
+            </div>
           ) : (
             <p className="util-error">{parsed.ok ? '' : `${t('bc.error')} — ${parsed.error}`}</p>
           )}

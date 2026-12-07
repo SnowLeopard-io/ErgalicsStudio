@@ -59,7 +59,10 @@ export function ResearchLauncher() {
       list.push({ key: 'separator', label: '' });
     }
 
+    // The 工具箱 (utils) group lives in the workbench sidebar only — it is
+    // not a research discipline, so it stays out of this dropdown.
     for (const group of GRID_GROUPS) {
+      if (group === 'utils') continue;
       const groupTools = GRID_TOOLS.filter((x) => x.group === (group as ResearchGroupId));
       if (groupTools.length === 0) continue;
       list.push({ key: `hdr-${group}`, header: true, label: t(`tool.group.${group}`) });

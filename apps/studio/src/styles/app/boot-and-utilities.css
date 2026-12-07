@@ -567,10 +567,28 @@
   overflow-wrap: anywhere;
 }
 
+.bc-stat-custom .bc-custom-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.bc-custom-base {
+  width: 64px;
+  flex-shrink: 0;
+  padding: 2px 8px;
+  font-size: var(--font-size-sm);
+}
+
 /* ---- periodic table ---- */
 
 .pt-grid-wrap {
   overflow-x: auto;
+  /* The floating detail card transiently overshoots during its pop
+     animation; hidden (instead of the implicit auto) keeps that from
+     flashing a vertical scrollbar. Horizontal keeps its real scrollbar. */
+  overflow-y: hidden;
   padding-bottom: var(--space-2);
 }
 
@@ -581,6 +599,9 @@
   grid-template-rows: repeat(7, 52px) 8px repeat(2, 52px);
   gap: 2px;
   min-width: 760px;
+  /* Headroom so the detail card's pop-in overshoot (scale 1.06) at the
+     edges never spills outside the grid and triggers scrollbars. */
+  padding: 6px 10px;
 }
 
 .pt-gap {
@@ -690,10 +711,12 @@
   border-radius: var(--radius-sm);
 }
 
-/* Floating detail card anchored to the clicked tile. */
+/* Floating detail card anchored to the clicked tile. Rendered with
+   position: fixed OUTSIDE the scrollable grid so its pop-in scale bounce
+   never contributes scrollable overflow (no scrollbar flashing). */
 .pt-pop {
-  position: absolute;
-  z-index: 4;
+  position: fixed;
+  z-index: 30;
   width: 248px;
   padding: var(--space-3);
   /* No background here: the category class supplies the tinted fill. */
