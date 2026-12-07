@@ -9,7 +9,7 @@
 import { useMemo, useState } from 'react';
 import { useLocale, useT } from '@/i18n';
 import { ToolShell } from '@/components/ToolShell';
-import { CATEGORY_ORDER, ELEMENTS, F_BLOCK_MARKERS, type ElementCategory, type ElementRow } from './periodic-data';
+import { CATEGORY_ORDER, ELEMENTS, F_BLOCK_MARKERS, periodOf, type ElementCategory, type ElementRow } from './periodic-data';
 
 const CAT_TILE_CLASS: Record<ElementCategory, string> = {
   alkali: 'pt-alkali',
@@ -126,7 +126,7 @@ export default function PeriodicTablePage() {
                     <tr>
                       <th>{t('pt.family')}</th>
                       <td className="util-mono">
-                        {t('pt.period_n', { n: selected.row <= 7 ? selected.row : selected.row - 2 })}
+                        {t('pt.period_n', { n: periodOf(selected) })}
                         {' · '}
                         {t('pt.group_n', { n: selected.col })}
                       </td>

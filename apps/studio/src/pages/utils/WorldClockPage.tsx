@@ -60,15 +60,23 @@ function offsetIn(tz: string, at: Date): string {
   return part.replace('GMT', 'UTC') || 'UTC+0';
 }
 
+/** Parse an Intl `longOffset` timeZoneName into minutes.
+ *  "GMT" (zero offset — Intl omits the suffix) → 0; "GMT+08:00" → 480;
+ *  "GMT-05:30" → −330; anything else → null. Exported for regression tests. */
+export function parseGmtOffset(name: string): number | null {
+  const m = /GMT([+-])(\d{2}):(\d{2})/.exec(name);
+  if (!m) return name === 'GMT' ? 0 : null;
+  const sign = m[1] === '-' ? -1 : 1;
+  return sign * (Number(m[2]) * 60 + Number(m[3]));
+}
+
 /** Offset of a zone relative to the viewer's local zone, in minutes. */
 function offsetDiffMinutes(tz: string, at: Date): number {
   const localMinutes = -at.getTimezoneOffset();
   const fmt = new Intl.DateTimeFormat('en-US', { timeZone: tz, timeZoneName: 'longOffset' });
   const name = fmt.formatToParts(at).find((p) => p.type === 'timeZoneName')?.value ?? 'GMT+00:00';
-  const m = /GMT([+-])(\d{2}):(\d{2})/.exec(name);
-  if (!m) return 0;
-  const sign = m[1] === '-' ? -1 : 1;
-  return sign * (Number(m[2]) * 60 + Number(m[3])) - localMinutes;
+  const off = parseGmtOffset(name);
+  return off === null ? 0 : off - localMinutes;
 }
 
 export default function WorldClockPage() {

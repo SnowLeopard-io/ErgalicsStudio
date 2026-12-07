@@ -163,6 +163,13 @@ export const ELEMENTS: ElementRow[] = DATA.map(([z, sym, en, zh, mass, cat, row,
   z, sym, en, zh, mass, cat, row, col,
 }));
 
+/** Period of an element. Grid rows 9/10 are the f-block strip
+ *  (lanthanides → period 6, actinides → period 7), always three rows
+ *  below their true period. */
+export function periodOf(e: ElementRow): number {
+  return e.row <= 7 ? e.row : e.row - 3;
+}
+
 /** Marker element ranges for the f-block placeholder cells. */
 export const F_BLOCK_MARKERS = [
   { row: 6, col: 3, from: 57, to: 71 },
