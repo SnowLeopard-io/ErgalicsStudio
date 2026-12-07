@@ -95,6 +95,32 @@ export function TouchKeypad() {
   const [target, setTarget] = useState<HTMLInputElement | null>(null);
   const [mode, setMode] = useState<Mode>('number');
   const [pos, setPos] = useState<{ left: number; top: number } | null>(null);
+  // Keep the pad mounted across close (like the terminal window): the DOM
+  // node stays for the exit transition, then unmounts via this timer.
+  const [shown, setShown] = useState(false);
+  const leaveTimer = useRef<number | null>(null);
+
+  useEffect(() => {
+    const open = (enabled || pinned) && (target !== null || pinned);
+    if (leaveTimer.current !== null) {
+      window.clearTimeout(leaveTimer.current);
+      leaveTimer.current = null;
+    }
+    if (open) {
+      setShown(true);
+      return;
+    }
+    leaveTimer.current = window.setTimeout(() => {
+      leaveTimer.current = null;
+      setShown(false);
+    }, 230);
+    return () => {
+      if (leaveTimer.current !== null) {
+        window.clearTimeout(leaveTimer.current);
+        leaveTimer.current = null;
+      }
+    };
+  }, [enabled, pinned, target]);
 
   const targetRef = useRef<HTMLInputElement | null>(null);
   const pinnedRef = useRef(false);
@@ -348,14 +374,14 @@ export function TouchKeypad() {
     });
   };
 
-  if (!(enabled || pinned) || !(target || pinned)) return null;
+  if (!shown) return null;
 
   const keys = mode === 'formula' ? FORMULA_KEYS : NUMBER_KEYS;
   const columns = mode === 'formula' ? 5 : 3;
   return createPortal(
     <div
       ref={panelRef}
-      className={`touch-keypad${pos ? '' : ' is-docked'}${mode === 'formula' ? ' is-formula' : ''}`}
+      className={`touch-keypad${pos ? '' : ' is-docked'}${mode === 'formula' ? ' is-formula' : ''}${shown ? '' : ' is-closed'}`}
       style={pos ? { left: pos.left, top: pos.top } : undefined}
       role="dialog"
       aria-label={mode === 'formula' ? '公式键盘' : '数字键盘'}

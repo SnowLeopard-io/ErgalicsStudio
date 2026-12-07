@@ -75,7 +75,10 @@ export function PaperPreview({
       </div>
       {srcDoc ? (
         <div className="paper-preview-scroll">
-          <div className="paper-preview-paper" style={{ height: `calc(100% / ${zoom})` }}>
+          <div
+            className="paper-preview-paper"
+            style={{ width: `${paperWidth * zoom}px` }}
+          >
             <iframe
               key={buildId}
               className="paper-preview-frame"
@@ -84,6 +87,9 @@ export function PaperPreview({
               sandbox={sandbox}
               style={{
                 width: `${paperWidth}px`,
+                /* Pre-divide by zoom so the scaled iframe visually fills
+                   exactly the paper box height (100% * zoom = 100%). */
+                height: `calc(100% / ${zoom})`,
                 transform: `scale(${zoom})`,
                 transformOrigin: 'top left',
               }}

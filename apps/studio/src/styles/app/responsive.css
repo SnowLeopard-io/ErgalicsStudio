@@ -1325,6 +1325,8 @@
 }
 
 /* ---- floating touch keypad (keyboard-less touch screens) ---- */
+/* Mounted persistently; open/close is the same fade + rise + settle
+   transition the terminal window uses (base vs .is-closed below). */
 .touch-keypad {
   position: fixed;
   z-index: 3000;
@@ -1336,6 +1338,23 @@
   box-shadow: 0 18px 48px rgba(0, 0, 0, 0.5);
   user-select: none;
   touch-action: none;
+  opacity: 1;
+  transform: translateY(0) scale(1);
+  visibility: visible;
+  transition:
+    opacity 0.22s ease,
+    transform 0.26s ease,
+    visibility 0s linear 0s;
+}
+
+.touch-keypad.is-closed {
+  opacity: 0;
+  transform: translateY(16px) scale(0.97);
+  visibility: hidden;
+  transition:
+    opacity 0.18s ease,
+    transform 0.22s ease,
+    visibility 0s linear 0.22s;
 }
 
 .touch-keypad-head {

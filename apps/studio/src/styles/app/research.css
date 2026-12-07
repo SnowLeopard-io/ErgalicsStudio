@@ -1682,12 +1682,15 @@
   min-height: 0;
   overflow: auto;
   display: flex;
-  justify-content: center;
+  /* Centering via auto margins, not justify-content: when the zoomed paper
+     is wider than the viewport, justify-content:center puts part of the
+     left edge in unreachable negative overflow. Auto margins stay reachable. */
 }
 
 .paper-preview-paper {
   flex: none;
   width: fit-content;
+  margin: 0 auto;
 }
 
 .paper-preview-frame {

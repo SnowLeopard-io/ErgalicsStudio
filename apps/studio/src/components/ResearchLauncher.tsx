@@ -52,7 +52,12 @@ export function ResearchLauncher() {
     };
 
     const list: MenuItemDef[] = [];
-    const recent = getRecentTools(3).filter((id) => GRID_TOOLS.some((x) => x.id === id));
+    // Recent entries follow the same rule as the groups below: the toolbox
+    // (utils) is sidebar-only, so its tools never appear in this dropdown.
+    const recent = getRecentTools(3).filter((id) => {
+      const tool = GRID_TOOLS.find((x) => x.id === id);
+      return tool && tool.group !== 'utils';
+    });
     if (recent.length > 0) {
       list.push({ key: 'hdr-recent', header: true, label: t('launcher.recent_group') });
       recent.forEach((id) => list.push(richItem(id, t('launcher.recent'), 'recent-')));
