@@ -1,0 +1,4 @@
+# WebGPU bindings in web-sys are gated behind the unstable-APIs flag.
+# See https://rustwasm.github.io/wasm-bindgen/web-sys/unstable-apis.html
+[build]
+rustflags = ["--cfg", "web_sys_unstable_apis"]
