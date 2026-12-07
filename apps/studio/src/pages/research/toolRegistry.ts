@@ -221,6 +221,15 @@ export const RESEARCH_TOOLS: ResearchTool[] = [
   tool('quick-stats', () => import('@/pages/utils/QuickStatsPage'), {
     icon: 'quickstats', titleKey: 'tool.quick-stats.title', group: 'utils',
   }),
+  tool('base-convert', () => import('@/pages/utils/BaseConvertPage'), {
+    icon: 'base', titleKey: 'tool.base-convert.title', group: 'utils',
+  }),
+  tool('periodic-table', () => import('@/pages/utils/PeriodicTablePage'), {
+    icon: 'periodic', titleKey: 'tool.periodic-table.title', group: 'utils',
+  }),
+  tool('world-clock', () => import('@/pages/utils/WorldClockPage'), {
+    icon: 'worldclock', titleKey: 'tool.world-clock.title', group: 'utils',
+  }),
   // ---- industrial workbench (P1): geometry → mesh → material → case →
   //      solve → post. Same registry, filtered by the `industrial` domain. ---
   tool('geometry-import', () => import('@/pages/industrial').then((m) => ({ default: m.GeometryPage })), {

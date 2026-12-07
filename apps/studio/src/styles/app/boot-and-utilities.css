@@ -553,3 +553,204 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+
+/* ---- base converter ---- */
+
+.bc-base-th {
+  width: 110px;
+  color: var(--color-text-secondary);
+  white-space: nowrap;
+}
+
+.bc-custom-out {
+  font-size: var(--font-size-base);
+  overflow-wrap: anywhere;
+}
+
+/* ---- periodic table ---- */
+
+.pt-grid-wrap {
+  overflow-x: auto;
+  padding-bottom: var(--space-2);
+}
+
+.pt-grid {
+  display: grid;
+  grid-template-columns: repeat(18, minmax(38px, 1fr));
+  grid-template-rows: repeat(7, 52px) 8px repeat(2, 52px);
+  gap: 2px;
+  min-width: 760px;
+}
+
+.pt-gap {
+  height: 8px;
+}
+
+.pt-tile {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0;
+  padding: 2px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  background: var(--color-bg-primary);
+  font-size: 9px;
+  line-height: 1.25;
+  cursor: pointer;
+  transition: border-color var(--transition-fast), transform var(--transition-fast);
+}
+
+.pt-tile:hover,
+.pt-tile:focus-visible {
+  transform: scale(1.12);
+  z-index: 1;
+  border-color: var(--color-accent);
+}
+
+.pt-dim {
+  opacity: 0.25;
+}
+
+.pt-active {
+  border-color: var(--color-accent);
+  box-shadow: 0 0 0 1px var(--color-accent);
+}
+
+.pt-z {
+  align-self: flex-start;
+  font-size: 7px;
+  color: var(--color-text-tertiary);
+}
+
+.pt-sym {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--color-text-primary);
+}
+
+.pt-name {
+  color: var(--color-text-secondary);
+}
+
+.pt-mass {
+  color: var(--color-text-tertiary);
+  font-variant-numeric: tabular-nums;
+}
+
+.pt-fmarker {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px dashed var(--color-border);
+  border-radius: var(--radius-sm);
+  color: var(--color-text-tertiary);
+  font-size: 8px;
+}
+
+.pt-alkali    { background: color-mix(in srgb, #e25454 16%, var(--color-bg-primary)); }
+.pt-alkaline  { background: color-mix(in srgb, #e28c3d 16%, var(--color-bg-primary)); }
+.pt-transition{ background: color-mix(in srgb, #d4b13f 16%, var(--color-bg-primary)); }
+.pt-post      { background: color-mix(in srgb, #8ca960 16%, var(--color-bg-primary)); }
+.pt-metalloid { background: color-mix(in srgb, #4fae9b 16%, var(--color-bg-primary)); }
+.pt-nonmetal  { background: color-mix(in srgb, #4f9dd4 16%, var(--color-bg-primary)); }
+.pt-halogen   { background: color-mix(in srgb, #7f7fe0 16%, var(--color-bg-primary)); }
+.pt-noble     { background: color-mix(in srgb, #b067c9 16%, var(--color-bg-primary)); }
+.pt-lanthanide{ background: color-mix(in srgb, #c967a8 16%, var(--color-bg-primary)); }
+.pt-actinide  { background: color-mix(in srgb, #c96767 16%, var(--color-bg-primary)); }
+
+.pt-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-3);
+  padding: var(--space-2) 0;
+}
+
+.pt-legend-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: var(--font-size-xs);
+  color: var(--color-text-secondary);
+}
+
+.pt-swatch {
+  width: 10px;
+  height: 10px;
+  border-radius: 2px;
+  border: 1px solid var(--color-border);
+}
+
+.pt-detail {
+  margin-top: var(--space-2);
+  padding: var(--space-3);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+}
+
+.pt-detail-head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  margin-bottom: var(--space-2);
+}
+
+.pt-detail-sym {
+  font-size: 28px;
+  font-weight: 700;
+  color: var(--color-text-primary);
+}
+
+.pt-detail-name {
+  font-size: var(--font-size-base);
+  color: var(--color-text-primary);
+}
+
+.pt-detail-cat {
+  font-size: var(--font-size-xs);
+  color: var(--color-text-tertiary);
+}
+
+/* ---- world clock ---- */
+
+.wc-main {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.wc-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-2);
+  flex-wrap: wrap;
+}
+
+.wc-time {
+  font-size: 44px;
+  letter-spacing: 2px;
+  color: var(--color-text-primary);
+}
+
+.wc-date {
+  font-size: var(--font-size-base);
+  color: var(--color-text-secondary);
+}
+
+.util-chip-on {
+  border-color: var(--color-accent);
+  background: var(--color-accent-soft);
+  color: var(--color-accent-text);
+}
+
+.wc-row-time {
+  text-align: right;
+  color: var(--color-accent-text);
+}
+
+.wc-row-diff {
+  text-align: right;
+  color: var(--color-text-tertiary);
+}

@@ -1,0 +1,144 @@
+// ==========================================================================
+// Ergalics Studio — Periodic Table (utility toolkit)
+//
+// Standard 18-column table with the lanthanide/actinide strip, category
+// colouring, search by symbol / name / atomic number, and a detail panel
+// for the selected element. Pure static dataset, no project data involved.
+// ==========================================================================
+
+import { useMemo, useState } from 'react';
+import { useLocale, useT } from '@/i18n';
+import { ToolShell } from '@/components/ToolShell';
+import { CATEGORY_ORDER, ELEMENTS, F_BLOCK_MARKERS, type ElementCategory, type ElementRow } from './periodic-data';
+
+const CAT_TILE_CLASS: Record<ElementCategory, string> = {
+  alkali: 'pt-alkali',
+  alkaline: 'pt-alkaline',
+  transition: 'pt-transition',
+  post: 'pt-post',
+  metalloid: 'pt-metalloid',
+  nonmetal: 'pt-nonmetal',
+  halogen: 'pt-halogen',
+  noble: 'pt-noble',
+  lanthanide: 'pt-lanthanide',
+  actinide: 'pt-actinide',
+};
+
+export default function PeriodicTablePage() {
+  const t = useT();
+  const { locale } = useLocale();
+  const [query, setQuery] = useState('');
+  const [selected, setSelected] = useState<ElementRow | null>(null);
+
+  const matches = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    if (!q) return null;
+    return new Set(
+      ELEMENTS
+        .filter((e) =>
+          e.sym.toLowerCase() === q
+          || e.en.toLowerCase().startsWith(q)
+          || e.zh.includes(query.trim())
+          || String(e.z) === q)
+        .map((e) => e.z),
+    );
+  }, [query]);
+
+  const name = (e: ElementRow) => (locale === 'zh-CN' ? e.zh : e.en);
+  const catLabel = (c: ElementCategory) => t(`pt.cat.${c}`);
+
+  const cell = (e: ElementRow) => {
+    const dimmed = matches && !matches.has(e.z);
+    const active = selected?.z === e.z;
+    return (
+      <button
+        key={e.z}
+        type="button"
+        className={`pt-tile ${CAT_TILE_CLASS[e.cat]}${dimmed ? ' pt-dim' : ''}${active ? ' pt-active' : ''}`}
+        style={{ gridRow: e.row, gridColumn: e.col }}
+        onClick={() => setSelected(e)}
+        title={`${e.z} · ${name(e)}`}
+      >
+        <span className="pt-z">{e.z}</span>
+        <span className="pt-sym">{e.sym}</span>
+        <span className="pt-name">{e.zh}</span>
+        <span className="pt-mass">{e.mass}</span>
+      </button>
+    );
+  };
+
+  return (
+    <ToolShell toolId="periodic-table">
+      <div className="util-page">
+        <div className="util-card">
+          <div className="util-row">
+            <input
+              className="input util-grow"
+              type="text"
+              value={query}
+              placeholder={t('pt.search')}
+              spellCheck={false}
+              onChange={(e) => setQuery(e.target.value)}
+              aria-label={t('pt.search')}
+            />
+            {selected && (
+              <button type="button" className="btn btn-sm btn-ghost" onClick={() => setSelected(null)}>
+                {t('pt.clear')}
+              </button>
+            )}
+          </div>
+
+          <div className="pt-grid-wrap">
+            <div className="pt-grid">
+              {ELEMENTS.filter((e) => e.row <= 7).map(cell)}
+              {F_BLOCK_MARKERS.map((m) => (
+                <div key={m.from} className="pt-fmarker" style={{ gridRow: m.row, gridColumn: m.col }}>
+                  {m.from}–{m.to}
+                </div>
+              ))}
+              <div className="pt-gap" style={{ gridRow: 8, gridColumn: '1 / 19' }} />
+              {ELEMENTS.filter((e) => e.row >= 9).map(cell)}
+            </div>
+          </div>
+
+          <div className="pt-legend">
+            {CATEGORY_ORDER.map((c) => (
+              <span key={c} className="pt-legend-item">
+                <span className={`pt-swatch ${CAT_TILE_CLASS[c]}`} /> {catLabel(c)}
+              </span>
+            ))}
+          </div>
+
+          {selected && (
+            <div className={`pt-detail ${CAT_TILE_CLASS[selected.cat]}`}>
+              <div className="pt-detail-head">
+                <span className="pt-detail-sym">{selected.sym}</span>
+                <div>
+                  <div className="pt-detail-name">{name(selected)}</div>
+                  <div className="pt-detail-cat">{catLabel(selected.cat)}</div>
+                </div>
+              </div>
+              <div className="util-table-wrap">
+                <table className="util-table">
+                  <tbody>
+                    <tr><th>{t('pt.z')}</th><td className="util-mono">{selected.z}</td></tr>
+                    <tr><th>{t('pt.mass')}</th><td className="util-mono">{selected.mass} u</td></tr>
+                    <tr>
+                      <th>{t('pt.family')}</th>
+                      <td className="util-mono">
+                        {t('pt.period_n', { n: selected.row <= 7 ? selected.row : selected.row - 2 })}
+                        {' · '}
+                        {t('pt.group_n', { n: selected.col })}
+                      </td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          )}
+          {matches && matches.size === 0 && <p className="util-error">{t('pt.no_match')}</p>}
+        </div>
+      </div>
+    </ToolShell>
+  );
+}

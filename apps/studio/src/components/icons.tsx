@@ -479,6 +479,9 @@ export type ToolIconKind =
   | 'sigfig'
   | 'molar'
   | 'quickstats'
+  | 'base'
+  | 'periodic'
+  | 'worldclock'
   | 'latex'
   | 'citation'
   | 'collab'
@@ -708,6 +711,32 @@ export function ToolIcon({ kind, ...rest }: IconProps & { kind: ToolIconKind }) 
         <Svg {...rest}>
           <path d="M16.5 4H8.5l4 5-4 5h8" />
           <path d="M4 20v-3M9 20v-5M14 20v-2M19 20v-6" />
+        </Svg>
+      );
+    case 'base': // 1010 in a rounded frame
+      return (
+        <Svg {...rest}>
+          <rect x="3.5" y="5.5" width="17" height="13" rx="2" />
+          <path d="M7.5 9v6M7.5 9l-1.8 1.5M13 9h4M13 15h4M13 9l-1.5 3 1.5 3" />
+          <path d="M18.5 9l-4 6" opacity={0.4} />
+        </Svg>
+      );
+    case 'periodic': // tiled element card
+      return (
+        <Svg {...rest}>
+          <rect x="3.5" y="3.5" width="7.5" height="7.5" rx="1.2" />
+          <rect x="13.5" y="3.5" width="7" height="7.5" rx="1.2" opacity={0.45} />
+          <rect x="3.5" y="13.5" width="7.5" height="7" rx="1.2" opacity={0.45} />
+          <rect x="13.5" y="13.5" width="7" height="7" rx="1.2" />
+          <path d="M6 7.5h2.5" />
+        </Svg>
+      );
+    case 'worldclock': // globe with meridian + hands
+      return (
+        <Svg {...rest}>
+          <circle cx="12" cy="12" r="8.5" />
+          <path d="M12 3.5v17M3.5 12h17M5.5 7c2 1.6 11 1.6 13 0M5.5 17c2-1.6 11-1.6 13 0" />
+          <path d="M12 12l2.5-2" />
         </Svg>
       );
     case 'latex': // document with a typeset formula
