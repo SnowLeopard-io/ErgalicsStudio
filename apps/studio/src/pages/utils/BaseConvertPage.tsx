@@ -117,7 +117,12 @@ export default function BaseConvertPage() {
           <div className="util-row">
             <span className="util-note">{t('bc.samples')}</span>
             {BASE_SAMPLES[base] && (
-              <button type="button" className="util-chip" onClick={() => setInput(BASE_SAMPLES[base]!)}>
+              <button
+                type="button"
+                className="util-chip"
+                aria-label={`${t('bc.samples')} ${BASE_SAMPLES[base]}`}
+                onClick={() => setInput(BASE_SAMPLES[base]!)}
+              >
                 {BASE_SAMPLES[base]}
               </button>
             )}
