@@ -1341,10 +1341,19 @@
   opacity: 1;
   transform: translateY(0) scale(1);
   visibility: visible;
+  /* Mount pop (every open is a fresh mount) + close transition below. */
+  animation: keypad-in 0.26s ease;
   transition:
     opacity 0.22s ease,
     transform 0.26s ease,
     visibility 0s linear 0s;
+}
+
+@keyframes keypad-in {
+  from {
+    opacity: 0;
+    transform: translateY(16px) scale(0.97);
+  }
 }
 
 .touch-keypad.is-closed {

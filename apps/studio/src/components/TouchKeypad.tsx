@@ -59,6 +59,10 @@ export function toggleTouchKeypad(): void {
   window.dispatchEvent(new Event(TOGGLE_EVENT));
 }
 
+/** Broadcast when the pad is pinned/unpinned so the activity-bar button can
+ *  light up in sync (same highlight the terminal button gets). */
+export const KEYPAD_PINNED_EVENT = 'ergalics:touch-keypad-pinned';
+
 /** True only on touch-only screens (no mouse, no hover). */
 function isTouchOnly(): boolean {
   if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return false;
@@ -97,6 +101,9 @@ export function TouchKeypad() {
   const [pos, setPos] = useState<{ left: number; top: number } | null>(null);
   // Keep the pad mounted across close (like the terminal window): the DOM
   // node stays for the exit transition, then unmounts via this timer.
+  // `isOpen` drives the .is-closed class immediately on close; `shown`
+  // only controls how long the node stays mounted.
+  const [isOpen, setIsOpen] = useState(false);
   const [shown, setShown] = useState(false);
   const leaveTimer = useRef<number | null>(null);
 
@@ -107,9 +114,11 @@ export function TouchKeypad() {
       leaveTimer.current = null;
     }
     if (open) {
+      setIsOpen(true);
       setShown(true);
       return;
     }
+    setIsOpen(false);
     leaveTimer.current = window.setTimeout(() => {
       leaveTimer.current = null;
       setShown(false);
@@ -130,6 +139,12 @@ export function TouchKeypad() {
   const rafRef = useRef<number | null>(null);
   const movedRef = useRef(false);
 
+  const setPinnedState = useCallback((next: boolean) => {
+    pinnedRef.current = next;
+    setPinned(next);
+    window.dispatchEvent(new CustomEvent(KEYPAD_PINNED_EVENT, { detail: next }));
+  }, []);
+
   const restoreTarget = useCallback(() => {
     const saved = savedRef.current;
     if (saved) {
@@ -149,10 +164,9 @@ export function TouchKeypad() {
 
   /** 完成 button: close and stop manual/pinned mode. */
   const dismiss = useCallback(() => {
-    pinnedRef.current = false;
-    setPinned(false);
+    setPinnedState(false);
     close();
-  }, [close]);
+  }, [close, setPinnedState]);
 
   /**
    * Suppress the native keyboard and wire the pad to this field. The layout
@@ -212,8 +226,7 @@ export function TouchKeypad() {
     // focused field (or the last numeric field the user touched).
     const onToggle = () => {
       const next = !pinnedRef.current;
-      pinnedRef.current = next;
-      setPinned(next);
+      setPinnedState(next);
       if (!next) {
         close();
         return;
@@ -239,7 +252,7 @@ export function TouchKeypad() {
       if (rafRef.current !== null) cancelAnimationFrame(rafRef.current);
       restoreTarget();
     };
-  }, [enabled, attach, close, dismiss, restoreTarget]);
+  }, [enabled, attach, close, dismiss, restoreTarget, setPinnedState]);
 
   const press = (key: string) => {
     const element = targetRef.current;
@@ -381,7 +394,7 @@ export function TouchKeypad() {
   return createPortal(
     <div
       ref={panelRef}
-      className={`touch-keypad${pos ? '' : ' is-docked'}${mode === 'formula' ? ' is-formula' : ''}${shown ? '' : ' is-closed'}`}
+      className={`touch-keypad${pos ? '' : ' is-docked'}${mode === 'formula' ? ' is-formula' : ''}${isOpen ? '' : ' is-closed'}`}
       style={pos ? { left: pos.left, top: pos.top } : undefined}
       role="dialog"
       aria-label={mode === 'formula' ? '公式键盘' : '数字键盘'}

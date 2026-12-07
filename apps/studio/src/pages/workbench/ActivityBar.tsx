@@ -7,10 +7,11 @@
 // 底部固定全局设置入口（原顶部栏的设置图标移到这里）。
 // ==========================================================================
 
+import { useEffect, useState } from 'react';
 import { useT } from '@/i18n';
 import { useAppStore, type SidebarView } from '@/stores/appStore';
 import { FlaskIcon, FolderOpenIcon, LayersIcon, GitBranchIcon, SearchIcon, SettingsIcon, TerminalIcon, ToolboxIcon, ToolIcon, KeyboardIcon } from '@/components/icons';
-import { toggleTouchKeypad } from '@/components/TouchKeypad';
+import { toggleTouchKeypad, KEYPAD_PINNED_EVENT } from '@/components/TouchKeypad';
 
 /** Industrial workbench entry glyph (factories are the domain's shorthand). */
 function IndustrialIcon({ size = 20 }: { size?: number }) {
@@ -31,6 +32,14 @@ export function ActivityBar() {
   const openSettingsTab = useAppStore((s) => s.openSettingsTab);
   const terminalOpen = useAppStore((s) => s.terminalOpen);
   const toggleTerminal = useAppStore((s) => s.toggleTerminal);
+  // Mirror the keypad's pinned state so its button lights up like the
+  // terminal button when the pad is open.
+  const [keypadPinned, setKeypadPinned] = useState(false);
+  useEffect(() => {
+    const onPinned = (event: Event) => setKeypadPinned(Boolean((event as CustomEvent<boolean>).detail));
+    window.addEventListener(KEYPAD_PINNED_EVENT, onPinned);
+    return () => window.removeEventListener(KEYPAD_PINNED_EVENT, onPinned);
+  }, []);
 
   const items: ActivityItem[] = [
     { view: 'files', label: t('workbench.activity.files'), Icon: FolderOpenIcon },
@@ -69,9 +78,10 @@ export function ActivityBar() {
         {/* 触控设备上原生键盘不好呼出：这一入口把浮动键盘叫出来。 */}
         <button
           type="button"
-          className="activity-item"
+          className={`activity-item${keypadPinned ? ' is-active' : ''}`}
           aria-label={t('workbench.activity.keypad')}
           title={t('workbench.activity.keypad')}
+          aria-pressed={keypadPinned}
           onClick={toggleTouchKeypad}
         >
           <KeyboardIcon size={20} />
