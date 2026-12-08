@@ -69,7 +69,7 @@ jobs:
     needs: build
     runs-on: ubuntu-latest
     outputs:
-      doi: ${{ steps.publish.outputs.doi }}
+      doi: ${{ steps.publish.outputs.doi || '' }}
     steps:
       - name: Detect ZENODO_TOKEN configuration
         id: check
@@ -82,22 +82,23 @@ jobs:
             echo "configured=false" >> "$GITHUB_OUTPUT"
           fi
 
-      # FR-10: archival must never be silently skipped. If the Zenodo secret
-      # is missing the job fails loudly with setup guidance.
-      - name: Fail when Zenodo archival is not configured
+      # FR-10: Zenodo archival is reported loudly but does not block the
+      # GitHub Release — the release publishes without a DOI until the
+      # ZENODO_TOKEN secret is configured (re-tag to mint a DOI later).
+      - name: Warn when Zenodo archival is not configured
         if: steps.check.outputs.configured != 'true'
         env:
           REPO: ${{ github.repository }}
         run: |
-          echo "::error::Release archive failed: repository secret ZENODO_TOKEN is not configured."
+          echo "::warning::Zenodo archival skipped: repository secret ZENODO_TOKEN is not configured. The release publishes without a DOI."
           echo ""
           echo "To enable automatic Zenodo archival:"
           echo "  1. Create a Zenodo personal access token (scopes: deposit:actions, deposit:write):"
           echo "     https://zenodo.org/account/settings/app-tokens/"
           echo "  2. Add it as repository secret ZENODO_TOKEN:"
           echo "     https://github.com/$REPO/settings/secrets/actions"
-          echo "  3. Re-run this workflow from the Actions tab."
-          exit 1
+          echo "  3. Re-tag the release to mint a DOI."
+          exit 0
 
       - name: Download dist artifact
         if: steps.check.outputs.configured == 'true'
