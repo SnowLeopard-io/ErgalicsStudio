@@ -6,7 +6,7 @@
 // for the selected element. Pure static dataset, no project data involved.
 // ==========================================================================
 
-import { useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useLocale, useT } from '@/i18n';
 import { ToolShell } from '@/components/ToolShell';
@@ -76,6 +76,24 @@ export default function PeriodicTablePage() {
     }, 180);
   };
 
+  // Tool tabs are keep-alive: switching away only sets display:none on the
+  // pane, which a body-level portal escapes. Watch the page root and tear
+  // the card down instantly whenever the page stops being visible.
+  const pageRef = useRef<HTMLDivElement | null>(null);
+  useEffect(() => {
+    const root = pageRef.current;
+    if (!root) return;
+    const io = new IntersectionObserver((entries) => {
+      if (!entries[0]?.isIntersecting && closeTimer.current === null) {
+        setSelected(null);
+        setAnchor(null);
+        setClosing(false);
+      }
+    });
+    io.observe(root);
+    return () => io.disconnect();
+  }, []);
+
   const matches = useMemo(() => {
     const q = query.trim().toLowerCase();
     if (!q) return null;
@@ -115,7 +133,7 @@ export default function PeriodicTablePage() {
 
   return (
     <ToolShell toolId="periodic-table">
-      <div className="util-page">
+      <div className="util-page" ref={pageRef}>
         <div className="util-card">
           <div className="util-row">
             <input
