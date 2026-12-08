@@ -835,10 +835,29 @@ export const useProjectStore = create<ProjectStore>((set, get) => ({
   },
 
   remove: async (id) => {
-    await deleteProject(id);
+    try {
+      await deleteProject(id);
+    } catch (err) {
+      // Fire-and-forget callers (`void remove(...)`) must still learn about a
+      // failed delete — otherwise the project silently stays in the list and
+      // the user believes it is gone (stale-tile reopen confusion).
+      logger.warn('project', 'delete failed', err);
+      useAppStore.getState().notify('error', t('project.delete_failed'));
+      await get().loadRecent();
+      return;
+    }
     // The project's workbench layout lives in localStorage, not in the
     // project record / workspace tree, so drop it explicitly.
     clearWorkbenchSession(id);
+    // A deleted project must never be restored as "continue where you left
+    // off" on the next boot.
+    if (getLastOpenedProjectId() === id) {
+      try {
+        localStorage.removeItem(LAST_PROJECT_KEY);
+      } catch {
+        /* ignore */
+      }
+    }
     // Cascade: run records live in their own store, not inside the project.
     await deleteRunsByProject(id).catch(() => undefined);
     // Same cascade for the auxiliary stores keyed by projectId: legacy IDB
