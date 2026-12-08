@@ -18,16 +18,10 @@ jobs:
   build:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-
-      - name: Setup pnpm
-        uses: pnpm/action-setup@v4
-
-      - name: Setup Node
-        uses: actions/setup-node@v4
+      - uses: ./.github/actions/setup-web-build
         with:
-          node-version: 22
-          cache: pnpm
+          stub-native: 'false'
+          build-web: 'false'
 
       - name: Setup Rust
         uses: dtolnay/rust-toolchain@stable
@@ -41,9 +35,6 @@ jobs:
 
       - name: Install wasm-bindgen-cli
         run: cargo install wasm-bindgen-cli --locked --version 0.2.127
-
-      - name: Install frontend deps
-        run: pnpm install --frozen-lockfile
 
       - name: Build WASM core
         run: pnpm run build:wasm

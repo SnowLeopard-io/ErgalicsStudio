@@ -1,0 +1,49 @@
+name: 'Setup web build'
+description: >-
+  Shared setup for every workflow that builds the web renderer: checkout,
+  pnpm + Node, dependency install, optional native-module stub (no Rust in CI)
+  and the build:web step itself (DOCS_BASE defaults to the repo Pages path).
+
+inputs:
+  stub-native:
+    description: 'Run scripts/make-wasm-stub.mjs before typecheck/build (workflows without a Rust toolchain need this).'
+    required: false
+    default: 'false'
+  build-web:
+    description: 'Run pnpm run build:web as part of the setup.'
+    required: false
+    default: 'false'
+  docs-base:
+    description: 'DOCS_BASE env for the web build (embedded VitePress docs base path).'
+    required: false
+    default: '/${{ github.event.repository.name }}/app/docs/'
+
+runs:
+  using: 'composite'
+  steps:
+    - uses: actions/checkout@v4
+
+    - name: Setup pnpm
+      uses: pnpm/action-setup@v4
+
+    - name: Setup Node
+      uses: actions/setup-node@v4
+      with:
+        node-version: 22
+        cache: pnpm
+
+    - name: Install deps
+      shell: bash
+      run: pnpm install --frozen-lockfile
+
+    - name: Stub native module for web build (no Rust in CI)
+      if: inputs.stub-native == 'true'
+      shell: bash
+      run: node scripts/make-wasm-stub.mjs
+
+    - name: Build web app
+      if: inputs.build-web == 'true'
+      shell: bash
+      run: pnpm run build:web
+      env:
+        DOCS_BASE: ${{ inputs.docs-base }}

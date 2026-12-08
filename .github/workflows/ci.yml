@@ -16,25 +16,12 @@ jobs:
   verify:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-
-      - name: Setup pnpm
-        uses: pnpm/action-setup@v4
-
-      - name: Setup Node
-        uses: actions/setup-node@v4
+      - uses: ./.github/actions/setup-web-build
         with:
-          node-version: 22
-          cache: pnpm
-
-      - name: Install deps
-        run: pnpm install --frozen-lockfile
+          stub-native: 'true'
 
       - name: Check citation metadata (FR-10)
         run: node scripts/check-citation.mjs
-
-      - name: Stub native module (no Rust in CI; needed before typecheck + tests + web build)
-        run: node scripts/make-wasm-stub.mjs
 
       - name: Typecheck (Turborepo across all apps & packages)
         run: pnpm run typecheck
@@ -61,33 +48,29 @@ jobs:
       - name: Build performance budget (FR-06)
         run: node scripts/build-budget.mjs
 
+      - name: Upload web dist (reused by e2e-smoke)
+        uses: actions/upload-artifact@v4
+        with:
+          name: web-dist
+          path: apps/studio/dist
+          retention-days: 1
+
   # E2E smoke: the two fastest, most fundamental verifies (core interactions +
   # post-redesign layout). Full suite stays local: `pnpm run test:e2e` runs all
   # 11 scripts with --continue semantics via scripts/e2e-run.mjs.
   e2e-smoke:
+    needs: verify
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-
-      - name: Setup pnpm
-        uses: pnpm/action-setup@v4
-
-      - name: Setup Node
-        uses: actions/setup-node@v4
+      - uses: ./.github/actions/setup-web-build
         with:
-          node-version: 22
-          cache: pnpm
+          stub-native: 'false'
 
-      - name: Install deps
-        run: pnpm install --frozen-lockfile
-
-      - name: Stub native module for web build (no Rust in CI)
-        run: node scripts/make-wasm-stub.mjs
-
-      - name: Build web app
-        run: pnpm run build:web
-        env:
-          DOCS_BASE: /${{ github.event.repository.name }}/app/docs/
+      - name: Download web dist from verify
+        uses: actions/download-artifact@v4
+        with:
+          name: web-dist
+          path: apps/studio/dist
 
       - name: E2E smoke (smoke + ui)
         run: node scripts/e2e-run.mjs smoke ui
