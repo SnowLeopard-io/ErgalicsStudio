@@ -17,7 +17,7 @@ import type {
   ResultSource,
 } from './types';
 
-let registeredAppVersion = '2.1.0';
+let registeredAppVersion = __APP_VERSION__;
 
 /** Set once at boot from the app manifest so records carry the real version. */
 export function setAppVersion(version: string): void {

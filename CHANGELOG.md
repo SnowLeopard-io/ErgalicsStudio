@@ -8,7 +8,11 @@ All notable changes to Ergalics Studio are documented here. The format follows [
 
 `1.0.0` corresponds to the **SDK v1 contract freeze** (commit `c7b7327`, 2026-09-12). Everything before it belongs to the v0 experimental period, consistent with the "experimental v0 → SDK v1" phase division in the plugin SDK migration guide.
 
-## [Unreleased]
+## [v2.2.0] - 2026-12-08 发布 / Release
+
+- 工具箱：新增进制转换器（BigInt 精确的 2–36 进制互转、位分隔、位长与有效位显示）、元素周期表（18 列标准布局 + 镧系 / 锕系条带、按符号 / 名称 / 原子序数搜索、分类图例与点击详情弹卡）与世界时钟（20 时区实时对时、UTC 偏移与相对本地时差）三个快速计算工具
+
+- Toolbox: three new quick tools — Base Converter (exact BigInt radix conversion across bases 2–36 with digit grouping, bit length and significant-digit display), Periodic Table (standard 18-column layout with the lanthanide / actinide strip, symbol / name / atomic-number search, category legend and click-to-inspect detail cards) and World Clock (live time across 20 zones with UTC offsets and time differences vs. the local zone)
 
 - 物理内核升级：新增 Tet10 / Hex20 二阶单元与单元类型注册表，四阶求积与 3×3×3 高斯积分；3D 全拉格朗日几何非线性 + J2 弹塑性合并求解；面元随动法向压力、远程力 / 点质量与热-力耦合载荷
 
@@ -25,6 +29,18 @@ All notable changes to Ergalics Studio are documented here. The format follows [
 - 生态：Gmsh 3D 体网格集成（用户自装外部 runner，不随包分发 GPL 二进制）
 
 - Ecosystem: Gmsh 3D volume meshing through a user-installed external runner (no GPL binary bundled)
+
+- AI Agent 与数据编辑：助手升级为具备工具调用的 Agent（支持图像输入），新增 Agent 工作台页面与侧边栏入口、按工具粒度的能力开关；插件获得声明式数据契约（JSON Schema ↔ Zod v4）与在线数据编辑器，Agent 可感知 schema 直接读写宿主数据文件
+
+- AI agent and data editing: the assistant becomes a tool-calling agent with image input, gaining a dedicated Agent workspace page and sidebar entry plus per-tool capability switches; plugins adopt declarative data contracts (JSON Schema ↔ Zod v4) and an online data editor, letting the agent read and write host data files with schema awareness
+
+- 工作台体验：触控键盘的弹出 / 收起动画与终端窗口统一，活动栏键盘按钮随钉住状态点亮；LaTeX 与报告预览的缩放布局修复（消除双滚动条与偏移）；科研启动器下拉不再混入工具箱条目；交互元素可访问名称覆盖率达到 100%
+
+- Workbench polish: the touch keypad's open / close animations now match the terminal window and its activity-bar button lights up while pinned; fixed the LaTeX / report preview zoom layout (no more double scrollbars or offset); the research launcher dropdown no longer mixes in toolbox entries; interactive elements now reach 100% accessible-name coverage
+
+- 工程：CI 体系重构——共享 `setup-web-build` composite action 收拢 10 处重复样板，release 通过 `workflow_call` 复用 android / linux / windows 打包流程（单一事实来源），PR 不再触发平台打包，e2e 冒烟测试复用 verify 构建产物
+
+- Engineering: CI overhaul — a shared `setup-web-build` composite action replaces 10 duplicated setup blocks, the release workflow reuses the android / linux / windows packaging workflows via `workflow_call` (single source of truth), pull requests no longer trigger platform packaging, and the e2e smoke job consumes the verify build artifact instead of rebuilding
 
 ## [v2.1.0] - 2026-11-09 发布 / Release
 

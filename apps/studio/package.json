@@ -1,6 +1,6 @@
 {
   "name": "@ergalics/studio",
-  "version": "2.1.0",
+  "version": "2.2.0",
   "private": true,
   "type": "module",
   "description": "Ergalics Studio — browser-based scientific computing workstation application",

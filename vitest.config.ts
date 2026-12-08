@@ -1,7 +1,16 @@
 import { defineConfig } from 'vitest/config';
+import { readFileSync } from 'node:fs';
 import { fileURLToPath, URL } from 'node:url';
 
+// Single version source: the root package.json. Mirrors the __APP_VERSION__
+// define in apps/studio/vite.config.ts so code that consumes it (citation,
+// result records) sees the real version under vitest too.
+const APP_VERSION = JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 'utf8')).version;
+
 export default defineConfig({
+  define: {
+    __APP_VERSION__: JSON.stringify(APP_VERSION),
+  },
   resolve: {
     alias: {
       '@': fileURLToPath(new URL('./apps/studio/src', import.meta.url)),

@@ -1,4 +1,4 @@
-import { createReadStream, cpSync, statSync } from 'node:fs';
+import { createReadStream, cpSync, readFileSync, statSync } from 'node:fs';
 import { extname, join, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type { IncomingMessage, ServerResponse } from 'node:http';
@@ -6,6 +6,8 @@ import { defineConfig, type Plugin } from 'vite';
 import react from '@vitejs/plugin-react';
 
 const siteRoot = fileURLToPath(new URL('.', import.meta.url));
+// Single version source: the repo-root package.json (same as the studio app).
+const APP_VERSION = JSON.parse(readFileSync(resolve(siteRoot, '..', '..', 'package.json'), 'utf8')).version;
 // Single source of truth for the technical documents shown on the Downloads
 // page. They are never duplicated inside the website source tree:
 //   - dev:  the /technical middleware streams files straight from docs/
@@ -77,6 +79,9 @@ function technicalDocs(): Plugin {
 // workstation lives at ./app/ and is reached through the same prefix.
 export default defineConfig({
   plugins: [react(), technicalDocs()],
+  define: {
+    __SITE_VERSION__: JSON.stringify(APP_VERSION),
+  },
   base: './',
   server: {
     // Fixed port so the workstation dev server always owns 5173 — the

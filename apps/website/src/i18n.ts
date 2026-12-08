@@ -1,3 +1,8 @@
+// Injected from the repo-root package.json (see vite-env.d.ts) — the single
+// version source, same define strategy as the studio app.
+// Manual: the date of the latest release, shown next to the version badge.
+const LAST_UPDATED = '2026-12-08';
+
 export type Locale = 'zh-CN' | 'en-US';
 
 type Dict = Record<string, { zh: string; en: string }>;
@@ -21,7 +26,10 @@ const D: Dict = {
   },
   'footer.links': { zh: '链接', en: 'Links' },
   'footer.license': { zh: 'MIT 许可', en: 'MIT License' },
-  'hero.badge': { zh: 'v2.1.0 · 2026-11-22 更新', en: 'v2.1.0 · Updated 2026-11-22' },
+  'hero.badge': {
+    zh: `v${__SITE_VERSION__} · ${LAST_UPDATED} 更新`,
+    en: `v${__SITE_VERSION__} · Updated ${LAST_UPDATED}`,
+  },
   'hero.title.a': {
     zh: 'Ergalics Studio',
     en: 'Ergalics Studio',

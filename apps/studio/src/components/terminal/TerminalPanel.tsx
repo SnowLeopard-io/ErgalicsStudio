@@ -697,7 +697,7 @@ export function TerminalPanel() {
         <div ref={bodyRef} className="terminal-drawer-body editor-console">
           {entries.length === 0 ? (
             <div className="terminal-drawer-banner">
-              <span>{t('terminal.banner.version')}</span>
+              <span>{t('terminal.banner.version', { version: __APP_VERSION__ })}</span>
               <span>{t('terminal.banner.copyright')}</span>
             </div>
           ) : (

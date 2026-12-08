@@ -1,6 +1,6 @@
 {
   "name": "@ergalics/plugin-sdk",
-  "version": "2.1.0",
+  "version": "2.2.0",
   "private": true,
   "type": "module",
   "description": "Ergalics Studio Plugin SDK — contracts, helper utilities, plotting engine, and host IoC bridges",

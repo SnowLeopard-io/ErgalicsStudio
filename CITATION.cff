@@ -3,14 +3,14 @@
 cff-version: 1.2.0
 message: "If you use this software, please cite it as below."
 title: "Ergalics Studio"
-version: "2.1.0"
-date-released: "2026-11-09"
+version: "2.2.0"
+date-released: "2026-12-08"
 repository-code: "https://github.com/SnowLeopard-io/ErgalicsStudio"
 license: "MIT"
 authors:
   - family-names: "SnowLeopard-io"
     email: "1486853830@qq.com"
-abstract: "Ergalics Studio - A browser-based scientific computing workstation framework"
+abstract: "Ergalics Studio - Monorepo for the scientific computing workstation, plugin ecosystem, website, and docs"
 keywords:
   - "scientific computing"
   - "webgpu"

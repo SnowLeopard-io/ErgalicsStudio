@@ -1,6 +1,6 @@
 {
   "name": "ergalics-studio-desktop",
-  "version": "2.1.0",
+  "version": "2.2.0",
   "private": true,
   "description": "Ergalics Studio Desktop — offline Electron distribution (Windows first)",
   "author": "SnowLeopard-io <1486853830@qq.com>",

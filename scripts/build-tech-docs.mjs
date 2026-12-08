@@ -30,6 +30,8 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { chromium } from 'playwright-core';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+// Footer version always mirrors the root package.json — no per-release edits.
+const APP_VERSION = JSON.parse(readFileSync(path.join(ROOT, 'package.json'), 'utf8')).version;
 const DOCS_DIR = path.join(ROOT, 'apps', 'docs', 'technical');
 // The product overview is a standalone volume, not part of the technical
 // series: it reads from its own directory and carries its own cover brand,
@@ -39,7 +41,7 @@ const PRODUCT_SLOGAN = '让科学计算 回归触手可及';
 const PRODUCT_DOCS = {
   'Ergalics-Studio': {
     dir: PRODUCT_DIR,
-    foot: '版本 2.1.0 · MIT License · SnowLeopard-io',
+    foot: `版本 ${APP_VERSION} · MIT License · SnowLeopard-io`,
     brand: 'ERGALICS STUDIO',
   },
 };
