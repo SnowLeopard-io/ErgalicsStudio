@@ -6,11 +6,12 @@
 // of CODATA physical constants insertable as chips.
 // ==========================================================================
 
-import { useMemo, useRef, useState, type RefObject } from 'react';
+import { useEffect, useMemo, useRef, useState, type RefObject } from 'react';
 import { useT } from '@/i18n';
 import { ToolShell } from '@/components/ToolShell';
 import { ClipboardIcon, TrashIcon } from '@/components/icons';
 import { getCasService, type CasCallInput, type CasOperation, type CasOutcome } from '@/core/cas';
+import { useProjectStore } from '@/stores/projectStore';
 import katex from 'katex';
 import 'katex/dist/katex.min.css';
 
@@ -263,6 +264,25 @@ interface HistoryEntry {
   latex?: string;
 }
 
+// History survives reloads and is scoped per project: the key carries the
+// project id, so switching projects switches histories. Capped at 30 entries
+// (the same cap the in-memory list enforces on every append).
+const HISTORY_KEY = 'ergalics:calc-history';
+
+function historyKeyFor(projectId: string | null): string {
+  return projectId ? `${HISTORY_KEY}:${projectId}` : HISTORY_KEY;
+}
+
+function loadHistory(key: string): HistoryEntry[] {
+  try {
+    const raw = localStorage.getItem(key);
+    const parsed = raw ? (JSON.parse(raw) as HistoryEntry[]) : null;
+    return Array.isArray(parsed) ? parsed.slice(0, 30) : [];
+  } catch {
+    return [];
+  }
+}
+
 /** Insert at the caret instead of appending — repeated token taps stay sane. */
 function insertAtCaret(
   text: string,
@@ -283,6 +303,8 @@ function insertAtCaret(
 
 export default function CalcPage() {
   const t = useT();
+  const projectId = useProjectStore((s) => s.project?.id ?? null);
+  const historyKey = historyKeyFor(projectId);
   const [expr, setExpr] = useState('');
   const [mode, setMode] = useState<AngleMode>('deg');
   const [result, setResult] = useState<string | null>(null);
@@ -292,12 +314,31 @@ export default function CalcPage() {
   const [symOp, setSymOp] = useState<CasOperation>('solve');
   const [symResult, setSymResult] = useState<CasOutcome | null>(null);
   const [symBusy, setSymBusy] = useState(false);
-  const [history, setHistory] = useState<HistoryEntry[]>([]);
+  const [history, setHistory] = useState<HistoryEntry[]>(() => loadHistory(historyKey));
   const [sideTab, setSideTab] = useState<'history' | 'constants'>('constants');
   const [constantQuery, setConstantQuery] = useState('');
   const [copied, setCopied] = useState(false);
   const exprRef = useRef<HTMLInputElement | null>(null);
   const symRef = useRef<HTMLInputElement | null>(null);
+
+  // Persist per project; on project switch, reload instead of writing the
+  // previous project's entries into the new key.
+  const loadedKeyRef = useRef(historyKey);
+  useEffect(() => {
+    if (loadedKeyRef.current !== historyKey) {
+      loadedKeyRef.current = historyKey;
+      setHistory(loadHistory(historyKey));
+    }
+  }, [historyKey]);
+
+  useEffect(() => {
+    if (loadedKeyRef.current !== historyKey) return; // transient write across a switch
+    try {
+      localStorage.setItem(historyKey, JSON.stringify(history.slice(0, 30)));
+    } catch {
+      /* storage full or unavailable — history just stays in-memory */
+    }
+  }, [history, historyKey]);
 
   const evaluate = (source = expr, angleMode = mode) => {
     const trimmed = source.trim();
