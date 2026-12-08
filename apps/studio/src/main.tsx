@@ -48,6 +48,21 @@ void import('@/core/ambience/engine')
   .then((m) => m.initAmbienceEngine())
   .catch(() => undefined);
 
+// R1.1: load Pyodide + sympy in an offscreen worker after first paint. The
+// first symbolic call then reuses a warm interpreter instead of stalling on
+// a multi-MB wheel download.
+window.addEventListener('load', () => {
+  const warm = () => void import('@/core/cas')
+    .then(({ getCasService }) => getCasService().pool.warmup())
+    .catch(() => undefined);
+  if ('requestIdleCallback' in window) {
+    (window as Window & { requestIdleCallback: (cb: () => void, opts?: { timeout: number }) => void })
+      .requestIdleCallback(warm, { timeout: 4000 });
+  } else {
+    setTimeout(warm, 1500);
+  }
+});
+
 // FR-05: restore user-added trusted publisher keys from IndexedDB so sources
 // the user trusted in an earlier session install without re-confirming.
 // Fire-and-forget: a storage failure must never block startup (built-in keys

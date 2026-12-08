@@ -22,6 +22,7 @@ import type { WarmStartProvider } from '@ergalics/sci-kernels/fem/solve/stationa
 import { CgCancelledError, type CgOptions } from '@ergalics/sci-kernels/fem/solve/cg';
 import { rectStructuredMesh } from '@ergalics/sci-kernels/fem/mesh/domain';
 import { coefficientAt } from '@ergalics/sci-kernels/fem/assemble/stiffness';
+import { assertEngineeringUnits } from '@/core/units/engineering';
 import { nodeCount, triangleSignedArea, type EdgeElement, type PlanarMesh } from '@ergalics/sci-kernels/fem/mesh/types';
 import { vonMises } from '@ergalics/sci-kernels/fem/post/stress';
 import { toPlanarMesh } from './mesh';
@@ -375,6 +376,8 @@ export function solveEngineeringStudy(
   const step = normalizeStep(
     options.step ?? ensureCase(study.cases)[0]!.steps[0]!,
   );
+  // R2.1: declared units are checked before any solver work begins.
+  assertEngineeringUnits(study);
   validateSolveInputs(study, step);
   // 3-D tetrahedral steady heat: dispatch to the dedicated volume solver
   // (reuses the sparse CG kernel) before the 2-D planar conversion.
@@ -682,6 +685,8 @@ export async function solveEngineeringStudyAsync(
   options: SolveEngineeringAsyncOptions = {},
 ): Promise<EngineeringSolveResult> {
   const step = normalizeStep(options.step ?? ensureCase(study.cases)[0]!.steps[0]!);
+  // R2.1: declared units are checked before any solver work begins.
+  assertEngineeringUnits(study);
   validateSolveInputs(study, step);
   const hasTet4 = study.mesh.elements.some((e) => e.type === 'tet4');
   if (hasTet4 || step.kind !== 'steady-heat') {

@@ -633,15 +633,23 @@ export function renderSVG(spec: PlotSpec): string {
     );
   }
 
-  // Axis labels.
-  if (spec.xLabel) {
+  // Axis labels. Declared units are appended by the shared Figure Studio
+  // style pipeline so every plot surface labels dimensions identically.
+  const axisLabelText = (label: string | undefined, unit: string | undefined) => {
+    if (!label && !unit) return '';
+    const base = label ?? '';
+    return unit && !base.includes(unit) ? `${base}${base ? ' ' : ''}[${unit}]` : base;
+  };
+  const xAxisText = axisLabelText(spec.xLabel, spec.xUnit);
+  const yAxisText = axisLabelText(spec.yLabel, spec.yUnit);
+  if (xAxisText) {
     parts.push(
-      `<text x="${(left + plotW / 2).toFixed(1)}" y="${(height - 10).toFixed(1)}" font-family="${FONT_AXIS}" font-size="14" text-anchor="middle" fill="#000">${escapeText(spec.xLabel)}</text>`,
+      `<text x="${(left + plotW / 2).toFixed(1)}" y="${(height - 10).toFixed(1)}" font-family="${FONT_AXIS}" font-size="14" text-anchor="middle" fill="#000">${escapeText(xAxisText)}</text>`,
     );
   }
-  if (spec.yLabel) {
+  if (yAxisText) {
     parts.push(
-      `<text transform="translate(${yLabelX},${(topV + plotH / 2).toFixed(1)}) rotate(-90)" font-family="${FONT_AXIS}" font-size="14" text-anchor="middle" fill="#000">${escapeText(spec.yLabel)}</text>`,
+      `<text transform="translate(${yLabelX},${(topV + plotH / 2).toFixed(1)}) rotate(-90)" font-family="${FONT_AXIS}" font-size="14" text-anchor="middle" fill="#000">${escapeText(yAxisText)}</text>`,
     );
   }
   } // end !isSurface (2D axes)

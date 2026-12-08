@@ -17,6 +17,7 @@ import { createCodeRuntime, type CodeRuntime } from '@/core/pyodide/runtime';
 import type { VariableSnapshot } from '@/core/pyodide/protocol';
 import type { NotebookCell, NotebookCellOutput } from '@/core/notebook/notebook';
 import { createCell } from '@/core/notebook/notebook';
+import { getCasService, parseCasCell } from '@/core/cas';
 import { useProjectStore, getProjectSession } from '@/stores/projectStore';
 import { useExperimentStore } from '@/stores/experimentStore';
 import { logger } from '@ergalics/plugin-sdk';
@@ -29,7 +30,7 @@ interface NotebookStore {
    *  hang. */
   bootingRuntime: boolean;
   /** Add a cell (markdown/code) after `afterId`, or at the end. */
-  addCell: (type: 'md' | 'code', afterId?: string) => void;
+  addCell: (type: 'md' | 'code' | 'cas', afterId?: string) => void;
   removeCell: (id: string) => void;
   updateCell: (id: string, patch: Partial<Pick<NotebookCell, 'type' | 'source'>>) => void;
   moveCell: (id: string, dir: -1 | 1) => void;
@@ -48,6 +49,8 @@ let runtimeGen = 0;
 let runSeq = 0;
 /** Per-run stream buffers, drained by runCell (single-flight). */
 let streamBuf: { stdout: string[]; stderr: string[] } = { stdout: [], stderr: [] };
+/** Abort handle for a running CAS cell (SymPy calls are cancelled by worker swap). */
+let casAbort: AbortController | null = null;
 
 function ensureRuntime(): CodeRuntime {
   if (!runtime) {
@@ -129,7 +132,7 @@ export const useNotebookStore = create<NotebookStore>((set, get) => ({
   runCell: async (id) => {
     const { project } = useProjectStore.getState();
     const cell = project?.state.notebook?.cells.find((c) => c.id === id);
-    if (!project || !cell || cell.type !== 'code') return;
+    if (!project || !cell || (cell.type !== 'code' && cell.type !== 'cas')) return;
     if (useNotebookStore.getState().runningCellId) return; // one cell at a time
 
     const token = ++runSeq;
@@ -147,7 +150,25 @@ export const useNotebookStore = create<NotebookStore>((set, get) => ({
     let ok: boolean;
     let durationMs: number;
 
+    casAbort = cell.type === 'cas' ? new AbortController() : null;
     try {
+      if (cell.type === 'cas') {
+        const input = parseCasCell(cell.source);
+        const result = await getCasService().run({ ...input, signal: casAbort?.signal });
+        if (!isCurrent()) return;
+        durationMs = result.durationMs;
+        ok = result.ok && !result.degraded;
+        outputs = [{
+          kind: result.ok ? 'stdout' : 'error',
+          text: [
+            result.expression,
+            result.latex ? `LaTeX: ${result.latex}` : '',
+            ...(result.solutions ?? []),
+            ...result.warnings,
+            ...(result.error ? [result.error] : []),
+          ].filter(Boolean).join('\n'),
+        }];
+      } else {
       const rt = ensureRuntime();
       // Project data files are exposed to the cell by their original name.
       const files: Record<string, string> = {};
@@ -172,6 +193,7 @@ export const useNotebookStore = create<NotebookStore>((set, get) => ({
         varPreview(name, snap),
       );
       if (entries.length > 0) outputs.push({ kind: 'vars', entries });
+      }
     } catch (err) {
       if (!isCurrent()) return;
       durationMs = Math.round(performance.now() - started);
@@ -210,7 +232,10 @@ export const useNotebookStore = create<NotebookStore>((set, get) => ({
     // Invalidate the in-flight result first, then kill the worker: the
     // rejection must never be written into the cell as an error.
     ++runSeq;
-    ensureRuntime().interrupt();
+    const wasCas = casAbort !== null;
+    casAbort?.abort();
+    casAbort = null;
+    if (!wasCas) ensureRuntime().interrupt();
     set({ runningCellId: null, bootingRuntime: false });
   },
 

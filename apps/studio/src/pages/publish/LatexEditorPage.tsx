@@ -38,6 +38,9 @@ import {
   referencedFigures,
 } from '@/core/publish/bridge';
 import { CITATION_STYLES, type CitationStyle } from '@/core/publish/citation';
+import { getCasService } from '@/core/cas';
+import { latexToCasInput, replaceSelectedMath, symbolicToNumericCode } from '@/core/cas/latex';
+import type { CasOutcome } from '@/core/cas';
 import { buildManuscriptPdf } from '@/core/publish/pdf';
 import type { ManuscriptRecord } from '@/core/publish/state';
 import {
@@ -80,6 +83,11 @@ export default function LatexEditorPage() {
   const [style, setStyle] = useState<CitationStyle>('ieee');
   const [equationOpen, setEquationOpen] = useState(false);
   const [equationTex, setEquationTex] = useState('E = mc^2');
+  const [casTex, setCasTex] = useState('\\int_0^1 x^2 dx');
+  const [casResult, setCasResult] = useState<CasOutcome | null>(null);
+  const [casBusy, setCasBusy] = useState(false);
+  const [casValue, setCasValue] = useState('1');
+  const [casUnit, setCasUnit] = useState('m');
   const [deleteTarget, setDeleteTarget] = useState<ManuscriptRecord | null>(null);
   const [replaceStarter, setReplaceStarter] = useState(false);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
@@ -194,6 +202,44 @@ export default function LatexEditorPage() {
     insertAtCursor(`\n${equationSnippet(equationTex)}\n`);
     setEquationOpen(false);
     notify('success', t('publish.latex.equation_inserted'));
+  };
+
+  /** Selected formula → CAS → manuscript, without leaving the workbench. */
+  const runCas = async () => {
+    setCasBusy(true);
+    try {
+      const input = latexToCasInput(casTex);
+      const result = await getCasService().run(input);
+      setCasResult(result);
+      if (!result.ok) notify('error', t('publish.latex.cas_failed', { error: result.error ?? '' }));
+    } catch (err) {
+      notify('error', t('publish.latex.cas_failed', { error: err instanceof Error ? err.message : String(err) }));
+    } finally {
+      setCasBusy(false);
+    }
+  };
+
+  const insertCasResult = () => {
+    if (!casResult?.ok || !casResult.latex) return;
+    const el = textareaRef.current;
+    const start = el?.selectionStart ?? source.length;
+    const end = el?.selectionEnd ?? source.length;
+    const next = replaceSelectedMath(source, start, end, casResult.latex);
+    setSource(next.source);
+    requestAnimationFrame(() => {
+      el?.focus();
+      el?.setSelectionRange(next.caret, next.caret);
+    });
+  };
+
+  const insertCasCode = () => {
+    if (!casResult) return;
+    const value = Number(casValue);
+    const bindings: Record<string, { value: number; unit?: string }> = Number.isFinite(value)
+      ? { x: { value, ...(casUnit ? { unit: casUnit } : {}) } }
+      : {};
+    const code = symbolicToNumericCode(latexToCasInput(casTex), casResult, bindings);
+    insertAtCursor(`\n\`\`\`python\n${code}\n\`\`\`\n`);
   };
 
   const texStem = (name || 'manuscript').replace(/[^\w.-]+/g, '_');
@@ -415,7 +461,12 @@ export default function LatexEditorPage() {
                 <button
                   type="button"
                   className="btn btn-sm"
-                  onClick={() => setEquationOpen((v) => !v)}
+                  onClick={() => {
+                    const el = textareaRef.current;
+                    const selected = el ? source.slice(el.selectionStart, el.selectionEnd).trim() : '';
+                    if (selected) setCasTex(selected);
+                    setEquationOpen((v) => !v);
+                  }}
                 >
                   ∑ {t('publish.latex.insert_equation')}
                 </button>
@@ -485,6 +536,48 @@ export default function LatexEditorPage() {
                   <button type="button" className="btn btn-sm btn-primary" onClick={insertEquation}>
                     {t('publish.latex.insert_equation')}
                   </button>
+                  <div className="publish-equation-panel">
+                    <div className="publish-pane-title">{t('publish.latex.cas_title')}</div>
+                    <input
+                      className="input publish-mono"
+                      value={casTex}
+                      onChange={(e) => setCasTex(e.target.value)}
+                      placeholder={t('publish.latex.cas_hint')}
+                      aria-label={t('publish.latex.cas_hint')}
+                    />
+                    <div className="publish-row">
+                      <button type="button" className="btn btn-sm" disabled={casBusy} onClick={() => void runCas()}>
+                        {casBusy ? t('publish.latex.cas_busy') : t('publish.latex.cas_run')}
+                      </button>
+                      <button type="button" className="btn btn-sm" disabled={!casResult?.ok} onClick={insertCasResult}>
+                        {t('publish.latex.cas_insert')}
+                      </button>
+                      <button type="button" className="btn btn-sm" disabled={!casResult} onClick={insertCasCode}>
+                        {t('publish.latex.cas_code')}
+                      </button>
+                    </div>
+                    {casResult?.ok && (
+                      <>
+                        <div className="publish-equation-preview" dangerouslySetInnerHTML={{ __html: latexPreviewBody(`$$${casResult.latex}$$`, { entries: library, style }) }} />
+                        <div className="publish-hint">{t('publish.latex.cas_result')}: {casResult.expression}</div>
+                        <div className="publish-row">
+                          <span>{t('publish.latex.cas_numeric', { name: 'x' })}</span>
+                          <input
+                            className="input publish-mono"
+                            value={casValue}
+                            onChange={(e) => setCasValue(e.target.value)}
+                            aria-label={t('publish.latex.cas_numeric', { name: 'x' })}
+                          />
+                          <select className="input" value={casUnit} onChange={(e) => setCasUnit(e.target.value)} aria-label="unit">
+                            {['', 'm', 's', 'kg', 'N', 'Pa', 'K', 'J'].map((u) => <option key={u} value={u}>{u || '—'}</option>)}
+                          </select>
+                        </div>
+                      </>
+                    )}
+                    {casResult?.warnings.map((warning) => (
+                      <div className="publish-hint" key={warning}>{warning}</div>
+                    ))}
+                  </div>
                 </div>
               )}
 

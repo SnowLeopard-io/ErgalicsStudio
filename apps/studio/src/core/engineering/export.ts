@@ -377,7 +377,7 @@ export interface ScanPlotOptions {
 export function scanMetricSpec(
   scan: readonly EngineeringScanRow[],
   metricKey: string,
-  options: ScanPlotOptions = {},
+  options: ScanPlotOptions & { unit?: string } = {},
 ): PlotSpec {
   const paramNames = [...new Set(scan.flatMap((row) => Object.keys(row.params)))];
   const xName = paramNames.length === 1 ? paramNames[0]! : '';
@@ -404,6 +404,8 @@ export function scanMetricSpec(
     title: options.title,
     xLabel: options.xLabel ?? (xName || 'design point'),
     yLabel: options.yLabel ?? metricKey,
+    // R2.3: result metric units reach the SVG axis label via PlotSpec.
+    yUnit: options.unit,
     grid: true,
     series,
   };

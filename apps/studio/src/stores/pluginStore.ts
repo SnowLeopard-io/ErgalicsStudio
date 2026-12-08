@@ -21,6 +21,8 @@ import { useProjectStore } from './projectStore';
 import { useAppStore } from './appStore';
 import { clearScienceOutputs } from '@ergalics/plugin-sdk/bridges';
 import { emitExportSidecar } from '@/core/result/exportHook';
+import { assertPluginParamUnits } from '@/core/units/plugin-gate';
+import { UnitMismatchError } from '@/core/units/check';
 
 interface BeginRunInput {
   pluginId: string;
@@ -131,22 +133,34 @@ function flushParamUpdates(id: string, plugin: Plugin): void {
   const payload = pendingParamUpdates.get(id);
   if (!payload) return;
   pendingParamUpdates.delete(id);
-  const prev = lastParams.get(id);
-  const changed = prev === undefined || !sameParams(prev, payload);
-  lastParams.set(id, { ...payload });
-  if (changed) {
-    clearScienceOutputs(id);
-    // Persist the accepted param batch into the project snapshot so a refresh
-    // (debounced autosave) / manual save restores the exact values the user
-    // left behind. Previously only host/api-driven `setParam` did this — UI
-    // slider/toggle changes went straight to the plugin and were never written
-    // back, so a refresh silently reverted to the plugin defaults.
-    useProjectStore.getState().setPluginParamValues(id, payload);
-  }
   runningParamUpdates.add(id);
-  void Promise.resolve()
-    .then(() => plugin.updateParams?.(payload))
-    .catch((err: unknown) => logger.warn('plugin', 'updateParams failed', { id }, err))
+  void (async () => {
+    // R2.1: a declared CFD/EM unit mismatch must never reach `updateParams`.
+    // getParams() may be async (sandboxed plugins), so validation joins the
+    // same queue as the update it guards.
+    const defs = (await plugin.getParams?.()) ?? [];
+    assertPluginParamUnits(defs, payload);
+    const prev = lastParams.get(id);
+    const changed = prev === undefined || !sameParams(prev, payload);
+    lastParams.set(id, { ...payload });
+    if (changed) {
+      clearScienceOutputs(id);
+      // Persist the accepted param batch into the project snapshot so a refresh
+      // (debounced autosave) / manual save restores the exact values the user
+      // left behind. Previously only host/api-driven `setParam` did this — UI
+      // slider/toggle changes went straight to the plugin and were never written
+      // back, so a refresh silently reverted to the plugin defaults.
+      useProjectStore.getState().setPluginParamValues(id, payload);
+    }
+    await plugin.updateParams?.(payload);
+  })()
+    .catch((err: unknown) => {
+      if (err instanceof UnitMismatchError) {
+        useAppStore.getState().notify('error', err.message);
+        return; // the panel is re-emitted in `finally`, snapping the value back
+      }
+      logger.warn('plugin', 'updateParams failed', { id }, err);
+    })
     // Re-read the definitions only *after* the plugin has applied the change.
     // Emitting before (the old order) made the panel re-read `getParams()`
     // while `updateParams` was still queued, so a toggle reported its
@@ -795,9 +809,11 @@ export const usePluginStore = create<PluginStore>((set, get) => ({
       const stored = useProjectStore.getState().project?.state.parameters[id];
       if (stored && Object.keys(stored).length > 0) {
         try {
+          assertPluginParamUnits((await plugin.getParams?.()) ?? [], stored);
           await plugin.updateParams?.(stored);
         } catch (err) {
           logger.warn('plugin', 'failed to restore params', { id }, err);
+          useAppStore.getState().notify('error', err instanceof Error ? err.message : String(err));
         }
       }
       if (await bailIfStale()) return;

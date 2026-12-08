@@ -168,6 +168,11 @@ export interface BaseParam {
   type: ParamControlType;
   hint?: string;
   /**
+   * Optional declared unit (R2.2). When present, the host / agent validates
+   * values against this dimension; omitted keeps the legacy SI convention.
+   */
+  unit?: string;
+  /**
    * Optional layout group id. Params sharing the same group are laid out
    * together and auto-wrap (side-by-side) inside the param panel instead of
    * stacking one-per-row. Omit for the default single-column layout.

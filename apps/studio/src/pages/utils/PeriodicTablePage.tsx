@@ -7,6 +7,7 @@
 // ==========================================================================
 
 import { useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { useLocale, useT } from '@/i18n';
 import { ToolShell } from '@/components/ToolShell';
 import { CATEGORY_ORDER, ELEMENTS, F_BLOCK_MARKERS, periodOf, type ElementCategory, type ElementRow } from './periodic-data';
@@ -146,7 +147,7 @@ export default function PeriodicTablePage() {
             </div>
           </div>
 
-          {selected && anchor && (
+          {selected && anchor && createPortal(
             <div
               key={selected.z}
               className={`pt-pop ${CAT_TILE_CLASS[selected.cat]}${anchor.below ? ' pt-pop-below' : ''}${closing ? ' pt-pop-closing' : ''}`}
@@ -171,7 +172,8 @@ export default function PeriodicTablePage() {
                   </span>
                 </div>
               </div>
-            </div>
+            </div>,
+            document.body,
           )}
 
           <div className="pt-legend">

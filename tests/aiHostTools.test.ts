@@ -83,6 +83,10 @@ describe('host tools', () => {
     const names = HOST_TOOLS.map((t) => t.definition.name).sort();
     expect(names).toEqual([
       'activate_plugin',
+      'cas.integrate',
+      'cas.simplify',
+      'cas.solve',
+      'cas.toLatex',
       'get_canvas_snapshot',
       'get_plugin_data_schema',
       'get_plugin_params',

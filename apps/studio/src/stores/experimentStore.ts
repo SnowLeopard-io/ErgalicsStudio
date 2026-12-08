@@ -24,6 +24,8 @@ interface RecordRunInput {
   params?: Record<string, unknown>;
   inputsHash?: string;
   metrics?: Record<string, number>;
+  /** Unit per metric, propagated into charts / report export. */
+  metricUnits?: Record<string, string>;
   durationMs: number;
   /** Mark the run as failed (kept for the history, flagged in the label). */
   failed?: boolean;
@@ -111,6 +113,7 @@ export const useExperimentStore = create<ExperimentStore>((set, get) => ({
       params: input.params,
       inputsHash: input.inputsHash,
       metrics: input.metrics,
+      metricUnits: input.metricUnits,
       failed: input.failed ?? false,
       durationMs: input.durationMs,
       seed: input.seed ?? null,

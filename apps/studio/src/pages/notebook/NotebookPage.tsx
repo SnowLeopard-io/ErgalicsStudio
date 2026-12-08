@@ -100,10 +100,12 @@ function CellItem({ cell, index }: { cell: NotebookCell; index: number }) {
         <button
           type="button"
           className="btn btn-sm"
-          onClick={() => updateCell(cell.id, { type: cell.type === 'md' ? 'code' : 'md' })}
+          onClick={() => updateCell(cell.id, {
+            type: cell.type === 'md' ? 'code' : cell.type === 'code' ? 'cas' : 'md',
+          })}
           title={t('notebook.toggle_type')}
         >
-          {cell.type === 'md' ? 'MD' : 'PY'}
+          {cell.type === 'md' ? 'MD' : cell.type === 'code' ? 'PY' : 'CAS'}
         </button>
         <button type="button" className="btn btn-sm" onClick={() => moveCell(cell.id, -1)} title={t('notebook.move_up')}>
           ↑
@@ -111,7 +113,7 @@ function CellItem({ cell, index }: { cell: NotebookCell; index: number }) {
         <button type="button" className="btn btn-sm" onClick={() => moveCell(cell.id, 1)} title={t('notebook.move_down')}>
           ↓
         </button>
-        {cell.type === 'code' && (
+        {(cell.type === 'code' || cell.type === 'cas') && (
           <button
             type="button"
             className="btn btn-sm btn-primary"
@@ -121,7 +123,7 @@ function CellItem({ cell, index }: { cell: NotebookCell; index: number }) {
             {running ? t('notebook.running') : t('notebook.run')}
           </button>
         )}
-        {cell.type === 'code' && running && (
+        {(cell.type === 'code' || cell.type === 'cas') && running && (
           <button
             type="button"
             className="btn btn-sm btn-danger"
@@ -158,6 +160,14 @@ function CellItem({ cell, index }: { cell: NotebookCell; index: number }) {
           title={t('notebook.add_code_below')}
         >
           +PY
+        </button>
+        <button
+          type="button"
+          className="btn btn-sm"
+          onClick={() => addCell('cas', cell.id)}
+          title={t('notebook.add_cas_below')}
+        >
+          +CAS
         </button>
         <button
           type="button"
@@ -236,6 +246,9 @@ export default function NotebookPage() {
           </button>
           <button type="button" className="btn btn-sm" onClick={() => addCell('code')}>
             + PY
+          </button>
+          <button type="button" className="btn btn-sm" onClick={() => addCell('cas')}>
+            + CAS
           </button>
         </>
       }

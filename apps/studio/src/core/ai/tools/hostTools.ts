@@ -29,6 +29,7 @@ import type { ParamDefinition, PluginRegistryEntry } from '@ergalics/plugin-sdk'
 import type { RegisteredTool, ToolResult } from './types';
 import { errorResult, textResult, textWithImage } from './types';
 import { DATA_HOST_TOOLS } from './dataTools';
+import { CAS_HOST_TOOLS } from './casTools';
 
 /** Cap on a single data-file read so a huge CSV cannot blow the context. */
 const MAX_FILE_CHARS = 12000;
@@ -465,6 +466,7 @@ export const HOST_TOOLS: readonly RegisteredTool[] = [
   listDataFilesTool,
   readDataFileTool,
   ...DATA_HOST_TOOLS,
+  ...CAS_HOST_TOOLS,
   getScienceOutputsTool,
   runCodeTool,
   notifyUserTool,

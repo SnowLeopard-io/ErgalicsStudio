@@ -9,6 +9,7 @@ import {
   type SelectOption,
 } from '@ergalics/plugin-sdk';
 import { useT } from '@/i18n';
+import { conversionFactor, dimsMatch, parseUnitExpr, UNIT_NAMES } from '@/core/units/quantity';
 
 interface ParamPanelProps {
   params: ParamDefinition[];
@@ -165,12 +166,46 @@ function NumberControl({
   const numDef = def as NumberParam;
   const emit = useCoalescedEmit(numDef.key, onChange);
   const label = numDef.labelI18n?.[api.locale] ?? numDef.label;
+  const declared = numDef.unit;
+  const [unit, setUnit] = useState(declared ?? '');
+  const [display, setDisplay] = useState<number | null>(null);
+  useEffect(() => { setDisplay(null); }, [numDef.value]);
+
+  // Plugins receive values in the declared unit; the dropdown only changes
+  // what the scientist sees and types (R2.3).
+  const toDisplay = (value: number, from: string, to: string) =>
+    from && to ? value * conversionFactor(from, to) : value;
+  const toDeclared = (value: number, from: string, to: string) =>
+    from && to ? value * conversionFactor(from, to) : value;
+  const shown = display ?? toDisplay(numDef.value, declared ?? '', unit);
+  const candidates = !declared ? [] : UNIT_NAMES.filter((name) => {
+    try { return dimsMatch(parseUnitExpr(name).dims, parseUnitExpr(declared).dims); }
+    catch { return false; }
+  });
+
+  if (!declared) {
+    return <NumField value={numDef.value} ariaLabel={label} onChange={(n) => emit(n)} />;
+  }
   return (
-    <NumField
-      value={numDef.value}
-      ariaLabel={label}
-      onChange={(n) => emit(n)}
-    />
+    <span className="param-unit-input">
+      <NumField
+        value={shown}
+        ariaLabel={label}
+        onChange={(n) => { setDisplay(n); emit(toDeclared(n, unit, declared)); }}
+      />
+      <select
+        className="input param-unit-select"
+        value={unit}
+        aria-label={`${label} unit`}
+        onChange={(e) => {
+          const next = e.target.value;
+          setUnit(next);
+          setDisplay(toDisplay(numDef.value, declared, next));
+        }}
+      >
+        {candidates.map((name) => <option key={name} value={name}>{name}</option>)}
+      </select>
+    </span>
   );
 }
 

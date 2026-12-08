@@ -12,7 +12,7 @@
 import { marked } from 'marked';
 import DOMPurify from 'dompurify';
 
-export type NotebookCellType = 'md' | 'code';
+export type NotebookCellType = 'md' | 'code' | 'cas';
 
 export type NotebookCellOutput =
   | { kind: 'stdout'; text: string }

@@ -595,10 +595,12 @@
 .pt-grid {
   position: relative;
   display: grid;
-  grid-template-columns: repeat(18, minmax(38px, 1fr));
+  grid-template-columns: repeat(18, minmax(34px, 1fr));
   grid-template-rows: repeat(7, 52px) 8px repeat(2, 52px);
   gap: 2px;
-  min-width: 760px;
+  /* Low floor: with the right panel open the central pane can drop to
+     ~660px, and the table should shrink to fit before it starts scrolling. */
+  min-width: 660px;
   /* Headroom so the detail card's pop-in overshoot (scale 1.06) at the
      edges never spills outside the grid and triggers scrollbars. */
   padding: 6px 10px;
@@ -716,7 +718,9 @@
    never contributes scrollable overflow (no scrollbar flashing). */
 .pt-pop {
   position: fixed;
-  z-index: 30;
+  /* Portaled to <body>: participates in the root stacking context so no
+     workbench chrome (sidebar resize grip, topbar) can paint above it. */
+  z-index: 1500;
   width: 248px;
   padding: var(--space-3);
   /* No background here: the category class supplies the tinted fill. */
@@ -887,4 +891,188 @@
 .wc-row-diff {
   text-align: right;
   color: var(--color-text-tertiary);
+}
+
+/* ---- formula calculator workspace (redesigned) ---- */
+.calc-page { gap: var(--space-4); }
+
+.calc-toolbar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+}
+
+.calc-clear { margin-left: auto; }
+
+.calc-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.6fr) minmax(240px, 0.9fr);
+  align-items: start;
+  gap: var(--space-4);
+}
+
+.calc-panel {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+.calc-input-row {
+  display: flex;
+  align-items: stretch;
+  gap: var(--space-2);
+}
+
+.calc-expression {
+  flex: 1;
+  min-width: 0;
+  min-height: 40px;
+  font-size: var(--font-size-md);
+}
+
+.calc-op-select { flex: 0 0 150px; min-height: 40px; }
+.calc-run { min-width: 64px; }
+
+.calc-chip-groups {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.calc-chip-group {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+  flex-wrap: wrap;
+}
+
+.calc-chip-label {
+  flex: 0 0 52px;
+  padding-top: 4px;
+  font-size: var(--font-size-xs);
+  color: var(--color-text-tertiary);
+}
+
+.calc-output {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-height: 140px;
+  padding: var(--space-3);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  background: var(--color-bg-primary);
+}
+
+.calc-output-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.calc-value {
+  font-family: var(--font-mono);
+  font-size: var(--font-size-xxl, 28px);
+  line-height: 1.3;
+  color: var(--color-accent-text);
+  word-break: break-word;
+  overflow-wrap: anywhere;
+}
+
+.calc-placeholder {
+  font-family: var(--font-mono);
+  font-size: var(--font-size-sm);
+  color: var(--color-text-tertiary);
+}
+
+.calc-symbolic-result {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.calc-katex {
+  overflow-x: auto;
+  padding: var(--space-2) 0;
+  color: var(--color-text-primary);
+}
+
+.calc-solutions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.calc-samples {
+  font-size: var(--font-size-xs);
+  color: var(--color-text-secondary);
+}
+
+.calc-samples-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  padding-top: var(--space-2);
+}
+
+.calc-side {
+  position: sticky;
+  top: var(--space-2);
+  padding: var(--space-3);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  background: var(--color-bg-primary);
+}
+
+.calc-search { width: 100%; }
+
+.calc-side-scroll {
+  display: flex;
+  flex-direction: column;
+  max-height: 420px;
+  overflow-y: auto;
+  gap: 2px;
+}
+
+.calc-side-row {
+  display: grid;
+  grid-template-columns: minmax(58px, auto) minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--space-2);
+  width: 100%;
+  padding: 6px 8px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm);
+  background: none;
+  color: var(--color-text-secondary);
+  text-align: left;
+  cursor: pointer;
+}
+
+.calc-side-row:hover {
+  border-color: var(--color-border);
+  background: var(--color-bg-hover);
+  color: var(--color-text-primary);
+}
+
+.calc-side-expr,
+.calc-side-value {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.calc-side-value { color: var(--color-accent-text); text-align: right; }
+.calc-empty-note { padding: var(--space-3) 0; }
+
+@media (max-width: 900px) {
+  .calc-grid { grid-template-columns: minmax(0, 1fr); }
+  .calc-side { position: static; }
+  .calc-side-scroll { max-height: 260px; }
+  .calc-op-select { flex-basis: 120px; }
 }

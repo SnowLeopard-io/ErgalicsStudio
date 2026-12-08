@@ -96,6 +96,9 @@ export type BoundaryKind =
   | 'temperature'
   | 'heat-flux'
   | 'pressure'
+  | 'velocity'
+  | 'massFlow'
+  | 'turbulentIntensity'
   | 'electric-potential'
   | 'other';
 
@@ -106,6 +109,8 @@ export interface BoundaryCondition {
   target: { dimension: number; tag: number };
   /** Component index → prescribed value (e.g. {0: 0, 1: 0} fixes x/y). */
   components: Record<number, number>;
+  /** Optional declared units per component (R2.1). Omitted = SI convention. */
+  componentUnits?: Record<number, string>;
   /** Raw format expression, preserved when it cannot be reduced to a number. */
   expression?: string;
 }
@@ -114,6 +119,8 @@ export interface EngineeringMaterial {
   name: string;
   /** Engineering properties: E, nu, rho, k, cp, … (SI by default). */
   properties: Record<string, number | number[]>;
+  /** Optional declared units per property (R2.1). Omitted = SI convention. */
+  propertyUnits?: Record<string, string>;
 }
 
 export type EngineeringFormat =

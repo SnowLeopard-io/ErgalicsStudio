@@ -16,6 +16,7 @@
 
 import type { JsonSchema, RegisteredTool, ToolDefinition, ToolResult } from './types';
 import { errorResult } from './types';
+import { checkUnit } from '@/core/units/check';
 
 /** Tools that only read state; safe to run without an explicit opt-in. */
 const READ_ONLY_TOOLS = new Set([
@@ -26,6 +27,10 @@ const READ_ONLY_TOOLS = new Set([
   'list_data_files',
   'read_data_file',
   'get_science_outputs',
+  'cas.simplify',
+  'cas.solve',
+  'cas.integrate',
+  'cas.toLatex',
 ]);
 
 export function isReadOnlyTool(name: string): boolean {
@@ -52,23 +57,59 @@ export function isMutatingTool(name: string): boolean {
   return MUTATING_TOOLS.has(name);
 }
 
-/** Validate `args` against the subset of JSON Schema the tools publish. */
-export function validateToolArgs(
+export interface ToolValidation {
+  error: string | null;
+  /** Non-fatal notes, e.g. a bare number used for a dimensioned parameter. */
+  warnings: string[];
+}
+
+/**
+ * Validate `args` against the published JSON Schema and R2.2 unit metadata.
+ * A unit mismatch is fatal; a bare number is accepted but warned about, since
+ * pre-v2.3 tools legitimately relied on dimensionless arguments.
+ */
+export function validateToolArgsDetailed(
   schema: JsonSchema,
   args: Record<string, unknown>,
-): string | null {
+): ToolValidation {
+  const warnings: string[] = [];
   for (const key of schema.required ?? []) {
     const v = args[key];
-    if (v === undefined || v === null || v === '') return `missing required argument "${key}"`;
+    if (v === undefined || v === null || v === '') {
+      return { error: `missing required argument "${key}"`, warnings };
+    }
   }
   const props = schema.properties ?? {};
   for (const [key, value] of Object.entries(args)) {
     const sub = props[key];
     if (!sub) continue; // unknown keys are ignored, never rejected
     const problem = checkType(key, sub, value);
-    if (problem) return problem;
+    if (problem) return { error: problem, warnings };
+    if (!sub.unit) continue;
+    if (typeof value === 'number') {
+      // Agent-side convention: a bare number stays dimensionless (legacy
+      // behaviour) but the transcript is warned. Kernel interfaces remain
+      // strict — they use `checkUnit` directly.
+      warnings.push(`${key} is a bare number; interpreted as ${sub.unit}`);
+      continue;
+    }
+    const check = checkUnit({
+      value: value as string | { value: number; unit?: string },
+      expected: sub.unit,
+      label: key,
+    });
+    if (!check.ok) return { error: check.error ?? `invalid unit for ${key}`, warnings };
+    if (check.suggestion?.startsWith('converted')) warnings.push(check.suggestion);
   }
-  return null;
+  return { error: null, warnings };
+}
+
+/** Validate `args` against the subset of JSON Schema the tools publish. */
+export function validateToolArgs(
+  schema: JsonSchema,
+  args: Record<string, unknown>,
+): string | null {
+  return validateToolArgsDetailed(schema, args).error;
 }
 
 function checkType(key: string, schema: JsonSchema, value: unknown): string | null {
@@ -77,7 +118,11 @@ function checkType(key: string, schema: JsonSchema, value: unknown): string | nu
     case 'string':
       return typeof value === 'string' ? null : `"${key}" must be a string`;
     case 'number':
-      return typeof value === 'number' && Number.isFinite(value) ? null : `"${key}" must be a number`;
+      if (typeof value === 'number' && Number.isFinite(value)) return null;
+      // R2.2: a dimensioned value is an object carrying its own unit.
+      if (schema.unit && typeof value === 'object' && !Array.isArray(value)
+        && typeof (value as { value?: unknown }).value === 'number') return null;
+      return `"${key}" must be a number`;
     case 'integer':
       return Number.isInteger(value) ? null : `"${key}" must be an integer`;
     case 'boolean':
@@ -148,8 +193,13 @@ export class ToolRegistry {
     }
     const args = normalizeArgs(rawArgs);
     if (args === null) return errorResult('arguments must be a JSON object');
-    const invalid = validateToolArgs(tool.definition.inputSchema, args);
-    if (invalid) return errorResult(`invalid arguments for "${name}": ${invalid}`);
+    const validation = validateToolArgsDetailed(tool.definition.inputSchema, args);
+    if (validation.error) return errorResult(`invalid arguments for "${name}": ${validation.error}`);
+    if (validation.warnings.length > 0) {
+      // Surface the dimensional caveat to the user-visible transcript without
+      // failing the call (pre-v2.3 tools used bare numbers by convention).
+      return textResultWithWarnings(tool, args, validation.warnings);
+    }
     try {
       return await tool.handler(args);
     } catch (err) {
@@ -157,6 +207,18 @@ export class ToolRegistry {
       return errorResult(`tool "${name}" failed: ${msg}`);
     }
   }
+}
+
+async function textResultWithWarnings(
+  tool: RegisteredTool,
+  args: Record<string, unknown>,
+  warnings: string[],
+): Promise<ToolResult> {
+  const result = await tool.handler(args);
+  return {
+    ...result,
+    content: [{ type: 'text', text: `${warnings.join('; ')}\n` }, ...result.content],
+  };
 }
 
 /** Models occasionally send `{}` as a string or omit arguments entirely. */

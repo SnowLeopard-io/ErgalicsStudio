@@ -132,3 +132,8 @@ deploy/linux/release/
 
 
 industrial-capability-benchmark/
+
+# Root-level planning docs: versioned requirements and roadmap are local-only.
+/ROADMAP.md
+/REQUIREMENTS.md
+/*-REQUIREMENTS.md

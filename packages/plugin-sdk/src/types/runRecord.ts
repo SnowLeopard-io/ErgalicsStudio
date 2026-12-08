@@ -77,6 +77,8 @@ export interface RunRecord {
   parentSweepId?: string;
   /** Scalar metrics extracted from the run (loss, p-value, R², …). */
   metrics: Record<string, number>;
+  /** Optional unit per metric (R2.3), carried into charts and report exports. */
+  metricUnits?: Record<string, string>;
   /** Reproducibility seed (null when the run is not seeded). */
   seed: number | null;
   /** True when the run ended in an error — failed runs are kept on purpose
@@ -101,6 +103,7 @@ export interface CreateRunRecordArgs {
   outputFileIds?: string[];
   parentSweepId?: string;
   metrics?: Record<string, number>;
+  metricUnits?: Record<string, string>;
   seed?: number | null;
   failed?: boolean;
   build?: RunBuildStats;
@@ -124,6 +127,7 @@ export function createRunRecord(args: CreateRunRecordArgs): RunRecord {
     outputFileIds: args.outputFileIds ?? [],
     parentSweepId: args.parentSweepId,
     metrics: args.metrics ?? {},
+    ...(args.metricUnits ? { metricUnits: args.metricUnits } : {}),
     seed: args.seed ?? null,
     failed: args.failed ?? false,
     ...(args.build ? { build: args.build } : {}),

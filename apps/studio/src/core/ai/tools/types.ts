@@ -28,6 +28,8 @@ export interface JsonSchema {
   default?: unknown;
   minimum?: number;
   maximum?: number;
+  /** Optional declared unit (R2.2); values are dimension-checked on invoke. */
+  unit?: string;
   [key: string]: unknown;
 }
 

@@ -532,6 +532,9 @@ function BoundaryEditor() {
     temperature: ['T', '—'],
     'heat-flux': ['qx', 'qy'],
     pressure: ['p', '—'],
+    velocity: ['ux', 'uy'],
+    massFlow: ['m_dot', '—'],
+    turbulentIntensity: ['I', '—'],
     'electric-potential': ['V', '—'],
     other: ['c0', 'c1'],
   };

@@ -377,3 +377,6 @@ export function formatQty(q: Quantity, digits = 6): string {
       : Number(v.toPrecision(digits)).toString();
   return q.expr ? `${num} ${q.expr}` : num;
 }
+
+/** All unit names known to the platform — used by unit-filtered input UIs. */
+export const UNIT_NAMES: readonly string[] = Object.freeze(Object.keys(UNITS));

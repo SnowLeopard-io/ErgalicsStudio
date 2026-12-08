@@ -51,6 +51,9 @@ export interface PlotSpec {
   title?: string;
   xLabel?: string;
   yLabel?: string;
+  /** Declared axis dimensions (R2.2) — appended to axis labels at render time. */
+  xUnit?: string;
+  yUnit?: string;
   xScale?: ScaleKind;
   yScale?: ScaleKind;
   /** Override the auto-computed data domain. */

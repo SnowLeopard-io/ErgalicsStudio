@@ -13,6 +13,7 @@
 // ==========================================================================
 
 import { mdToHtml } from '@/core/notebook/notebook';
+import { appendMetricUnit } from '@/core/result/format';
 import { sanitizeSvg } from '@/core/sanitize/sanitizeSvg';
 import { renderSVG } from '@ergalics/plugin-sdk/plot';
 import type { Project } from '@/types/project';
@@ -400,7 +401,7 @@ function renderRunsSummary(
     r.source,
     Math.round(r.durationMs),
     r.seed ?? '',
-    ...metricKeys.map((k) => r.metrics[k] ?? ''),
+    ...metricKeys.map((k) => appendMetricUnit(String(r.metrics[k] ?? ''), r.metricUnits?.[k])),
   ]);
   const tableSection: TableSection = {
     type: 'table',

@@ -21,4 +21,4 @@ export { toolRegistry } from './registry';
 export { HOST_TOOLS } from './hostTools';
 export type { JsonSchema, ToolContent, ToolDefinition, ToolResult, RegisteredTool } from './types';
 export { errorResult, textResult, textWithImage } from './types';
-export { isMutatingTool, isReadOnlyTool, validateToolArgs } from './registry';
+export { isMutatingTool, isReadOnlyTool, validateToolArgs, validateToolArgsDetailed } from './registry';

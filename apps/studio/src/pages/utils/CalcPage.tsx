@@ -6,10 +6,13 @@
 // of CODATA physical constants insertable as chips.
 // ==========================================================================
 
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState, type RefObject } from 'react';
 import { useT } from '@/i18n';
 import { ToolShell } from '@/components/ToolShell';
-import { TrashIcon } from '@/components/icons';
+import { ClipboardIcon, TrashIcon } from '@/components/icons';
+import { getCasService, type CasCallInput, type CasOperation, type CasOutcome } from '@/core/cas';
+import katex from 'katex';
+import 'katex/dist/katex.min.css';
 
 // ---- tokenizer -------------------------------------------------------------
 
@@ -232,7 +235,51 @@ function fmtResult(v: number): string {
   return String(Number(v.toPrecision(12)));
 }
 
-const FN_CHIPS = ['sin', 'cos', 'tan', 'ln', 'log', 'sqrt', '^', '(', ')', 'pi'];
+const FN_GROUPS: Array<{ labelKey: string; items: Array<{ label: string; insert: string }> }> = [
+  {
+    labelKey: 'calc.basic',
+    items: [
+      { label: '+', insert: '+' }, { label: '−', insert: '-' },
+      { label: '×', insert: '*' }, { label: '÷', insert: '/' },
+      { label: '^', insert: '^' }, { label: '(', insert: '(' },
+      { label: ')', insert: ')' }, { label: 'π', insert: 'pi' },
+    ],
+  },
+  {
+    labelKey: 'calc.functions',
+    items: ['sin', 'cos', 'tan', 'ln', 'log', 'sqrt', 'abs', 'exp'].map((name) => ({
+      label: name,
+      insert: `${name}(`,
+    })),
+  },
+];
+
+const SYMBOLIC_SAMPLES = ['x^2+3x-4=0', 'sin(x)/x', 'int(x^2, x)', 'limit(sin(x)/x, x, 0)'];
+
+interface HistoryEntry {
+  expr: string;
+  result: string;
+  kernel: 'numeric' | 'symbolic';
+  latex?: string;
+}
+
+/** Insert at the caret instead of appending — repeated token taps stay sane. */
+function insertAtCaret(
+  text: string,
+  current: string,
+  setter: (next: string) => void,
+  ref: RefObject<HTMLInputElement | null>,
+): void {
+  const el = ref.current;
+  const start = el?.selectionStart ?? current.length;
+  const end = el?.selectionEnd ?? current.length;
+  setter(current.slice(0, start) + text + current.slice(end));
+  requestAnimationFrame(() => {
+    if (!el) return;
+    el.focus();
+    el.setSelectionRange(start + text.length, start + text.length);
+  });
+}
 
 export default function CalcPage() {
   const t = useT();
@@ -240,7 +287,17 @@ export default function CalcPage() {
   const [mode, setMode] = useState<AngleMode>('deg');
   const [result, setResult] = useState<string | null>(null);
   const [error, setError] = useState('');
-  const [history, setHistory] = useState<Array<{ expr: string; result: string }>>([]);
+  const [kernel, setKernel] = useState<'numeric' | 'symbolic'>('numeric');
+  const [symExpr, setSymExpr] = useState('x^2+3x-4=0');
+  const [symOp, setSymOp] = useState<CasOperation>('solve');
+  const [symResult, setSymResult] = useState<CasOutcome | null>(null);
+  const [symBusy, setSymBusy] = useState(false);
+  const [history, setHistory] = useState<HistoryEntry[]>([]);
+  const [sideTab, setSideTab] = useState<'history' | 'constants'>('constants');
+  const [constantQuery, setConstantQuery] = useState('');
+  const [copied, setCopied] = useState(false);
+  const exprRef = useRef<HTMLInputElement | null>(null);
+  const symRef = useRef<HTMLInputElement | null>(null);
 
   const evaluate = (source = expr, angleMode = mode) => {
     const trimmed = source.trim();
@@ -250,125 +307,277 @@ export default function CalcPage() {
       const text = fmtResult(v);
       setResult(text);
       setError('');
-      setHistory((h) => [{ expr: trimmed, result: text }, ...h].slice(0, 30));
+      setHistory((h) => [{ expr: trimmed, result: text, kernel: 'numeric' as const }, ...h].slice(0, 30));
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err));
       setResult(null);
     }
   };
 
-  const insert = (text: string) => {
-    const next = expr + text;
-    setExpr(next);
+  const evaluateSymbolic = async () => {
+    setSymBusy(true);
+    setSymResult(null);
+    try {
+      const input: CasCallInput = { op: symOp, expression: symExpr };
+      const out = await getCasService().run(input);
+      setSymResult(out);
+      const text = out.ok
+        ? [out.expression, ...(out.solutions ?? [])].filter(Boolean).join(', ')
+        : out.error ?? t('cas.error');
+      setHistory((h) => [{ expr: symExpr, result: text, kernel: 'symbolic' as const, latex: out.latex }, ...h].slice(0, 30));
+    } catch (err) {
+      setSymResult({
+        ok: false,
+        error: err instanceof Error ? err.message : String(err),
+        warnings: [],
+        durationMs: 0,
+      });
+    } finally {
+      setSymBusy(false);
+    }
   };
 
   const rows = useMemo(
     () => CONSTANTS.map((c) => ({ ...c, display: String(Number(c.value.toPrecision(6))) })),
     [],
   );
+  const filteredRows = useMemo(() => {
+    const q = constantQuery.trim().toLowerCase();
+    if (!q) return rows;
+    return rows.filter((c) => `${c.sym} ${c.display} ${c.unit}`.toLowerCase().includes(q));
+  }, [rows, constantQuery]);
+
+  const latexHtml = useMemo(() => {
+    if (!symResult?.latex) return '';
+    try {
+      return katex.renderToString(symResult.latex, {
+        displayMode: true,
+        throwOnError: false,
+        output: 'html',
+        strict: 'ignore',
+      });
+    } catch {
+      return '';
+    }
+  }, [symResult?.latex]);
+
+  const copyText = kernel === 'numeric'
+    ? (result ?? '')
+    : [symResult?.expression, symResult?.latex && `LaTeX: ${symResult.latex}`]
+      .filter(Boolean).join('\n');
+  const copy = async () => {
+    if (!copyText) return;
+    try {
+      await navigator.clipboard.writeText(copyText);
+      setCopied(true);
+      window.setTimeout(() => setCopied(false), 1500);
+    } catch {
+      // Clipboard permission denied — the text remains selectable on screen.
+    }
+  };
+
+  const recall = (entry: HistoryEntry) => {
+    setKernel(entry.kernel);
+    if (entry.kernel === 'numeric') {
+      setExpr(entry.expr);
+      setResult(entry.result);
+      setError('');
+    } else {
+      setSymExpr(entry.expr);
+      setSymResult({
+        ok: true,
+        expression: entry.result,
+        latex: entry.latex ?? '',
+        warnings: [],
+        durationMs: 0,
+      });
+    }
+  };
 
   return (
     <ToolShell toolId="calc">
-      <div className="util-page">
-        <div className="util-card">
-          <div className="util-row util-between">
+      <div className="util-page calc-page">
+        <div className="calc-toolbar">
+          <div className="seg" role="radiogroup" aria-label={t('cas.op')}>
+            <button type="button" role="radio" aria-checked={kernel === 'numeric'} className={`seg-btn${kernel === 'numeric' ? ' seg-btn-on' : ''}`} onClick={() => setKernel('numeric')}>{t('cas.mode.numeric')}</button>
+            <button type="button" role="radio" aria-checked={kernel === 'symbolic'} className={`seg-btn${kernel === 'symbolic' ? ' seg-btn-on' : ''}`} onClick={() => setKernel('symbolic')}>{t('cas.mode.symbolic')}</button>
+          </div>
+          {kernel === 'numeric' && (
             <div className="seg" role="radiogroup" aria-label="angle">
-              <button
-                type="button"
-                role="radio"
-                aria-checked={mode === 'deg'}
-                className={`seg-btn${mode === 'deg' ? ' seg-btn-on' : ''}`}
-                onClick={() => setMode('deg')}
-              >
-                {t('calc.deg')}
-              </button>
-              <button
-                type="button"
-                role="radio"
-                aria-checked={mode === 'rad'}
-                className={`seg-btn${mode === 'rad' ? ' seg-btn-on' : ''}`}
-                onClick={() => setMode('rad')}
-              >
-                {t('calc.rad')}
-              </button>
+              <button type="button" role="radio" aria-checked={mode === 'deg'} className={`seg-btn${mode === 'deg' ? ' seg-btn-on' : ''}`} onClick={() => setMode('deg')}>{t('calc.deg')}</button>
+              <button type="button" role="radio" aria-checked={mode === 'rad'} className={`seg-btn${mode === 'rad' ? ' seg-btn-on' : ''}`} onClick={() => setMode('rad')}>{t('calc.rad')}</button>
             </div>
-            {history.length > 0 && (
-              <button type="button" className="btn btn-sm btn-ghost" onClick={() => setHistory([])}>
-                <TrashIcon size={13} /> {t('calc.history')}
-              </button>
-            )}
-          </div>
-
-          <div className="util-row">
-            <input
-              className="input util-mono util-grow"
-              type="text"
-              value={expr}
-              placeholder={t('calc.empty')}
-              spellCheck={false}
-              data-touch-keypad="formula"
-              onChange={(e) => setExpr(e.target.value)}
-              onKeyDown={(e) => { if (e.key === 'Enter' && !e.nativeEvent.isComposing) evaluate(); }}
-              aria-label={t('calc.result')}
-            />
-            <button type="button" className="btn btn-primary" onClick={() => evaluate()}>
-              =
+          )}
+          {history.length > 0 && (
+            <button type="button" className="btn btn-sm btn-ghost calc-clear" onClick={() => setHistory([])} title={t('calc.clear_history')}>
+              <TrashIcon size={13} /> {t('calc.clear_history')}
             </button>
-          </div>
-
-          <div className="util-chiprow" role="toolbar" aria-label="functions">
-            {FN_CHIPS.map((f) => (
-              <button key={f} type="button" className="util-chip" onClick={() => insert(f)}>{f}</button>
-            ))}
-          </div>
-
-          <p className="util-note">{t('calc.hint')}</p>
-          {error && <p className="util-error">{t('calc.error')} — {error}</p>}
-          {result !== null && !error && (
-            <div className="calc-result">
-              <span className="util-card-title">{t('calc.result')}</span>
-              <span className="util-readout">{result}</span>
-            </div>
           )}
         </div>
 
-        {history.length > 0 && (
-          <div className="util-card">
-            <h2 className="util-card-title">{t('calc.history')}</h2>
-            <div className="util-table-wrap">
-              <table className="util-table">
-                <tbody>
-                  {history.map((h, idx) => (
-                    <tr
-                      key={`${idx}-${h.expr}`}
-                      className="calc-history-row"
-                      onClick={() => { setExpr(h.expr); setResult(h.result); setError(''); }}
-                    >
-                      <td className="util-mono">{h.expr}</td>
-                      <td className="util-mono calc-history-val">= {h.result}</td>
-                    </tr>
+        <div className="calc-grid">
+          <section className="calc-panel">
+            <div className="calc-input-row">
+              {kernel === 'symbolic' && (
+                <select className="input calc-op-select" value={symOp} onChange={(e) => setSymOp(e.target.value as CasOperation)} aria-label={t('cas.op')}>
+                  {(['simplify', 'expand', 'factor', 'diff', 'integrate', 'solve', 'series', 'limit'] as CasOperation[]).map((op) => (
+                    <option key={op} value={op}>{t(`cas.op.${op}`)}</option>
                   ))}
-                </tbody>
-              </table>
+                </select>
+              )}
+              <input
+                ref={kernel === 'numeric' ? exprRef : symRef}
+                className="input util-mono calc-expression"
+                type="text"
+                value={kernel === 'numeric' ? expr : symExpr}
+                placeholder={kernel === 'numeric' ? t('calc.empty') : t('cas.hint')}
+                spellCheck={false}
+                data-touch-keypad="formula"
+                onChange={(e) => kernel === 'numeric' ? setExpr(e.target.value) : setSymExpr(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key !== 'Enter' || e.nativeEvent.isComposing) return;
+                  if (kernel === 'numeric') evaluate(); else void evaluateSymbolic();
+                }}
+                aria-label={t('calc.formula')}
+              />
+              <button
+                type="button"
+                className="btn btn-primary calc-run"
+                disabled={symBusy}
+                onClick={() => kernel === 'numeric' ? evaluate() : void evaluateSymbolic()}
+              >
+                {symBusy ? '…' : kernel === 'numeric' ? '=' : t('cas.run')}
+              </button>
             </div>
-          </div>
-        )}
 
-        <div className="util-card">
-          <h2 className="util-card-title">{t('calc.constants')}</h2>
-          <div className="util-table-wrap">
-            <table className="util-table">
-              <tbody>
-                {rows.map((c) => (
-                  <tr key={c.sym} className="calc-history-row" onClick={() => insert(c.sym)}>
-                    <td className="util-mono calc-const-sym">{c.sym}</td>
-                    <td className="util-mono">{c.display}</td>
-                    <td className="util-mono calc-const-unit">{c.unit}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+            {kernel === 'numeric' ? (
+              <>
+                <div className="calc-chip-groups">
+                  {FN_GROUPS.map((group) => (
+                    <div className="calc-chip-group" key={group.labelKey}>
+                      <span className="calc-chip-label">{t(group.labelKey)}</span>
+                      <div className="util-chiprow">
+                        {group.items.map((item) => (
+                          <button
+                            key={item.label}
+                            type="button"
+                            className="util-chip"
+                            onClick={() => insertAtCaret(item.insert, expr, setExpr, exprRef)}
+                          >
+                            {item.label}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+                <p className="util-note">{t('calc.hint')}</p>
+              </>
+            ) : (
+              <div className="calc-chip-group">
+                <span className="calc-chip-label">{t('calc.samples')}</span>
+                <div className="util-chiprow">
+                  {SYMBOLIC_SAMPLES.map((sample) => (
+                    <button key={sample} type="button" className="util-chip" onClick={() => setSymExpr(sample)}>
+                      {sample}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            <div className="calc-output">
+              <div className="calc-output-head">
+                <span className="util-card-title">{kernel === 'numeric' ? t('calc.result') : t('cas.result')}</span>
+                {copyText && (
+                  <button type="button" className="btn btn-sm btn-ghost" onClick={() => void copy()}>
+                    <ClipboardIcon size={13} /> {copied ? t('calc.copied') : t('calc.copy')}
+                  </button>
+                )}
+              </div>
+              {kernel === 'numeric' ? (
+                error
+                  ? <p className="util-error">{t('calc.error')} — {error}</p>
+                  : result !== null
+                    ? <div className="calc-value">{result}</div>
+                    : <div className="calc-placeholder">{t('calc.empty')}</div>
+              ) : symResult ? (
+                <div className="calc-symbolic-result">
+                  {symResult.expression && <div className="calc-value">{symResult.expression}</div>}
+                  {latexHtml && <div className="calc-katex" dangerouslySetInnerHTML={{ __html: latexHtml }} />}
+                  {symResult.solutions && symResult.solutions.length > 0 && (
+                    <div className="calc-solutions">
+                      <span className="util-card-title">{t('calc.solutions')}</span>
+                      {symResult.solutions.map((s, i) => <span key={i} className="util-mono">{s}</span>)}
+                    </div>
+                  )}
+                  {symResult.degraded && <p className="util-note">{t('calc.degraded')}</p>}
+                  {symResult.error && <p className="util-error">{symResult.error}</p>}
+                  {symResult.warnings.map((w, i) => <p key={i} className="util-note">{w}</p>)}
+                  {symResult.samples && symResult.samples.length > 0 && (
+                    <details className="calc-samples">
+                      <summary>{t('calc.samples')} ({symResult.samples.length})</summary>
+                      <div className="calc-samples-grid">
+                        {symResult.samples.slice(0, 10).map((s) => (
+                          <span key={s.x} className="util-mono">{fmtResult(s.x)} → {fmtResult(s.y)}</span>
+                        ))}
+                      </div>
+                    </details>
+                  )}
+                </div>
+              ) : (
+                <div className="calc-placeholder">{t('cas.hint')}</div>
+              )}
+            </div>
+          </section>
+
+          <aside className="calc-panel calc-side">
+            <div className="seg" role="tablist">
+              <button type="button" role="tab" aria-selected={sideTab === 'history'} className={`seg-btn${sideTab === 'history' ? ' seg-btn-on' : ''}`} onClick={() => setSideTab('history')}>{t('calc.history')}</button>
+              <button type="button" role="tab" aria-selected={sideTab === 'constants'} className={`seg-btn${sideTab === 'constants' ? ' seg-btn-on' : ''}`} onClick={() => setSideTab('constants')}>{t('calc.constants')}</button>
+            </div>
+            {sideTab === 'history' ? (
+              history.length === 0
+                ? <p className="util-note calc-empty-note">{t('calc.no_history')}</p>
+                : <div className="calc-side-scroll">
+                    {history.map((h, i) => (
+                      <button key={`${i}-${h.expr}`} type="button" className="calc-side-row" onClick={() => recall(h)}>
+                        <span className="util-mono calc-side-expr">{h.expr}</span>
+                        <span className="util-mono calc-side-value">= {h.result}</span>
+                        {h.latex && <span className="util-dim">{t('calc.latex')}</span>}
+                      </button>
+                    ))}
+                  </div>
+            ) : (
+              <>
+                <input
+                  className="input calc-search"
+                  value={constantQuery}
+                  placeholder={t('calc.search_constants')}
+                  aria-label={t('calc.search_constants')}
+                  onChange={(e) => setConstantQuery(e.target.value)}
+                />
+                {filteredRows.length === 0
+                  ? <p className="util-note calc-empty-note">{t('calc.no_constants')}</p>
+                  : <div className="calc-side-scroll">
+                      {filteredRows.map((c) => (
+                        <button
+                          key={c.sym}
+                          type="button"
+                          className="calc-side-row"
+                          onClick={() => kernel === 'numeric'
+                            ? insertAtCaret(c.sym, expr, setExpr, exprRef)
+                            : insertAtCaret(c.sym, symExpr, setSymExpr, symRef)}
+                        >
+                          <span className="util-mono calc-const-sym">{c.sym}</span>
+                          <span className="util-mono">{c.display}</span>
+                          <span className="util-mono calc-const-unit">{c.unit}</span>
+                        </button>
+                      ))}
+                    </div>}
+              </>
+            )}
+          </aside>
         </div>
       </div>
     </ToolShell>
