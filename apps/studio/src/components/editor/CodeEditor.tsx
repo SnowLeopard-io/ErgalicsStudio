@@ -99,6 +99,7 @@ export function CodeEditor() {
   // and sizes itself to their content.
 
   const containerRef = useRef<HTMLDivElement>(null);
+  const vimStatusRef = useRef<HTMLDivElement>(null);
   const editorRef = useRef<MonacoNS.editor.IStandaloneCodeEditor | null>(null);
   const runtimeRef = useRef<CodeRuntime | null>(null);
   const replRef = useRef<HTMLInputElement>(null);
@@ -234,6 +235,26 @@ export function CodeEditor() {
     // Editor instance is bound to the active session (matches prior design).
      
   }, [activeSessionId]);
+
+  // R4.2: Vim mode is lazy-loaded and scoped to THIS Monaco instance only —
+  // terminal inputs, REPL fields and data editors keep normal key handling.
+  const vimMode = useSettingsStore((s) => s.vimMode);
+  useEffect(() => {
+    const editor = editorRef.current;
+    const status = vimStatusRef.current;
+    if (!vimMode || !editor || !status) return;
+    let alive = true;
+    let adapter: { dispose: () => void } | undefined;
+    void import('monaco-vim').then((vim) => {
+      if (!alive || !editorRef.current || editorRef.current !== editor) return;
+      adapter = vim.initVimMode(editor, status);
+    });
+    return () => {
+      alive = false;
+      adapter?.dispose();
+      status.textContent = '';
+    };
+  }, [vimMode, activeSessionId]);
 
   // ---- Pyodide runtime lifecycle (Python engine) -----------------------
 
@@ -822,6 +843,7 @@ export function CodeEditor() {
       <div className="block-editor-main">
         <div className="block-editor-top">
           <div ref={containerRef} className="code-editor-monaco" />
+          {vimMode && <div ref={vimStatusRef} className="v27-vim-status" aria-live="polite" />}
         </div>
 
         {/* Console output lives in the global terminal drawer now — the

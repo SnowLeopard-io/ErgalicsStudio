@@ -128,6 +128,7 @@ export const uxZh: LocaleDictionary = {
   'symbols.no_definition': '未找到定义',
   // ---- R4 keybindings ----
   'keybind.title': '快捷键绑定',
+  'keybind.vim': 'Vim 模式（仅代码编辑器）',
   'keybind.binding': '绑定快捷键',
   'keybind.press_keys': '按下组合键…',
   'keybind.conflict': '键位已被占用：{command}',
@@ -311,6 +312,7 @@ export const uxEn: LocaleDictionary = {
   'symbols.no_definition': 'No definition found',
   // ---- R4 keybindings ----
   'keybind.title': 'Keyboard shortcuts',
+  'keybind.vim': 'Vim mode (code editor only)',
   'keybind.binding': 'Bind shortcut',
   'keybind.press_keys': 'Press keys…',
   'keybind.conflict': 'Shortcut already used by: {command}',

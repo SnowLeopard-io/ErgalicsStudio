@@ -19,6 +19,9 @@ import { useTourStore } from '@/stores/tourStore';
 import { useAiPanelStore } from '@/stores/aiPanelStore';
 import { useShortcutsStore } from '@/stores/shortcutsStore';
 import { useSettingsStore } from '@/stores/settingsStore';
+import { useKeybindingsStore } from '@/stores/keybindingsStore';
+import { chordFromEvent } from '@/core/keybindings';
+import { openProjectFile } from '@/core/workspace/open-file';
 import type { WorkbenchMode } from '@/types/editor';
 
 type CommandGroup = 'tools' | 'modes' | 'actions' | 'panel' | 'nav';
@@ -26,6 +29,8 @@ type CommandGroup = 'tools' | 'modes' | 'actions' | 'panel' | 'nav';
 interface PaletteCommand {
   id: string;
   group: CommandGroup;
+  /** Overrides `id` for keybinding registration (stable across prefixes). */
+  commandId?: string;
   label: string;
   /** Extra searchable tokens (route ids, mode keys, english hints). */
   keywords?: string;
@@ -66,16 +71,29 @@ export function CommandPalette() {
   const { pathname } = useLocation();
   const open = useCommandPaletteStore((s) => s.open);
   const setOpen = useCommandPaletteStore((s) => s.setOpen);
+  const editorFiles = useAppStore((s) => s.editorFiles);
+  const activeTab = useAppStore((s) => s.activeTab);
+  const paletteChord = useKeybindingsStore((s) => s.bindings.palette ?? 'Ctrl+K');
   const [query, setQuery] = useState('');
   const [composing, setComposing] = useState(false);
   const [active, setActive] = useState(0);
+  const [recents, setRecents] = useState<string[]>(() => {
+    try {
+      return JSON.parse(localStorage.getItem('ergalics:palette-recents') ?? '[]') as string[];
+    } catch {
+      return [];
+    }
+  });
   const inputRef = useRef<HTMLInputElement>(null);
   const listRef = useRef<HTMLDivElement>(null);
 
   // Global toggle: Ctrl/Cmd+K from anywhere; Esc closes.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+      const chord = chordFromEvent(e);
+      if (!chord) return;
+      // Rebinding replaces the native chord: the old Ctrl+K must stop working.
+      if (chord.toLowerCase() === (useKeybindingsStore.getState().bindings.palette ?? 'Ctrl+K').toLowerCase()) {
         e.preventDefault();
         useCommandPaletteStore.getState().toggle();
       }
@@ -110,7 +128,7 @@ export function CommandPalette() {
     return () => window.removeEventListener('keydown', onKey, true);
   }, [open, setOpen]);
 
-  const commands = useMemo<PaletteCommand[]>(() => {
+  const baseCommands = useMemo<PaletteCommand[]>(() => {
     const list: PaletteCommand[] = [];
     for (const tool of RESEARCH_TOOLS) {
       list.push({
@@ -211,17 +229,72 @@ export function CommandPalette() {
     return list;
   }, [t, navigate, pathname]);
 
+  // R4.3 prefix syntax: `>` commands, `@` files, `:` line numbers.
+  const { mode, term } = useMemo(() => {
+    const raw = query.trimStart();
+    if (raw.startsWith('@')) return { mode: 'file' as const, term: raw.slice(1).trim() };
+    if (raw.startsWith(':')) return { mode: 'line' as const, term: raw.slice(1).trim() };
+    if (raw.startsWith('>')) return { mode: 'command' as const, term: raw.slice(1).trim() };
+    return { mode: 'command' as const, term: raw };
+  }, [query]);
+
+  const commands = useMemo<PaletteCommand[]>(() => {
+    if (mode === 'file') {
+      return Object.values(editorFiles).map((file) => ({
+        id: `file:${file.path}`,
+        group: 'nav' as const,
+        label: file.name,
+        keywords: file.path,
+        hint: file.path,
+        run: () => {
+          void openProjectFile(file.path).catch(() => undefined);
+        },
+      }));
+    }
+    if (mode === 'line') {
+      const line = Number.parseInt(term, 10);
+      if (!Number.isFinite(line) || line < 1) return [];
+      const path = activeTab?.startsWith('editor:') ? activeTab.slice('editor:'.length) : '';
+      if (!path) return [];
+      return [{
+        id: `line:${line}`,
+        group: 'nav' as const,
+        label: `${t('keybind.palette_prefix_line')} ${line}`,
+        keywords: String(line),
+        run: () => useAppStore.getState().setRevealTarget(path, line),
+      }];
+    }
+    return baseCommands;
+  }, [mode, term, editorFiles, activeTab, baseCommands, t]);
+
+  // Register the current command set for custom-chord dispatch and binding.
+  useEffect(() => {
+    const store = useKeybindingsStore.getState();
+    for (const cmd of commands) {
+      store.registerAction(cmd.commandId ?? cmd.id, { label: cmd.label, run: cmd.run });
+    }
+  }, [commands]);
+
   const results = useMemo(() => {
     // While an IME composition is in flight the query is still uncommitted
     // pinyin, which matches nothing; keep the full list steady instead of
     // flashing "no results" and filter once the characters are chosen.
-    const search = composing ? '' : query;
+    const search = composing ? '' : term;
     const scored = commands
-      .map((c) => ({ c, score: fuzzyScore(search, `${c.label} ${c.keywords ?? ''}`) }))
-      .filter((x): x is { c: PaletteCommand; score: number } => x.score !== null)
-      .sort((a, b) => a.score - b.score || a.c.label.localeCompare(b.c.label));
+      .map((c) => ({
+        c,
+        score: fuzzyScore(search, `${c.label} ${c.keywords ?? ''}`),
+        recent: recents.indexOf(c.commandId ?? c.id),
+      }))
+      .filter((x): x is { c: PaletteCommand; score: number | null; recent: number } => x.score !== null)
+      .sort((a, b) => {
+        if (!search && a.recent !== b.recent) {
+          return (a.recent < 0 ? 999 : a.recent) - (b.recent < 0 ? 999 : b.recent);
+        }
+        return (a.score ?? 0) - (b.score ?? 0) || a.c.label.localeCompare(b.c.label);
+      });
     return scored.map((x) => x.c);
-  }, [commands, query, composing]);
+  }, [commands, term, composing, recents]);
 
   // Keep the highlighted row in view when navigating with the keyboard.
   useEffect(() => {
@@ -230,6 +303,18 @@ export function CommandPalette() {
   }, [active]);
 
   const runCommand = (cmd: PaletteCommand) => {
+    const id = cmd.commandId ?? cmd.id;
+    if (mode === 'command' && !id.startsWith('tool:')) {
+      setRecents((prev) => {
+        const next = [id, ...prev.filter((x) => x !== id)].slice(0, 12);
+        try {
+          localStorage.setItem('ergalics:palette-recents', JSON.stringify(next));
+        } catch {
+          /* ignore */
+        }
+        return next;
+      });
+    }
     setOpen(false);
     cmd.run();
   };
@@ -272,7 +357,7 @@ export function CommandPalette() {
             ref={inputRef}
             className="palette-input"
             value={query}
-            placeholder={t('ux.palette.placeholder')}
+            placeholder={`${t('keybind.palette_prefix_cmd')} >  ${t('keybind.palette_prefix_file')} @  ${t('keybind.palette_prefix_line')} :`}
             onChange={(e) => {
               setQuery(e.target.value);
               setActive(0);
@@ -300,7 +385,7 @@ export function CommandPalette() {
               }
             }}
           />
-          <kbd className="palette-kbd">Ctrl K</kbd>
+          <kbd className="palette-kbd">{paletteChord.replace(/\+/g, ' ')}</kbd>
         </div>
 
         <div className="palette-results" ref={listRef}>
@@ -318,8 +403,25 @@ export function CommandPalette() {
                     data-active={index === active}
                     onPointerMove={() => setActive(index)}
                     onClick={() => runCommand(cmd)}
+                    onContextMenu={(e) => {
+                      if (mode !== 'command') return;
+                      e.preventDefault();
+                      useKeybindingsStore.getState().requestCapture(cmd.commandId ?? cmd.id, cmd.label);
+                      setOpen(false);
+                    }}
                   >
                     <span className="palette-item-label">{cmd.label}</span>
+                    {mode === 'command' && (
+                      <span className="palette-item-context" title={t('keybind.binding')}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          useKeybindingsStore.getState().requestCapture(cmd.commandId ?? cmd.id, cmd.label);
+                          setOpen(false);
+                        }}
+                      >
+                        ⌘
+                      </span>
+                    )}
                     {cmd.hint && <span className="palette-item-hint">{cmd.hint}</span>}
                   </button>
                 );

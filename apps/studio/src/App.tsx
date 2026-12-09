@@ -11,6 +11,8 @@ import { TemplateTourOverlay } from '@/components/TemplateTourOverlay';
 import { TourGuide } from '@/components/TourGuide';
 import { CommandPalette } from '@/components/CommandPalette';
 import { ShortcutsDialog } from '@/components/ShortcutsDialog';
+import { KeybindingCapture } from '@/components/KeybindingCapture';
+import { useCustomKeybindings } from '@/hooks/useCustomKeybindings';
 import { PortraitGuard } from '@/components/PortraitGuard';
 import { TouchKeypad } from '@/components/TouchKeypad';
 import { initProjectStore } from '@/stores/projectStore';
@@ -51,6 +53,7 @@ type ViewTransitionDocument = Document & {
 };
 
 function AppShell() {
+  useCustomKeybindings();
   const location = useLocation();
   // The stage renders a *snapshot* of the router location so a navigation can
   // be cross-faded: we keep the previous page mounted over the new one for the
@@ -83,6 +86,7 @@ function AppShell() {
       {/* <CrossSiteSwitcher /> */}
       <CommandPalette />
       <ShortcutsDialog />
+      <KeybindingCapture />
       {/* Landscape-only layout: blocks portrait on touch devices where the
           platform refused the orientation lock (see core/orientation.ts). */}
       <PortraitGuard />

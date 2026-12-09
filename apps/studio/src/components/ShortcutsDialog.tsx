@@ -8,15 +8,18 @@
 // harmless inside inputs.
 // ==========================================================================
 
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { useT } from '@/i18n';
 import { Modal } from './Modal';
 import { useShortcutsStore } from '@/stores/shortcutsStore';
 import { useCommandPaletteStore } from '@/stores/commandPaletteStore';
+import { useKeybindingsStore } from '@/stores/keybindingsStore';
 
 interface ShortcutRow {
   keys: string[];
   labelKey: string;
+  /** Binding id read from the persisted keybinding map (R4.1). */
+  commandId?: string;
   /** Optional i18n key overriding a literal key cap (for gesture words like
    *  "wheel" that must follow the UI locale). */
   keysKey?: string;
@@ -31,8 +34,8 @@ const GROUPS: ShortcutGroup[] = [
   {
     groupKey: 'ux.shortcuts.group.global',
     rows: [
-      { keys: ['Ctrl', 'S'], labelKey: 'ux.shortcuts.save' },
-      { keys: ['Ctrl', 'K'], labelKey: 'ux.shortcuts.palette' },
+      { keys: ['Ctrl', 'S'], labelKey: 'ux.shortcuts.save', commandId: 'save' },
+      { keys: ['Ctrl', 'K'], labelKey: 'ux.shortcuts.palette', commandId: 'palette' },
       { keys: ['?'], labelKey: 'ux.shortcuts.help' },
       { keys: ['Esc'], labelKey: 'ux.shortcuts.esc' },
     ],
@@ -73,12 +76,17 @@ export function ShortcutsDialog() {
   const t = useT();
   const open = useShortcutsStore((s) => s.open);
   const setOpen = useShortcutsStore((s) => s.setOpen);
+  const bindings = useKeybindingsStore((s) => s.bindings);
+  const actions = useKeybindingsStore((s) => s.actions);
+  const [editing, setEditing] = useState(false);
 
   // `?` (shift+/ in most layouts) opens from anywhere, except while typing.
   // Ctrl+/ is the no-ambiguity alias (no shift-dependent layout issues).
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if ((e.ctrlKey || e.metaKey) && e.key === '/') {
+      const binding = useKeybindingsStore.getState().bindings;
+      const isHelpChord = binding.shortcuts === 'Ctrl+/';
+      if (isHelpChord && (e.ctrlKey || e.metaKey) && e.key === '/') {
         e.preventDefault();
         // The palette overlay stacks above modals (2600 > 2000), so opening
         // the help from inside the palette would render it underneath —
@@ -87,7 +95,7 @@ export function ShortcutsDialog() {
         useShortcutsStore.getState().toggle();
         return;
       }
-      if (e.key === '?' && !e.ctrlKey && !e.metaKey && !e.altKey && !isTyping(e.target)) {
+      if (binding.help === '?' && e.key === '?' && !e.ctrlKey && !e.metaKey && !e.altKey && !isTyping(e.target)) {
         useShortcutsStore.getState().toggle();
       }
     };
@@ -107,24 +115,93 @@ export function ShortcutsDialog() {
           <section key={group.groupKey} className="shortcuts-group">
             <h3 className="shortcuts-group-label">{t(group.groupKey)}</h3>
             <ul className="shortcuts-rows">
-              {group.rows.map((row) => (
-                <li key={row.labelKey} className="shortcuts-row">
-                  <span className="shortcuts-desc">{t(row.labelKey)}</span>
-                  <span className="shortcuts-keys">
-                    {row.keys.map((k, i) => (
-                      <span key={k}>
-                        {i > 0 && <span className="shortcuts-plus">+</span>}
-                        <kbd className="shortcuts-kbd">
-                          {row.keysKey ? t(row.keysKey) : k}
-                        </kbd>
-                      </span>
-                    ))}
-                  </span>
-                </li>
-              ))}
+              {group.rows.map((row) => {
+                const keys = row.commandId && bindings[row.commandId]
+                  ? bindings[row.commandId]!.split('+')
+                  : row.keys;
+                return (
+                  <li key={row.labelKey} className="shortcuts-row">
+                    <span className="shortcuts-desc">{t(row.labelKey)}</span>
+                    <span className="shortcuts-keys">
+                      {keys.map((k, i) => (
+                        <span key={`${k}-${i}`}>
+                          {i > 0 && <span className="shortcuts-plus">+</span>}
+                          <kbd className="shortcuts-kbd">{row.keysKey ? t(row.keysKey) : k}</kbd>
+                        </span>
+                      ))}
+                    </span>
+                  </li>
+                );
+              })}
             </ul>
           </section>
         ))}
+        <div className="v27-keybind-tools">
+          <button type="button" className="btn btn-sm" onClick={() => setEditing((v) => !v)}>
+            {t('keybind.binding')}
+          </button>
+          <button
+            type="button"
+            className="btn btn-sm"
+            onClick={() => {
+              const json = useKeybindingsStore.getState().exportBindings();
+              void navigator.clipboard?.writeText(json).catch(() => undefined);
+            }}
+          >
+            {t('keybind.export')}
+          </button>
+          <button
+            type="button"
+            className="btn btn-sm"
+            onClick={() => {
+              const input = document.createElement('input');
+              input.type = 'file';
+              input.accept = 'application/json';
+              input.onchange = () => {
+                const file = input.files?.[0];
+                if (!file) return;
+                void file.text().then((text) => {
+                  try {
+                    useKeybindingsStore.getState().importBindings(JSON.parse(text));
+                  } catch {
+                    /* malformed JSON is ignored */
+                  }
+                });
+              };
+              input.click();
+            }}
+          >
+            {t('keybind.import')}
+          </button>
+          <button
+            type="button"
+            className="btn btn-sm"
+            onClick={() => useKeybindingsStore.getState().resetBindings()}
+          >
+            {t('keybind.reset')}
+          </button>
+        </div>
+        {editing && (
+          <div className="v27-keybind-list">
+            {Object.entries(actions).map(([id, action]) => (
+              <div key={id} className="v27-keybind-row">
+                <label>{action.label}</label>
+                <span className="v27-keybind-keys">
+                  {(bindings[id] ?? '').split('+').map((k) => (
+                    <kbd key={k} className="v27-keybind-kbd">{k}</kbd>
+                  ))}
+                </span>
+                <button
+                  type="button"
+                  className="btn btn-sm"
+                  onClick={() => useKeybindingsStore.getState().requestCapture(id, action.label)}
+                >
+                  {t('keybind.binding')}
+                </button>
+              </div>
+            ))}
+          </div>
+        )}
       </div>
     </Modal>
   );

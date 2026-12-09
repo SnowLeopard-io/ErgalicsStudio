@@ -151,7 +151,7 @@ export default function SettingsPage({ embedded = false }: { embedded?: boolean 
     locale, setLocale, theme, setTheme, autoSaveInterval, setAutoSaveInterval,
     gpuBackend, setGpuBackend,
     workerPoolSize, setWorkerPoolSize, chunkRows, setChunkRows,
-    editorMinimap, editorStickyScroll, editorBracketColorization, setEditorDisplay,
+    editorMinimap, editorStickyScroll, editorBracketColorization, vimMode, setEditorDisplay,
   } = useSettingsStore();
   const notify = useAppStore((s) => s.notify);
   const appVersion = currentAppVersion();
@@ -461,6 +461,7 @@ export default function SettingsPage({ embedded = false }: { embedded?: boolean 
                   ['editorMinimap', 'editor.minimap', 'Minimap'],
                   ['editorStickyScroll', 'editor.sticky_scroll', 'Sticky Scroll'],
                   ['editorBracketColorization', 'editor.pair_colorization', 'Bracket pair colorization'],
+                  ['vimMode', 'keybind.vim', 'Vim mode (code editor only)'],
                 ] as const).map(([key, labelKey, fallback]) => (
                   <div className="settings-row" key={key}>
                     <label className="settings-label" htmlFor={`setting-${key}`}>
@@ -469,7 +470,7 @@ export default function SettingsPage({ embedded = false }: { embedded?: boolean 
                     <input
                       id={`setting-${key}`}
                       type="checkbox"
-                      checked={key === 'editorMinimap' ? editorMinimap : key === 'editorStickyScroll' ? editorStickyScroll : editorBracketColorization}
+                      checked={key === 'editorMinimap' ? editorMinimap : key === 'editorStickyScroll' ? editorStickyScroll : key === 'vimMode' ? vimMode : editorBracketColorization}
                       onChange={(e) => setEditorDisplay(key, e.target.checked)}
                     />
                   </div>

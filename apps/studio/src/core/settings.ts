@@ -14,6 +14,8 @@ export interface SettingsState {
   editorMinimap: boolean;
   editorStickyScroll: boolean;
   editorBracketColorization: boolean;
+  /** R4.2 Vim keybindings for the code editor only (off by default). */
+  vimMode: boolean;
 }
 
 export const DEFAULT_SETTINGS: SettingsState = {
@@ -26,6 +28,7 @@ export const DEFAULT_SETTINGS: SettingsState = {
   editorMinimap: false,
   editorStickyScroll: false,
   editorBracketColorization: true,
+  vimMode: false,
 };
 
 /** Effective chunk size when the user picked 'auto'. */
@@ -65,7 +68,7 @@ function sanitizeSettings(raw: unknown): SettingsState {
   if (CHUNK_ROWS.includes(input.chunkRows as SettingsState['chunkRows'])) {
     out.chunkRows = input.chunkRows as SettingsState['chunkRows'];
   }
-  for (const key of ['editorMinimap', 'editorStickyScroll', 'editorBracketColorization'] as const) {
+  for (const key of ['editorMinimap', 'editorStickyScroll', 'editorBracketColorization', 'vimMode'] as const) {
     if (typeof input[key] === 'boolean') out[key] = input[key] as boolean;
   }
   return out;

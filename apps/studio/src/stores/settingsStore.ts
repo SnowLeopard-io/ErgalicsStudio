@@ -15,7 +15,7 @@ interface SettingsStore extends SettingsState {
   setGpuBackend: (backend: SettingsState['gpuBackend']) => void;
   setWorkerPoolSize: (size: SettingsState['workerPoolSize']) => void;
   setChunkRows: (rows: SettingsState['chunkRows']) => void;
-  setEditorDisplay: (key: 'editorMinimap' | 'editorStickyScroll' | 'editorBracketColorization', value: boolean) => void;
+  setEditorDisplay: (key: 'editorMinimap' | 'editorStickyScroll' | 'editorBracketColorization' | 'vimMode', value: boolean) => void;
 }
 
 // Locale has a single runtime authority: the i18n module (booted from
@@ -93,6 +93,7 @@ function persist() {
     editorMinimap: s.editorMinimap,
     editorStickyScroll: s.editorStickyScroll,
     editorBracketColorization: s.editorBracketColorization,
+    vimMode: s.vimMode,
   });
   persistLegacyPrefs(s as SettingsState);
 }

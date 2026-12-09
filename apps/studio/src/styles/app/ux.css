@@ -3074,3 +3074,24 @@
 .timeline-unverified {
   color: var(--color-warning);
 }
+
+/* R4 keybindings capture + Vim status */
+.v27-vim-status {
+  padding: 2px 8px;
+  border-top: 1px solid var(--color-border);
+  background: var(--color-bg-secondary);
+  color: var(--color-accent-text);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  min-height: 18px;
+}
+
+.v27-keybind-capture-body p {
+  margin: 6px 0 12px;
+  font-size: var(--font-size-sm);
+}
+
+.v27-keybind-press {
+  color: var(--color-accent-text);
+  font-weight: 600;
+}
