@@ -16,6 +16,11 @@ import {
   type CreateResultRecordArgs,
 } from '@/core/result/record';
 import type { ResultComparisonRow, ResultRecord } from '@/core/result/types';
+import type { Project } from '@/types/project';
+import {
+  isAuditSuppressed,
+  withAuditSuppressed,
+} from '@/core/result/auditScope';
 import { setResultPublisher, type ScienceMetric } from '@ergalics/plugin-sdk/bridges';
 import { setExportSidecarHook } from '@/core/result/exportHook';
 import { buildSidecar, downloadSidecar, hashDownloadData } from '@/core/result/sidecar';
@@ -92,6 +97,13 @@ export const useResultStore = create<ResultStore>((set, get) => ({
       environment: { backend, ...(args.environment ?? {}) },
     });
 
+    // Append to the reactive mirror FIRST. The project write below fires the
+    // sync subscription, which replaces the mirror with the same records;
+    // doing it the other way round appended the record twice.
+    set((s) => ({
+      records: [...s.records, record],
+      latestByPlugin: { ...s.latestByPlugin, [pluginId]: record.resultId },
+    }));
     if (project) {
       const results = [...(project.state.results ?? []), record];
       useProjectStore.setState({
@@ -99,10 +111,6 @@ export const useResultStore = create<ResultStore>((set, get) => ({
       });
       projectStore.setDirty(true);
     }
-    set((s) => ({
-      records: [...s.records, record],
-      latestByPlugin: { ...s.latestByPlugin, [pluginId]: record.resultId },
-    }));
     return record;
   },
 
@@ -137,36 +145,51 @@ export const useResultStore = create<ResultStore>((set, get) => ({
   },
 }));
 
+/** Project identity the current mirror belongs to. A different project gets a
+ *  clean mirror; the same project must never lose records just because a save
+ *  or apply step replaced its object with a slightly older snapshot. */
+let boundProjectId: string | null = null;
+
+function reconcileProject(project: Project | null): void {
+  const incoming = project?.state.results ?? [];
+  const projectId = project?.id ?? null;
+  if (!project || boundProjectId !== projectId) {
+    boundProjectId = projectId;
+    useResultStore.getState().syncFromProject(incoming);
+    return;
+  }
+  const current = useResultStore.getState().records;
+  const ids = new Set(incoming.map((r) => r.resultId));
+  const extras = current.filter((r) => !ids.has(r.resultId));
+  if (extras.length === 0) {
+    useResultStore.getState().syncFromProject(incoming);
+    return;
+  }
+  // Fold records minted against this project back into the durable snapshot;
+  // the follow-up subscription with the merged array has no extras and stops.
+  const merged = [...incoming, ...extras];
+  useProjectStore.setState({
+    project: { ...project, state: { ...project.state, results: merged } },
+  });
+  useProjectStore.getState().setDirty(true);
+}
+
 /** Keep the reactive mirror in step with project open / share-link loads. */
 useProjectStore.subscribe((state, prev) => {
-  if (state.project !== prev.project) {
-    useResultStore.getState().syncFromProject(state.project?.state.results ?? []);
-  }
+  if (state.project !== prev.project) reconcileProject(state.project);
 });
 
-// Loading a built-in example runs a preview computation inside `loadData()`:
-// the plugin parses the sample and publishes metrics without the user ever
-// starting a research run. Those numbers belong in the strip, but minting a
-// ResultRecord for them pollutes the compute timeline with machine-triggered
-// "results". A depth counter keeps the scope strictly to the example-loading
-// call; a user-triggered run on the same sample happens outside it and is
-// recorded normally.
-let examplePreviewDepth = 0;
-
-/** Run `fn` with audit-record minting suppressed (example-data previews only). */
-export async function withExamplePreview<T>(fn: () => Promise<T>): Promise<T> {
-  examplePreviewDepth += 1;
-  try {
-    return await fn();
-  } finally {
-    examplePreviewDepth -= 1;
-  }
-}
+// Machine-triggered metric publishes (built-in example previews, plugin
+// `init()`, project restore) belong in the output strip, not in the compute
+// timeline. The scope lives in its own dependency-free module so both the
+// host stores can share it without a circular import.
+/** Kept as the public name used by the example loader. */
+export const withExamplePreview = withAuditSuppressed;
 
 /** Register the metrics→record bridge once at app boot. */
 export function initResultStore(): void {
   setResultPublisher((pluginId, metrics) => {
-    if (examplePreviewDepth > 0) {
+    if (isAuditSuppressed()) {
       // Empty id clears any stale provenance on this plugin's output: the
       // preview numbers must not inherit an earlier research run's badge.
       return { resultId: '' };

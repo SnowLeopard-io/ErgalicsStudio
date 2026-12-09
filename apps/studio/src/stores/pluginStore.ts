@@ -21,6 +21,7 @@ import { useProjectStore } from './projectStore';
 import { useAppStore } from './appStore';
 import { clearScienceOutputs } from '@ergalics/plugin-sdk/bridges';
 import { emitExportSidecar } from '@/core/result/exportHook';
+import { withAuditSuppressed } from '@/core/result/auditScope';
 import { registerPluginCapabilities, unregisterPluginCapabilities } from '@/core/capabilities/pluginBridge';
 import { assertPluginParamUnits } from '@/core/units/plugin-gate';
 import { UnitMismatchError } from '@/core/units/check';
@@ -626,7 +627,11 @@ export const usePluginStore = create<PluginStore>((set, get) => ({
       if (typeof plugin.getParams !== 'function') {
         logger.warn('plugin', 'plugin missing getParams()', { id });
       }
-      await plugin.init?.(buildPluginApi(id));
+      // Many plugins publish their default metrics from init(); that is a
+      // machine-driven preview, not a user run — keep it out of the timeline.
+      await withAuditSuppressed(async () => {
+        await plugin.init?.(buildPluginApi(id));
+      });
       // Sandboxed (.cspkg) plugins expose setLocale so locale pushes can
       // reach their worker; register it so the global listener can reach it.
       const updater = (plugin as unknown as { setLocale?: (l: string) => void }).setLocale;
@@ -940,7 +945,10 @@ export const usePluginStore = create<PluginStore>((set, get) => ({
       // before activate() registered its param subscription, so restored
       // values for the active plugin were broadcast into the void.
       if (activeId && get().isLoaded(activeId)) {
-        await get().activate(activeId);
+        // render() during activation republishes stored metrics as well.
+        await withAuditSuppressed(async () => {
+          await get().activate(activeId);
+        });
       } else {
         // Do not call public deactivate(): that would invalidate this restore.
         await enqueueLifecycle(async () => {
@@ -953,18 +961,22 @@ export const usePluginStore = create<PluginStore>((set, get) => ({
       // A plugin RPC already in flight cannot be undone. Serialize parameter
       // writes with lifecycle transitions so a newer restore applies last.
       await enqueueLifecycle(async () => {
-        for (const [pluginId, values] of Object.entries(params)) {
-          if (!isCurrent()) return;
-          if (!values || Object.keys(values).length === 0) continue;
-          const entry = get().registry.find((e) => e.id === pluginId);
-          try {
-            await entry?.plugin?.updateParams?.(values);
-          } catch (err) {
-            logger.warn('plugin', 'failed to restore params', { id: pluginId }, err);
+        await withAuditSuppressed(async () => {
+          for (const [pluginId, values] of Object.entries(params)) {
+            if (!isCurrent()) return;
+            if (!values || Object.keys(values).length === 0) continue;
+            const entry = get().registry.find((e) => e.id === pluginId);
+            try {
+              // updateParams() usually calls setScienceOutputs() — replaying
+              // stored defaults must not mint a fresh research result.
+              await entry?.plugin?.updateParams?.(values);
+            } catch (err) {
+              logger.warn('plugin', 'failed to restore params', { id: pluginId }, err);
+            }
           }
-        }
-        // Only now is the project fully restored for plugins.
-        if (isCurrent()) get().notifyProjectLifecycle('load');
+          // Only now is the project fully restored for plugins.
+          if (isCurrent()) get().notifyProjectLifecycle('load');
+        });
       });
     } catch (err) {
       logger.error('plugin', 'restoreState failed', err);
