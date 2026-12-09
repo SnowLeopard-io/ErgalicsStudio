@@ -15,6 +15,7 @@ interface SettingsStore extends SettingsState {
   setGpuBackend: (backend: SettingsState['gpuBackend']) => void;
   setWorkerPoolSize: (size: SettingsState['workerPoolSize']) => void;
   setChunkRows: (rows: SettingsState['chunkRows']) => void;
+  setEditorDisplay: (key: 'editorMinimap' | 'editorStickyScroll' | 'editorBracketColorization', value: boolean) => void;
 }
 
 // Locale has a single runtime authority: the i18n module (booted from
@@ -62,6 +63,10 @@ export const useSettingsStore = create<SettingsStore>((set) => ({
     set({ chunkRows });
     persist();
   },
+  setEditorDisplay: (key, value) => {
+    set({ [key]: value } as Pick<SettingsState, typeof key>);
+    persist();
+  },
 }));
 
 // Keep the store's locale in sync when the language is changed outside this
@@ -85,6 +90,9 @@ function persist() {
     gpuBackend: s.gpuBackend,
     workerPoolSize: s.workerPoolSize,
     chunkRows: s.chunkRows,
+    editorMinimap: s.editorMinimap,
+    editorStickyScroll: s.editorStickyScroll,
+    editorBracketColorization: s.editorBracketColorization,
   });
   persistLegacyPrefs(s as SettingsState);
 }

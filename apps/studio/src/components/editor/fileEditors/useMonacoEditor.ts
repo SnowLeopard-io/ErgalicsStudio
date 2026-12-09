@@ -12,6 +12,8 @@ import { useEffect, useRef, type RefObject } from 'react';
 import type * as MonacoNS from 'monaco-editor';
 import { useTheme } from '@/theme';
 import { monaco, applyMonacoTheme, monacoThemeData } from '@/core/monaco/setup';
+import { monacoDisplayOptions } from '@/core/monaco/displayOptions';
+import { useSettingsStore } from '@/stores/settingsStore';
 import { STUDIO_COMPLETIONS } from '@/core/monaco/completions';
 
 interface UseMonacoEditorOptions {
@@ -61,7 +63,7 @@ export function useMonacoEditor(
       // R2.2: gutter lane for Git change markers (left of line numbers).
       glyphMargin: true,
       fontSize: 14,
-      minimap: { enabled: false },
+      ...monacoDisplayOptions(useSettingsStore.getState()),
       scrollBeyondLastLine: false,
       insertSpaces: true,
       renderWhitespace: 'selection',
@@ -111,6 +113,20 @@ export function useMonacoEditor(
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  // R3.1: display toggles apply immediately without recreating the editor.
+  const minimap = useSettingsStore((s) => s.editorMinimap);
+  const stickyScroll = useSettingsStore((s) => s.editorStickyScroll);
+  const bracketColorization = useSettingsStore((s) => s.editorBracketColorization);
+  useEffect(() => {
+    editorRef.current?.updateOptions(
+      monacoDisplayOptions({
+        editorMinimap: minimap,
+        editorStickyScroll: stickyScroll,
+        editorBracketColorization: bracketColorization,
+      }),
+    );
+  }, [minimap, stickyScroll, bracketColorization]);
 
   // External value sync: replace the model only when the incoming buffer
   // differs from what the user sees (never clobber mid-typing state).

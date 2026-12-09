@@ -18,6 +18,7 @@ import { useProjectStore } from '@/stores/projectStore';
 import { useTourStore } from '@/stores/tourStore';
 import { useAiPanelStore } from '@/stores/aiPanelStore';
 import { useShortcutsStore } from '@/stores/shortcutsStore';
+import { useSettingsStore } from '@/stores/settingsStore';
 import type { WorkbenchMode } from '@/types/editor';
 
 type CommandGroup = 'tools' | 'modes' | 'actions' | 'panel' | 'nav';
@@ -148,6 +149,18 @@ export function CommandPalette() {
         label: t('workbench.tools.settings'),
         run: () => navigate('/settings'),
       },
+      ...(['editorMinimap', 'editorStickyScroll', 'editorBracketColorization'] as const).map(
+        (key) => ({
+          id: `display:${key}`,
+          group: 'actions' as const,
+          label: t(key === 'editorMinimap' ? 'editor.minimap' : key === 'editorStickyScroll' ? 'editor.sticky_scroll' : 'editor.pair_colorization'),
+          keywords: key,
+          run: () => {
+            const s = useSettingsStore.getState();
+            s.setEditorDisplay(key, !s[key]);
+          },
+        }),
+      ),
       {
         id: 'tour',
         group: 'actions',

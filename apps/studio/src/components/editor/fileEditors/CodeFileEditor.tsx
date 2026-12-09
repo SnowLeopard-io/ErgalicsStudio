@@ -14,6 +14,7 @@ import { useT } from '@/i18n';
 import { useAppStore, editorTabKey } from '@/stores/appStore';
 import { useProjectStore, getProjectRepoPath } from '@/stores/projectStore';
 import { registerEditorFlush } from '@/stores/editorFlush';
+import { useWorkspaceSymbols } from '@/hooks/useWorkspaceSymbols';
 import { getGitAdapter } from '@/core/git';
 import type { DiffHunk } from '@/core/git/types';
 import { monaco } from '@/core/monaco/setup';
@@ -43,6 +44,7 @@ export function CodeFileEditor({ path }: { path: string }) {
   const revealNonce = useAppStore((s) => s.revealTarget?.nonce ?? 0);
   const updateEditorFile = useAppStore((s) => s.updateEditorFile);
   const saveEditorFile = useAppStore((s) => s.saveEditorFile);
+  useWorkspaceSymbols();
 
   const containerRef = useRef<HTMLDivElement>(null);
   const pushTimer = useRef<number | null>(null);

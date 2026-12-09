@@ -38,6 +38,9 @@ import { useProjectStore } from '@/stores/projectStore';
 import { clearHostPreview } from '@/stores/pluginStore';
 import { collectRuntimeFiles } from '@/core/dataFiles';
 import { monaco, applyMonacoTheme, monacoThemeData } from '@/core/monaco/setup';
+import { monacoDisplayOptions } from '@/core/monaco/displayOptions';
+import { useSettingsStore } from '@/stores/settingsStore';
+import { useWorkspaceSymbols } from '@/hooks/useWorkspaceSymbols';
 import { STUDIO_COMPLETIONS } from '@/core/monaco/completions';
 import type { CodeRuntime } from '@/core/pyodide/runtime';
 import {
@@ -74,6 +77,7 @@ export function CodeEditor() {
   const t = useT();
   const { resolved: resolvedTheme } = useTheme();
   const dark = resolvedTheme === 'dark';
+  useWorkspaceSymbols();
 
   const activeSessionId = useEditorStore((s) => s.activeSessionId);
   // Subscribe only to the two session fields this surface reads. Selecting the
@@ -141,7 +145,7 @@ export function CodeEditor() {
       theme: 'ergalics',
       automaticLayout: true,
       fontSize: 14,
-      minimap: { enabled: false },
+      ...monacoDisplayOptions(useSettingsStore.getState()),
       scrollBeyondLastLine: false,
       tabSize: 4,
       insertSpaces: true,
@@ -204,7 +208,19 @@ export function CodeEditor() {
       }),
     );
 
+    // R3.1: display toggles apply live without recreating the session editor.
+    const unsubscribeDisplay = useSettingsStore.subscribe((s) => {
+      editor.updateOptions(
+        monacoDisplayOptions({
+          editorMinimap: s.editorMinimap,
+          editorStickyScroll: s.editorStickyScroll,
+          editorBracketColorization: s.editorBracketColorization,
+        }),
+      );
+    });
+
     return () => {
+      unsubscribeDisplay();
       if (syncTimerRef.current !== null) window.clearTimeout(syncTimerRef.current);
       providers.forEach((p) => p.dispose());
       // Dispose the implicit model too: editor.dispose() leaves it registered

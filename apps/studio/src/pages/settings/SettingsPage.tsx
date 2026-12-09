@@ -151,6 +151,7 @@ export default function SettingsPage({ embedded = false }: { embedded?: boolean 
     locale, setLocale, theme, setTheme, autoSaveInterval, setAutoSaveInterval,
     gpuBackend, setGpuBackend,
     workerPoolSize, setWorkerPoolSize, chunkRows, setChunkRows,
+    editorMinimap, editorStickyScroll, editorBracketColorization, setEditorDisplay,
   } = useSettingsStore();
   const notify = useAppStore((s) => s.notify);
   const appVersion = currentAppVersion();
@@ -455,6 +456,24 @@ export default function SettingsPage({ embedded = false }: { embedded?: boolean 
                     <option value="system">{t('settings.theme_system')}</option>
                   </select>
                 </div>
+                <h2 className="settings-section-title">{t('editor.display_group')}</h2>
+                {([
+                  ['editorMinimap', 'editor.minimap', 'Minimap'],
+                  ['editorStickyScroll', 'editor.sticky_scroll', 'Sticky Scroll'],
+                  ['editorBracketColorization', 'editor.pair_colorization', 'Bracket pair colorization'],
+                ] as const).map(([key, labelKey, fallback]) => (
+                  <div className="settings-row" key={key}>
+                    <label className="settings-label" htmlFor={`setting-${key}`}>
+                      {t(labelKey) || fallback}
+                    </label>
+                    <input
+                      id={`setting-${key}`}
+                      type="checkbox"
+                      checked={key === 'editorMinimap' ? editorMinimap : key === 'editorStickyScroll' ? editorStickyScroll : editorBracketColorization}
+                      onChange={(e) => setEditorDisplay(key, e.target.checked)}
+                    />
+                  </div>
+                ))}
               </section>
             )}
 

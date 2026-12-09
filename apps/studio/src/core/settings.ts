@@ -10,6 +10,10 @@ export interface SettingsState {
   workerPoolSize: 'auto' | 1 | 2 | 4 | 8;
   /** FR-16: rows per ingestion chunk ('auto' = 50_000). */
   chunkRows: 'auto' | 1000 | 10000 | 50000;
+  /** R3.1 Monaco display options. Minimap stays off by default. */
+  editorMinimap: boolean;
+  editorStickyScroll: boolean;
+  editorBracketColorization: boolean;
 }
 
 export const DEFAULT_SETTINGS: SettingsState = {
@@ -19,6 +23,9 @@ export const DEFAULT_SETTINGS: SettingsState = {
   gpuBackend: 'auto',
   workerPoolSize: 'auto',
   chunkRows: 'auto',
+  editorMinimap: false,
+  editorStickyScroll: false,
+  editorBracketColorization: true,
 };
 
 /** Effective chunk size when the user picked 'auto'. */
@@ -57,6 +64,9 @@ function sanitizeSettings(raw: unknown): SettingsState {
   }
   if (CHUNK_ROWS.includes(input.chunkRows as SettingsState['chunkRows'])) {
     out.chunkRows = input.chunkRows as SettingsState['chunkRows'];
+  }
+  for (const key of ['editorMinimap', 'editorStickyScroll', 'editorBracketColorization'] as const) {
+    if (typeof input[key] === 'boolean') out[key] = input[key] as boolean;
   }
   return out;
 }
