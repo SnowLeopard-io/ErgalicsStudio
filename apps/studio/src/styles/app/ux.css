@@ -1513,6 +1513,13 @@
   border-bottom-color: color-mix(in srgb, var(--color-accent) 55%, transparent);
 }
 
+/* Native drag shows a ghost under the cursor; dim the in-place source so the
+   two don't read as duplicate tabs. Order changes after drop are animated in
+   CentralArea via FLIP + Web Animations. */
+.central-tool-tab.is-drag-source {
+  opacity: 0.4;
+}
+
 .central-tool-tab-icon {
   display: flex;
   flex-shrink: 0;

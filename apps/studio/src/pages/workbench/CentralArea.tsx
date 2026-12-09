@@ -1,4 +1,4 @@
-import { Suspense, useCallback, useEffect, useMemo, useRef, useState, type JSX } from 'react';
+import { Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type JSX } from 'react';
 import { createPortal } from 'react-dom';
 import { useShallow } from 'zustand/react/shallow';
 import { lazyRetry } from '@/core/lazyRetry';
@@ -982,6 +982,51 @@ export function CentralArea() {
   // as a drop target (state — drives the drop-target highlight).
   const dragTabKey = useRef<string | null>(null);
   const [dragOverTabKey, setDragOverTabKey] = useState<string | null>(null);
+  // FLIP for reorder: remember each tab's slot before reorderTabs commits,
+  // then slide it from the old slot to the new one. Web Animations keeps the
+  // motion off inline styles so hover/active styling still works normally.
+  const tabFlipPrevRef = useRef<Map<string, number> | null>(null);
+  const lastDroppedTabRef = useRef<string | null>(null);
+  const captureTabPositions = useCallback(() => {
+    const strip = tabStripRef.current;
+    if (!strip) return;
+    const positions = new Map<string, number>();
+    strip.querySelectorAll<HTMLElement>('.central-tool-tab[data-tab-key]').forEach((el) => {
+      positions.set(el.dataset.tabKey ?? '', el.offsetLeft);
+    });
+    tabFlipPrevRef.current = positions;
+  }, []);
+  useLayoutEffect(() => {
+    const before = tabFlipPrevRef.current;
+    tabFlipPrevRef.current = null;
+    if (!before || before.size === 0) return;
+    if (typeof window.matchMedia === 'function' &&
+        window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const strip = tabStripRef.current;
+    if (!strip) return;
+    const dropped = lastDroppedTabRef.current;
+    lastDroppedTabRef.current = null;
+    strip.querySelectorAll<HTMLElement>('.central-tool-tab[data-tab-key]').forEach((el) => {
+      if (typeof el.animate !== 'function') return;
+      const prev = before.get(el.dataset.tabKey ?? '');
+      if (prev === undefined) return;
+      const dx = prev - el.offsetLeft;
+      if (Math.abs(dx) < 1) return;
+      const isDropped = el.dataset.tabKey === dropped;
+      el.animate(
+        isDropped
+          ? [
+              { transform: `translate(${dx}px, -3px) scale(1.02)`, opacity: 0.82 },
+              { transform: 'translate(0, 0) scale(1)', opacity: 1 },
+            ]
+          : [{ transform: `translateX(${dx}px)` }, { transform: 'translateX(0)' }],
+        {
+          duration: isDropped ? 260 : 210,
+          easing: 'cubic-bezier(0.22, 1, 0.36, 1)',
+        },
+      );
+    });
+  }, [sortedTabs]);
   // Tab strip panning: the scrollbar stays hidden, so the strip pans via
   // wheel (vertical delta → horizontal) and mouse drag; a small movement
   // threshold keeps tab clicks working while dragging pans the row. The
@@ -1610,6 +1655,7 @@ export function CentralArea() {
               return (
                 <div
                   key={tab.key}
+                  data-tab-key={tab.key}
                   role="tab"
                   aria-selected={active}
                   tabIndex={active ? 0 : -1}
@@ -1643,11 +1689,13 @@ export function CentralArea() {
                   draggable
                   onDragStart={(e) => {
                     dragTabKey.current = tab.key;
+                    e.currentTarget.classList.add('is-drag-source');
                     // Required for Firefox to initiate the drag at all.
                     e.dataTransfer.setData('text/plain', tab.key);
                     e.dataTransfer.effectAllowed = 'move';
                   }}
-                  onDragEnd={() => {
+                  onDragEnd={(e) => {
+                    e.currentTarget.classList.remove('is-drag-source');
                     dragTabKey.current = null;
                     setDragOverTabKey(null);
                   }}
@@ -1669,7 +1717,11 @@ export function CentralArea() {
                     const from = dragTabKey.current;
                     dragTabKey.current = null;
                     setDragOverTabKey(null);
-                    if (from && from !== tab.key) reorderTabs(from, tab.key);
+                    if (from && from !== tab.key) {
+                      captureTabPositions();
+                      lastDroppedTabRef.current = from;
+                      reorderTabs(from, tab.key);
+                    }
                   }}
                   onKeyDown={(e) => {
                     // The tablist handler already handles arrows; here we only
