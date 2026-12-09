@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type CSSProperties, type AnimationEvent } from 'react';
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties, type AnimationEvent } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useT, useLocale } from '@/i18n';
 import { useProjectStore } from '@/stores/projectStore';
@@ -23,7 +23,7 @@ import { usePanelWidth } from '@/hooks/usePanelWidth';
 import { useAppStore } from '@/stores/appStore';
 import { GRID_GROUPS, INDUSTRIAL_GROUPS, INDUSTRIAL_TOOLS, RESEARCH_TOOLS, openToolEmbedded } from '@/pages/research/toolRegistry';
 import { getVisibleTools } from '@ergalics/plugin-sdk/types';
-import { getRecentTools } from '@/core/recentTools';
+import { getRecentSnapshot, subscribeRecent } from '@/core/recentTools';
 
 /** Utility-toolkit entries shown in the sidebar tools view (activity bar). */
 const UTIL_TOOLS = RESEARCH_TOOLS.filter((tool) => tool.group === 'utils');
@@ -207,6 +207,7 @@ export function Sidebar() {
   }, [groups, pluginQuery]);
   const searching = pluginQuery.trim().length > 0;
 
+  const recentIds = useSyncExternalStore(subscribeRecent, getRecentSnapshot);
   const researchGroups = useMemo(() => {
     const q = researchQuery.trim().toLowerCase();
     const visible = getVisibleTools(RESEARCH_TOOLS, 'research');
@@ -215,9 +216,9 @@ export function Sidebar() {
         .join(' ')
         .toLowerCase()
         .includes(q);
-    // The recent group used to live only in the top-bar launcher; keep it
-    // here so removing that duplicate entry loses no capability.
-    const recent = getRecentTools(3)
+    // Recency comes from an external store: opening any tool publishes a new
+    // snapshot, so this group refreshes without needing a view switch.
+    const recent = recentIds.slice(0, 3)
       .map((id) => visible.find((tool) => tool.id === id))
       .filter((tool): tool is (typeof visible)[number] =>
         tool != null && tool.group !== 'utils' && matches(tool));
@@ -226,7 +227,7 @@ export function Sidebar() {
       tools: visible.filter((tool) => tool.group === group && matches(tool)),
     })).filter((entry) => entry.tools.length > 0);
     return recent.length > 0 ? [{ group: 'recent', tools: recent }, ...groups] : groups;
-  }, [researchQuery, t]);
+  }, [researchQuery, t, recentIds]);
 
   /** Industrial groups follow the design doc order regardless of registry
    *  insertion order, so the sidebar always reads geometry → … → post. */
@@ -365,9 +366,6 @@ export function Sidebar() {
                             <span className="plugin-item-name">{t(tool.titleKey)}</span>
                             <span className="util-item-desc">{t(tool.descKey)}</span>
                           </span>
-                          {group === 'recent' && (
-                            <span className="menu-item-tag">{t('launcher.recent')}</span>
-                          )}
                         </button>
                       </li>
                     );

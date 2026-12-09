@@ -351,6 +351,64 @@
   }
 }
 
+/* ---- overlay exits (Modal / Dropdown) ----
+   Entrances live in global.css; the matching exits live here beside the other
+   leaving states. Components keep the node mounted via usePresence and flip
+   `.leaving` for one animation window, so closing mirrors opening. */
+
+@keyframes overlay-fade-out {
+  from { opacity: 1; }
+  to { opacity: 0; }
+}
+
+@keyframes modal-out {
+  from { opacity: 1; transform: translateY(0) scale(1); }
+  to { opacity: 0; transform: translateY(8px) scale(0.98); }
+}
+
+@keyframes menu-out {
+  from { opacity: 1; transform: translateY(0); }
+  to { opacity: 0; transform: translateY(-4px); }
+}
+
+.modal-overlay.leaving {
+  animation: overlay-fade-out 0.18s ease forwards;
+  pointer-events: none;
+}
+
+.modal-overlay.leaving .modal {
+  animation: modal-out 0.18s ease forwards;
+}
+
+.menu.leaving {
+  animation: menu-out 0.15s ease forwards;
+  pointer-events: none;
+}
+
+/* ---- collapsible details ----
+   Native <details> swaps the body in one frame; the caret already rotates,
+   so give the revealed content a short settle to match. Scoped to direct
+   children after <summary> so nested panels animate independently. */
+
+@keyframes details-reveal {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+details[open] > :not(summary) {
+  animation: details-reveal 0.18s var(--ease-out) backwards;
+}
+
+details > summary {
+  transition: color var(--transition-fast), background-color var(--transition-fast);
+}
+
 /* ---- reduced motion: neutralise everything ---- */
 
 @media (prefers-reduced-motion: reduce) {
@@ -372,12 +430,16 @@
   .sidebar > .sidebar-group,
   .activity-item.is-active::before,
   .tool-shell,
-  .settings {
+  .settings,
+  details[open] > :not(summary) {
     animation: none !important;
   }
 
   .toast.leaving,
-  .banner.leaving {
+  .banner.leaving,
+  .modal-overlay.leaving,
+  .modal-overlay.leaving .modal,
+  .menu.leaving {
     animation: none !important;
     opacity: 0;
   }

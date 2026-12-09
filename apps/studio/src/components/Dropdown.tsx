@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
+import { usePresence } from '@/hooks/usePresence';
 
 export interface MenuItemDef {
   key: string;
@@ -62,6 +63,7 @@ export function Dropdown({
   disabled = false,
 }: DropdownProps) {
   const [open, setOpen] = useState(false);
+  const { mounted: menuMounted, leaving: menuLeaving } = usePresence(open, 150);
   const [query, setQuery] = useState('');
   const [activeIndex, setActiveIndex] = useState(0);
   const ref = useRef<HTMLDivElement>(null);
@@ -239,10 +241,10 @@ export function Dropdown({
       >
         {trigger}
       </button>
-      {open && !disabled && (
+      {menuMounted && !disabled && (
         <div
           ref={panelRef}
-          className={`menu ${align === 'left' ? 'left' : ''} ${panelClassName ?? ''} ${className ?? ''}`}
+          className={`menu ${align === 'left' ? 'left' : ''} ${panelClassName ?? ''} ${className ?? ''}${menuLeaving ? ' leaving' : ''}`}
           role="menu"
         >
           {filterable && (

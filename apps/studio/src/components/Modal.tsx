@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import type { CSSProperties, ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { useT } from '@/i18n';
+import { usePresence } from '@/hooks/usePresence';
 import { CloseIcon } from './icons';
 
 interface ModalProps {
@@ -119,7 +120,10 @@ export function Modal({ open, title, onClose, children, footer, width, closeOnEs
     };
   }, [open, closeOnEscape]);
 
-  if (!open) return null;
+  // Hold the dialog for its exit animation; focus/scroll effects above still
+  // key off `open` so they release the moment the user closes it.
+  const { mounted, leaving } = usePresence(open);
+  if (!mounted) return null;
 
   // The size goes through custom properties so `.modal` can still cap it to
   // the viewport in CSS — inline `max-width` cannot be overridden by a media
@@ -135,12 +139,16 @@ export function Modal({ open, title, onClose, children, footer, width, closeOnEs
   return createPortal(
     <div
       ref={overlayRef}
-      className="modal-overlay"
+      className={`modal-overlay${leaving ? ' leaving' : ''}`}
       onMouseDown={(e) => {
         mouseDownOnOverlay.current = e.target === e.currentTarget;
       }}
       onClick={(e) => {
-        if (mouseDownOnOverlay.current && e.target === e.currentTarget) onCloseRef.current();
+        // Ignore clicks during the exit window: focus/scroll locks are already
+        // released and a second onClose could double-fire a confirm action.
+        if (!leaving && mouseDownOnOverlay.current && e.target === e.currentTarget) {
+          onCloseRef.current();
+        }
         mouseDownOnOverlay.current = false;
       }}
     >
