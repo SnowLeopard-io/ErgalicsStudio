@@ -18,8 +18,6 @@ export const statsSurvivalManifest: PluginManifest = {
   license: 'MIT',
   entry: 'example.stats-survival',
   category: 'scientific',
-  accepts: ['csv', 'result'],
-  emits: ['figure', 'result', 'csv'],
   research: {
     tier: 'research',
     reproducible: true,

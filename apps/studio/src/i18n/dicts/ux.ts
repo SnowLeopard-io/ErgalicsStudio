@@ -3,6 +3,33 @@
 import type { LocaleDictionary } from '../types';
 
 export const uxZh: LocaleDictionary = {
+  // ---- 类型化交接（v2.8 R4.2）----
+  'handoff.send_to': '发送到…',
+  'handoff.received': '已接收自 {producer} · {name}',
+  'handoff.confirm_hint': '确认后才应用到参数面板',
+  'handoff.confirm_apply': '确认应用',
+  'handoff.clear': '清除',
+  'handoff.inbox': '产物收件箱',
+  'handoff.send': '发送',
+  'handoff.archive': '归档',
+  'handoff.delete': '删除',
+  // ---- 结果血缘图（v2.8 R6）----
+  'lineage.result_flow': '本项目计算流',
+  'lineage.depth': '展开层数',
+  'lineage.since': '起始日期',
+  'lineage.replay': '重放这条分支',
+  'lineage.replay_plan': '重放计划：{count} 条记录',
+  'lineage.selected': '已选中 {id}',
+  // ---- 结果卡三徽标（v2.8 R5）----
+  'science.source_code': '代码',
+  'science.source_panel': '面板',
+  'science.chain_broken': '链断裂',
+  // ---- 能力授权（v2.8 R3.3）----
+  'capability.auth.title': '以下能力会修改项目，首次调用需授权（{count} 项）：',
+  'capability.auth.allow': '允许 {id}',
+  'capability.auth.section': '工具授权（当前项目）',
+  'capability.auth.empty': '当前项目没有已授权的工具',
+  'capability.auth.revoke': '撤销授权',
   // ---- 全局命令面板 ----
   'ux.palette.title': '命令面板',
   'ux.palette.placeholder': '搜索命令…',
@@ -187,6 +214,33 @@ export const uxZh: LocaleDictionary = {
 };
 
 export const uxEn: LocaleDictionary = {
+  // ---- Typed handoff (v2.8 R4.2) ----
+  'handoff.send_to': 'Send to…',
+  'handoff.received': 'Received from {producer} · {name}',
+  'handoff.confirm_hint': 'Apply to the parameter panel only after confirmation',
+  'handoff.confirm_apply': 'Apply',
+  'handoff.clear': 'Clear',
+  'handoff.inbox': 'Artifact inbox',
+  'handoff.send': 'Send',
+  'handoff.archive': 'Archive',
+  'handoff.delete': 'Delete',
+  // ---- Result lineage (v2.8 R6) ----
+  'lineage.result_flow': 'Project computation flow',
+  'lineage.depth': 'Depth',
+  'lineage.since': 'Since',
+  'lineage.replay': 'Replay branch',
+  'lineage.replay_plan': 'Replay plan: {count} records',
+  'lineage.selected': 'Selected {id}',
+  // ---- Result-card badges (v2.8 R5) ----
+  'science.source_code': 'code',
+  'science.source_panel': 'panel',
+  'science.chain_broken': 'chain broken',
+  // ---- Capability authorization (v2.8 R3.3) ----
+  'capability.auth.title': 'These capabilities modify the project; allow them before first use ({count}):',
+  'capability.auth.allow': 'Allow {id}',
+  'capability.auth.section': 'Tool authorizations (current project)',
+  'capability.auth.empty': 'No tool has been authorized in this project',
+  'capability.auth.revoke': 'Revoke',
   // ---- global command palette ----
   'ux.palette.title': 'Command Palette',
   'ux.palette.placeholder': 'Type a command…',

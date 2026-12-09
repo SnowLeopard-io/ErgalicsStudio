@@ -12,6 +12,7 @@ import { usePluginStore } from '@/stores/pluginStore';
 import { useEngineeringStore } from '@/stores/engineeringStore';
 import { useChunkStore } from '@/stores/chunkStore';
 import { useTaskStore, type BackgroundTask } from '@/stores/taskStore';
+import { useActivityStore } from '@/stores/activityStore';
 import { CloseIcon } from '@/components/icons';
 
 interface LiveTask {
@@ -36,6 +37,7 @@ export function TaskCenter() {
   const ingest = useChunkStore((s) => s.state);
   const cancelIngest = useChunkStore((s) => s.cancel);
   const tasks = useTaskStore((s) => s.tasks);
+  const activities = useActivityStore((s) => s.activities);
   const removeTask = useTaskStore((s) => s.removeTask);
   const clearFinished = useTaskStore((s) => s.clearFinished);
 
@@ -82,8 +84,20 @@ export function TaskCenter() {
         cancel: cancelIngest,
       });
     }
+    // v2.8 R5: code/panel capability calls share one activity stream.
+    for (const activity of activities) {
+      if (activity.status !== 'running' && activity.status !== 'queued') continue;
+      if (list.some((item) => item.id === activity.id || item.id === 'fea-solve')) continue;
+      list.push({
+        id: activity.id,
+        label: activity.label,
+        detail: activity.progress?.detail
+          ? `${activity.source} · ${activity.progress.detail}`
+          : activity.source,
+      });
+    }
     return list;
-  }, [computingId, pluginName, canCancelActive, solving, solveProgress, cancelSolve, ingest, cancelIngest, t]);
+  }, [computingId, pluginName, canCancelActive, solving, solveProgress, cancelSolve, ingest, cancelIngest, activities, t]);
 
   const running = live.length + tasks.filter((x) => x.status === 'running').length;
   const finished = tasks.filter((x) => x.status !== 'running');

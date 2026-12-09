@@ -14,7 +14,7 @@ import { useTheme } from '@/theme';
 import { monaco, applyMonacoTheme, monacoThemeData } from '@/core/monaco/setup';
 import { monacoDisplayOptions } from '@/core/monaco/displayOptions';
 import { useSettingsStore } from '@/stores/settingsStore';
-import { STUDIO_COMPLETIONS } from '@/core/monaco/completions';
+import { STUDIO_COMPLETIONS, studioCapabilityCompletions } from '@/core/monaco/completions';
 
 interface UseMonacoEditorOptions {
   language: string;
@@ -93,7 +93,7 @@ export function useMonacoEditor(
             startColumn: word.startColumn,
             endColumn: word.endColumn,
           };
-          return { suggestions: STUDIO_COMPLETIONS.map((c) => ({ ...c, range })) };
+          return { suggestions: [...STUDIO_COMPLETIONS, ...studioCapabilityCompletions()].map((c) => ({ ...c, range })) };
         },
       }),
     );

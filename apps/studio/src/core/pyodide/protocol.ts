@@ -118,6 +118,15 @@ export interface CollectMessage {
   id?: number;
 }
 
+/** Host answer to a worker's capability RPC (v2.8 R3.1). */
+export interface CapabilityResultMessage {
+  type: 'capability-result';
+  id: number;
+  ok: boolean;
+  value?: unknown;
+  error?: string;
+}
+
 export type WorkerRequest =
   | InitMessage
   | RunMessage
@@ -126,7 +135,8 @@ export type WorkerRequest =
   | LoadPackagesMessage
   | ListPackagesMessage
   | ResetMessage
-  | CollectMessage;
+  | CollectMessage
+  | CapabilityResultMessage;
 
 /** Notification severity the Python studio.notify() may emit. */
 export type NotifyKind = 'info' | 'success' | 'warning' | 'error';
@@ -245,7 +255,16 @@ export interface InitFailedMessage {
   error: string;
 }
 
+/** `studio.invoke` / `listTools` / `artifact` call from Python into the host. */
+export interface CapabilityRequestMessage {
+  type: 'capability-request';
+  id: number;
+  kind: 'invoke' | 'listTools' | 'artifact';
+  payload: unknown;
+}
+
 export type WorkerEvent =
+  | CapabilityRequestMessage
   | ReadyMessage
   | StdoutMessage
   | StderrMessage

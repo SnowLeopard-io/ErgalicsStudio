@@ -71,8 +71,11 @@ export interface CapabilityInvoke {
   effect: CapabilityEffect;
   /** Hard timeout in milliseconds; callers may pass a shorter one. */
   timeout?: number;
-  /** Handler is only present for host-callable capabilities. */
+  /** Agent-facing handler (MCP-shaped ToolResult). */
   handler?: (params: Record<string, unknown>) => Promise<ToolResult> | ToolResult;
+  /** `studio.invoke`-facing handler returning a plain value plus resultId.
+   *  Suites use this facet; the agent registry keeps using `handler`. */
+  call?: (params: Record<string, unknown>) => Promise<unknown> | unknown;
   /** Human title used where the bare id would be unreadable. */
   title?: string;
   /** MCP-style description of the capability. */

@@ -14,6 +14,10 @@ All notable changes to Ergalics Studio are documented here. The format follows [
 
 - v2.7 workflow fix: add an exact alias for monaco-vim's legacy Monaco import path, restoring the web build and all packaging workflows blocked by Vite 8 / Rolldown resolution
 
+- v2.8 R2–R6：FEM 求解核心与结果落链（面板与 `studio.invoke` 共用 ResultRecord 路径）；三内核同名 `studio.invoke` / `listTools` / `artifact` API、补全与量纲快速修复、按项目授权；类型化交接队列与「发送到…」菜单、统一 Activity 状态流、结果血缘图（展开层数 / 时间刷选 / 重放 / SVG 导出）
+
+- v2.8 R2–R6: FEM core with shared result recording for panel and `studio.invoke`; consistent `studio.invoke` / `listTools` / `artifact` across kernels with completion, unit quick fixes and per-project authorization; typed handoff queue with send-to menu, unified activity states and result lineage with depth, time filter, replay and SVG export
+
 - v2.8 R1.1：统一能力注册表落地——套件 UI、Agent 工具与插件交接声明共用一张 descriptor 表；工具注册表成为 `invoke` 视图，插件 manifest 新增并校验 `accepts` / `emits`
 
 - v2.8 R1.1: unified capability registry — suite UI, agent tools and plugin handoff declarations share one descriptor table; the tool registry becomes an `invoke` view and plugin manifests gain validated `accepts` / `emits` fields

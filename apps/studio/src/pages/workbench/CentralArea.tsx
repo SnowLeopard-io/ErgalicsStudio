@@ -20,6 +20,7 @@ import {
   ClockIcon,
 } from '@/components/icons';
 import { syncSurfaceTabSession } from '@/components/editor/fileEditors/openInMode';
+import { HandoffBanner } from '@/components/HandoffUI';
 // Settings embedded in a canvas tab — lazy chunk, same rationale as scene3d.
 const LazySettingsPage = lazyRetry(() => import('@/pages/settings/SettingsPage'));
 // File editor tabs (design doc P2-P4): Monaco code / Blockly block / flow DAG.
@@ -2013,6 +2014,7 @@ export function CentralArea() {
           plugin host itself is position:absolute (out of flow), so keeping
           the strip inside `.central` made it the only flex child and it
           floated over the canvas (vertically centered, full-bleed). */}
+      <HandoffBanner />
       <ScienceOutputStrip />
       <DataEditorDock />
     </div>

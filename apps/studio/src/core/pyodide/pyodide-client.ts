@@ -22,6 +22,7 @@ import {
   type WorkerEvent,
 } from './protocol';
 import PyodideWorker from './pyodide-worker?worker';
+import { artifactHandle, invokeCapability, listCapabilities } from '@/core/hostApi';
 
 export interface PyodideClientOptions {
   indexURL?: string;
@@ -244,8 +245,44 @@ export class PyodideClient {
     this.pending.clear();
   }
 
+  private async answerCapability(
+    id: number,
+    kind: 'invoke' | 'listTools' | 'artifact',
+    payload: unknown,
+  ): Promise<void> {
+    try {
+      let value: unknown;
+      if (kind === 'invoke') {
+        const request = (payload ?? {}) as {
+          id?: string;
+          params?: Record<string, unknown>;
+          options?: { signal?: AbortSignal; timeout?: number };
+        };
+        value = await invokeCapability(request.id ?? '', request.params ?? {}, request.options ?? {});
+      } else if (kind === 'listTools') {
+        value = listCapabilities();
+      } else {
+        value = artifactHandle(String(payload ?? ''));
+      }
+      this.worker?.postMessage({ type: 'capability-result', id, ok: true, value });
+    } catch (err) {
+      this.worker?.postMessage({
+        type: 'capability-result',
+        id,
+        ok: false,
+        error: err instanceof Error ? err.message : String(err),
+      });
+    }
+  }
+
   private handleEvent(event: WorkerEvent): void {
     switch (event.type) {
+      case 'capability-request': {
+        // Python's `studio.invoke` runs on the host capability table; only
+        // the symbolic result crosses back into the interpreter.
+        void this.answerCapability(event.id, event.kind, event.payload);
+        break;
+      }
       case 'stdout':
         this.onStdout?.(event.text);
         break;

@@ -77,6 +77,7 @@ import type {
 } from '@/core/engineering/projectState';
 import { ENGINEERING_STUDY_PATH } from '@/core/engineering/projectState';
 import { on } from '@ergalics/plugin-sdk';
+import { useActivityStore } from './activityStore';
 import { useProjectStore, getProjectRepoPath, getProjectSession } from './projectStore';
 import { useAppStore } from './appStore';
 import { getVfs } from '@/core/vfs';
@@ -741,6 +742,12 @@ export const useEngineeringStore = create<EngineeringStore>((set, get) => ({
     const session = getProjectSession();
     const projectId = useProjectStore.getState().project?.id;
     set({ solving: true, error: null, solveProgress: null });
+    const activityId = useActivityStore.getState().start({
+      capabilityId: 'fem.solve',
+      source: 'panel',
+      label: `${study.name} · ${step.name}`,
+      params: { stepId: step.id, stepKind: step.kind },
+    });
     solveCancelRequested = false;
     // Live convergence: worker solves stream progress messages through the
     // solveAsync sink; inline solves call onProgress directly. Throttled so a
@@ -748,6 +755,9 @@ export const useEngineeringStore = create<EngineeringStore>((set, get) => ({
     const reportProgress = (iteration: number, relativeResidual: number): void => {
       if (!get().solving) return;
       set({ solveProgress: { iteration, relativeResidual } });
+      useActivityStore.getState().update(activityId, {
+        progress: { iteration, detail: relativeResidual.toExponential(2) },
+      });
     };
     let lastProgressAt = 0;
     const throttled = (iteration: number, relativeResidual: number): void => {
@@ -775,6 +785,13 @@ export const useEngineeringStore = create<EngineeringStore>((set, get) => ({
         return null;
       }
       const result = built.result;
+      // v2.8 R2.2: every panel solve lands in the shared result chain, so
+      // `studio.invoke('fem.solve')` and this button produce the same record.
+      // Lazy import avoids a module-init cycle: projectStore → session-restore
+      // → open-file → engineeringStore → femRecord → resultStore → projectStore.
+      const { publishFemResult } = await import('@/core/result/femRecord');
+      const recorded = publishFemResult(result, study, step);
+      useActivityStore.getState().finish(activityId, recorded.resultId);
       // Shallow copy + fresh solver arrays: nothing on the pre-solve study is
       // mutated, and a deep clone here would re-materialise the previous
       // fields for nothing.
@@ -824,10 +841,12 @@ export const useEngineeringStore = create<EngineeringStore>((set, get) => ({
       const raw = err instanceof Error ? err.message : String(err);
       // Cancellation is user control flow, not a failure: no error surface.
       if (/cancelled/i.test(raw)) {
+        useActivityStore.getState().cancel(activityId);
         if (getProjectSession() === session) set({ solving: false, solveProgress: null });
         return null;
       }
       const message = localizedSolveError(raw);
+      useActivityStore.getState().fail(activityId, message);
       logger.warn('engineering', 'solve failed', err);
       // Same staleness guard as the success path: after a project switch the
       // flag/error surface belongs to the new project's state.

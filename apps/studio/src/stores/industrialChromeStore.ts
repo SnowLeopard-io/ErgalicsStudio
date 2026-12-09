@@ -25,6 +25,8 @@ interface IndustrialChromeState {
 export const useIndustrialChrome = create<IndustrialChromeState>((set) => ({
   host: null,
   setHost: (host) => set({ host }),
-  outputToWorkspace: false,
+  // v2.8 R2.2: exports land in the project workspace by default so reports
+  // and supplements can reference them; manual download stays one toggle away.
+  outputToWorkspace: true,
   setOutputToWorkspace: (outputToWorkspace) => set({ outputToWorkspace }),
 }));

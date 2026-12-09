@@ -41,7 +41,9 @@ import { monaco, applyMonacoTheme, monacoThemeData } from '@/core/monaco/setup';
 import { monacoDisplayOptions } from '@/core/monaco/displayOptions';
 import { useSettingsStore } from '@/stores/settingsStore';
 import { useWorkspaceSymbols } from '@/hooks/useWorkspaceSymbols';
-import { STUDIO_COMPLETIONS } from '@/core/monaco/completions';
+import { STUDIO_COMPLETIONS, studioCapabilityCompletions } from '@/core/monaco/completions';
+import { CapabilityAuthorizationBar } from '@/components/CapabilityAuthorizationBar';
+import { studioDiagnostics } from '@/core/monaco/diagnostics';
 import type { CodeRuntime } from '@/core/pyodide/runtime';
 import {
   getPythonRuntime,
@@ -194,7 +196,8 @@ export function CodeEditor() {
     // `studio.*` completions for every supported language. Registration
     // handles must be disposed — editor.dispose() does not unregister
     // providers, so remounts used to stack duplicates and keep closures.
-    const providers = (['python', 'r', 'javascript'] as MonacoLang[]).map((lang) =>
+    const languages: MonacoLang[] = ['python', 'r', 'javascript'];
+    const providers = languages.map((lang) =>
       monaco.languages.registerCompletionItemProvider(lang, {
         provideCompletionItems: (model, position) => {
           const word = model.getWordUntilPosition(position);
@@ -204,10 +207,52 @@ export function CodeEditor() {
             startColumn: word.startColumn,
             endColumn: word.endColumn,
           };
-          return { suggestions: STUDIO_COMPLETIONS.map((c) => ({ ...c, range })) };
+          return { suggestions: [...STUDIO_COMPLETIONS, ...studioCapabilityCompletions()].map((c) => ({ ...c, range })) };
         },
       }),
     );
+
+    // v2.8 R3.2: schema / unit problems become squiggles with inline fixes
+    // instead of runtime toasts. Markers refresh on every content change.
+    const refreshMarkers = () => {
+      const model = editor.getModel();
+      if (!model) return;
+      monaco.editor.setModelMarkers(model, 'studio-capabilities', studioDiagnostics(model.getValue()).map((d) => ({
+        severity: 8, // monaco.MarkerSeverity.Error
+        message: d.message,
+        startLineNumber: d.line,
+        startColumn: d.column,
+        endLineNumber: d.line,
+        endColumn: d.column + d.length,
+      })));
+    };
+    const markerSub = editor.onDidChangeModelContent(refreshMarkers);
+    refreshMarkers();
+    providers.push(...languages.map((lang) =>
+      monaco.languages.registerCodeActionProvider(lang, {
+        provideCodeActions: (model, selection) => {
+          const matching = studioDiagnostics(model.getValue()).filter((d) =>
+            d.line >= selection.startLineNumber && d.line <= selection.endLineNumber,
+          );
+          return {
+            actions: matching.flatMap((d) => d.fixes.map((fix) => ({
+              title: fix.title,
+              kind: 'quickfix',
+              edit: {
+                edits: [{
+                  resource: model.uri,
+                  edit: {
+                    range: new monaco.Range(d.line, d.column, d.line, d.column + d.length),
+                    text: fix.text,
+                  },
+                }],
+              },
+            }))) as unknown as MonacoNS.languages.CodeAction[],
+            dispose: () => undefined,
+          };
+        },
+      }),
+    ));
 
     // R3.1: display toggles apply live without recreating the session editor.
     const unsubscribeDisplay = useSettingsStore.subscribe((s) => {
@@ -224,6 +269,7 @@ export function CodeEditor() {
       unsubscribeDisplay();
       if (syncTimerRef.current !== null) window.clearTimeout(syncTimerRef.current);
       providers.forEach((p) => p.dispose());
+      markerSub.dispose();
       // Dispose the implicit model too: editor.dispose() leaves it registered
       // in Monaco, leaking a model every time the surface/session is
       // recreated (mode switches, file-bound surfaces, project opens).
@@ -845,6 +891,7 @@ export function CodeEditor() {
           <div ref={containerRef} className="code-editor-monaco" />
           {vimMode && <div ref={vimStatusRef} className="v27-vim-status" aria-live="polite" />}
         </div>
+        <CapabilityAuthorizationBar />
 
         {/* Console output lives in the global terminal drawer now — the
             inline panel used to mirror the same store view (duplicated).

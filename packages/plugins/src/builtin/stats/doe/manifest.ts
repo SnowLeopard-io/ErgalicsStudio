@@ -18,8 +18,6 @@ export const statsDoeManifest: PluginManifest = {
   license: 'MIT',
   entry: 'example.stats-doe',
   category: 'scientific',
-  accepts: ['csv', 'result'],
-  emits: ['figure', 'result', 'csv'],
   research: {
     tier: 'research',
     reproducible: true,

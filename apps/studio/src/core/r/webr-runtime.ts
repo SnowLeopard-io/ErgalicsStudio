@@ -295,6 +295,20 @@ export function studioBridgeSource(): string {
     '  }',
     '})',
     'assign("require", .studio__req, envir = globalenv())',
+    '',
+    '# ---- unified capability API (v2.8 R3.1) -----------------------------',
+    '# webR has no JS-to-R callback registry, so invoke cannot reach the host',
+    '# capability table from this runtime. The IR runtime exposes the full',
+    '# implementation; here the verbs keep the same shape and fail explicitly',
+    '# instead of silently returning nothing.',
+    'studio$.tools <- list()',
+    'studio$invoke <- function(id, params = list(), options = list()) {',
+    '  stop("studio.invoke requires a host callback bridge; use the IR R runtime")',
+    '}',
+    'studio$listTools <- function() studio$.tools',
+    'studio$artifact <- function(ref) {',
+    '  structure(list(ref = as.character(ref)), class = "studio_artifact")',
+    '}',
   ].join('\n');
 }
 

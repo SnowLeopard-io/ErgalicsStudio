@@ -255,7 +255,23 @@ export default function NotebookPage() {
     >
       {project && cells.length === 0 && <EmptyState title={t('notebook.empty')} />}
 
-      <div className="nb-cells">
+      <div
+        className="nb-cells"
+        onDragOver={(event) => event.preventDefault()}
+        onDrop={(event) => {
+          event.preventDefault();
+          const file = [...event.dataTransfer.files].find((item) => /\.csv$/i.test(item.name));
+          if (!file) return;
+          addCell('code');
+          const cells = useProjectStore.getState().project?.state.notebook?.cells ?? [];
+          const created = cells[cells.length - 1];
+          if (created) {
+            useNotebookStore.getState().updateCell(created.id, {
+              source: `# ${file.name}\nsource = studio.artifact("${file.name}")\ndf = studio.load(source.ref)`,
+            });
+          }
+        }}
+      >
         {cells.map((cell, i) => (
           <CellItem key={cell.id} cell={cell} index={i} />
         ))}

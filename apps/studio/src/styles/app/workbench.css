@@ -950,6 +950,29 @@
   flex-shrink: 0;
 }
 
+/* Result-card badges (v2.8 R5): origin (code/panel) and audit-chain state.
+   Same small pill geometry as .prov-chip so the three badges read as a set. */
+.strip-origin-chip,
+.strip-verify-chip {
+  flex: none;
+  border: 1px solid var(--color-border);
+  border-radius: 999px;
+  background: var(--color-bg-secondary);
+  color: var(--color-text-tertiary);
+  font-size: 10px;
+  padding: 2px 8px;
+  white-space: nowrap;
+}
+.strip-verify-chip.verified {
+  color: var(--color-success);
+  border-color: var(--color-success);
+}
+.strip-verify-chip.unverified {
+  color: var(--color-error);
+  border-color: var(--color-error);
+  background: var(--color-error-soft);
+}
+
 .science-strip-items {
   display: flex;
   align-items: center;

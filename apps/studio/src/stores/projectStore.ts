@@ -1,3 +1,5 @@
+import { setProjectIdProvider } from '@/core/capabilities/authorization';
+
 import { create } from 'zustand';
 import type { FileEntry, Project } from '@/types/project';
 import {
@@ -1507,3 +1509,6 @@ export function initProjectStore() {
   });
   window.addEventListener('pagehide', flushDirtyOnExit);
 }
+
+// v2.8 R3.3: capability grants are scoped to the open project.
+setProjectIdProvider(() => useProjectStore.getState().project?.id);

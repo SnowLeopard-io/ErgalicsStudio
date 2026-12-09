@@ -1,50 +1,165 @@
 // ==========================================================================
-// Ergalics Studio — one-shot dataset handoff between tools
+// Ergalics Studio — typed handoff queue (v2.8 R4.1)
 //
-// Light utility surfaces (quick-stats) stage a parsed sample here before
-// opening a research suite (uncertainty lab) embedded in the workbench.
-// The suite picks the payload up on mount with takeLabHandoff(); this keeps
-// the handoff working across the SPA navigation that openToolEmbedded
-// performs, without touching project data files.
+// Replaces the original one-shot CSV slot with a per-project queue of typed
+// artifacts. Payloads carry a symbolic reference (inline CSV, VFS path or
+// result id) instead of forcing big data through the SPA router. The queue is
+// persisted so an interrupted kernel or a reload does not lose an undelivered
+// artifact.
 // ==========================================================================
 
 import { useProjectStore } from '@/stores/projectStore';
+import type { ArtifactKind } from '@/core/capabilities/types';
 
 export interface LabHandoff {
-  /** Display name used as the DataTable label (not a real project path). */
+  /** Display name used as the DataTable label (legacy consumers). */
   name: string;
   /** Tabular text (CSV with a header row) the suite can parseDataText(). */
   csv: string;
-  /**
-   * Tool id this payload is intended for. Consumers ignore handoffs addressed
-   * to another tool, so a payload staged for a page that never mounts (user
-   * navigates away first) can never surprise-preselect a later manual visit.
-   */
+  /** Tool id this payload is intended for. */
   target?: string;
 }
 
-let pending: LabHandoff | null = null;
-/** Project the payload was staged in. */
-let pendingProjectId: string | null = null;
-
-/** The project currently open (null when there is none). */
-function currentProjectId(): string | null {
-  return useProjectStore.getState().project?.id ?? null;
+export interface ArtifactRef {
+  kind: 'inline' | 'vfsPath' | 'resultId';
+  value: string;
 }
 
+export interface HandoffPayload {
+  id: string;
+  kind: ArtifactKind;
+  ref: ArtifactRef;
+  name: string;
+  producer: string;
+  target?: string;
+  createdAt: string;
+  projectId: string;
+  archived?: boolean;
+}
+
+const STORAGE_KEY = 'ergalics:handoff-queue';
+
+/** Fallback for test / non-browser runtimes without localStorage. */
+let memoryQueue: HandoffPayload[] = [];
+
+/** Normalized project key: an open project id or the sentinel for none. */
+let lastProjectKey: string | undefined;
+function projectKey(): string {
+  const id = useProjectStore.getState().project?.id ?? 'no-project';
+  // A project switch must never leave undelivered payloads from the old
+  // project in the live queue (they may still exist in storage for recovery).
+  if (lastProjectKey !== undefined && lastProjectKey !== id) {
+    memoryQueue = memoryQueue.filter((entry) => entry.projectId === id);
+    try {
+      const stored = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? '[]') as HandoffPayload[];
+      if (Array.isArray(stored)) {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(stored.filter((e) => e.projectId === id)));
+      }
+    } catch { /* memory queue already pruned */ }
+  }
+  lastProjectKey = id;
+  return id;
+}
+
+function readAll(): HandoffPayload[] {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (!raw) return [];
+    const parsed: unknown = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return [];
+    return parsed.filter((entry): entry is HandoffPayload =>
+      Boolean(entry && typeof entry === 'object'
+        && typeof (entry as HandoffPayload).id === 'string'
+        && typeof (entry as HandoffPayload).projectId === 'string'));
+  } catch {
+    return [...memoryQueue];
+  }
+}
+
+function writeAll(queue: HandoffPayload[]): void {
+  memoryQueue = queue;
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(queue));
+  } catch {
+    /* storage unavailable: the in-memory queue still works for this session */
+  }
+}
+
+/** Queue for the open project only; a project switch never drains another
+ *  project's deliveries. */
+export function listHandoffs(includeArchived = false): HandoffPayload[] {
+  const projectId = projectKey();
+  return readAll().filter((entry) =>
+    entry.projectId === projectId && (includeArchived || !entry.archived));
+}
+
+/** Stage a typed artifact. Large products should use a VFS path or result id. */
+export function stageHandoff(input: Omit<HandoffPayload, 'id' | 'createdAt' | 'projectId'>): HandoffPayload {
+  const payload: HandoffPayload = {
+    ...input,
+    id: crypto.randomUUID(),
+    createdAt: new Date().toISOString(),
+    projectId: projectKey(),
+  };
+  writeAll([...readAll(), payload]);
+  return payload;
+}
+
+/** Stage raw CSV text (backwards-compatible convenience wrapper). */
 export function stageLabHandoff(payload: LabHandoff): void {
-  pending = payload;
-  pendingProjectId = currentProjectId();
+  stageHandoff({
+    kind: 'csv',
+    name: payload.name,
+    producer: 'source',
+    ...(payload.target ? { target: payload.target } : {}),
+    ref: { kind: 'inline', value: payload.csv },
+  });
 }
 
-/** Consume the staged payload (returns it once, then clears).
- *
- *  A payload carries the CONTENT of a file, so it must not survive a
- *  project switch: staging a dataset in project A and opening the suite in
- *  project B would otherwise load project A's data into project B's lab. */
+/** Consume the first payload addressed to `target` (or any untargeted one). */
+export function takeHandoff(target?: string): HandoffPayload | null {
+  const queue = readAll();
+  const projectId = projectKey();
+  const index = queue.findIndex((entry) =>
+    !entry.archived
+    && entry.projectId === projectId
+    && (target ? entry.target === target || entry.target === undefined : true));
+  if (index < 0) return null;
+  const [payload] = queue.splice(index, 1);
+  writeAll(queue);
+  return payload ?? null;
+}
+
+/** Legacy consumer used by Model Lab / Uncertainty / Signal Lab. */
 export function takeLabHandoff(): LabHandoff | null {
-  if (pending && pendingProjectId !== currentProjectId()) pending = null;
-  const staged = pending;
-  pending = null;
-  return staged;
+  const payload = takeHandoff();
+  if (!payload || payload.kind !== 'csv' || payload.ref.kind !== 'inline') return null;
+  return {
+    name: payload.name,
+    csv: payload.ref.value,
+    ...(payload.target ? { target: payload.target } : {}),
+  };
+}
+
+/** Deliver a payload to a specific capability. */
+export function sendTo(payload: HandoffPayload, target: string): HandoffPayload {
+  return stageHandoff({
+    kind: payload.kind,
+    ref: payload.ref,
+    name: payload.name,
+    producer: payload.producer,
+    target,
+  });
+}
+
+export function archiveHandoff(id: string): void {
+  writeAll(readAll().map((entry) => entry.id === id ? { ...entry, archived: true } : entry));
+}
+
+export function deleteHandoff(id: string): void {
+  writeAll(readAll().filter((entry) => entry.id !== id));
+}
+
+export function clearHandoffs(): void {
+  writeAll(readAll().filter((entry) => entry.projectId !== projectKey()));
 }

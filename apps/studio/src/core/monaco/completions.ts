@@ -6,6 +6,8 @@
 // ==========================================================================
 
 import type * as MonacoNS from 'monaco-editor';
+import { capabilityRegistry } from '@/core/capabilities/registry';
+import { ensureSuiteCapabilities } from '@/core/capabilities/suites';
 
 export const STUDIO_COMPLETIONS: Omit<MonacoNS.languages.CompletionItem, 'range'>[] = [
   { label: 'studio.load', kind: 3, insertText: 'studio.load("")', detail: 'load a data file' },
@@ -30,3 +32,62 @@ export const STUDIO_COMPLETIONS: Omit<MonacoNS.languages.CompletionItem, 'range'
   { label: 'studio.getParam', kind: 3, insertText: 'studio.getParam("key")', detail: 'read a project param' },
   { label: 'studio.setParam', kind: 3, insertText: 'studio.setParam("key", value)', detail: 'write a project param' },
 ];
+
+/** Editor-facing capability completions with effect badges and Tab snippets.
+ *  Static data verbs stay in STUDIO_COMPLETIONS; everything callable through
+ *  `studio.invoke` comes from the shared capability table. */
+export function studioCapabilityCompletions(): Omit<MonacoNS.languages.CompletionItem, 'range'>[] {
+  ensureSuiteCapabilities();
+  return capabilityRegistry.filterInvoke().map((d) => {
+    const required = d.invoke.params.required ?? [];
+    const args = required
+      .map((key, index) => `${key}: \${${index + 1}:}`)
+      .join(', ');
+    return {
+      label: `studio.invoke('${d.id}')`,
+      kind: 3,
+      insertText: `studio.invoke('${d.id}', { ${args} })`,
+      // Monaco's CompletionItemInsertTextRule.InsertAsSnippet.
+      insertTextRules: 4,
+      detail: `[${d.invoke.effect}] ${d.invoke.description ?? d.name}`,
+      documentation: d.invoke.params.required?.length
+        ? `Required: ${d.invoke.params.required.join(', ')}`
+        : 'No required parameters',
+      sortText: `0_${d.id}`,
+    };
+  });
+}
+
+/** Levenshtein distance, used for tool-name "did you mean" hints. */
+function editDistance(a: string, b: string): number {
+  const row = Array.from({ length: b.length + 1 }, (_, i) => i);
+  for (let i = 1; i <= a.length; i += 1) {
+    let prev = row[0]!;
+    row[0] = i;
+    for (let j = 1; j <= b.length; j += 1) {
+      const current = row[j]!;
+      row[j] = Math.min(
+        row[j]! + 1,
+        row[j - 1]! + 1,
+        prev + (a[i - 1] === b[j - 1] ? 0 : 1),
+      );
+      prev = current;
+    }
+  }
+  return row[b.length]!;
+}
+
+/** Closest capability ids for a misspelled `studio.*` call. */
+export function didYouMeanStudio(input: string, limit = 3): string[] {
+  ensureSuiteCapabilities();
+  const ids = [
+    ...STUDIO_COMPLETIONS.map((c) => String(c.label).replace(/^studio\./, '')),
+    ...capabilityRegistry.filterInvoke().map((d) => d.id),
+  ];
+  return [...new Set(ids)]
+    .map((id) => ({ id, distance: editDistance(input.toLowerCase(), id.toLowerCase()) }))
+    .filter(({ id, distance }) => distance > 0 && distance <= Math.max(2, Math.floor(id.length / 3)))
+    .sort((a, b) => a.distance - b.distance)
+    .slice(0, limit)
+    .map(({ id }) => id);
+}

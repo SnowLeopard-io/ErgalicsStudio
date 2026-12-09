@@ -22,6 +22,12 @@ import './styles/data-editor.css';
 // palette) before any plugin or plot helper runs.
 registerPluginBridges();
 
+// v2.8: publish suite `invoke` facets into the shared capability table after
+// first paint; lazy handlers keep the solver out of the initial bundle.
+void import('@/core/capabilities/suites')
+  .then(({ ensureSuiteCapabilities }) => ensureSuiteCapabilities())
+  .catch(() => undefined);
+
 // Global error capture (spec §11.2 application-level boundary). Every
 // uncaught error / rejection is normalised into the error registry (dedup,
 // bounded ring, logger + subscriber notification); the teardown is kept for

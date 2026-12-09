@@ -18,8 +18,6 @@ export const statsBayesManifest: PluginManifest = {
   license: 'MIT',
   entry: 'example.stats-bayes',
   category: 'scientific',
-  accepts: ['csv', 'result'],
-  emits: ['figure', 'result', 'csv'],
   research: {
     tier: 'research',
     reproducible: true,

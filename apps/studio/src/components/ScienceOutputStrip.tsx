@@ -16,6 +16,10 @@ import { industrialStripMetrics } from '@/pages/industrial/labels';
 import { useT } from '@/i18n';
 import { appendMetricUnit } from '@/core/result/format';
 import { ProvenanceCard } from './ProvenanceCard';
+import { HandoffMenu } from './HandoffUI';
+import { useActivityStore } from '@/stores/activityStore';
+import { isFingerprintVerified } from '@/core/workbench/timeline';
+import { getCurrentDataHash } from '@/stores/resultStore';
 
 /** Research suites the staged data file can be deep-linked into. */
 const DEEP_LINKS = [
@@ -115,6 +119,17 @@ export function ScienceOutputStrip() {
   const resultRecord = useResultStore((s) =>
     entry?.resultId ? s.records.find((r) => r.resultId === entry.resultId) : undefined,
   );
+  // Unified activity record (v2.8 R5): the originating surface (code vs panel)
+  // of a result is authoritative here, so the badge agrees with the notification
+  // centre and lineage graph rather than guessing from the plugin id.
+  const origin = useActivityStore((s) =>
+    entry?.resultId
+      ? s.activities.find((a) => a.resultId === entry.resultId)?.source
+      : undefined,
+  );
+  const fingerprintOk = resultRecord
+    ? isFingerprintVerified(resultRecord, getCurrentDataHash())
+    : false;
   // The strip renders the record's numbers, not a second copy held by the
   // plugin or the bus (FR-2). The bus entry only supplies the resultId.
   const displayMetrics: import('@/core/result/types').ResultMetric[] =
@@ -250,6 +265,30 @@ export function ScienceOutputStrip() {
           >
             {entry.resultId.slice(0, 8)}
           </button>
+        )}
+        {entry?.resultId && origin && (
+          <span
+            className={`strip-origin-chip origin-${origin}`}
+            title={t(origin === 'code' ? 'science.source_code' : 'science.source_panel')}
+          >
+            {t(origin === 'code' ? 'science.source_code' : 'science.source_panel')}
+          </span>
+        )}
+        {entry?.resultId && resultRecord && (
+          <span
+            className={`strip-verify-chip ${fingerprintOk ? 'verified' : 'unverified'}`}
+            title={t(fingerprintOk ? 'timeline.verified' : 'science.chain_broken')}
+          >
+            {fingerprintOk ? '✓' : '⚠'}
+          </span>
+        )}
+        {entry?.resultId && entry.pluginId === activeId && (
+          <HandoffMenu
+            kind="result"
+            producer={entry.pluginId}
+            name={`${entry.pluginId} result`}
+            resultId={entry.resultId}
+          />
         )}
         <div className="science-strip-items" ref={itemsRef}>
           {engMetrics.map((m, i) => (

@@ -50,6 +50,21 @@ class DataTable:
 
 
 class _Studio:
+    # ---- unified capability API (v2.8 R3.1) ------------------------------
+    # Same names and result shape as the JavaScript studio object; calls
+    # are dispatched to the host capability table through studio_bridge.
+
+    async def invoke(self, capability_id, params=None, options=None):
+        return await studio_bridge.invoke(
+            str(capability_id), dict(params or {}), dict(options or {})
+        )
+
+    async def listTools(self):
+        return await studio_bridge.listTools()
+
+    async def artifact(self, ref):
+        return await studio_bridge.artifact(str(ref))
+
     # ---- data sources -----------------------------------------------------
 
     def load(self, path):

@@ -11,6 +11,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useT } from '@/i18n';
 import { LineageCanvas } from '@/components/LineageCanvas';
+import { ResultLineagePanel } from '@/components/ResultLineagePanel';
 import { useLineageStore } from '@/stores/lineageStore';
 import { ToolShell } from '@/components/ToolShell';
 import { ExportArtifacts } from '@/components/ExportArtifacts';
@@ -108,6 +109,7 @@ export default function LineagePage() {
 
   return (
     <ToolShell toolId="lineage">
+      <ResultLineagePanel />
       <div className="lineage-dialog">
         {graph.nodes.length === 0 && !loading && <p className="lineage-empty">{t('lineage.empty')}</p>}
         {graph.nodes.length > 0 && (

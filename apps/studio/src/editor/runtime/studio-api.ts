@@ -48,6 +48,15 @@ import {
   type RenderedView,
 } from '@ergalics/plugin-sdk/types';
 import type { VizPayload } from '@/blocks/catalog/visualize';
+import {
+  artifactHandle,
+  invokeCapability,
+  listCapabilities,
+  type ArtifactHandle,
+  type InvokeOptions,
+  type InvokeResult,
+  type ToolSummary,
+} from '@/core/hostApi';
 
 type PlotType =
   | 'scatter'
@@ -166,6 +175,10 @@ export interface StudioApi {
   ): DataTable;
   // ---- visualization ----
   plot(type: PlotType, data: DataTable, opts?: PlotOpts): Promise<void>;
+  // ---- unified capability API (v2.8 R3.1) ----
+  invoke(id: string, params?: Record<string, unknown>, options?: InvokeOptions): Promise<InvokeResult>;
+  listTools(): ToolSummary[];
+  artifact(ref: string): ArtifactHandle;
   // ---- host interaction ----
   notify(kind: NotifyKind, message: string): void;
   print(...args: unknown[]): void;
@@ -238,6 +251,18 @@ export function createStudioApi(
   // program that never draws still gets reproducible output if it does.
   let scalarRng: (() => number) | null = null;
   const api: StudioApi = {
+    invoke(id, params = {}, options = {}) {
+      return invokeCapability(id, params, options);
+    },
+
+    listTools() {
+      return listCapabilities();
+    },
+
+    artifact(ref) {
+      return artifactHandle(ref);
+    },
+
     async load(path) {
       const text = await host.loadText(path);
       return parseDataText(text, path);

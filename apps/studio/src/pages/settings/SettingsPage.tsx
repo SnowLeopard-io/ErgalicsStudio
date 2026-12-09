@@ -28,6 +28,7 @@ import {
 import { downloadBlob } from '@/core/download';
 import { Modal } from '@/components/Modal';
 import { LanguageSwitcher } from '@/components/LanguageSwitcher';
+import { CapabilityGrantsPanel } from '@/components/CapabilityGrantsPanel';
 import { ThemeSwitcher } from '@/components/ThemeSwitcher';
 import ThemeMarketPanel from './ThemeMarketPanel';
 import { PwaPanel } from './PwaPanel';
@@ -409,6 +410,8 @@ export default function SettingsPage({ embedded = false }: { embedded?: boolean 
             {active === 'general' && (
               <section className="card settings-section">
                 <h2 className="settings-section-title">{t('settings.general')}</h2>
+
+                <CapabilityGrantsPanel />
 
                 <div className="settings-row">
                   <label className="settings-label">{t('settings.language')}</label>

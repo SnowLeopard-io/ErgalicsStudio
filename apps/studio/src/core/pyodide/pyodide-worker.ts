@@ -28,6 +28,7 @@ import {
   type WorkspaceSnapshot,
 } from './workspace-files';
 import {
+  type CapabilityResultMessage,
   PYODIDE_INDEX_URL,
   PYODIDE_LOAD_PACKAGES,
   type CollectMessage,
@@ -70,6 +71,37 @@ function postLog(text: string): void {
 
 function postNotify(kind: NotifyKind, message: string): void {
   postMessage({ type: 'notify', kind, message });
+}
+
+// ---- capability RPC to the host (v2.8 R3.1) ------------------------------
+// The worker owns no capability table; `studio.invoke` is dispatched to the
+// host so Python, JavaScript and the panel share one implementation.
+
+type CapabilityKind = 'invoke' | 'listTools' | 'artifact';
+
+let capabilitySeq = 0;
+const capabilityPending = new Map<number, {
+  resolve: (value: unknown) => void;
+  reject: (error: Error) => void;
+}>();
+
+function callCapability<T>(kind: CapabilityKind, payload: unknown): Promise<T> {
+  const id = ++capabilitySeq;
+  return new Promise<T>((resolve, reject) => {
+    capabilityPending.set(id, {
+      resolve: (value) => resolve(value as T),
+      reject,
+    });
+    postMessage({ type: 'capability-request', id, kind, payload });
+  });
+}
+
+function resolveCapability(msg: CapabilityResultMessage): void {
+  const pending = capabilityPending.get(msg.id);
+  if (!pending) return;
+  capabilityPending.delete(msg.id);
+  if (msg.ok) pending.resolve(msg.value);
+  else pending.reject(new Error(msg.error ?? 'capability call failed'));
 }
 
 // ---- on-demand scientific packages --------------------------------------
@@ -218,6 +250,11 @@ async function init(indexURL: string, loadPackages: string[]): Promise<void> {
         toPortableDelimitedTable(parseDelimitedColumns(text, nameSchemeFunction(scheme))),
       );
     },
+    // v2.8: Python invokes the same host capability table as JS cells.
+    invoke: (id: string, params: Record<string, unknown>, options: Record<string, unknown>) =>
+      callCapability('invoke', { id, params, options }),
+    listTools: () => callCapability('listTools', {}),
+    artifact: (ref: string) => callCapability('artifact', ref),
   });
 
   // Pyodide's `batched` mode calls back once per line WITHOUT the trailing
@@ -681,7 +718,9 @@ async function handleListPackages(msg: ListPackagesMessage): Promise<void> {
 // ---- message routing -----------------------------------------------------
 self.addEventListener('message', (ev: MessageEvent<WorkerRequest>) => {
   const msg = ev.data;
-  if (msg.type === 'init') {
+  if (msg.type === 'capability-result') {
+    resolveCapability(msg);
+  } else if (msg.type === 'init') {
     // A bare `void` here turned any bootstrap failure into a silent unhandled
     // rejection — the host then sat on "starting Python" until its 60s boot
     // timeout. Post an explicit init-failed so the host fails fast, drops the
