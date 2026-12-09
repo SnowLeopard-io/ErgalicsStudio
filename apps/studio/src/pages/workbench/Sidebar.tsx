@@ -23,6 +23,7 @@ import { usePanelWidth } from '@/hooks/usePanelWidth';
 import { useAppStore } from '@/stores/appStore';
 import { GRID_GROUPS, INDUSTRIAL_GROUPS, INDUSTRIAL_TOOLS, RESEARCH_TOOLS, openToolEmbedded } from '@/pages/research/toolRegistry';
 import { getVisibleTools } from '@ergalics/plugin-sdk/types';
+import { getRecentTools } from '@/core/recentTools';
 
 /** Utility-toolkit entries shown in the sidebar tools view (activity bar). */
 const UTIL_TOOLS = RESEARCH_TOOLS.filter((tool) => tool.group === 'utils');
@@ -209,17 +210,22 @@ export function Sidebar() {
   const researchGroups = useMemo(() => {
     const q = researchQuery.trim().toLowerCase();
     const visible = getVisibleTools(RESEARCH_TOOLS, 'research');
-    return RESEARCH_GROUP_IDS.map((group) => ({
+    const matches = (tool: (typeof visible)[number]) =>
+      !q || [tool.id, tool.titleKey, tool.descKey, t(tool.titleKey), t(tool.descKey)]
+        .join(' ')
+        .toLowerCase()
+        .includes(q);
+    // The recent group used to live only in the top-bar launcher; keep it
+    // here so removing that duplicate entry loses no capability.
+    const recent = getRecentTools(3)
+      .map((id) => visible.find((tool) => tool.id === id))
+      .filter((tool): tool is (typeof visible)[number] =>
+        tool != null && tool.group !== 'utils' && matches(tool));
+    const groups = RESEARCH_GROUP_IDS.map((group) => ({
       group,
-      tools: visible.filter((tool) => {
-        if (tool.group !== group) return false;
-        if (!q) return true;
-        return [tool.id, tool.titleKey, tool.descKey, t(tool.titleKey), t(tool.descKey)]
-          .join(' ')
-          .toLowerCase()
-          .includes(q);
-      }),
+      tools: visible.filter((tool) => tool.group === group && matches(tool)),
     })).filter((entry) => entry.tools.length > 0);
+    return recent.length > 0 ? [{ group: 'recent', tools: recent }, ...groups] : groups;
   }, [researchQuery, t]);
 
   /** Industrial groups follow the design doc order regardless of registry
@@ -339,7 +345,9 @@ export function Sidebar() {
             )}
             {researchGroups.map(({ group, tools }) => (
               <section key={group} className="plugin-group">
-                <h3 className="sidebar-heading">{t(`tool.group.${group}`)}</h3>
+                <h3 className="sidebar-heading">
+                  {group === 'recent' ? t('launcher.recent_group') : t(`tool.group.${group}`)}
+                </h3>
                 <ul className="plugin-list">
                   {tools.map((tool) => {
                     const active = activeTab === `tool:${tool.id}`;
@@ -347,6 +355,7 @@ export function Sidebar() {
                       <li key={tool.id}>
                         <button
                           type="button"
+                          data-menu-key={tool.id}
                           className={`plugin-item util-item${active ? ' active' : ''}`}
                           title={t(tool.descKey)}
                           onClick={() => openToolEmbedded(navigate, tool.id, location.pathname)}
@@ -356,6 +365,9 @@ export function Sidebar() {
                             <span className="plugin-item-name">{t(tool.titleKey)}</span>
                             <span className="util-item-desc">{t(tool.descKey)}</span>
                           </span>
+                          {group === 'recent' && (
+                            <span className="menu-item-tag">{t('launcher.recent')}</span>
+                          )}
                         </button>
                       </li>
                     );

@@ -11,7 +11,6 @@ import { LanguageSwitcher } from '@/components/LanguageSwitcher';
 import { ThemeSwitcher } from '@/components/ThemeSwitcher';
 import { NotificationCenter } from '@/components/NotificationCenter';
 import { Dropdown } from '@/components/Dropdown';
-import { ResearchLauncher } from '@/components/ResearchLauncher';
 import { openToolEmbedded } from '@/pages/research/toolRegistry';
 import { ChevronDownIcon, GaugeIcon, MoreIcon, SparklesIcon, HelpIcon } from '@/components/icons';
 import { useAiPanelStore } from '@/stores/aiPanelStore';
@@ -209,14 +208,6 @@ export function TopBar() {
           <button type="button" className="cluster-btn" onClick={openDialog('share')}>
             {t('workbench.share')}
           </button>
-        </div>
-
-        <span className="topbar-divider" aria-hidden="true" />
-
-        {/* Zone 3c — research tools: every suite (including analysis) lives
-            behind the searchable/recency launcher. */}
-        <div className="topbar-cluster">
-          <ResearchLauncher />
         </div>
 
         <span className="topbar-divider" aria-hidden="true" />

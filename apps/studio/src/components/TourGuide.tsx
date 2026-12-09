@@ -167,7 +167,7 @@ const UI_STEPS: TourStepDef[] = [
 const ANALYSIS_STEPS: TourStepDef[] = [
   {
     mode: 'click',
-    selector: '.launcher-trigger',
+    selector: '[data-activity="research"]',
     titleKey: 'tour.analysis_open_title',
     bodyKey: 'tour.analysis_open_body',
   },
@@ -206,7 +206,7 @@ const ANALYSIS_STEPS: TourStepDef[] = [
 const PUBLISH_STEPS: TourStepDef[] = [
   {
     mode: 'click',
-    selector: '.launcher-trigger',
+    selector: '[data-activity="research"]',
     titleKey: 'tour.publish_open_title',
     bodyKey: 'tour.publish_open_body',
   },
@@ -251,7 +251,7 @@ const PUBLISH_STEPS: TourStepDef[] = [
 const LAUNCHER_STEPS: TourStepDef[] = [
   {
     mode: 'click',
-    selector: '.launcher-trigger',
+    selector: '[data-activity="research"]',
     titleKey: 'tour.launcher_open_title',
     bodyKey: 'tour.launcher_open_body',
   },

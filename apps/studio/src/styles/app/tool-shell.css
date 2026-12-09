@@ -367,21 +367,6 @@
   color: var(--color-accent-text);
 }
 
-.launcher-menu {
-  width: 380px;
-  max-width: 92vw;
-  /* Fallback before the Dropdown measures the real available space;
-     inline max-height set on open is authoritative. */
-  max-height: calc(100vh - 84px);
-  overflow-y: auto;
-}
-
-.launcher-trigger-inner {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-}
-
 /* ---- Top bar: mode buttons, icon-only actions, overflow ------------------ */
 
 .topbar-cluster.mode-switch .mode-btn {

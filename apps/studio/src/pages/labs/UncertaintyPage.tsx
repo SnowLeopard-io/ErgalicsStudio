@@ -89,7 +89,7 @@ function EnginePicker({
 }
 
 /**
- * Uncertainty suite (research menu): GPU/CPU bootstrap CIs, Monte-Carlo
+ * Uncertainty suite (research tool): GPU/CPU bootstrap CIs, Monte-Carlo
  * sampling / error propagation, and multi-chain Bayesian MCMC with R-hat /
  * ESS diagnostics — one section per concern, sharing the data-file picker.
  */

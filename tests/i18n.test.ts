@@ -52,7 +52,7 @@ describe('i18n', () => {
 
   it('translates every research-module key in both locales', () => {
     const keys = [
-      'research.menu',
+      'launcher.search',
       'figure.title',
       'figure.add_panel',
       'supplement.title',
