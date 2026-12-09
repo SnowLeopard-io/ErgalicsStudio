@@ -33,7 +33,7 @@ export function EditorBreadcrumb({ path }: { path: string }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [cursorPath, path, cursorLine, fileOpsVersion]);
 
-  const sep = <span className="v27-breadcrumb-sep">{t('breadcrumb.separator')}</span>;
+  const sep = <span className="breadcrumb-sep">{t('breadcrumb.separator')}</span>;
   const openPath = (target: string) => {
     void import('@/core/workspace/open-file').then((m) =>
       m.openProjectFile(target).catch(() => undefined),
@@ -41,35 +41,35 @@ export function EditorBreadcrumb({ path }: { path: string }) {
   };
 
   return (
-    <nav className="v27-breadcrumb" aria-label={t('breadcrumb.label')}>
+    <nav className="breadcrumb" aria-label={t('breadcrumb.label')}>
       {segments.map((part, i) => {
         const full = segments.slice(0, i + 1).join('/');
         const isFile = i === segments.length - 1;
         return (
-          <span className="v27-breadcrumb-segment" key={`${full}-${i}`}>
+          <span className="breadcrumb-segment" key={`${full}-${i}`}>
             {i > 0 && sep}
             <button
               type="button"
-              className="v27-breadcrumb-crumb"
+              className="breadcrumb-crumb"
               title={full}
               onClick={() => openPath(full)}
             >
-              {isFile && <span className="v27-breadcrumb-icon">{'{}'}</span>}
+              {isFile && <span className="breadcrumb-icon">{'{}'}</span>}
               <span>{part}</span>
             </button>
           </span>
         );
       })}
       {symbols.map((symbol, i) => (
-        <span className="v27-breadcrumb-segment" key={`${symbol.name}-${symbol.line}-${i}`}>
+        <span className="breadcrumb-segment" key={`${symbol.name}-${symbol.line}-${i}`}>
           {sep}
           <button
             type="button"
-            className="v27-breadcrumb-crumb v27-breadcrumb-symbol"
+            className="breadcrumb-crumb breadcrumb-symbol"
             title={`${symbol.signature} — ${symbol.path}:${symbol.line}`}
             onClick={() => setRevealTarget(path, symbol.line, symbol.column)}
           >
-            <span className="v27-breadcrumb-icon">{'<>'}</span>
+            <span className="breadcrumb-icon">{'<>'}</span>
             <span>{symbol.name}</span>
           </button>
         </span>

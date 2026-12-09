@@ -199,10 +199,11 @@
   animation: slide-in-right 0.34s var(--ease-out) backwards;
 }
 
-/* Sidebar view swap: the view body mounts fresh on each activity-bar switch,
-   so a short fade+slide softens the otherwise instant content change. */
-.sidebar > .file-explorer,
-.sidebar > .sidebar-group {
+/* Sidebar view swap: every view mounts fresh on an activity-bar switch. Apply
+   one shared fade+slide to all direct children of .sidebar instead of listing
+   per-panel selectors — new panels inherit it automatically and can never be
+   the one that forgot to opt in. */
+.sidebar > * {
   animation: view-fade-in 0.18s var(--ease-out) backwards;
 }
 

@@ -172,9 +172,9 @@ export function DiffFileEditor({ path }: { path: string }) {
     : '';
 
   return (
-    <div className="v27-diff">
-      <div className="v27-diff-head">
-        <span className="v27-diff-title" title={path}>
+    <div className="diff">
+      <div className="diff-head">
+        <span className="diff-title" title={path}>
           {name} {summary && <span className="search-file-count">{summary}</span>}
         </span>
         <select
@@ -214,7 +214,7 @@ export function DiffFileEditor({ path }: { path: string }) {
             </select>
           </>
         )}
-        <div className="v27-diff-seg" role="group" aria-label={t('diff.mode_side_by_side')}>
+        <div className="diff-seg" role="group" aria-label={t('diff.mode_side_by_side')}>
           <button
             type="button"
             aria-pressed={sideBySide}
@@ -247,14 +247,14 @@ export function DiffFileEditor({ path }: { path: string }) {
           ↓
         </button>
       </div>
-      {loading && <div className="v27-diff-loading">{t('diff.loading')}</div>}
-      {!loading && error && <div className="v27-diff-empty">{error}</div>}
+      {loading && <div className="diff-loading">{t('diff.loading')}</div>}
+      {!loading && error && <div className="diff-empty">{error}</div>}
       {!loading && !error && !diff && (
-        <div className="v27-diff-empty">{t('diff.no_changes')}</div>
+        <div className="diff-empty">{t('diff.no_changes')}</div>
       )}
       <div
         ref={hostRef}
-        className="v27-diff-host"
+        className="diff-host"
         style={{ display: diff && !loading ? 'block' : 'none' }}
       />
     </div>

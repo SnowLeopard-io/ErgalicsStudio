@@ -116,10 +116,14 @@ export function BannerStack() {
 export function ToastStack() {
   const notifications = useAppStore((s) => s.notifications);
   const dismiss = useAppStore((s) => s.dismissNotification);
+  const centerOpen = useAppStore((s) => s.notificationCenterOpen);
   const items = useAnimatedItems(notifications);
   const t = useT();
 
-  if (items.length === 0) return null;
+  // The center lists the same records as the toasts. While it is open, hide
+  // the stack so one message is never shown twice; closing restores whatever
+  // toasts are still inside their TTL.
+  if (centerOpen || items.length === 0) return null;
 
   return (
     // `role="status"` + `aria-live="polite"` make the toasts audible to screen

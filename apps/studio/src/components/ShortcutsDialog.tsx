@@ -136,7 +136,7 @@ export function ShortcutsDialog() {
             </ul>
           </section>
         ))}
-        <div className="v27-keybind-tools">
+        <div className="keybind-tools">
           <button type="button" className="btn btn-sm" onClick={() => setEditing((v) => !v)}>
             {t('keybind.binding')}
           </button>
@@ -182,13 +182,13 @@ export function ShortcutsDialog() {
           </button>
         </div>
         {editing && (
-          <div className="v27-keybind-list">
+          <div className="keybind-list">
             {Object.entries(actions).map(([id, action]) => (
-              <div key={id} className="v27-keybind-row">
+              <div key={id} className="keybind-row">
                 <label>{action.label}</label>
-                <span className="v27-keybind-keys">
+                <span className="keybind-keys">
                   {(bindings[id] ?? '').split('+').map((k) => (
-                    <kbd key={k} className="v27-keybind-kbd">{k}</kbd>
+                    <kbd key={k} className="keybind-kbd">{k}</kbd>
                   ))}
                 </span>
                 <button

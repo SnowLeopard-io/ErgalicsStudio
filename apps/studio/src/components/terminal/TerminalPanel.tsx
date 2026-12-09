@@ -739,7 +739,7 @@ export function TerminalPanel() {
             <TerminalIcon size={13} />
             <span className="terminal-titlebar-name">{t('terminal.title')}</span>
           </span>
-          <span className="terminal-drawer-actions v27-terminal-tools">
+          <span className="terminal-drawer-actions terminal-tools">
             <button type="button" className="terminal-win-btn" title={t('terminal.find')} aria-label={t('terminal.find')} onClick={() => setFindOpen((v) => !v)}><SearchIcon size={12} /></button>
             <button type="button" className="terminal-win-btn" title={t('terminal.copy_last')} aria-label={t('terminal.copy_last')} onClick={copyLastOutput}><ClipboardIcon size={12} /></button>
             <button type="button" className="terminal-win-btn" title={t('terminal.clear')} aria-label={t('terminal.clear')} onClick={() => clearActive()}><TrashIcon size={12} /></button>

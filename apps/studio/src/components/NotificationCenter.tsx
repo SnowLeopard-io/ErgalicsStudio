@@ -1,8 +1,9 @@
 // ==========================================================================
 // R6.1 — notification history with unread count, categories and task links.
+// Shares the top-bar `.menu` design language with every other dropdown.
 // ==========================================================================
 
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef } from 'react';
 import { useT } from '@/i18n';
 import { useAppStore } from '@/stores/appStore';
 
@@ -12,7 +13,8 @@ export function NotificationCenter() {
   const markAll = useAppStore((s) => s.markAllNotificationsRead);
   const markRead = useAppStore((s) => s.markNotificationRead);
   const clear = useAppStore((s) => s.clearNotificationHistory);
-  const [open, setOpen] = useState(false);
+  const open = useAppStore((s) => s.notificationCenterOpen);
+  const setOpen = useAppStore((s) => s.setNotificationCenterOpen);
   const hostRef = useRef<HTMLDivElement>(null);
   const unread = history.filter((n) => !n.read).length;
 
@@ -23,55 +25,72 @@ export function NotificationCenter() {
     };
     window.addEventListener('mousedown', onDown);
     return () => window.removeEventListener('mousedown', onDown);
-  }, [open]);
+  }, [open, setOpen]);
 
   return (
-    <div className="v27-bell" ref={hostRef}>
+    <div className="bell" ref={hostRef}>
       <button
         type="button"
         className="icon-btn"
         aria-label={t('notify.center')}
         title={t('notify.unread', { count: unread })}
+        aria-haspopup="dialog"
         aria-expanded={open}
         onClick={() => {
-          setOpen((v) => !v);
-          if (!open) markAll();
+          const next = !open;
+          setOpen(next);
+          if (next) markAll();
         }}
       >
         ◔
       </button>
-      {unread > 0 && <span className="v27-bell-badge">{unread > 99 ? '99+' : unread}</span>}
+      {unread > 0 && <span className="bell-badge">{unread > 99 ? '99+' : unread}</span>}
       {open && (
-        <div className="v27-notif-panel" role="dialog" aria-label={t('notify.center')}>
-          <div className="v27-notif-head">
+        <div className="menu notif-menu" role="dialog" aria-label={t('notify.center')}>
+          <div className="notif-head">
             <span>{t('notify.center')}</span>
-            <button type="button" className="btn btn-sm" disabled={history.length === 0} onClick={clear}>
+            <button
+              type="button"
+              className="menu-item notif-clear"
+              disabled={history.length === 0}
+              onClick={clear}
+            >
               {t('notify.clear')}
             </button>
           </div>
-          <div className="v27-notif-list">
+          <div className="notif-list">
             {history.length === 0 ? (
-              <div className="v27-notif-empty">{t('notify.empty')}</div>
+              <div className="menu-empty">{t('notify.empty')}</div>
             ) : (
               history.map((n) => (
-                <article
+                <div
                   key={n.id}
-                  className={`v27-notif-item is-${n.kind}${n.read ? '' : ' is-unread'}`}
+                  role="button"
+                  tabIndex={0}
+                  className={`menu-item notif-item is-${n.kind}${n.read ? '' : ' is-unread'}`}
                   onClick={() => markRead(n.id)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' || e.key === ' ') {
+                      e.preventDefault();
+                      markRead(n.id);
+                    }
+                  }}
                 >
-                  <div className="v27-notif-item-head">
-                    <span className="v27-notif-item-kind">
+                  <div className="notif-item-head">
+                    <span className="notif-item-kind">
                       {t(n.action ? 'notify.task_done' : `notify.category.${n.kind}`)}
                     </span>
-                    <time className="v27-notif-item-time">
+                    <time className="notif-item-time">
                       {new Date(n.at ?? Date.now()).toLocaleTimeString()}
                     </time>
                   </div>
-                  <div className="v27-notif-item-msg">{n.message}</div>
+                  <div className="notif-item-msg">{n.message}</div>
                   {n.action && (
                     <button
                       type="button"
-                      onClick={() => {
+                      className="notif-item-action"
+                      onClick={(e) => {
+                        e.stopPropagation();
                         n.action?.run();
                         setOpen(false);
                       }}
@@ -79,7 +98,7 @@ export function NotificationCenter() {
                       {n.action.label}
                     </button>
                   )}
-                </article>
+                </div>
               ))
             )}
           </div>

@@ -220,6 +220,10 @@ interface AppStore {
   notifications: Notification[];
   /** Last 50 notifications, independent of toast lifetime. */
   notificationHistory: Notification[];
+  /** Notification-center dropdown visibility; toasts hide while it is open so
+   *  the same message is never shown twice at once. */
+  notificationCenterOpen: boolean;
+  setNotificationCenterOpen: (open: boolean) => void;
   markNotificationRead: (id: number) => void;
   markAllNotificationsRead: () => void;
   clearNotificationHistory: () => void;
@@ -461,6 +465,7 @@ export const useAppStore = create<AppStore>((set, get) => {
   banners: [],
   notifications: [],
   notificationHistory: [],
+  notificationCenterOpen: false,
   perf: DEFAULT_PERF,
   sidebarOpen: panelPrefs.sidebarOpen,
   rightPanelOpen: panelPrefs.rightPanelOpen,
@@ -555,6 +560,7 @@ export const useAppStore = create<AppStore>((set, get) => {
       notificationHistory: s.notificationHistory.map((n) => ({ ...n, read: true })),
     })),
   clearNotificationHistory: () => set({ notificationHistory: [] }),
+  setNotificationCenterOpen: (open) => set({ notificationCenterOpen: open }),
   dismissNotification: (id) => {
     // Cancelling the pending auto-dismiss keeps a dismissed notification from
     // being re-filtered later and stops the timer from firing after unmount.

@@ -2457,7 +2457,7 @@
 
 /* ---- R2 diff ------------------------------------------------------------ */
 
-.v27-diff {
+.diff {
   display: flex;
   flex-direction: column;
   gap: 8px;
@@ -2466,14 +2466,14 @@
   padding: 10px;
 }
 
-.v27-diff-head {
+.diff-head {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 8px;
 }
 
-.v27-diff-title {
+.diff-title {
   flex: 1;
   min-width: 0;
   font-size: var(--font-size-sm);
@@ -2483,14 +2483,14 @@
   white-space: nowrap;
 }
 
-.v27-diff-seg {
+.diff-seg {
   display: inline-flex;
   padding: 2px;
   border: 1px solid var(--color-border);
   border-radius: var(--radius-sm);
 }
 
-.v27-diff-seg button {
+.diff-seg button {
   padding: 4px 10px;
   border: 0;
   border-radius: 2px;
@@ -2501,12 +2501,12 @@
   cursor: pointer;
 }
 
-.v27-diff-seg button[aria-pressed='true'] {
+.diff-seg button[aria-pressed='true'] {
   background: var(--color-accent-soft);
   color: var(--color-accent-text);
 }
 
-.v27-diff-host {
+.diff-host {
   flex: 1;
   min-height: 160px;
   border: 1px solid var(--color-border);
@@ -2514,8 +2514,8 @@
   overflow: hidden;
 }
 
-.v27-diff-empty,
-.v27-diff-loading {
+.diff-empty,
+.diff-loading {
   display: grid;
   place-items: center;
   flex: 1;
@@ -2525,25 +2525,25 @@
 }
 
 /* Monaco gutter annotations */
-.v27-gutter-add {
+.gutter-add {
   width: 3px !important;
   margin-left: 2px;
   background: var(--color-success);
 }
 
-.v27-gutter-mod {
+.gutter-mod {
   width: 3px !important;
   margin-left: 2px;
   background: var(--color-warning);
 }
 
-.v27-gutter-del {
+.gutter-del {
   width: 3px !important;
   margin-left: 2px;
   background: var(--color-error);
 }
 
-.v27-gutter-menu {
+.gutter-menu {
   position: fixed;
   z-index: 3000;
   min-width: 160px;
@@ -2554,7 +2554,7 @@
   box-shadow: var(--shadow-2);
 }
 
-.v27-gutter-menu button {
+.gutter-menu button {
   display: block;
   width: 100%;
   padding: 6px 10px;
@@ -2568,7 +2568,7 @@
   cursor: pointer;
 }
 
-.v27-gutter-menu button:hover {
+.gutter-menu button:hover {
   background: var(--color-bg-hover);
 }
 
@@ -2685,7 +2685,7 @@
 
 /* ---- R3 editor display -------------------------------------------------- */
 
-.v27-setting-row {
+.setting-row {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -2694,21 +2694,21 @@
   border-bottom: 1px solid var(--color-border);
 }
 
-.v27-setting-row label {
+.setting-row label {
   display: flex;
   flex-direction: column;
   gap: 3px;
   font-size: var(--font-size-sm);
 }
 
-.v27-setting-row label small {
+.setting-row label small {
   color: var(--color-text-secondary);
   font-size: var(--font-size-xs);
 }
 
 /* ---- R4 keybindings ----------------------------------------------------- */
 
-.v27-keybind-list {
+.keybind-list {
   display: flex;
   flex-direction: column;
   gap: 2px;
@@ -2716,7 +2716,7 @@
   overflow-y: auto;
 }
 
-.v27-keybind-row {
+.keybind-row {
   display: grid;
   grid-template-columns: 1fr auto auto;
   align-items: center;
@@ -2725,21 +2725,21 @@
   border-radius: var(--radius-sm);
 }
 
-.v27-keybind-row:hover {
+.keybind-row:hover {
   background: var(--color-bg-hover);
 }
 
-.v27-keybind-row label {
+.keybind-row label {
   font-size: var(--font-size-sm);
   cursor: pointer;
 }
 
-.v27-keybind-keys {
+.keybind-keys {
   display: flex;
   gap: 3px;
 }
 
-.v27-keybind-kbd {
+.keybind-kbd {
   padding: 2px 6px;
   border: 1px solid var(--color-border-strong);
   border-radius: var(--radius-sm);
@@ -2748,12 +2748,12 @@
   font-size: 10px;
 }
 
-.v27-keybind-capture {
+.keybind-capture {
   border-color: var(--color-accent) !important;
   color: var(--color-accent-text);
 }
 
-.v27-keybind-conflict {
+.keybind-conflict {
   padding: 6px 8px;
   border-radius: var(--radius-sm);
   background: var(--color-warning-soft);
@@ -2761,7 +2761,7 @@
   font-size: var(--font-size-xs);
 }
 
-.v27-keybind-tools {
+.keybind-tools {
   display: flex;
   flex-wrap: wrap;
   gap: 6px;
@@ -2786,7 +2786,7 @@
 
 /* ---- R5 split panes & pinned tabs --------------------------------------- */
 
-.v27-editor-grid {
+.editor-grid {
   display: flex;
   flex-direction: row;
   gap: 2px;
@@ -2795,11 +2795,11 @@
   min-width: 0;
 }
 
-.v27-editor-grid.is-vertical {
+.editor-grid.is-vertical {
   flex-direction: column;
 }
 
-.v27-editor-group {
+.editor-group {
   display: flex;
   flex-direction: column;
   flex: 1 1 0;
@@ -2809,7 +2809,7 @@
   background: var(--color-bg-primary);
 }
 
-.v27-split-strip {
+.split-strip {
   display: flex;
   gap: 3px;
   padding: 3px 5px;
@@ -2817,17 +2817,17 @@
   background: var(--color-bg-secondary);
 }
 
-.v27-tab-pinned {
+.tab-pinned {
   font-style: normal;
 }
 
-.v27-tab-pin {
+.tab-pin {
   padding: 0 3px;
   color: var(--color-accent-text);
   font-size: 10px;
 }
 
-.v27-breadcrumb {
+.breadcrumb {
   display: flex;
   align-items: center;
   gap: 3px;
@@ -2842,18 +2842,18 @@
   pointer-events: auto;
 }
 
-.v27-breadcrumb-segment {
+.breadcrumb-segment {
   display: inline-flex;
   align-items: center;
   gap: 3px;
 }
 
-.v27-breadcrumb-sep {
+.breadcrumb-sep {
   color: var(--color-text-tertiary);
   padding: 0 2px;
 }
 
-.v27-breadcrumb button {
+.breadcrumb button {
   display: inline-flex;
   align-items: center;
   gap: 4px;
@@ -2866,19 +2866,19 @@
   cursor: pointer;
 }
 
-.v27-breadcrumb button:hover {
+.breadcrumb button:hover {
   color: var(--color-accent-text);
   background: var(--color-bg-elevated);
 }
 
 /* VS Code breadcrumb glyphs: "{}" marks the file, "<>" marks a code symbol. */
-.v27-breadcrumb-icon {
+.breadcrumb-icon {
   font-family: var(--font-mono, monospace);
   font-size: 10px;
   color: var(--color-text-tertiary);
 }
 
-.v27-breadcrumb-symbol .v27-breadcrumb-icon {
+.breadcrumb-symbol .breadcrumb-icon {
   color: var(--color-accent-text);
 }
 
@@ -2890,15 +2890,18 @@
 }
 
 /* ---- R6 notification center --------------------------------------------- */
+/* Reuses the shared `.menu` / `.menu-item` chrome from global.css so the
+   dropdown matches every other top-bar menu; `.notif-*` only adds the
+   stacked notification-row layout and per-kind label colour. */
 
-.v27-bell {
+.bell {
   position: relative;
   display: inline-flex;
   align-items: center;
   gap: 4px;
 }
 
-.v27-bell-badge {
+.bell-badge {
   position: absolute;
   top: -4px;
   right: -6px;
@@ -2914,93 +2917,96 @@
   text-align: center;
 }
 
-.v27-notif-panel {
+.notif-menu {
+  /* .menu anchors absolutely under the trigger; the bell lives in a tight
+     top-bar slot, so keep the old fixed anchor and width instead. */
   position: fixed;
-  z-index: 2600;
   top: 46px;
   right: 10px;
+  z-index: 2600;
   width: min(380px, calc(100vw - 20px));
   max-height: 60vh;
   display: flex;
   flex-direction: column;
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
-  background: var(--color-bg-elevated);
-  box-shadow: var(--shadow-2);
 }
 
-.v27-notif-head {
+.notif-head {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  padding: 9px 12px;
+  padding: 3px 4px var(--space-1);
   border-bottom: 1px solid var(--color-border);
+  color: var(--color-text-secondary);
   font-size: var(--font-size-sm);
   font-weight: 600;
 }
 
-.v27-notif-list {
+/* Clear is a real menu item, not a raised pill button. */
+.notif-clear {
+  flex: 0 0 auto;
+  width: auto;
+  padding: 3px 8px;
+  font-size: var(--font-size-xs);
+}
+
+.notif-list {
   overflow-y: auto;
-  padding: 4px;
+  padding-top: var(--space-1);
 }
 
-.v27-notif-item {
-  display: flex;
+/* .menu-item is single-row by default; a notification stacks label, time and
+   message, so override the axis while inheriting padding / radius / hover. */
+.notif-item {
   flex-direction: column;
+  align-items: stretch;
   gap: 4px;
-  padding: 8px 10px;
-  border-left: 2px solid var(--color-accent);
-  border-radius: var(--radius-sm);
+  cursor: default;
 }
 
-.v27-notif-item + .v27-notif-item {
-  margin-top: 3px;
+.notif-item.is-unread {
+  background: var(--color-bg-hover);
 }
 
-.v27-notif-item.is-unread {
-  background: var(--color-bg-tertiary);
-}
-
-.v27-notif-item.is-success {
-  border-left-color: var(--color-success);
-}
-
-.v27-notif-item.is-warning {
-  border-left-color: var(--color-warning);
-}
-
-.v27-notif-item.is-error {
-  border-left-color: var(--color-error);
-}
-
-.v27-notif-item-head {
+.notif-item-head {
   display: flex;
   align-items: baseline;
   justify-content: space-between;
   gap: 8px;
 }
 
-.v27-notif-item-kind {
+.notif-item-kind {
   font-size: 10px;
   font-weight: 600;
   text-transform: uppercase;
   color: var(--color-text-tertiary);
 }
 
-.v27-notif-item-time {
+.notif-item.is-success .notif-item-kind {
+  color: var(--color-success);
+}
+
+.notif-item.is-warning .notif-item-kind {
+  color: var(--color-warning);
+}
+
+.notif-item.is-error .notif-item-kind {
+  color: var(--color-error);
+}
+
+.notif-item-time {
   font-family: var(--font-mono);
   font-size: 10px;
   color: var(--color-text-tertiary);
 }
 
-.v27-notif-item-msg {
+.notif-item-msg {
   font-size: var(--font-size-sm);
   line-height: 1.5;
   word-break: break-word;
 }
 
-.v27-notif-item button {
+.notif-item-action {
   align-self: flex-start;
   padding: 2px 6px;
   border: 1px solid var(--color-border);
@@ -3012,15 +3018,8 @@
   cursor: pointer;
 }
 
-.v27-notif-empty {
-  padding: 24px;
-  color: var(--color-text-secondary);
-  font-size: var(--font-size-sm);
-  text-align: center;
-}
-
 /* External-change prompt */
-.v27-external-prompt {
+.external-prompt {
   display: flex;
   flex-direction: column;
   gap: 8px;
@@ -3030,7 +3029,7 @@
   background: var(--color-warning-soft);
 }
 
-.v27-external-diff {
+.external-diff {
   max-height: 220px;
   margin: 0;
   padding: 8px;
@@ -3044,7 +3043,7 @@
 
 /* ---- R7 terminal -------------------------------------------------------- */
 
-.v27-terminal-tools {
+.terminal-tools {
   display: flex;
   align-items: center;
   gap: 3px;
@@ -3151,7 +3150,7 @@
 }
 
 /* R4 keybindings capture + Vim status */
-.v27-vim-status {
+.vim-status {
   padding: 2px 8px;
   border-top: 1px solid var(--color-border);
   background: var(--color-bg-secondary);
@@ -3161,24 +3160,24 @@
   min-height: 18px;
 }
 
-.v27-keybind-capture-body p {
+.keybind-capture-body p {
   margin: 6px 0 12px;
   font-size: var(--font-size-sm);
 }
 
-.v27-keybind-press {
+.keybind-press {
   color: var(--color-accent-text);
   font-weight: 600;
 }
 
 /* R5.1 split workspace */
-.v27-editor-monaco {
+.editor-monaco {
   flex: 1;
   min-height: 0;
   min-width: 0;
 }
 
-.v27-split-preview {
+.split-preview {
   flex: 1;
   min-height: 0;
   width: 100%;
@@ -3186,7 +3185,7 @@
   background: var(--color-bg-primary);
 }
 
-.v27-split-actions {
+.split-actions {
   position: absolute;
   right: 8px;
   bottom: 6px;

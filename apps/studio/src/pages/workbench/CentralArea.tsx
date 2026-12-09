@@ -1713,7 +1713,7 @@ export function CentralArea() {
                   )}
                   <span className="central-tool-tab-name">{label}</span>
                   {editorTabMeta.get(tab.key)?.pinned && (
-                    <span className="v27-tab-pin" title={t('tab.pin')}>■</span>
+                    <span className="tab-pin" title={t('tab.pin')}>■</span>
                   )}
                   {!editorTabMeta.get(tab.key)?.pinned && (
                   <button
@@ -1733,7 +1733,7 @@ export function CentralArea() {
               );
             })}
             {tabMenu && (
-              <div className="v27-gutter-menu" style={{ left: tabMenu.x, top: tabMenu.y }} role="menu">
+              <div className="gutter-menu" style={{ left: tabMenu.x, top: tabMenu.y }} role="menu">
                 <button
                   type="button"
                   role="menuitem"

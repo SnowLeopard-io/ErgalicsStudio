@@ -93,8 +93,8 @@ function SplitPane({ index }: { index: 0 | 1 }) {
   }, [path, text]);
 
   return (
-    <section className="v27-editor-group">
-      <div className="v27-split-strip">
+    <section className="editor-group">
+      <div className="split-strip">
         <select
           className="input input-sm"
           value={path}
@@ -111,9 +111,9 @@ function SplitPane({ index }: { index: 0 | 1 }) {
         )}
       </div>
       {path && IMAGE_RE.test(path) ? (
-        imageUrl ? <img className="v27-split-preview" src={imageUrl} alt={path} /> : <div className="v27-diff-loading">{t('diff.loading')}</div>
+        imageUrl ? <img className="split-preview" src={imageUrl} alt={path} /> : <div className="diff-loading">{t('diff.loading')}</div>
       ) : (
-        <div ref={containerRef} className="v27-editor-monaco" />
+        <div ref={containerRef} className="editor-monaco" />
       )}
     </section>
   );
@@ -128,10 +128,10 @@ export function SplitWorkspace() {
   const current = activeTab?.startsWith('editor:') ? activeTab.slice('editor:'.length) : '';
 
   return (
-    <div className={`v27-editor-grid${split.direction === 'vertical' ? ' is-vertical' : ''}`}>
+    <div className={`editor-grid${split.direction === 'vertical' ? ' is-vertical' : ''}`}>
       <SplitPane index={0} />
       <SplitPane index={1} />
-      <div className="v27-split-actions">
+      <div className="split-actions">
         <button
           type="button"
           className="btn btn-sm"

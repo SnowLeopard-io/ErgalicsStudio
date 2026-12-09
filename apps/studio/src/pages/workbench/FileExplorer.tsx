@@ -1126,9 +1126,9 @@ export function FileExplorer() {
         onClose={() => setPendingImport(null)}
         width={420}
       >
-        <div className="v27-external-prompt">
+        <div className="external-prompt">
           <p>{(pendingImport?.conflicts ?? []).join(', ')}</p>
-          <div className="v27-keybind-tools">
+          <div className="keybind-tools">
             <button
               type="button"
               className="btn btn-sm btn-primary"

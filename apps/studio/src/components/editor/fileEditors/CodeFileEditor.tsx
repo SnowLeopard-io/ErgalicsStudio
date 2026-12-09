@@ -141,7 +141,7 @@ export function CodeFileEditor({ path }: { path: string }) {
           endColumn: 1,
         },
         options: {
-          glyphMarginClassName: `v27-gutter-${m.kind}`,
+          glyphMarginClassName: `gutter-${m.kind}`,
           glyphMarginHoverMessage: { value: t('gutter.menu_title') },
         },
       })),
@@ -331,10 +331,10 @@ export function CodeFileEditor({ path }: { path: string }) {
   return (
     <div className="central-file-editor">
       {state.externalChange && (
-        <div className="v27-external-prompt" role="alert">
+        <div className="external-prompt" role="alert">
           <strong>{t('external.change_title')}</strong>
           <span>{t('external.change_desc', { path })}</span>
-          <div className="v27-keybind-tools">
+          <div className="keybind-tools">
             <button
               type="button"
               className="btn btn-sm btn-primary"
@@ -374,7 +374,7 @@ export function CodeFileEditor({ path }: { path: string }) {
             </button>
           </div>
           {showExternalDiff && (
-            <div className="v27-external-diff">
+            <div className="external-diff">
               <div>--- disk ---</div>
               <div>{state.diskContent ?? ''}</div>
               <div>+++ buffer +++</div>
@@ -414,7 +414,7 @@ export function CodeFileEditor({ path }: { path: string }) {
       </div>
       <div ref={containerRef} className="central-file-editor-monaco" />
       {hunkMenu && (
-        <div className="v27-gutter-menu" style={{ left: hunkMenu.x, top: hunkMenu.y }} role="menu">
+        <div className="gutter-menu" style={{ left: hunkMenu.x, top: hunkMenu.y }} role="menu">
           <button type="button" role="menuitem" onClick={() => void stageHunk(hunkMenu.hunk)}>
             {t('gutter.stage_hunk')}
           </button>

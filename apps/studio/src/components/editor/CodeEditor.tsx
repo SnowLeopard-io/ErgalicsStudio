@@ -904,7 +904,7 @@ export function CodeEditor() {
       <div className="block-editor-main">
         <div className="block-editor-top">
           <div ref={containerRef} className="code-editor-monaco" />
-          {vimMode && <div ref={vimStatusRef} className="v27-vim-status" aria-live="polite" />}
+          {vimMode && <div ref={vimStatusRef} className="vim-status" aria-live="polite" />}
         </div>
         <CapabilityAuthorizationBar />
 

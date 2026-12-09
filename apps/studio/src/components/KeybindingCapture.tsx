@@ -55,15 +55,15 @@ export function KeybindingCapture() {
       onClose={closeCapture}
       width={420}
     >
-      <div className="v27-keybind-capture-body">
+      <div className="keybind-capture-body">
         <p>{capture?.label}</p>
-        <p className="v27-keybind-press">{t('keybind.press_keys')}</p>
+        <p className="keybind-press">{t('keybind.press_keys')}</p>
         {conflicts.length > 0 && (
-          <p className="v27-keybind-conflict">
+          <p className="keybind-conflict">
             {t('keybind.conflict', { command: conflicts.map(actionLabel).join(', ') })}
           </p>
         )}
-        <div className="v27-keybind-tools">
+        <div className="keybind-tools">
           {pending && (
             <>
               <button
