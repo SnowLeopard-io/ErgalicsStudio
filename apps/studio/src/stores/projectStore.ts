@@ -352,6 +352,7 @@ function persistWorkbenchNow(): void {
     expandedDirs: app.explorerExpanded,
     console: editor.console.slice(-MAX_PERSISTED_CONSOLE),
     error: editor.error,
+    split: app.splitLayout,
     savedAt: Date.now(),
   });
 }
@@ -426,6 +427,7 @@ function applyOpenedProject(
     filePreviews: {},
     editorFiles: {},
     explorerExpanded: [],
+    splitLayout: { enabled: false, direction: 'horizontal', paths: ['', ''] },
   });
   recordLastOpenedProject(project.id);
   syncProjectFiles(project);

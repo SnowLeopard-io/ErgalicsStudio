@@ -34,6 +34,8 @@ export interface WorkbenchSession {
   /** Last run's console output (the "run results" the terminal mirrors). */
   console: ConsoleEntry[];
   error: string | null;
+  /** R5.1 split editor layout. */
+  split?: { enabled: boolean; direction: 'horizontal' | 'vertical'; paths: [string, string] };
   savedAt: number;
 }
 
@@ -112,6 +114,15 @@ export function sanitizeWorkbenchSession(raw: unknown): WorkbenchSession | null 
   const expandedDirs = Array.isArray(raw.expandedDirs)
     ? [...new Set(raw.expandedDirs.filter((d): d is string => typeof d === 'string' && d !== ''))]
     : [];
+  const rawSplit = raw.split as Record<string, unknown> | undefined;
+  const split =
+    rawSplit && typeof rawSplit.enabled === 'boolean' && Array.isArray(rawSplit.paths)
+      ? {
+          enabled: rawSplit.enabled,
+          direction: rawSplit.direction === 'vertical' ? ('vertical' as const) : ('horizontal' as const),
+          paths: rawSplit.paths.slice(0, 2).map((p) => (typeof p === 'string' ? p : '')) as [string, string],
+        }
+      : undefined;
   return {
     tabs,
     activeTab,
@@ -121,6 +132,7 @@ export function sanitizeWorkbenchSession(raw: unknown): WorkbenchSession | null 
     expandedDirs,
     console: sanitizeConsole(raw.console),
     error: typeof raw.error === 'string' ? raw.error : null,
+    split,
     savedAt: typeof raw.savedAt === 'number' ? raw.savedAt : 0,
   };
 }

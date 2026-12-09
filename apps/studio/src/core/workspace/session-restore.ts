@@ -30,6 +30,7 @@ export async function restoreWorkbenchSession(
 
   // Expanded folders go first: the explorer mounts with the restored tree.
   useAppStore.setState({ explorerExpanded: saved.expandedDirs });
+  if (saved.split) useAppStore.setState({ splitLayout: saved.split });
 
   // Last run's output: the console panel and terminal show it again.
   if (saved.console.length > 0 || saved.error !== null) {

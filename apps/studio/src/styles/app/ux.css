@@ -3095,3 +3095,27 @@
   color: var(--color-accent-text);
   font-weight: 600;
 }
+
+/* R5.1 split workspace */
+.v27-editor-monaco {
+  flex: 1;
+  min-height: 0;
+  min-width: 0;
+}
+
+.v27-split-preview {
+  flex: 1;
+  min-height: 0;
+  width: 100%;
+  object-fit: contain;
+  background: var(--color-bg-primary);
+}
+
+.v27-split-actions {
+  position: absolute;
+  right: 8px;
+  bottom: 6px;
+  display: flex;
+  gap: 4px;
+  z-index: 5;
+}

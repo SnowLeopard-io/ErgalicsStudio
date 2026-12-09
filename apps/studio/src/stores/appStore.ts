@@ -128,6 +128,8 @@ interface EditorFileState {
   /** True when the content failed to parse as its editor format — the tab
    *  degrades to a read-only source view with a warning banner. */
   broken?: boolean;
+  /** R5.2 pinned tabs stay left and cannot be closed by the × button. */
+  pinned?: boolean;
 }
 
 /** One tab in the canvas tab strip: a file preview, an editable file, an
@@ -242,6 +244,17 @@ interface AppStore {
   revealFilePath: string | null;
   /** Line/column an editor should reveal (search-result navigation). The
    *  nonce makes repeated jumps to the same line distinct events. */
+  /** R5.1 editor split layout, persisted per project in workbenchSession. */
+  splitLayout: {
+    enabled: boolean;
+    direction: 'horizontal' | 'vertical';
+    paths: [string, string];
+  };
+  setSplitLayout: (layout: Partial<{
+    enabled: boolean;
+    direction: 'horizontal' | 'vertical';
+    paths: [string, string];
+  }>) => void;
   revealTarget: { path: string; line: number; column?: number; nonce: number } | null;
   /** Request that an editor reveal a position. */
   setRevealTarget: (path: string, line: number, column?: number) => void;
@@ -292,6 +305,7 @@ interface AppStore {
   openFileEditor: (state: { path: string; name: string; editor: FileEditorKind; payload: string; broken?: boolean }) => void;
   /** Push the editor's live buffer into the store and mark the tab dirty. */
   updateEditorFile: (path: string, payload: string) => void;
+  toggleTabPin: (path: string) => void;
   /** Persist the editor buffer to the working tree (git adapter), clear the
    *  dirty flag and bump fileOps so the explorer refreshes. Resolves to
    *  false on failure (notification emitted). */
@@ -448,6 +462,7 @@ export const useAppStore = create<AppStore>((set, get) => {
   lastActivePluginId: null,
   fileOpsVersion: 0,
   revealFilePath: null,
+  splitLayout: { enabled: false, direction: 'horizontal', paths: ['', ''] },
   revealTarget: null,
   explorerExpanded: [],
   mode: 'standard',
@@ -1140,6 +1155,15 @@ export const useAppStore = create<AppStore>((set, get) => {
     s.activateTab(settingsTabKey);
   },
 
+  setSplitLayout: (layout) =>
+    set((s) => ({ splitLayout: { ...s.splitLayout, ...layout } })),
+  toggleTabPin: (path: string) =>
+    set((s) => {
+      const key = editorTabKey(path);
+      const file = s.editorFiles[key];
+      if (!file) return s;
+      return { editorFiles: { ...s.editorFiles, [key]: { ...file, pinned: !file.pinned } } };
+    }),
   bumpFileOps: () => set((s) => ({ fileOpsVersion: s.fileOpsVersion + 1 })),
   setRevealFilePath: (path) => set({ revealFilePath: path }),
   setRevealTarget: (path, line, column) =>

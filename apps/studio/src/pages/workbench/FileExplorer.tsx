@@ -41,6 +41,7 @@ import {
 } from '@/components/icons';
 import { EmptyState } from '@/components/EmptyState';
 import { ConfirmDialog } from '@/components/ConfirmDialog';
+import { Modal } from '@/components/Modal';
 
 /** Placeholder marker files used to keep empty dirs trackable (SKEL §3.1). */
 const PLACEHOLDER_NAMES = new Set(['.gitkeep', '.keep']);
@@ -650,7 +651,15 @@ export function FileExplorer() {
     // the target directory instead of treating the event as a move.
     const files = Array.from(e.dataTransfer.files);
     if (!dragRef.current && files.length > 0) {
-      await importExternalFiles(files, targetDir);
+      const existing = new Set(
+        (tree[targetDir] ?? (await loadDir(targetDir))).map((e) => e.name),
+      );
+      const conflicts = files.filter((f) => existing.has(f.name)).map((f) => f.name);
+      if (conflicts.length > 0) {
+        setPendingImport({ files, targetDir, conflicts });
+        return;
+      }
+      await importExternalFiles(files, targetDir, 'rename');
       return;
     }
     const src = dragRef.current;
@@ -686,7 +695,17 @@ export function FileExplorer() {
    *  auto-suffixed ("name (1).ext") instead of overwriting workspace files.
    *  Only flat file lists are supported (folder drags from the OS expose no
    *  portable tree without the async entry API — those fall back to flat). */
-  const importExternalFiles = async (files: File[], targetDir: string) => {
+  const [pendingImport, setPendingImport] = useState<{
+    files: File[];
+    targetDir: string;
+    conflicts: string[];
+  } | null>(null);
+
+  const importExternalFiles = async (
+    files: File[],
+    targetDir: string,
+    mode: 'rename' | 'overwrite' | 'skip',
+  ) => {
     if (!project) return;
     const adapter = getVfs();
     const repoPath = getProjectRepoPath(project);
@@ -701,7 +720,10 @@ export function FileExplorer() {
         const stem = dot > 0 ? file.name.slice(0, dot) : file.name;
         const ext = dot > 0 ? file.name.slice(dot) : '';
         let name = file.name;
-        for (let i = 1; existing.has(name); i += 1) name = `${stem} (${i})${ext}`;
+        if (mode === 'skip' && existing.has(name)) continue;
+        if (mode === 'rename') {
+          for (let i = 1; existing.has(name); i += 1) name = `${stem} (${i})${ext}`;
+        }
         const bytes = new Uint8Array(await file.arrayBuffer());
         await adapter.writeFileBinary(repoPath, joinPath(targetDir, name), bytes);
         existing.add(name);
@@ -1097,6 +1119,52 @@ export function FileExplorer() {
           )}
         </section>
       )}
+
+      <Modal
+        open={!!pendingImport}
+        title={t('drop.conflict_title')}
+        onClose={() => setPendingImport(null)}
+        width={420}
+      >
+        <div className="v27-external-prompt">
+          <p>{(pendingImport?.conflicts ?? []).join(', ')}</p>
+          <div className="v27-keybind-tools">
+            <button
+              type="button"
+              className="btn btn-sm btn-primary"
+              onClick={() => {
+                if (!pendingImport) return;
+                void importExternalFiles(pendingImport.files, pendingImport.targetDir, 'overwrite');
+                setPendingImport(null);
+              }}
+            >
+              {t('drop.overwrite')}
+            </button>
+            <button
+              type="button"
+              className="btn btn-sm"
+              onClick={() => {
+                if (!pendingImport) return;
+                void importExternalFiles(pendingImport.files, pendingImport.targetDir, 'rename');
+                setPendingImport(null);
+              }}
+            >
+              {t('drop.rename')}
+            </button>
+            <button
+              type="button"
+              className="btn btn-sm"
+              onClick={() => {
+                if (!pendingImport) return;
+                void importExternalFiles(pendingImport.files, pendingImport.targetDir, 'skip');
+                setPendingImport(null);
+              }}
+            >
+              {t('drop.skip')}
+            </button>
+          </div>
+        </div>
+      </Modal>
 
       <ConfirmDialog
         open={!!deleteTarget}

@@ -212,6 +212,30 @@ export function CommandPalette() {
         run: () => useAppStore.getState().toggleRightPanel(),
       },
       {
+        id: 'split-right',
+        group: 'panel',
+        label: t('split.right'),
+        run: () => {
+          const app = useAppStore.getState();
+          const current = app.activeTab?.startsWith('editor:')
+            ? app.activeTab.slice('editor:'.length)
+            : '';
+          app.setSplitLayout({ enabled: true, direction: 'horizontal', paths: [current, app.splitLayout.paths[1] ?? ''] });
+        },
+      },
+      {
+        id: 'split-down',
+        group: 'panel',
+        label: t('split.down'),
+        run: () => {
+          const app = useAppStore.getState();
+          const current = app.activeTab?.startsWith('editor:')
+            ? app.activeTab.slice('editor:'.length)
+            : '';
+          app.setSplitLayout({ enabled: true, direction: 'vertical', paths: [current, app.splitLayout.paths[1] ?? ''] });
+        },
+      },
+      {
         id: 'workbench',
         group: 'nav',
         label: t('ux.nav.workbench'),

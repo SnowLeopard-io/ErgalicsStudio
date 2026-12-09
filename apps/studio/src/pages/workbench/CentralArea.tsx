@@ -8,6 +8,7 @@ import { useProjectStore, getProjectRepoPath } from '@/stores/projectStore';
 import { useAppStore, type FilePreviewState } from '@/stores/appStore';
 import { useEditorStore } from '@/stores/editorStore';
 import { flushEditorFile } from '@/stores/editorFlush';
+import { SplitWorkspace } from '@/components/editor/SplitWorkspace';
 import {
   CloseIcon,
   ToolIcon,
@@ -926,25 +927,47 @@ export function CentralArea() {
           ? [
               `${tab.key}\u0000${s.editorFiles[tab.key]?.name ?? tab.path}\u0000${
                 s.editorFiles[tab.key]?.dirty ? '1' : '0'
-              }`,
+              }\u0000${s.editorFiles[tab.key]?.pinned ? '1' : '0'}`,
             ]
           : [],
       ),
     ),
   );
   const editorTabMeta = useMemo(() => {
-    const map = new Map<string, { name: string; dirty: boolean }>();
+    const map = new Map<string, { name: string; dirty: boolean; pinned: boolean }>();
     for (const entry of editorTabMetaList) {
       const first = entry.indexOf('\u0000');
       const second = entry.indexOf('\u0000', first + 1);
+      const third = entry.indexOf('\u0000', second + 1);
       if (first < 0 || second < 0) continue;
       map.set(entry.slice(0, first), {
         name: entry.slice(first + 1, second),
-        dirty: entry.slice(second + 1) === '1',
+        dirty: entry.slice(second + 1, third < 0 ? undefined : third) === '1',
+        pinned: third >= 0 && entry.slice(third + 1) === '1',
       });
     }
     return map;
   }, [editorTabMetaList]);
+
+  // R5.2: pinned editor tabs sort to the front; their relative order follows
+  // the user's manual tab order (reorderTabs rewrites canvasTabs).
+  const sortedTabs = useMemo(() => {
+    const pinnedKeys = new Set(
+      [...editorTabMeta].filter(([, meta]) => meta.pinned).map(([key]) => key),
+    );
+    return [...canvasTabs].sort((a, b) => {
+      const pa = pinnedKeys.has(a.key) ? 0 : 1;
+      const pb = pinnedKeys.has(b.key) ? 0 : 1;
+      return pa - pb;
+    });
+  }, [canvasTabs, editorTabMeta]);
+  const breadcrumbPath = (() => {
+    const tab = canvasTabs.find((t) => t.key === activeTab);
+    if (!tab) return '';
+    if (tab.kind === 'editor' || tab.kind === 'file') return tab.path;
+    if (tab.kind === 'surface') return tab.path ?? '';
+    return filePreviews[tab.key]?.path ?? '';
+  })();
   const activateTab = useAppStore((s) => s.activateTab);
   const closeTab = useAppStore((s) => s.closeTab);
   const reorderTabs = useAppStore((s) => s.reorderTabs);
@@ -952,6 +975,7 @@ export function CentralArea() {
   // Editor tab with unsaved edits pending a close confirmation (design doc
   // P5): key of the tab, null when no confirmation is active.
   const [confirmCloseKey, setConfirmCloseKey] = useState<string | null>(null);
+  const [tabMenu, setTabMenu] = useState<{ key: string; x: number; y: number } | null>(null);
   // Tab drag-reorder: source key while a native drag is in flight (ref —
   // read in dragover without re-rendering), and the tab currently hovered
   // as a drop target (state — drives the drop-target highlight).
@@ -1493,6 +1517,26 @@ export function CentralArea() {
           activeTab 为 null 即插件画布处于前台。 */}
       {(canvasTabs.length > 0 || pluginTabEntry) && (
         <div className="central-overlay-stack">
+          {breadcrumbPath && (
+            <nav className="v27-breadcrumb" aria-label={t('tab.pin')}>
+              {breadcrumbPath.split('/').filter(Boolean).map((part, i, all) => (
+                <span key={`${part}-${i}`}>
+                  {i > 0 && <span>{t('breadcrumb.separator')}</span>}
+                  <button
+                    type="button"
+                    title={all.slice(0, i + 1).join('/')}
+                    onClick={() => {
+                      void import('@/core/workspace/open-file').then((m) =>
+                        m.openProjectFile(all.slice(0, i + 1).join('/')).catch(() => undefined),
+                      );
+                    }}
+                  >
+                    {part}
+                  </button>
+                </span>
+              ))}
+            </nav>
+          )}
           <div
             ref={setTabStripEl}
             className="central-tool-tabs"
@@ -1545,7 +1589,7 @@ export function CentralArea() {
                 <span className="central-tool-tab-name">{pluginTabEntry.name}</span>
               </div>
             )}
-            {canvasTabs.map((tab) => {
+            {sortedTabs.map((tab) => {
               const active = tab.key === activeTab;
               const label =
                 tab.kind === 'tool'
@@ -1599,6 +1643,11 @@ export function CentralArea() {
                     // File-bound code surfaces share one mounted editor: move
                     // the active session to this tab's own file session.
                     syncSurfaceTabSession(tab);
+                  }}
+                  onContextMenu={(e) => {
+                    if (tab.kind !== 'editor') return;
+                    e.preventDefault();
+                    setTabMenu({ key: tab.key, x: e.clientX, y: e.clientY });
                   }}
                   onAuxClick={(e) => {
                     // VS Code convention: middle-click closes the tab without
@@ -1670,8 +1719,20 @@ export function CentralArea() {
                       <ModeIcon kind={tab.mode} />
                     </span>
                   )}
-                  {dirty && <span className="central-editor-dirty-dot" aria-hidden="true" />}
+                  {dirty && (
+                    <button
+                      type="button"
+                      className="central-editor-dirty-dot"
+                      aria-label={t('suite.close')}
+                      title={t('suite.close')}
+                      onClick={(e) => { e.stopPropagation(); requestClose(); }}
+                    />
+                  )}
                   <span className="central-tool-tab-name">{label}</span>
+                  {editorTabMeta.get(tab.key)?.pinned && (
+                    <span className="v27-tab-pin" title={t('tab.pin')}>■</span>
+                  )}
+                  {!editorTabMeta.get(tab.key)?.pinned && (
                   <button
                     type="button"
                     className="central-tool-tab-close"
@@ -1684,10 +1745,29 @@ export function CentralArea() {
                   >
                     <CloseIcon size={10} />
                   </button>
+                  )}
                 </div>
               );
             })}
+            {tabMenu && (
+              <div className="v27-gutter-menu" style={{ left: tabMenu.x, top: tabMenu.y }} role="menu">
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={() => {
+                    const path = tabMenu.key.startsWith('editor:') ? tabMenu.key.slice(7) : '';
+                    if (path) useAppStore.getState().toggleTabPin(path);
+                    setTabMenu(null);
+                  }}
+                >
+                  {editorTabMeta.get(tabMenu.key)?.pinned ? t('tab.unpin') : t('tab.pin')}
+                </button>
+              </div>
+            )}
           </div>
+          {/* R5.1: split panes are an independent workspace layer over the
+              tab strip; each pane owns its own Monaco instance and file. */}
+          <SplitWorkspace />
           {/* 工具标签保持挂载（display 切换），关闭标签才会卸载并回收其
               blob URL；文件/表面编辑器只挂载当前标签——Monaco/Blockly
               实例太重，多文件同时存活是卡顿的主因，缓冲区在 store 里。 */}
