@@ -112,7 +112,7 @@ export interface FilePreviewState {
 /** Which editor a file opens with inside an editor tab (design doc P1).
  *  `code` → Monaco (py/js/r), `block` → Blockly (ergalics-block JSON),
  *  `flow` → DAG canvas (ergalics-flow JSON). */
-export type FileEditorKind = 'code' | 'block' | 'flow';
+export type FileEditorKind = 'code' | 'block' | 'flow' | 'diff';
 
 /** Live buffer state for one open editor tab. The store owns the payload so
  *  "save & close" (from the tab strip) can write without reaching into the
@@ -240,6 +240,11 @@ interface AppStore {
   /** Path the file explorer should reveal + select (set by the terminal's
    *  `open` command, so the tree and the editor stay in sync). */
   revealFilePath: string | null;
+  /** Line/column an editor should reveal (search-result navigation). The
+   *  nonce makes repeated jumps to the same line distinct events. */
+  revealTarget: { path: string; line: number; column?: number; nonce: number } | null;
+  /** Request that an editor reveal a position. */
+  setRevealTarget: (path: string, line: number, column?: number) => void;
   /** Folders expanded in the file explorer. Part of the per-project workbench
    *  session (restored on reopen, persisted on every change). */
   explorerExpanded: string[];
@@ -443,6 +448,7 @@ export const useAppStore = create<AppStore>((set, get) => {
   lastActivePluginId: null,
   fileOpsVersion: 0,
   revealFilePath: null,
+  revealTarget: null,
   explorerExpanded: [],
   mode: 'standard',
 
@@ -1136,6 +1142,15 @@ export const useAppStore = create<AppStore>((set, get) => {
 
   bumpFileOps: () => set((s) => ({ fileOpsVersion: s.fileOpsVersion + 1 })),
   setRevealFilePath: (path) => set({ revealFilePath: path }),
+  setRevealTarget: (path, line, column) =>
+    set((s) => ({
+      revealTarget: {
+        path,
+        line,
+        column,
+        nonce: (s.revealTarget?.nonce ?? 0) + 1,
+      },
+    })),
   setExplorerExpanded: (dirs) => set({ explorerExpanded: dirs }),
   };
 });

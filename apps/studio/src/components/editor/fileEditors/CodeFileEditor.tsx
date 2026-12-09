@@ -9,6 +9,7 @@
 // ==========================================================================
 
 import { useCallback, useEffect, useRef } from 'react';
+import type * as MonacoNS from 'monaco-editor';
 import { useT } from '@/i18n';
 import { useAppStore, editorTabKey } from '@/stores/appStore';
 import { registerEditorFlush } from '@/stores/editorFlush';
@@ -29,6 +30,7 @@ export function CodeFileEditor({ path }: { path: string }) {
   const t = useT();
   const state = useAppStore((s) => s.editorFiles[editorTabKey(path)]);
   const fileOpsVersion = useAppStore((s) => s.fileOpsVersion);
+  const revealNonce = useAppStore((s) => s.revealTarget?.nonce ?? 0);
   const updateEditorFile = useAppStore((s) => s.updateEditorFile);
   const saveEditorFile = useAppStore((s) => s.saveEditorFile);
 
@@ -102,6 +104,37 @@ export function CodeFileEditor({ path }: { path: string }) {
       }
     });
   }, [fileOpsVersion, path, updateEditorFile]);
+
+  // Search-result navigation: reveal + highlight the target line whenever a
+  // new jump is requested for this path (the nonce makes repeated jumps to
+  // the same line distinct). The decoration is cleared on the next jump.
+  const highlightRef = useRef<MonacoNS.editor.IEditorDecorationsCollection | null>(null);
+  useEffect(() => {
+    const target = useAppStore.getState().revealTarget;
+    if (!target || target.path !== path) return;
+    const editor = editorRef.current;
+    if (!editor) return;
+    editor.revealLineInCenter(target.line);
+    editor.setPosition({ lineNumber: target.line, column: target.column ?? 1 });
+    editor.focus();
+    highlightRef.current?.clear();
+    highlightRef.current = editor.createDecorationsCollection([
+      {
+        range: {
+          startLineNumber: target.line,
+          startColumn: 1,
+          endLineNumber: target.line,
+          endColumn: 1,
+        },
+        options: {
+          isWholeLine: true,
+          className: 'monaco-search-reveal-line',
+          overviewRuler: { color: '#2dd4bf', position: 1 },
+        },
+      },
+    ]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [revealNonce, path]);
 
   // Flush a pending debounced push before the pane unmounts, and let save /
   // close flows pull the live buffer synchronously via the registry.

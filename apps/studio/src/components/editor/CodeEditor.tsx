@@ -89,6 +89,7 @@ export function CodeEditor() {
   const language: CodeLanguage = sessionMeta.language;
   const isRunning = useEditorStore((s) => s.isRunning);
   const pendingLoad = useEditorStore((s) => s.pendingLoad);
+  const revealNonce = useAppStore((s) => s.revealTarget?.nonce ?? 0);
   // Result preview + variables live in the workbench right sidebar; console
   // output lives in the global terminal drawer. The dock keeps the input rows
   // and sizes itself to their content.
@@ -375,6 +376,37 @@ export function CodeEditor() {
     clearHostPreview();
     useEditorStore.getState().consumeLoad();
   }, [pendingLoad]);
+
+  // Search-result navigation: reveal and highlight the target line in the
+  // code-mode editor. The nonce makes repeated jumps to the same line
+  // distinct; only jumps for this session's file are honoured.
+  const revealDecorationsRef = useRef<MonacoNS.editor.IEditorDecorationsCollection | null>(null);
+  useEffect(() => {
+    const target = useAppStore.getState().revealTarget;
+    if (!target || (sessionMeta.filePath && target.path !== sessionMeta.filePath)) return;
+    const editor = editorRef.current;
+    if (!editor) return;
+    editor.revealLineInCenter(target.line);
+    editor.setPosition({ lineNumber: target.line, column: target.column ?? 1 });
+    editor.focus();
+    revealDecorationsRef.current?.clear();
+    revealDecorationsRef.current = editor.createDecorationsCollection([
+      {
+        range: {
+          startLineNumber: target.line,
+          startColumn: 1,
+          endLineNumber: target.line,
+          endColumn: 1,
+        },
+        options: {
+          isWholeLine: true,
+          className: 'monaco-search-reveal-line',
+          overviewRuler: { color: '#2dd4bf', position: 1 },
+        },
+      },
+    ]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [revealNonce]);
 
   // Show verbatim source handed over by the explorer (opening another file in
   // the already-mounted code surface). Keyed by token so switching to a file

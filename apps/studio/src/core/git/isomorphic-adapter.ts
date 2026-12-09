@@ -32,6 +32,7 @@ import {
   RepoEntry,
   GIT_ERROR_CODES,
 } from './types';
+import { materializeHunk } from '@/core/workbench/diffText';
 import { STANDARD_HOOKS, STANDARD_TEMPLATE_FILES } from './templates';
 import { assertValidGitRef } from './refname';
 
@@ -42,6 +43,32 @@ let fsInstance: LightningFS | null = null;
 function getFS(): LightningFS {
   if (!fsInstance) fsInstance = new LightningFS('ergalics-git');
   return fsInstance;
+}
+
+/** Resolve a branch/tag/short hash to the object id used by tree readers. */
+async function resolveOid(fs: LightningFS, dir: string, ref: string): Promise<string> {
+  try {
+    return await Git.resolveRef({ fs, dir, ref });
+  } catch {
+    return ref;
+  }
+}
+
+/** Recursively list blob paths in a commit tree (for commit-vs-commit diff). */
+async function listCommitFiles(fs: LightningFS, dir: string, ref: string): Promise<string[]> {
+  const oid = await resolveOid(fs, dir, ref);
+  const out: string[] = [];
+  const stack: string[] = [''];
+  while (stack.length > 0) {
+    const prefix = stack.pop()!;
+    const { tree } = await Git.readTree({ fs, dir, oid, filepath: prefix || undefined });
+    for (const entry of tree) {
+      const path = prefix ? `${prefix}/${entry.path}` : entry.path;
+      if (entry.type === 'tree') stack.push(path);
+      else if (entry.type === 'blob') out.push(path);
+    }
+  }
+  return out;
 }
 
 const GIT_DIR = (repoPath: string) => `${repoPath}/.git`;
@@ -405,6 +432,35 @@ export class IsomorphicGitAdapter implements GitAdapter {
   async diff(repoPath: string, opts?: DiffOptions): Promise<DiffResult[]> {
     const fs = this.getFS();
     const results: DiffResult[] = [];
+    // Commit-to-commit comparison reads both trees directly instead of the
+    // worktree/status matrix. The UI passes the user-selected pair, or HEAD
+    // vs HEAD~1 when a history row is opened.
+    if (opts?.commitA || opts?.commitB) {
+      const a = opts.commitA ?? 'HEAD';
+      const b = opts.commitB ?? 'HEAD';
+      const [oidA, oidB, filesA, filesB] = await Promise.all([
+        resolveOid(fs, repoPath, a),
+        resolveOid(fs, repoPath, b),
+        listCommitFiles(fs, repoPath, a),
+        listCommitFiles(fs, repoPath, b),
+      ]);
+      const files = [...new Set([...filesA, ...filesB])].sort();
+      for (const file of files) {
+        if (opts.filePath && file !== opts.filePath) continue;
+        const readAt = async (oid: string) => {
+          try {
+            const blob = await Git.readBlob({ fs, dir: repoPath, oid, filepath: file });
+            return new TextDecoder().decode(blob.blob);
+          } catch {
+            return '';
+          }
+        };
+        const [oldText, newText] = await Promise.all([readAt(oidA), readAt(oidB)]);
+        if (oldText === newText) continue;
+        results.push(this.buildDiff(file, oldText, newText));
+      }
+      return results;
+    }
     const matrix = await Git.statusMatrix({ fs, dir: repoPath });
     let files: string[] = matrix.map((row) => row[0]);
     if (opts?.filePath) {
@@ -547,6 +603,25 @@ export class IsomorphicGitAdapter implements GitAdapter {
     for (const filepath of files) {
       await Git.resetIndex({ fs, dir: repoPath, filepath });
     }
+  }
+
+  async stageHunk(repoPath: string, filePath: string, hunk: DiffHunk): Promise<void> {
+    const fs = this.getFS();
+    const headOid = await resolveOid(fs, repoPath, 'HEAD');
+    let headText = '';
+    try {
+      const blob = await Git.readBlob({ fs, dir: repoPath, oid: headOid, filepath: filePath });
+      headText = new TextDecoder().decode(blob.blob);
+    } catch {
+      headText = '';
+    }
+    const stagedText = materializeHunk(headText, hunk, 'new');
+    const oid = await Git.writeBlob({
+      fs,
+      dir: repoPath,
+      blob: new TextEncoder().encode(stagedText),
+    });
+    await Git.updateIndex({ fs, dir: repoPath, filepath: filePath, oid, add: true, force: true });
   }
 
   async commit(repoPath: string, message: string, opts?: CommitOptions): Promise<string> {

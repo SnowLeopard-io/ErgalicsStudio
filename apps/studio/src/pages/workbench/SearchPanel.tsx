@@ -1,14 +1,17 @@
 // ==========================================================================
-// Ergalics Studio — sidebar workspace search (activity bar · 搜索)
+// Ergalics Studio — sidebar workspace search & replace (activity bar · 搜索)
 //
 // Scans the project Vfs text files for a query and groups matches by file,
-// VS Code style. Clicking a result opens the file through the shared
-// `openProjectFile` entry point (same tab routing as the explorer and the
-// terminal). Search itself lives in core/search/workspaceSearch (pure and
-// unit-testable); this component only owns debounce + presentation.
+// VS Code style. The replace row computes a pure plan (core/search/
+// replaceWorkspace) before writing anything, so unsaved editor buffers can
+// be flagged as conflicts and a whole batch can be undone in one step.
+// Clicking a result opens the file through the shared `openProjectFile`
+// entry point with a line/column reveal target.
+// Search itself lives in core/search/workspaceSearch (pure and unit-tested);
+// this component only owns debounce + presentation + store glue.
 // ==========================================================================
 
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useT } from '@/i18n';
 import {
   CaseSensitiveIcon,
@@ -31,6 +34,14 @@ import {
   type SearchMatch,
   type SearchResult,
 } from '@/core/search/workspaceSearch';
+import {
+  applyReplace,
+  planReplace,
+  replaceNthInText,
+  undoReplace,
+  type ReplacePlan,
+  type ReplaceSnapshot,
+} from '@/core/search/replaceWorkspace';
 import { openProjectFile } from '@/core/workspace/open-file';
 
 /** Debounce before walking the tree: typing should not scan per keystroke. */
@@ -57,22 +68,37 @@ export function SearchPanel() {
   const project = useProjectStore((s) => s.project);
   const projectId = project?.id ?? null;
   const fileOpsVersion = useAppStore((s) => s.fileOpsVersion);
+  const editorFiles = useAppStore((s) => s.editorFiles);
 
   const [query, setQuery] = useState('');
+  const [replacement, setReplacement] = useState('');
+  const [showReplace, setShowReplace] = useState(false);
   const [caseSensitive, setCaseSensitive] = useState(false);
   const [wholeWord, setWholeWord] = useState(false);
   const [regex, setRegex] = useState(false);
+  const [preserveCase, setPreserveCase] = useState(false);
+  const [include, setInclude] = useState('');
+  const [exclude, setExclude] = useState('');
+  const [showFilters, setShowFilters] = useState(false);
   const [result, setResult] = useState<SearchResult | null>(null);
   const [loading, setLoading] = useState(false);
   const [refreshNonce, setRefreshNonce] = useState(0);
   const [collapsed, setCollapsed] = useState<Set<string>>(new Set());
+  const [plan, setPlan] = useState<ReplacePlan | null>(null);
+  const [undoStack, setUndoStack] = useState<ReplaceSnapshot[]>([]);
+  /** Selection for one-by-one replace: file path + match index. */
+  const [pendingMatch, setPendingMatch] = useState<{ path: string; index: number } | null>(null);
+  const [busy, setBusy] = useState(false);
 
   /** Monotonic token: a slow scan must never overwrite a newer query. */
   const scanSeq = useRef(0);
 
+  const scanOptions = { caseSensitive, wholeWord, regex, includeGlobs: include, excludeGlobs: exclude };
+
   useEffect(() => {
     const q = query.trim();
     const seq = ++scanSeq.current;
+    setPlan(null);
     if (!q) {
       setResult(null);
       setLoading(false);
@@ -94,7 +120,7 @@ export function SearchPanel() {
             getVfs(),
             getProjectRepoPath(current),
             q,
-            { caseSensitive, wholeWord, regex },
+            scanOptions,
           );
           if (seq === scanSeq.current) setResult(scanned);
         } catch {
@@ -105,10 +131,15 @@ export function SearchPanel() {
       })();
     }, SEARCH_DEBOUNCE_MS);
     return () => window.clearTimeout(timer);
-  }, [query, caseSensitive, wholeWord, regex, projectId, fileOpsVersion, refreshNonce]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [query, caseSensitive, wholeWord, regex, include, exclude, projectId, fileOpsVersion, refreshNonce]);
 
-  const openFile = (file: SearchFileResult) => {
-    void openProjectFile(file.path, { size: file.size }).catch(() => undefined);
+  const openFile = (file: SearchFileResult, match?: SearchMatch) => {
+    void openProjectFile(file.path, {
+      size: file.size,
+      line: match?.line,
+      column: match?.column,
+    }).catch(() => undefined);
   };
 
   const toggleFile = (path: string) => {
@@ -120,7 +151,123 @@ export function SearchPanel() {
     });
   };
 
+  /** Collect current on-disk text for the matched files and build a plan. */
+  const makePlan = useCallback(async (): Promise<ReplacePlan | null> => {
+    const current = useProjectStore.getState().project;
+    if (!current || !query.trim() || !result) return null;
+    const root = getProjectRepoPath(current);
+    const vfs = getVfs();
+    const files: Record<string, string> = {};
+    for (const file of result.files) {
+      try {
+        files[file.path] = await vfs.readFile(root, file.path);
+      } catch {
+        /* a file deleted since the scan cannot be replaced */
+      }
+    }
+    const dirty = new Set(
+      Object.values(editorFiles)
+        .filter((f) => f.dirty)
+        .map((f) => f.path),
+    );
+    return planReplace(files, query.trim(), replacement, {
+      ...scanOptions,
+      preserveCase,
+    }, dirty);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [query, replacement, result, editorFiles, caseSensitive, wholeWord, regex, include, exclude, preserveCase]);
+
+  const previewReplace = () => {
+    void makePlan().then((next) => {
+      setPlan(next);
+      if (next?.conflicts.length) {
+        useAppStore.getState().notify(
+          'warning',
+          t('search.replace_conflicts', { files: next.conflicts.join(', ') }),
+        );
+      }
+    });
+  };
+
+  const write = useCallback(async (path: string, text: string) => {
+    const current = useProjectStore.getState().project;
+    if (!current) throw new Error('no project open');
+    await getVfs().writeFile(getProjectRepoPath(current), path, text);
+  }, []);
+
+  const applyAll = async () => {
+    const active = plan ?? (await makePlan());
+    if (!active || active.conflicts.length || active.total === 0) return;
+    setBusy(true);
+    try {
+      const applied = await applyReplace(active, write);
+      setUndoStack((stack) => [...stack, applied.undo]);
+      setPlan(null);
+      useAppStore.getState().bumpFileOps();
+      useAppStore.getState().notify('success', t('search.replace_done', { count: active.total }));
+      setRefreshNonce((n) => n + 1);
+    } catch (err) {
+      useAppStore.getState().notify('error', String(err));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  /** Replace a single match: splice only the nth hit in the live file text. */
+  const applyOne = async (path: string, index: number) => {
+    if (!query.trim()) return;
+    const current = useProjectStore.getState().project;
+    if (!current) return;
+    setBusy(true);
+    try {
+      const original = await getVfs().readFile(getProjectRepoPath(current), path);
+      const next = replaceNthInText(
+        original,
+        query.trim(),
+        replacement,
+        index,
+        { ...scanOptions, preserveCase },
+      );
+      if (!next.replaced) {
+        setPendingMatch(null);
+        return;
+      }
+      await write(path, next.text);
+      setUndoStack((stack) => [
+        ...stack,
+        { entries: [{ path, content: original }] },
+      ]);
+      setPlan(null);
+      setPendingMatch(null);
+      useAppStore.getState().bumpFileOps();
+      useAppStore.getState().notify('success', t('search.replace_done', { count: 1 }));
+      setRefreshNonce((n) => n + 1);
+    } catch (err) {
+      useAppStore.getState().notify('error', String(err));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const undo = async () => {
+    const snapshot = undoStack[undoStack.length - 1];
+    if (!snapshot) return;
+    setBusy(true);
+    try {
+      await undoReplace(snapshot, write);
+      setUndoStack((stack) => stack.slice(0, -1));
+      useAppStore.getState().bumpFileOps();
+      useAppStore.getState().notify('success', t('search.replace_undone'));
+      setRefreshNonce((n) => n + 1);
+    } catch (err) {
+      useAppStore.getState().notify('error', String(err));
+    } finally {
+      setBusy(false);
+    }
+  };
+
   const hasQuery = query.trim().length > 0;
+  const replaceEnabled = hasQuery && showReplace && replacement.length > 0;
 
   return (
     <div className="search-panel">
@@ -166,7 +313,41 @@ export function SearchPanel() {
         )}
       </div>
 
+      {showReplace && (
+        <div className="search-replace-row">
+          <input
+            className="input search-input search-replace-input"
+            type="text"
+            value={replacement}
+            placeholder={t('search.replace_placeholder')}
+            aria-label={t('search.replace_placeholder')}
+            spellCheck={false}
+            onChange={(e) => setReplacement(e.target.value)}
+          />
+          <button
+            type="button"
+            className={`icon-btn${preserveCase ? ' is-active' : ''}`}
+            title={t('search.replace_preserve_case')}
+            aria-pressed={preserveCase}
+            disabled={!regex}
+            onClick={() => setPreserveCase((v) => !v)}
+          >
+            Aa
+          </button>
+        </div>
+      )}
+
       <div className="search-options" role="group" aria-label={t('search.options')}>
+        <button
+          type="button"
+          className={`search-option${showReplace ? ' is-active' : ''}`}
+          aria-pressed={showReplace}
+          aria-label={t('search.toggle_replace')}
+          title={t('search.toggle_replace')}
+          onClick={() => setShowReplace((v) => !v)}
+        >
+          <span className="search-replace-glyph">R</span>
+        </button>
         <button
           type="button"
           className={`search-option${caseSensitive ? ' is-active' : ''}`}
@@ -197,7 +378,80 @@ export function SearchPanel() {
         >
           <RegexIcon size={16} />
         </button>
+        <button
+          type="button"
+          className={`search-option${showFilters ? ' is-active' : ''}`}
+          aria-pressed={showFilters}
+          aria-label={t('search.filters')}
+          title={t('search.filters')}
+          onClick={() => setShowFilters((v) => !v)}
+        >
+          <span className="search-replace-glyph">*</span>
+        </button>
       </div>
+
+      {showFilters && (
+        <div className="search-filters">
+          <label>
+            <span>{t('search.include')}</span>
+            <input
+              className="input input-sm"
+              type="text"
+              value={include}
+              placeholder="*.py, src/**"
+              spellCheck={false}
+              onChange={(e) => setInclude(e.target.value)}
+            />
+          </label>
+          <label>
+            <span>{t('search.exclude')}</span>
+            <input
+              className="input input-sm"
+              type="text"
+              value={exclude}
+              placeholder="*.log, tests/**"
+              spellCheck={false}
+              onChange={(e) => setExclude(e.target.value)}
+            />
+          </label>
+        </div>
+      )}
+
+      {replaceEnabled && (
+        <div className="search-replace-actions">
+          <button type="button" className="btn btn-sm" disabled={busy} onClick={previewReplace}>
+            {t('search.replace_preview')}
+          </button>
+          <button
+            type="button"
+            className="btn btn-sm btn-primary"
+            disabled={busy || !plan || plan.total === 0 || plan.conflicts.length > 0}
+            title={t('search.replace_all_hint')}
+            onClick={() => void applyAll()}
+          >
+            {t('search.replace_all', { count: plan?.total ?? 0 })}
+          </button>
+          <button
+            type="button"
+            className="btn btn-sm"
+            disabled={busy || undoStack.length === 0}
+            onClick={() => void undo()}
+          >
+            {t('search.replace_undo')}
+          </button>
+        </div>
+      )}
+
+      {plan && (
+        <div className={`search-plan-summary${plan.conflicts.length ? ' has-conflict' : ''}`}>
+          {plan.conflicts.length > 0
+            ? t('search.replace_conflicts', { files: plan.conflicts.join(', ') })
+            : t('search.replace_summary', {
+                files: plan.files.length,
+                count: plan.total,
+              })}
+        </div>
+      )}
 
       <div className="search-results" aria-live="polite">
         {!project && <div className="empty-hint">{t('search.no_project')}</div>}
@@ -273,16 +527,33 @@ export function SearchPanel() {
                         {!isCollapsed && (
                           <ul className="search-match-list">
                             {file.matches.map((match, i) => (
-                              <li key={`${match.line}:${match.column}:${i}`}>
+                              <li key={`${match.line}:${match.column}:${i}`} className="search-match-li">
                                 <button
                                   type="button"
                                   className="search-match-row"
                                   title={t('search.open_hint')}
-                                  onClick={() => openFile(file)}
+                                  onClick={() => openFile(file, match)}
                                 >
                                   <span className="search-line-no">{match.line}</span>
                                   <HighlightedSnippet match={match} />
                                 </button>
+                                {replaceEnabled && (
+                                  <button
+                                    type="button"
+                                    className="search-match-replace"
+                                    title={t('search.replace_one_hint')}
+                                    disabled={busy}
+                                    onClick={() => {
+                                      setPendingMatch({ path: file.path, index: i });
+                                      void applyOne(file.path, i);
+                                    }}
+                                  >
+                                    ✓
+                                  </button>
+                                )}
+                                {pendingMatch?.path === file.path && pendingMatch.index === i && (
+                                  <span className="search-match-pending">…</span>
+                                )}
                               </li>
                             ))}
                           </ul>

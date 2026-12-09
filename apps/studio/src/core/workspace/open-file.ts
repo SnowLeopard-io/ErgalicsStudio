@@ -286,12 +286,18 @@ export async function openProjectSurface(
  */
 export async function openProjectFile(
   path: string,
-  opts: { size?: number } = {},
+  opts: { size?: number; line?: number; column?: number } = {},
 ): Promise<void> {
   const rel = toProjectPath(path);
   if (!rel) return;
   if (!useProjectStore.getState().project) return;
   const name = basename(rel);
+  // Request the reveal AFTER the tab is open: editors subscribe to
+  // `revealTarget` on mount and read the current value. `setRevealTarget`
+  // bumps a nonce so two jumps to the same line are still distinct events.
+  const reveal = () => {
+    if (opts.line) useAppStore.getState().setRevealTarget(rel, opts.line!, opts.column);
+  };
 
   // Manuscript sources open in the LaTeX editor, not the plain code editor.
   if (isPublishSourceFile(name)) {
@@ -360,13 +366,16 @@ export async function openProjectFile(
       // Source files open in the full code workbench (editor + console +
       // variables + preview), one session per file.
       editorStoreOpenInMode({ mode: 'code', language, code: raw, path: rel });
+      reveal();
       return;
     }
     useAppStore.getState().openFileEditor({ path: rel, name, editor: 'code', payload: raw });
+    reveal();
     return;
   }
 
   await openProjectPreview(rel, opts);
+  reveal();
 }
 
 /**

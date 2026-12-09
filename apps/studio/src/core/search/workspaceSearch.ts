@@ -18,6 +18,72 @@ export interface SearchOptions {
   caseSensitive?: boolean;
   wholeWord?: boolean;
   regex?: boolean;
+  /** Comma/whitespace separated glob patterns. Only matching paths are
+   *  scanned (e.g. `*.py, src/**`). Empty means no include filter. */
+  includeGlobs?: string;
+  /** Comma/whitespace separated glob patterns. Matching paths are skipped.
+   *  `.git`, `node_modules` and `*.log` are always excluded by default. */
+  excludeGlobs?: string;
+  /** Override the built-in default exclusions entirely (tests / power users). */
+  noDefaultExcludes?: boolean;
+}
+
+/** Path patterns excluded from every search unless explicitly overridden. */
+export const DEFAULT_EXCLUDE_GLOBS = '.git, node_modules, *.log, dist, build';
+
+/**
+ * Convert a glob (for example `src` plus a doubled star and `*.py`) to an
+ * anchored RegExp. A doubled star spans directories, `*` stops at '/', and
+ * `?` matches one non-slash character.
+ */
+export function globToRegExp(glob: string): RegExp {
+  // A pattern without a slash is a name pattern: `*.log` and `node_modules`
+  // apply at every depth, matching editor/glob conventions. Patterns with a
+  // slash are rooted at the workspace (e.g. `src/**/*.py`).
+  let out = glob.includes('/') ? '^' : '^(?:.*/)?';
+  for (let i = 0; i < glob.length; i += 1) {
+    const c = glob[i]!;
+    if (c === '*') {
+      if (glob[i + 1] === '*') {
+        // `**/` matches zero or more directory segments.
+        if (glob[i + 2] === '/') {
+          out += '(?:.*/)?';
+          i += 2;
+        } else {
+          out += '.*';
+          i += 1;
+        }
+      } else {
+        out += '[^/]*';
+      }
+    } else if (c === '?') {
+      out += '[^/]';
+    } else {
+      out += c.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    }
+  }
+  return new RegExp(`${out}$`);
+}
+
+/** Split a glob list on commas / whitespace, dropping empty entries. */
+export function parseGlobs(raw: string | undefined): string[] {
+  if (!raw) return [];
+  return raw.split(/[\s,]+/).filter(Boolean);
+}
+
+/** Whether a workspace-relative path passes the include/exclude filters. */
+export function pathMatchesFilters(
+  path: string,
+  options: SearchOptions = {},
+): boolean {
+  const excludes = parseGlobs(
+    options.noDefaultExcludes ? options.excludeGlobs : `${DEFAULT_EXCLUDE_GLOBS}, ${options.excludeGlobs ?? ''}`,
+  );
+  const matches = (glob: string) =>
+    globToRegExp(glob).test(path) || globToRegExp(`${glob.replace(/\/$/, '')}/**`).test(path);
+  if (excludes.some(matches)) return false;
+  const includes = parseGlobs(options.includeGlobs);
+  return includes.length === 0 || includes.some((glob) => globToRegExp(glob).test(path));
 }
 
 export interface SearchMatch {
@@ -165,11 +231,23 @@ export async function searchWorkspace(
         return;
       }
       if (entry.isDir) {
-        // Version-control internals are noise and can be huge.
-        if (entry.name === '.git') continue;
+        // Version-control internals are noise and can be huge. Directory
+        // filters are prefix-aware so `node_modules` is pruned before the
+        // walk descends into thousands of files.
+        const dirExcluded = parseGlobs(
+          options.noDefaultExcludes
+            ? options.excludeGlobs
+            : `${DEFAULT_EXCLUDE_GLOBS}, ${options.excludeGlobs ?? ''}`,
+        ).some((glob) => {
+          const normalized = glob.replace(/\/$/, '');
+          return globToRegExp(normalized).test(entry.path) ||
+            globToRegExp(`${normalized}/**`).test(entry.path);
+        });
+        if (dirExcluded || entry.name === '.git') continue;
         await walk(entry.path);
         continue;
       }
+      if (!pathMatchesFilters(entry.path, options)) continue;
       if (!isTextFile(entry.name) || entry.size > SEARCH_MAX_FILE_BYTES) continue;
       let text: string;
       try {

@@ -180,6 +180,9 @@ export interface GitAdapter {
   /** Unstage: reset index entries back to HEAD (isomorphic-git resetIndex).
    *  A staged new file becomes untracked again. */
   resetIndex(repoPath: string, files: string[]): Promise<void>;
+  /** Stage a single hunk by writing the materialized blob directly to the
+   *  index. Optional so adapters without an index writer can still work. */
+  stageHunk?(repoPath: string, filePath: string, hunk: DiffHunk): Promise<void>;
   commit(repoPath: string, message: string, opts?: CommitOptions): Promise<string>;
   checkout(repoPath: string, ref: string, create?: boolean): Promise<void>;
   branch(repoPath: string, name: string, startPoint?: string): Promise<void>;

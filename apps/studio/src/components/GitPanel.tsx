@@ -166,6 +166,17 @@ export function GitPanel({ alwaysOpen = false }: { alwaysOpen?: boolean }) {
     notify('success', t('git.cors_saved'));
   };
 
+  /** Open a Git diff as a central editor tab (R2.1). */
+  const openDiff = (filePath: string, opts?: { staged?: boolean; commitA?: string; commitB?: string }) => {
+    const base = filePath.split('/').pop() ?? filePath;
+    useAppStore.getState().openFileEditor({
+      path: filePath,
+      name: `${base} (diff)`,
+      editor: 'diff',
+      payload: JSON.stringify(opts ?? {}),
+    });
+  };
+
   const dirtyText =
     status && (status.ahead > 0 || status.behind > 0)
       ? ` ↑${status.ahead} ↓${status.behind}`
@@ -378,10 +389,15 @@ export function GitPanel({ alwaysOpen = false }: { alwaysOpen?: boolean }) {
                 {splitRows.stagedRows.map((row) => (
                   <li key={row.path} className="git-change-item" title={row.path}>
                     <span className="git-change-letter git-st-staged">{row.letter}</span>
-                    <span className="git-change-file">
+                    <button
+                      type="button"
+                      className="git-change-file git-change-open-diff"
+                      title={t('diff.open')}
+                      onClick={() => openDiff(row.path, { staged: true })}
+                    >
                       <span className="git-change-name">{row.name}</span>
                       {row.dir && <span className="git-change-dir">{row.dir}</span>}
-                    </span>
+                    </button>
                     <button
                       type="button"
                       className="icon-btn git-change-stage"
@@ -437,10 +453,15 @@ export function GitPanel({ alwaysOpen = false }: { alwaysOpen?: boolean }) {
                 {splitRows.worktreeRows.map((row) => (
                   <li key={row.path} className="git-change-item" title={row.path}>
                     <span className={`git-change-letter git-st-${row.kind}`}>{row.letter}</span>
-                    <span className="git-change-file">
+                    <button
+                      type="button"
+                      className="git-change-file git-change-open-diff"
+                      title={t('diff.open')}
+                      onClick={() => openDiff(row.path, { staged: row.kind === 'staged' })}
+                    >
                       <span className="git-change-name">{row.name}</span>
                       {row.dir && <span className="git-change-dir">{row.dir}</span>}
-                    </span>
+                    </button>
                     <button
                       type="button"
                       className="icon-btn git-change-stage"
@@ -517,6 +538,19 @@ export function GitPanel({ alwaysOpen = false }: { alwaysOpen?: boolean }) {
                 <li key={c.hash} className="git-log-item" title={c.message}>
                   <span className="git-log-hash">{c.shortHash}</span>
                   <span className="git-log-msg">{c.message.split('\n')[0]}</span>
+                  <button
+                    type="button"
+                    className="icon-btn"
+                    title={t('diff.open')}
+                    onClick={() =>
+                      openDiff(
+                        status?.unstaged[0] ?? status?.staged[0] ?? 'README.md',
+                        { commitA: `${c.hash}~1`, commitB: c.hash },
+                      )
+                    }
+                  >
+                    ⇄
+                  </button>
                 </li>
               ))}
             </ul>

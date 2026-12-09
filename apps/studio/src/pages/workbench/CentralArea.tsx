@@ -32,6 +32,9 @@ const LazyBlockFileEditor = lazyRetry(() =>
 const LazyFlowFileEditor = lazyRetry(() =>
   import('@/components/editor/fileEditors/FlowFileEditor').then((m) => ({ default: m.FlowFileEditor })),
 );
+const LazyDiffFileEditor = lazyRetry(() =>
+  import('@/components/editor/fileEditors/DiffFileEditor').then((m) => ({ default: m.DiffFileEditor })),
+);
 // The three editing surfaces are canvas tabs too (never full-page swaps):
 // flow DAG, Blockly workspace and the Monaco/Pyodide code editor.
 const LazyFlowSurface = lazyRetry(() =>
@@ -1714,7 +1717,9 @@ export function CentralArea() {
                       ? LazyCodeFileEditor
                       : tab.editor === 'block'
                         ? LazyBlockFileEditor
-                        : LazyFlowFileEditor;
+                        : tab.editor === 'diff'
+                          ? LazyDiffFileEditor
+                          : LazyFlowFileEditor;
                   return (
                     <Suspense fallback={<PreviewLoading />}>
                       <Cmp path={tab.path} />
