@@ -52,7 +52,16 @@ import { toProjectPath } from '@/core/workspace/open-file';
 import { readProjectFile } from '@/core/workspace/project-files';
 import { useProjectStore } from '@/stores/projectStore';
 import { useTerminalWindow } from './useTerminalWindow';
-import { CloseIcon, PlusIcon, TerminalIcon } from '@/components/icons';
+import {
+  ChevronDownIcon,
+  ClipboardIcon,
+  CloseIcon,
+  PlusIcon,
+  SearchIcon,
+  SplitIcon,
+  TerminalIcon,
+  TrashIcon,
+} from '@/components/icons';
 
 /**
  * Decode the base64(JSON) payload returned by the studio module's
@@ -149,7 +158,13 @@ export function TerminalPanel() {
     return entries.flatMap((e, i) => (e.text.toLowerCase().includes(q) ? [i] : []));
   }, [entries, findQuery]);
 
-  const splitSession = sessions.find((x) => x.id === splitSessionId) ?? sessions[1];
+  // The split pane must never mirror the active pane. Prefer the explicitly
+  // chosen session if it is still distinct; otherwise fall back to any other
+  // session. This also avoids exposing the raw generated session id in the UI.
+  const splitSession =
+    (splitSessionId && splitSessionId !== activeId
+      ? sessions.find((x) => x.id === splitSessionId)
+      : undefined) ?? sessions.find((x) => x.id !== activeId);
   const splitEntries = splitSession
     ? splitSession.id === RUN_SESSION_ID
       ? runConsole
@@ -157,11 +172,24 @@ export function TerminalPanel() {
     : [];
 
   useEffect(() => {
-    if (split && !splitSessionId && sessions[1]) setSplitSessionId(sessions[1].id);
-  }, [split, splitSessionId, sessions]);
+    if (split && splitSession && splitSessionId !== splitSession.id) {
+      setSplitSessionId(splitSession.id);
+    }
+  }, [split, splitSession, splitSessionId]);
+
+  const sessionLabel = (id: string) => {
+    const idx = sessions.findIndex((x) => x.id === id);
+    if (idx < 0) return t('terminal.title');
+    return idx === 0 ? t('terminal.title') : `${t('terminal.title')} ${idx + 1}`;
+  };
 
   const toggleSplit = () => {
-    if (split) { setSplit(false); return; }
+    if (split) {
+      setSplit(false);
+      setSplitSessionId(null);
+      return;
+    }
+    // Ensure a second session exists so the two panes show different shells.
     if (sessions.length < 2) createSession();
     setSplit(true);
   };
@@ -709,17 +737,13 @@ export function TerminalPanel() {
         >
           <span className="terminal-drawer-title">
             <TerminalIcon size={13} />
-            <span className="terminal-titlebar-name">
-              {activeSession.id === RUN_SESSION_ID
-                ? t('terminal.title')
-                : `${t('terminal.title')} ${sessions.indexOf(activeSession) + 1}`}
-            </span>
+            <span className="terminal-titlebar-name">{t('terminal.title')}</span>
           </span>
           <span className="terminal-drawer-actions v27-terminal-tools">
-            <button type="button" className="terminal-win-btn" title={t('terminal.find')} onClick={() => setFindOpen((v) => !v)}>F</button>
-            <button type="button" className="terminal-win-btn" title={t('terminal.copy_last')} onClick={copyLastOutput}>C</button>
-            <button type="button" className="terminal-win-btn" title={t('terminal.clear')} onClick={() => clearActive()}>X</button>
-            <button type="button" className="terminal-win-btn" title={t('terminal.split')} aria-pressed={split} onClick={toggleSplit}>II</button>
+            <button type="button" className="terminal-win-btn" title={t('terminal.find')} aria-label={t('terminal.find')} onClick={() => setFindOpen((v) => !v)}><SearchIcon size={12} /></button>
+            <button type="button" className="terminal-win-btn" title={t('terminal.copy_last')} aria-label={t('terminal.copy_last')} onClick={copyLastOutput}><ClipboardIcon size={12} /></button>
+            <button type="button" className="terminal-win-btn" title={t('terminal.clear')} aria-label={t('terminal.clear')} onClick={() => clearActive()}><TrashIcon size={12} /></button>
+            <button type="button" className="terminal-win-btn" title={t('terminal.split')} aria-label={t('terminal.split')} aria-pressed={split} onClick={toggleSplit}><SplitIcon size={12} /></button>
             {busy && (
               <button
                 type="button"
@@ -742,120 +766,144 @@ export function TerminalPanel() {
             </button>
           </span>
         </div>
-        <div ref={bodyRef} className="terminal-drawer-body editor-console">
-          {entries.length === 0 ? (
-            <div className="terminal-drawer-banner">
-              <span>{t('terminal.banner.version', { version: __APP_VERSION__ })}</span>
-              <span>{t('terminal.banner.copyright')}</span>
-            </div>
-          ) : (
-            entries.map((e, i) => (
-              <div
-                key={i}
-                className={`editor-console-line is-${e.stream}${
-                  findOpen && findHits.includes(i)
-                    ? findHits[findIdx] === i ? ' is-find-current' : ' is-find-hit'
-                    : ''
-                }`}
-              >
-                <span className="editor-console-text">{e.text}</span>
-              </div>
-            ))
-          )}
-        </div>
-        {findOpen && (
-          <div className="terminal-find-bar">
-            <input
-              className="input input-sm"
-              type="search"
-              value={findQuery}
-              placeholder={t('terminal.find_placeholder')}
-              autoFocus
-              onChange={(e) => { setFindQuery(e.target.value); setFindIdx(0); }}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter') {
-                  e.preventDefault();
-                  if (findHits.length === 0) return;
-                  const step = e.shiftKey ? -1 : 1;
-                  const next = (findIdx + step + findHits.length) % findHits.length;
-                  setFindIdx(next);
-                  const line = findHits[next];
-                  if (line !== undefined) {
-                    bodyRef.current?.querySelectorAll('.editor-console-line')[line]?.scrollIntoView({ block: 'nearest' });
-                  }
-                } else if (e.key === 'Escape') setFindOpen(false);
-              }}
-            />
-            <button type="button" className="icon-btn" title={t('terminal.find_prev')} onClick={() => setFindIdx((i) => (i - 1 + findHits.length) % Math.max(findHits.length, 1))}>up</button>
-            <button type="button" className="icon-btn" title={t('terminal.find_next')} onClick={() => setFindIdx((i) => (i + 1) % Math.max(findHits.length, 1))}>dn</button>
-            <span className="terminal-find-count">{t('terminal.find_count', { current: findHits.length ? findIdx + 1 : 0, total: findHits.length })}</span>
-            <button type="button" className="icon-btn" onClick={() => setFindOpen(false)}>x</button>
-          </div>
-        )}
-        {split && splitSession && (
-          <div className="terminal-pane">
-            <div className="terminal-titlebar">
+        {/* VS Code-style split: each terminal is a self-contained column with
+            its own transcript + input; columns sit side by side, separated by
+            a vertical divider. The window-level title bar stays above both. */}
+        <div className="terminal-groups">
+          <div className="terminal-group">
+            <div className="terminal-group-head">
               <span className="terminal-drawer-title">
                 <TerminalIcon size={12} />
-                <span className="terminal-titlebar-name">{t('terminal.split')} - {splitSession.id}</span>
+                <span className="terminal-titlebar-name">{sessionLabel(activeSession.id)}</span>
               </span>
-              <button type="button" className="terminal-win-btn" title={t('terminal.close_split')} onClick={() => setSplit(false)}>x</button>
             </div>
-            <div className="terminal-drawer-body editor-console">
-              {splitEntries.length === 0 ? (
-                <div className="terminal-drawer-banner"><span>{t('terminal.title')}</span></div>
+            <div ref={bodyRef} className="terminal-drawer-body editor-console">
+              {entries.length === 0 ? (
+                <div className="terminal-drawer-banner">
+                  <span>{t('terminal.banner.version', { version: __APP_VERSION__ })}</span>
+                  <span>{t('terminal.banner.copyright')}</span>
+                </div>
               ) : (
-                splitEntries.map((e, i) => (
-                  <div key={i} className={`editor-console-line is-${e.stream}`}>
+                entries.map((e, i) => (
+                  <div
+                    key={i}
+                    className={`editor-console-line is-${e.stream}${
+                      findOpen && findHits.includes(i)
+                        ? findHits[findIdx] === i ? ' is-find-current' : ' is-find-hit'
+                        : ''
+                    }`}
+                  >
                     <span className="editor-console-text">{e.text}</span>
                   </div>
                 ))
               )}
             </div>
+            {findOpen && (
+              <div className="terminal-find-bar">
+                <input
+                  className="input input-sm"
+                  type="search"
+                  value={findQuery}
+                  placeholder={t('terminal.find_placeholder')}
+                  autoFocus
+                  onChange={(e) => { setFindQuery(e.target.value); setFindIdx(0); }}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') {
+                      e.preventDefault();
+                      if (findHits.length === 0) return;
+                      const step = e.shiftKey ? -1 : 1;
+                      const next = (findIdx + step + findHits.length) % findHits.length;
+                      setFindIdx(next);
+                      const line = findHits[next];
+                      if (line !== undefined) {
+                        bodyRef.current?.querySelectorAll('.editor-console-line')[line]?.scrollIntoView({ block: 'nearest' });
+                      }
+                    } else if (e.key === 'Escape') setFindOpen(false);
+                  }}
+                />
+                <button type="button" className="icon-btn" title={t('terminal.find_prev')} aria-label={t('terminal.find_prev')} onClick={() => setFindIdx((i) => (i - 1 + findHits.length) % Math.max(findHits.length, 1))}><ChevronDownIcon size={13} style={{ transform: 'rotate(180deg)' }} /></button>
+                <button type="button" className="icon-btn" title={t('terminal.find_next')} aria-label={t('terminal.find_next')} onClick={() => setFindIdx((i) => (i + 1) % Math.max(findHits.length, 1))}><ChevronDownIcon size={13} /></button>
+                <span className="terminal-find-count">{t('terminal.find_count', { current: findHits.length ? findIdx + 1 : 0, total: findHits.length })}</span>
+                <button type="button" className="icon-btn" title={t('terminal.close')} aria-label={t('terminal.close')} onClick={() => setFindOpen(false)}><CloseIcon size={11} /></button>
+              </div>
+            )}
             <form
               className="terminal-drawer-input"
               onSubmit={(e) => {
                 e.preventDefault();
-                void submit(splitDraft, splitSession.id);
-                setSplitDraft('');
+                void submit(draft);
               }}
             >
-              <span className="terminal-prompt" aria-hidden="true">{splitSession.cwd + '>'}</span>
+              <span className="terminal-prompt" aria-hidden="true">
+                {`${cwd}>`}
+              </span>
               <textarea
+                ref={inputRef}
                 className="terminal-input-area"
-                value={splitDraft}
+                value={draft}
                 rows={1}
-                onChange={(e) => setSplitDraft(e.target.value)}
+                onChange={(e) => setDraft(e.target.value)}
+                onKeyDown={onKeyDown}
                 spellCheck={false}
+                autoCapitalize="off"
+                autoComplete="off"
+                disabled={busy}
                 aria-label={t('terminal.input')}
               />
             </form>
           </div>
-        )}
-        <form
-          className="terminal-drawer-input"
-          onSubmit={(e) => {
-            e.preventDefault();
-            void submit(draft);
-          }}
-        >
-          <span className="terminal-prompt" aria-hidden="true">
-            {`${cwd}>`}
-          </span>
-          <textarea
-            ref={inputRef}
-            className="terminal-input-area"
-            value={draft}
-            rows={1}
-            onChange={(e) => setDraft(e.target.value)}
-            onKeyDown={onKeyDown}
-            spellCheck={false}
-            autoCapitalize="off"
-            autoComplete="off"
-            disabled={busy}
-            aria-label={t('terminal.input')}
-          />
-        </form>
+          {split && splitSession && (
+            <div className="terminal-group">
+              <div className="terminal-group-head">
+                <span className="terminal-drawer-title">
+                  <TerminalIcon size={12} />
+                  <span className="terminal-titlebar-name">{sessionLabel(splitSession.id)}</span>
+                </span>
+                <button
+                  type="button"
+                  className="terminal-win-btn"
+                  title={t('terminal.close_split')}
+                  aria-label={t('terminal.close_split')}
+                  onClick={() => { setSplit(false); setSplitSessionId(null); }}
+                >
+                  <CloseIcon size={11} />
+                </button>
+              </div>
+              <div className="terminal-drawer-body editor-console">
+                {splitEntries.length === 0 ? (
+                  <div className="terminal-drawer-banner">
+                    <span>{t('terminal.banner.version', { version: __APP_VERSION__ })}</span>
+                    <span>{t('terminal.banner.copyright')}</span>
+                  </div>
+                ) : (
+                  splitEntries.map((e, i) => (
+                    <div key={i} className={`editor-console-line is-${e.stream}`}>
+                      <span className="editor-console-text">{e.text}</span>
+                    </div>
+                  ))
+                )}
+              </div>
+              <form
+                className="terminal-drawer-input"
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  void submit(splitDraft, splitSession.id);
+                  setSplitDraft('');
+                }}
+              >
+                <span className="terminal-prompt" aria-hidden="true">{splitSession.cwd + '>'}</span>
+                <textarea
+                  className="terminal-input-area"
+                  value={splitDraft}
+                  rows={1}
+                  onChange={(e) => setSplitDraft(e.target.value)}
+                  spellCheck={false}
+                  aria-label={t('terminal.input')}
+                />
+              </form>
+            </div>
+          )}
+        </div>
       </div>
     </div>
   );

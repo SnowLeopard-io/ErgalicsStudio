@@ -311,6 +311,14 @@ export const TerminalIcon = (p: IconProps) => (
   </Svg>
 );
 
+/** Split a pane in two (vertical divider) — terminal split action. */
+export const SplitIcon = (p: IconProps) => (
+  <Svg {...p}>
+    <rect x="3" y="4.5" width="18" height="15" rx="2" />
+    <path d="M12 4.5v15" />
+  </Svg>
+);
+
 /** Keyboard — toggles the floating numeric/formula pad. */
 export const KeyboardIcon = (p: IconProps) => (
   <Svg {...p}>
