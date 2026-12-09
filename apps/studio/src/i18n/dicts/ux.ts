@@ -235,7 +235,6 @@ export const uxEn: LocaleDictionary = {
   // ---- Result-card badges (v2.8 R5) ----
   'science.source_code': 'code',
   'science.source_panel': 'panel',
-  'science.chain_broken': 'chain broken',
   // ---- Capability authorization (v2.8 R3.3) ----
   'capability.auth.title': 'These capabilities modify the project; allow them before first use ({count}):',
   'capability.auth.allow': 'Allow {id}',

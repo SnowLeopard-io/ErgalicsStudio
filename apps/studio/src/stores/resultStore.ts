@@ -144,11 +144,35 @@ useProjectStore.subscribe((state, prev) => {
   }
 });
 
+// Loading a built-in example runs a preview computation inside `loadData()`:
+// the plugin parses the sample and publishes metrics without the user ever
+// starting a research run. Those numbers belong in the strip, but minting a
+// ResultRecord for them pollutes the compute timeline with machine-triggered
+// "results". A depth counter keeps the scope strictly to the example-loading
+// call; a user-triggered run on the same sample happens outside it and is
+// recorded normally.
+let examplePreviewDepth = 0;
+
+/** Run `fn` with audit-record minting suppressed (example-data previews only). */
+export async function withExamplePreview<T>(fn: () => Promise<T>): Promise<T> {
+  examplePreviewDepth += 1;
+  try {
+    return await fn();
+  } finally {
+    examplePreviewDepth -= 1;
+  }
+}
+
 /** Register the metrics→record bridge once at app boot. */
 export function initResultStore(): void {
-  setResultPublisher((pluginId, metrics) =>
-    useResultStore.getState().publishMetrics(pluginId, metrics),
-  );
+  setResultPublisher((pluginId, metrics) => {
+    if (examplePreviewDepth > 0) {
+      // Empty id clears any stale provenance on this plugin's output: the
+      // preview numbers must not inherit an earlier research run's badge.
+      return { resultId: '' };
+    }
+    return useResultStore.getState().publishMetrics(pluginId, metrics);
+  });
   setExportSidecarHook((fileName, data, _mimeType, pluginId) => {
     const match = /\.(svg|png|pdf|csv)$/i.exec(fileName);
     if (!match) return;

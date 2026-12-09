@@ -19,6 +19,7 @@ import {
 import { findBuiltin } from '@/core/plugin-host/pack-registry';
 import { PLUGIN_DISCIPLINES, disciplineOf } from '@/core/plugin-host/pack-registry';
 import { usePluginStore, refreshParamDefs } from '@/stores/pluginStore';
+import { withExamplePreview } from '@/stores/resultStore';
 import { useAppStore } from '@/stores/appStore';
 import { useProjectStore } from '@/stores/projectStore';
 import { useEditorStore } from '@/stores/editorStore';
@@ -85,7 +86,13 @@ export function DataDialog({ open, onClose }: DataDialogProps) {
         .getState()
         .registry.find((e) => e.id === ex.pluginId)?.plugin;
       const content = ex.loadContent ? await ex.loadContent() : ex.content;
-      await plugin?.loadData?.(exampleToFile(ex, content));
+      // The plugin's loadData() computes a preview from the sample. It is a
+      // machine-triggered computation, not a research run, so it must not
+      // mint a ResultRecord for the compute timeline. The numbers still show
+      // in the strip; a later user-triggered run on this sample is recorded.
+      await withExamplePreview(async () => {
+        await plugin?.loadData?.(exampleToFile(ex, content));
+      });
       // The import stops any running simulation and may change the plugin's
       // parameter set — tell the panel to re-read its definitions so the
       // Start/Stop toggle reflects the halted run.
