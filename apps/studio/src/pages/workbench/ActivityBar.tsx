@@ -10,7 +10,7 @@
 import { useEffect, useState } from 'react';
 import { useT } from '@/i18n';
 import { useAppStore, type SidebarView } from '@/stores/appStore';
-import { FlaskIcon, FolderOpenIcon, LayersIcon, GitBranchIcon, SearchIcon, SettingsIcon, TerminalIcon, ToolboxIcon, ToolIcon, KeyboardIcon } from '@/components/icons';
+import { FlaskIcon, FolderOpenIcon, LayersIcon, GitBranchIcon, SearchIcon, SettingsIcon, TerminalIcon, ToolboxIcon, ToolIcon, KeyboardIcon, ClockIcon } from '@/components/icons';
 import { toggleTouchKeypad, KEYPAD_PINNED_EVENT } from '@/components/TouchKeypad';
 
 /** Industrial workbench entry glyph (factories are the domain's shorthand). */
@@ -46,6 +46,7 @@ export function ActivityBar() {
     { view: 'search', label: t('workbench.activity.search'), Icon: SearchIcon },
     { view: 'plugins', label: t('workbench.activity.plugins'), Icon: LayersIcon },
     { view: 'git', label: t('workbench.activity.git'), Icon: GitBranchIcon },
+    { view: 'timeline', label: t('workbench.activity.timeline'), Icon: ClockIcon },
     { view: 'research', label: t('workbench.activity.research'), Icon: FlaskIcon },
     { view: 'industrial', label: t('workbench.activity.industrial'), Icon: IndustrialIcon },
     { view: 'tools', label: t('workbench.activity.tools'), Icon: ToolboxIcon },

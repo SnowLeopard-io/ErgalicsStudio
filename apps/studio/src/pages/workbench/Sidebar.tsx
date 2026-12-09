@@ -16,6 +16,7 @@ import {
 import { EmptyState } from '@/components/EmptyState';
 import { FileExplorer } from '@/pages/workbench/FileExplorer';
 import { SearchPanel } from '@/pages/workbench/SearchPanel';
+import { TimelinePanel } from '@/pages/workbench/TimelinePanel';
 import { PLUGIN_DISCIPLINES, disciplineOf } from '@/core/plugin-host/pack-registry';
 import type { PluginRegistryEntry } from '@ergalics/plugin-sdk';
 import { usePanelWidth } from '@/hooks/usePanelWidth';
@@ -302,6 +303,7 @@ export function Sidebar() {
       {sidebarView === 'search' && <SearchPanel />}
 
       {sidebarView === 'git' && <GitPanel alwaysOpen />}
+      {sidebarView === 'timeline' && <TimelinePanel />}
 
       {sidebarView === 'research' && (
         <>

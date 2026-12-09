@@ -3039,3 +3039,38 @@
   min-height: 0;
   overflow: hidden;
 }
+
+/* R2.1/R2.2 diff entry points */
+.git-change-open-diff {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.git-change-open-diff:hover .git-change-name {
+  color: var(--color-accent-text);
+  text-decoration: underline;
+}
+
+.git-log-item {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.git-log-item .icon-btn {
+  margin-left: auto;
+}
+
+/* R2.3 compute timeline fingerprint badge */
+.timeline-verified {
+  color: var(--color-success);
+}
+
+.timeline-unverified {
+  color: var(--color-warning);
+}

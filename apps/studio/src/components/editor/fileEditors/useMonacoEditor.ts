@@ -58,6 +58,8 @@ export function useMonacoEditor(
       theme: 'ergalics',
       readOnly: o.readOnly,
       automaticLayout: true,
+      // R2.2: gutter lane for Git change markers (left of line numbers).
+      glyphMargin: true,
       fontSize: 14,
       minimap: { enabled: false },
       scrollBeyondLastLine: false,

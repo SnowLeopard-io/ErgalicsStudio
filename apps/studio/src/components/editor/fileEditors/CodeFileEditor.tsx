@@ -8,11 +8,21 @@
 // disk when the file changes externally while the buffer is clean.
 // ==========================================================================
 
-import { useCallback, useEffect, useRef } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import type * as MonacoNS from 'monaco-editor';
 import { useT } from '@/i18n';
 import { useAppStore, editorTabKey } from '@/stores/appStore';
+import { useProjectStore, getProjectRepoPath } from '@/stores/projectStore';
 import { registerEditorFlush } from '@/stores/editorFlush';
+import { getGitAdapter } from '@/core/git';
+import type { DiffHunk } from '@/core/git/types';
+import { monaco } from '@/core/monaco/setup';
+import {
+  diffGutterMarkers,
+  hunkAtLine,
+  materializeHunk,
+  navigateChange,
+} from '@/core/workbench/diffText';
 import { useMonacoEditor } from './useMonacoEditor';
 import { monacoLanguageFor, readRepoFileText } from './shared';
 import { editorStoreOpenInMode } from './openInMode';
@@ -76,6 +86,127 @@ export function CodeFileEditor({ path }: { path: string }) {
     },
     onSave: save,
   });
+
+  // ---- R2.2 Git gutter markers + hunk actions ---------------------------
+  const [hunks, setHunks] = useState<DiffHunk[]>([]);
+  const [hunkMenu, setHunkMenu] = useState<{
+    x: number;
+    y: number;
+    line: number;
+    hunk: DiffHunk;
+  } | null>(null);
+  const gutterRef = useRef<MonacoNS.editor.IEditorDecorationsCollection | null>(null);
+
+  useEffect(() => {
+    const project = useProjectStore.getState().project;
+    if (!project) {
+      setHunks([]);
+      return;
+    }
+    let alive = true;
+    void getGitAdapter()
+      .diff(getProjectRepoPath(project), { filePath: path })
+      .then((results) => {
+        if (alive) setHunks(results[0]?.hunks ?? []);
+      })
+      .catch(() => {
+        if (alive) setHunks([]);
+      });
+    return () => {
+      alive = false;
+    };
+  }, [path, fileOpsVersion]);
+
+  useEffect(() => {
+    const editor = editorRef.current;
+    if (!editor) return;
+    const markers = diffGutterMarkers(hunks, 'new');
+    gutterRef.current?.clear();
+    gutterRef.current = editor.createDecorationsCollection(
+      markers.map((m) => ({
+        range: {
+          startLineNumber: m.line,
+          startColumn: 1,
+          endLineNumber: m.line,
+          endColumn: 1,
+        },
+        options: {
+          glyphMarginClassName: `v27-gutter-${m.kind}`,
+          glyphMarginHoverMessage: { value: t('gutter.menu_title') },
+        },
+      })),
+    );
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [hunks, fileOpsVersion]);
+
+  useEffect(() => {
+    const editor = editorRef.current;
+    if (!editor) return;
+    const sub = editor.onMouseDown((event) => {
+      if (event.target.type !== monaco.editor.MouseTargetType.GUTTER_GLYPH_MARGIN) return;
+      const line = event.target.position?.lineNumber;
+      if (!line) return;
+      const hunk = hunkAtLine(hunks, line, 'new');
+      if (!hunk) return;
+      setHunkMenu({
+        x: Math.min(event.event.posx, window.innerWidth - 190),
+        y: Math.min(event.event.posy, window.innerHeight - 160),
+        line,
+        hunk,
+      });
+    });
+    return () => sub.dispose();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [hunks, fileOpsVersion]);
+
+  const stageHunk = async (hunk: DiffHunk) => {
+    const project = useProjectStore.getState().project;
+    if (!project) return;
+    try {
+      const adapter = getGitAdapter();
+      if (adapter.stageHunk) {
+        await adapter.stageHunk(getProjectRepoPath(project), path, hunk);
+      } else {
+        await useProjectStore.getState().gitAdd([path]);
+      }
+      await useProjectStore.getState().refreshGitStatus();
+      useAppStore.getState().bumpFileOps();
+      useAppStore.getState().notify('success', t('gutter.stage_hunk'));
+    } catch (err) {
+      useAppStore.getState().notify('error', String(err));
+    }
+    setHunkMenu(null);
+  };
+
+  const revertHunk = (hunk: DiffHunk) => {
+    const editor = editorRef.current;
+    const current = editor?.getValue() ?? useAppStore.getState().editorFiles[editorTabKey(path)]?.payload ?? '';
+    updateEditorFile(path, materializeHunk(current, hunk, 'old'));
+    void saveEditorFile(path);
+    useAppStore.getState().notify('success', t('gutter.revert_hunk'));
+    setHunkMenu(null);
+  };
+
+  const openDiff = () => {
+    useAppStore.getState().openFileEditor({
+      path,
+      name: `${state?.name ?? path} (diff)`,
+      editor: 'diff',
+      payload: '{}',
+    });
+    setHunkMenu(null);
+  };
+
+  const jumpChange = (direction: 1 | -1) => {
+    const editor = editorRef.current;
+    if (!editor) return;
+    const markers = diffGutterMarkers(hunks, 'new');
+    const next = navigateChange(markers, editor.getPosition()?.lineNumber ?? 1, direction);
+    if (next !== undefined) {
+      editor.revealLineInCenter(next);
+      editor.setPosition({ lineNumber: next, column: 1 });
+    }
+  };
 
   // External-change detection: when the working tree moves under a CLEAN
   // buffer (another surface saved this file), reload it. A dirty buffer wins
@@ -178,8 +309,44 @@ export function CodeFileEditor({ path }: { path: string }) {
         <button type="button" className="btn btn-sm" onClick={openInCodeMode} title={t('workbench.editor.open_in_mode_code')}>
           {t('workbench.editor.open_in_mode')}
         </button>
+        {hunks.length > 0 && (
+          <>
+            <button
+              type="button"
+              className="icon-btn"
+              title={t('gutter.prev_change')}
+              onClick={() => jumpChange(-1)}
+            >
+              ↑
+            </button>
+            <button
+              type="button"
+              className="icon-btn"
+              title={t('gutter.next_change')}
+              onClick={() => jumpChange(1)}
+            >
+              ↓
+            </button>
+            <button type="button" className="btn btn-sm" onClick={openDiff} title={t('diff.open')}>
+              {t('diff.open')}
+            </button>
+          </>
+        )}
       </div>
       <div ref={containerRef} className="central-file-editor-monaco" />
+      {hunkMenu && (
+        <div className="v27-gutter-menu" style={{ left: hunkMenu.x, top: hunkMenu.y }} role="menu">
+          <button type="button" role="menuitem" onClick={() => void stageHunk(hunkMenu.hunk)}>
+            {t('gutter.stage_hunk')}
+          </button>
+          <button type="button" role="menuitem" onClick={() => revertHunk(hunkMenu.hunk)}>
+            {t('gutter.revert_hunk')}
+          </button>
+          <button type="button" role="menuitem" onClick={openDiff}>
+            {t('gutter.open_diff')}
+          </button>
+        </div>
+      )}
     </div>
   );
 }
