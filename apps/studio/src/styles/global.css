@@ -737,21 +737,28 @@ textarea::-webkit-resizer {
   gap: var(--space-3);
   padding: 10px var(--space-4);
   border-bottom: 1px solid var(--color-border);
+  /* Left rail + weight makes the message read as an alert, not a status line. */
+  border-left: 3px solid var(--color-border);
   font-size: var(--font-size-sm);
+  font-weight: 600;
+  box-shadow: 0 3px 12px color-mix(in srgb, var(--color-bg-primary) 40%, transparent);
   animation: fade-in var(--transition-base);
 }
 
 .banner-warning {
+  border-left-color: var(--color-warning);
   background: var(--color-warning-soft);
   color: var(--color-warning);
 }
 
 .banner-error {
-  background: var(--color-error-soft);
+  border-left-color: var(--color-error);
+  background: color-mix(in srgb, var(--color-error) 14%, var(--color-bg-elevated));
   color: var(--color-error);
 }
 
 .banner-info {
+  border-left-color: var(--color-accent);
   background: var(--color-accent-soft);
   color: var(--color-accent-text);
 }
@@ -773,10 +780,15 @@ textarea::-webkit-resizer {
 }
 
 .toast {
-  padding: 10px 16px;
+  padding: 11px 16px;
+  border: 1px solid var(--color-border);
+  /* Kind colour moves to a solid left rail so the message reads as an alert
+     at a glance, even when the tinted background is subtle in light theme. */
+  border-left: 4px solid var(--color-accent);
   border-radius: var(--radius-md);
-  box-shadow: var(--shadow-2);
+  box-shadow: 0 8px 24px color-mix(in srgb, var(--color-bg-primary) 55%, transparent);
   font-size: var(--font-size-sm);
+  font-weight: 600;
   cursor: pointer;
   animation: toast-in var(--transition-base);
   /* Single row: the message and its action sit side by side instead of the
@@ -790,7 +802,7 @@ textarea::-webkit-resizer {
 @keyframes toast-in {
   from {
     opacity: 0;
-    transform: translateY(8px);
+    transform: translateY(10px) scale(0.97);
   }
   to {
     opacity: 1;
@@ -829,23 +841,26 @@ textarea::-webkit-resizer {
 }
 
 .toast-info {
+  border-left-color: var(--color-accent);
   background: var(--color-bg-elevated);
-  border: 1px solid var(--color-border);
   color: var(--color-text-primary);
 }
 
 .toast-success {
-  background: var(--color-success-soft);
+  border-left-color: var(--color-success);
+  background: color-mix(in srgb, var(--color-success) 16%, var(--color-bg-elevated));
   color: var(--color-success);
 }
 
 .toast-warning {
-  background: var(--color-warning-soft);
+  border-left-color: var(--color-warning);
+  background: color-mix(in srgb, var(--color-warning) 18%, var(--color-bg-elevated));
   color: var(--color-warning);
 }
 
 .toast-error {
-  background: var(--color-error-soft);
+  border-left-color: var(--color-error);
+  background: color-mix(in srgb, var(--color-error) 18%, var(--color-bg-elevated));
   color: var(--color-error);
 }
 

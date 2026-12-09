@@ -2910,18 +2910,23 @@
 
 .bell-badge {
   position: absolute;
-  top: -4px;
-  right: -6px;
-  min-width: 15px;
-  height: 15px;
+  /* Keep the badge inside the icon button: a negative offset pushed it past
+     the top-bar edge and .workbench (overflow:hidden) clipped it in compact
+     layouts. Staying inside also avoids overlap with the next icon cluster. */
+  top: 1px;
+  right: 1px;
+  min-width: 14px;
+  height: 14px;
   padding: 0 3px;
   border-radius: 999px;
   background: var(--color-error);
   color: #fff;
-  font-size: 9px;
+  font-size: 8px;
   font-weight: 700;
-  line-height: 15px;
+  line-height: 14px;
   text-align: center;
+  box-shadow: 0 0 0 2px var(--color-bg-elevated);
+  pointer-events: none;
 }
 
 .notif-menu {

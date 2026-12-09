@@ -8,7 +8,7 @@ import { useExperimentStore } from '@/stores/experimentStore';
 import { formatBytes } from '@/core/storage';
 import { useAppStore } from '@/stores/appStore';
 import { serializeProject, DEFAULT_PROJECT_NAME } from '@/types/project';
-import { compressToEncodedURIComponent } from 'lz-string';
+import { buildSharePayload, encodeSharePayload, type ShareOptions } from '@/core/share/link';
 import { buildPDF } from '@ergalics/plugin-sdk/plot';
 import { buildLock } from '@/core/repro/lock';
 import { buildReproSnapshot } from '@/core/repro/snapshot';
@@ -28,12 +28,6 @@ import {
 interface ShareDialogProps {
   open: boolean;
   onClose: () => void;
-}
-
-interface ShareOptions {
-  data: boolean;
-  params: boolean;
-  scene: boolean;
 }
 
 const DEFAULT_OPTIONS: ShareOptions = { data: true, params: true, scene: true };
@@ -195,13 +189,7 @@ export function ShareDialog({ open, onClose }: ShareDialogProps) {
     await syncPluginParams();
     const projectNow = useProjectStore.getState().project;
     if (!projectNow) return;
-    const payload = {
-      name: projectNow.name,
-      data: options.data ? projectNow.data : undefined,
-      params: options.params ? projectNow.state.parameters : undefined,
-      scene: options.scene ? projectNow.state.scene : undefined,
-    };
-    const compressed = compressToEncodedURIComponent(JSON.stringify(payload));
+    const compressed = encodeSharePayload(buildSharePayload(projectNow, options));
     const url = `${location.origin}${location.pathname}#/share/${compressed}`;
     setLink(url);
   };
@@ -403,6 +391,7 @@ export function ShareDialog({ open, onClose }: ShareDialogProps) {
               <CheckOption checked={options.params} label={t('share.params')} onChange={() => toggle('params')} />
               <CheckOption checked={options.scene} label={t('share.scene')} onChange={() => toggle('scene')} />
             </div>
+            <p className="share-hint">{t('share.view_hint')}</p>
             {options.data && project && (
               <p className="share-hint">
                 {project.data.files.length > 0

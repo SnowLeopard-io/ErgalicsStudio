@@ -226,9 +226,9 @@ export function useFileRouting() {
 
     if (matches.length === 0) {
       const supported = collectSupportedExtensions(pluginStore.getFormats());
-      useAppStore.getState().setBanner(
-        `error.file_unsupported${supported.length ? `: ${supported.join(', ')}` : ''}`,
-      );
+      useAppStore.getState().setBanner('error.file_unsupported_formats', {
+        formats: supported.length ? supported.join(', ') : '—',
+      });
       return;
     }
     if (matches.length === 1) {

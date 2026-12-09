@@ -1,8 +1,7 @@
 import { useEffect, useRef } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { useT } from '@/i18n';
-import { decompressFromEncodedURIComponent } from 'lz-string';
-import { DEFAULT_PROJECT_NAME } from '@/types/project';
+import { decodeSharePayload } from '@/core/share/link';
 import { useProjectStore } from '@/stores/projectStore';
 
 /**
@@ -27,26 +26,6 @@ function makeId(): string {
   return `shared-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
 }
 
-/** Hard ceiling on the decompressed share payload (strings + JSON), bytes. */
-const MAX_PAYLOAD_BYTES = 8 * 1024 * 1024;
-
-/**
- * A share URL is untrusted input that gets persisted into the project store:
- * cap its size and keep only the plain fields we understand, so a crafted
- * link can neither smuggle unexpected structure nor blow up storage.
- */
-function sanitizeShare(raw: unknown): { name: string; files: unknown[]; processed: unknown; params: Record<string, unknown>; scene: unknown } | null {
-  if (!raw || typeof raw !== 'object') return null;
-  const p = raw as Record<string, unknown>;
-  const data = (p.data ?? {}) as Record<string, unknown>;
-  const files = Array.isArray(data.files) ? data.files : [];
-  const params = (p.params ?? {}) as Record<string, unknown>;
-  if (!files.every((f) => f && typeof f === 'object')) return null;
-  if (typeof params !== 'object') return null;
-  const name = typeof p.name === 'string' && p.name.length > 0 ? p.name.slice(0, 200) : DEFAULT_PROJECT_NAME;
-  return { name, files, processed: data.processed, params, scene: p.scene ?? null };
-}
-
 export default function ShareLinkPage() {
   const t = useT();
   const { payload } = useParams<{ payload: string }>();
@@ -57,24 +36,25 @@ export default function ShareLinkPage() {
     if (ran.current || !payload) return;
     ran.current = true;
     try {
-      const json = decompressFromEncodedURIComponent(payload);
-      if (!json) throw new Error('bad payload');
-      // Cap before parsing: JSON.parse on a multi-hundred-MB string can OOM
-      // the tab before any downstream validation ever runs.
-      if (json.length > MAX_PAYLOAD_BYTES) throw new Error('payload too large');
-      const share = sanitizeShare(JSON.parse(json));
-      if (!share) throw new Error('bad share shape');
+      const share = decodeSharePayload(payload);
+      if (!share) throw new Error('bad share payload');
       const project = {
         id: makeId(),
         name: share.name,
         createdAt: Date.now(),
         updatedAt: Date.now(),
-        data: { files: share.files, processed: share.processed },
+        data: share.data,
         state: {
-          activePlugin: null,
+          activePlugin: share.activePlugin,
           parameters: share.params,
           camera: (share.scene as { camera?: unknown } | null)?.camera ?? null,
           scene: share.scene,
+          results: share.results,
+          figureSheets: share.figureSheets,
+          notebook: share.notebook,
+          editorSessions: share.editorSessions,
+          activeEditorSession: share.activeEditorSession,
+          workbenchMode: share.workbenchMode,
         },
         metadata: { version: '1.0', description: null, tags: [] },
       };
