@@ -13,6 +13,7 @@ import { useAppStore } from '@/stores/appStore';
 import type { ToolIconKind } from '@/components/icons';
 import { capabilityRegistry } from '@/core/capabilities/registry';
 import { ensureBuiltinCapabilities } from '@/core/capabilities/builtins';
+import { recordTool } from '@/core/recentTools';
 import {
   GRID_GROUPS,
   INDUSTRIAL_GROUPS,
@@ -96,6 +97,9 @@ export function openToolEmbedded(
   pathname: string,
 ): void {
   if (!getTool(id)) return;
+  // Record at click time, not only when ToolShell mounts. Lazy page loading,
+  // HMR closures and project gates must not delay the sidebar update.
+  recordTool(id);
   const app = useAppStore.getState();
   app.setMode('standard');
   app.setEmbeddedTool(id);

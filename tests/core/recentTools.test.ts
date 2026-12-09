@@ -23,6 +23,8 @@ let recent: RecentModule;
 describe('recent tools external store', () => {
   beforeEach(async () => {
     vi.stubGlobal('localStorage', makeStorage());
+    // Minimal window stand-in for the cross-module change broadcast.
+    vi.stubGlobal('window', new EventTarget());
     // A fresh module instance per test keeps the cached snapshot isolated.
     vi.resetModules();
     recent = await import('@/core/recentTools');
@@ -56,5 +58,28 @@ describe('recent tools external store', () => {
     expect(recent.getRecentSnapshot()).toBe(first);
     recent.recordTool('figures');
     expect(recent.getRecentSnapshot()).not.toBe(first);
+  });
+
+  it('self-heals the snapshot when storage changed without a local publish', () => {
+    expect(recent.getRecentSnapshot()).toEqual([]);
+    // Simulates a hot-replaced module writing through its own closed-over store.
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(['inference']));
+    expect(recent.getRecentSnapshot()).toEqual(['inference']);
+  });
+
+  it('notifies subscribers when a different module instance records a tool', async () => {
+    const listener = vi.fn();
+    const unsubscribe = recent.subscribeRecent(listener);
+
+    vi.resetModules();
+    const reloaded = await import('@/core/recentTools');
+    reloaded.recordTool('bayes');
+
+    expect(listener).toHaveBeenCalledTimes(1);
+    expect(recent.getRecentSnapshot()).toEqual(['bayes']);
+
+    unsubscribe();
+    reloaded.recordTool('sql');
+    expect(listener).toHaveBeenCalledTimes(1);
   });
 });
