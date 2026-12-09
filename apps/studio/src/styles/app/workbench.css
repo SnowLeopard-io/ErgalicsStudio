@@ -963,14 +963,17 @@
   padding: 2px 8px;
   white-space: nowrap;
 }
-.strip-verify-chip.verified {
+.strip-verify-chip.is-ok {
   color: var(--color-success);
   border-color: var(--color-success);
 }
-.strip-verify-chip.unverified {
+.strip-verify-chip.is-stale {
   color: var(--color-error);
   border-color: var(--color-error);
   background: var(--color-error-soft);
+}
+.strip-verify-chip.is-unverified {
+  color: var(--color-text-tertiary);
 }
 
 .science-strip-items {

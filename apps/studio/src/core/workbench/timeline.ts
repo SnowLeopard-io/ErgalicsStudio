@@ -8,32 +8,65 @@
 
 import type { ResultRecord } from '@/core/result/types';
 
+export type FingerprintState = 'ok' | 'stale' | 'unverified';
+
 export interface TimelineEntry {
   record: ResultRecord;
   depth: number;
   /** True when the data hash matches the currently loaded dataset (or there
-   *  is no active dataset in this project). */
+   *  is no active dataset in this project). Kept for two-state consumers. */
   verified: boolean;
+  /** Three-way audit state: ok / stale / unverified (no fingerprint to check). */
+  verifyState: FingerprintState;
   artifacts: string[];
   params: string;
 }
 
 export function timelineParams(params: Record<string, unknown>): string {
-  const entries = Object.entries(params ?? {});
+  // Null/undefined/empty parameters are defaults that were never overridden;
+  // showing them only pads the line without carrying information.
+  const entries = Object.entries(params ?? {}).filter(
+    ([, value]) => value !== null && value !== undefined && value !== '',
+  );
   if (entries.length === 0) return '';
-  return entries
-    .slice(0, 4)
-    .map(([key, value]) => `${key}=${typeof value === 'object' ? JSON.stringify(value) : String(value)}`)
-    .join(' · ');
+  const rendered = entries.map(
+    ([key, value]) =>
+      `${key}=${typeof value === 'object' ? JSON.stringify(value) : String(value)}`,
+  );
+  const shown = rendered.slice(0, 4).join(' · ');
+  return rendered.length > 4 ? `${shown} · +${rendered.length - 4}` : shown;
+}
+
+/**
+ * Three-way audit state for a result's input fingerprint.
+ *
+ * - `unverified`: the record has no dataHash (e.g. an example/plugin run with
+ *   no dataset loaded). There is nothing to compare — this must NOT be shown
+ *   as "verified".
+ * - `stale`: the record has a hash that disagrees with the current dataset, or
+ *   a benchmark failed.
+ * - `ok`: the hash matches the current dataset (or no dataset is loaded and
+ *   the record carries its own hash).
+ */
+export function fingerprintState(
+  record: ResultRecord,
+  currentDataHash?: string,
+): FingerprintState {
+  const benchmarksOk = (record.benchmarks ?? []).every((b) => b.passed);
+  if (!benchmarksOk) return 'stale';
+  const recordHash = record.input.dataHash;
+  if (!recordHash) return 'unverified';
+  if (!currentDataHash) return 'ok';
+  return recordHash === currentDataHash ? 'ok' : 'stale';
 }
 
 export function isFingerprintVerified(
   record: ResultRecord,
   currentDataHash?: string,
 ): boolean {
-  const benchmarksOk = (record.benchmarks ?? []).every((b) => b.passed);
-  const hashOk = !currentDataHash || !record.input.dataHash || record.input.dataHash === currentDataHash;
-  return benchmarksOk && hashOk;
+  // Kept for callers that only need a boolean. A record with no fingerprint
+  // is not treated as verified here either, so the badge cannot mislead.
+  return fingerprintState(record, currentDataHash) === 'ok';
 }
 
 /** Order records oldest-first and attach depth from their parent chain. */
@@ -63,6 +96,7 @@ export function buildTimeline(
       record,
       depth: depthOf(record),
       verified: isFingerprintVerified(record, currentDataHash),
+      verifyState: fingerprintState(record, currentDataHash),
       artifacts: record.artifacts.map((a) => a.name),
       params: timelineParams(record.params),
     }));

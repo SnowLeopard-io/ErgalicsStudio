@@ -23,7 +23,6 @@ export const uxZh: LocaleDictionary = {
   // ---- 结果卡三徽标（v2.8 R5）----
   'science.source_code': '代码',
   'science.source_panel': '面板',
-  'science.chain_broken': '链断裂',
   // ---- 能力授权（v2.8 R3.3）----
   'capability.auth.title': '以下能力会修改项目，首次调用需授权（{count} 项）：',
   'capability.auth.allow': '允许 {id}',
@@ -143,7 +142,8 @@ export const uxZh: LocaleDictionary = {
   'timeline.params': '参数',
   'timeline.artifacts': '产物',
   'timeline.verified': '指纹已验证',
-  'timeline.unverified': '指纹未验证',
+  'timeline.stale': '数据已变更',
+  'timeline.unverified': '无可验证数据',
   'timeline.open_artifact': '打开产物',
   'timeline.time': '时间',
   // ---- R3 editor display & symbols ----
@@ -355,7 +355,8 @@ export const uxEn: LocaleDictionary = {
   'timeline.params': 'Parameters',
   'timeline.artifacts': 'Artifacts',
   'timeline.verified': 'Fingerprint verified',
-  'timeline.unverified': 'Fingerprint unverified',
+  'timeline.stale': 'Data changed',
+  'timeline.unverified': 'No fingerprint to check',
   'timeline.open_artifact': 'Open artifact',
   'timeline.time': 'Time',
   // ---- R3 editor display & symbols ----

@@ -18,7 +18,7 @@ import { appendMetricUnit } from '@/core/result/format';
 import { ProvenanceCard } from './ProvenanceCard';
 import { HandoffMenu } from './HandoffUI';
 import { useActivityStore } from '@/stores/activityStore';
-import { isFingerprintVerified } from '@/core/workbench/timeline';
+import { fingerprintState, type FingerprintState } from '@/core/workbench/timeline';
 import { getCurrentDataHash } from '@/stores/resultStore';
 
 /** Research suites the staged data file can be deep-linked into. */
@@ -127,9 +127,19 @@ export function ScienceOutputStrip() {
       ? s.activities.find((a) => a.resultId === entry.resultId)?.source
       : undefined,
   );
-  const fingerprintOk = resultRecord
-    ? isFingerprintVerified(resultRecord, getCurrentDataHash())
-    : false;
+  const verifyState: FingerprintState | undefined = resultRecord
+    ? fingerprintState(resultRecord, getCurrentDataHash())
+    : undefined;
+  const VERIFY_KEY: Record<FingerprintState, 'timeline.verified' | 'timeline.stale' | 'timeline.unverified'> = {
+    ok: 'timeline.verified',
+    stale: 'timeline.stale',
+    unverified: 'timeline.unverified',
+  };
+  const VERIFY_MARK: Record<FingerprintState, string> = {
+    ok: '✓',
+    stale: '⚠',
+    unverified: '—',
+  };
   // The strip renders the record's numbers, not a second copy held by the
   // plugin or the bus (FR-2). The bus entry only supplies the resultId.
   const displayMetrics: import('@/core/result/types').ResultMetric[] =
@@ -274,12 +284,12 @@ export function ScienceOutputStrip() {
             {t(origin === 'code' ? 'science.source_code' : 'science.source_panel')}
           </span>
         )}
-        {entry?.resultId && resultRecord && (
+        {entry?.resultId && resultRecord && verifyState && (
           <span
-            className={`strip-verify-chip ${fingerprintOk ? 'verified' : 'unverified'}`}
-            title={t(fingerprintOk ? 'timeline.verified' : 'science.chain_broken')}
+            className={`strip-verify-chip is-${verifyState}`}
+            title={t(VERIFY_KEY[verifyState])}
           >
-            {fingerprintOk ? '✓' : '⚠'}
+            {VERIFY_MARK[verifyState]}
           </span>
         )}
         {entry?.resultId && entry.pluginId === activeId && (
