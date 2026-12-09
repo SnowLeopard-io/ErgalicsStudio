@@ -34,6 +34,7 @@ import {
 } from '@/components/icons';
 import { useEditorStore } from '@/stores/editorStore';
 import { editorTabKey, useAppStore } from '@/stores/appStore';
+import { useBreadcrumbStore } from '@/stores/breadcrumbStore';
 import { useProjectStore } from '@/stores/projectStore';
 import { clearHostPreview } from '@/stores/pluginStore';
 import { collectRuntimeFiles } from '@/core/dataFiles';
@@ -157,6 +158,20 @@ export function CodeEditor() {
       padding: { top: 12, bottom: 12 },
     });
     editorRef.current = editor;
+
+    // VS Code-style breadcrumb: report cursor when this surface is bound to a
+    // project file (the plain code session without a file keeps the current
+    // breadcrumb, which the tab layer derives from the active tab).
+    const reportCursor = () => {
+      const path = useEditorStore.getState().sessions.find(
+        (s) => s.id === useEditorStore.getState().activeSessionId,
+      )?.filePath;
+      if (path) {
+        useBreadcrumbStore.getState().setCursor(path, editor.getPosition()?.lineNumber ?? 1);
+      }
+    };
+    editor.onDidChangeCursorPosition(reportCursor);
+    editor.onDidFocusEditorText(reportCursor);
 
     // Notebook-style run shortcut: Ctrl/⌘ + Enter.
     editor.addCommand(monaco.KeyMod.CtrlCmd | monaco.KeyCode.Enter, () => {

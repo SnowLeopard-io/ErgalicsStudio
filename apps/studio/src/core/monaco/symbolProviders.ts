@@ -22,6 +22,12 @@ export function setWorkspaceSymbolIndex(index: SymbolIndex): void {
   currentIndex = index;
 }
 
+/** Read-only view of the live index, used by the editor breadcrumb to resolve
+ *  the symbol chain enclosing the cursor. */
+export function getWorkspaceSymbolIndex(): SymbolIndex {
+  return currentIndex;
+}
+
 /** Register once; safe to call from every editor mount. */
 export function ensureSymbolProviders(): void {
   if (registered) return;

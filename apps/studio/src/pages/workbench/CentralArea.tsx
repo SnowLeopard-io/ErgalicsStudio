@@ -21,6 +21,7 @@ import {
 } from '@/components/icons';
 import { syncSurfaceTabSession } from '@/components/editor/fileEditors/openInMode';
 import { HandoffBanner } from '@/components/HandoffUI';
+import { EditorBreadcrumb } from '@/components/EditorBreadcrumb';
 // Settings embedded in a canvas tab — lazy chunk, same rationale as scene3d.
 const LazySettingsPage = lazyRetry(() => import('@/pages/settings/SettingsPage'));
 // File editor tabs (design doc P2-P4): Monaco code / Blockly block / flow DAG.
@@ -1517,26 +1518,6 @@ export function CentralArea() {
           activeTab 为 null 即插件画布处于前台。 */}
       {(canvasTabs.length > 0 || pluginTabEntry) && (
         <div className="central-overlay-stack">
-          {breadcrumbPath && (
-            <nav className="v27-breadcrumb" aria-label={t('tab.pin')}>
-              {breadcrumbPath.split('/').filter(Boolean).map((part, i, all) => (
-                <span key={`${part}-${i}`}>
-                  {i > 0 && <span>{t('breadcrumb.separator')}</span>}
-                  <button
-                    type="button"
-                    title={all.slice(0, i + 1).join('/')}
-                    onClick={() => {
-                      void import('@/core/workspace/open-file').then((m) =>
-                        m.openProjectFile(all.slice(0, i + 1).join('/')).catch(() => undefined),
-                      );
-                    }}
-                  >
-                    {part}
-                  </button>
-                </span>
-              ))}
-            </nav>
-          )}
           <div
             ref={setTabStripEl}
             className="central-tool-tabs"
@@ -1767,6 +1748,10 @@ export function CentralArea() {
               </div>
             )}
           </div>
+          {/* VS Code-style breadcrumb sits directly under the tab strip:
+              file path + enclosing symbols at the cursor. Only for file-backed
+              editor tabs (tool/plugin surfaces have no meaningful path). */}
+          {breadcrumbPath && <EditorBreadcrumb path={breadcrumbPath} />}
           {/* R5.1: split panes are an independent workspace layer over the
               tab strip; each pane owns its own Monaco instance and file. */}
           <SplitWorkspace />

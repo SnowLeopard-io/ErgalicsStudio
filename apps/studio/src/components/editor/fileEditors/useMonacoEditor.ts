@@ -14,6 +14,7 @@ import { useTheme } from '@/theme';
 import { monaco, applyMonacoTheme, monacoThemeData } from '@/core/monaco/setup';
 import { monacoDisplayOptions } from '@/core/monaco/displayOptions';
 import { useSettingsStore } from '@/stores/settingsStore';
+import { useBreadcrumbStore } from '@/stores/breadcrumbStore';
 import { STUDIO_COMPLETIONS, studioCapabilityCompletions } from '@/core/monaco/completions';
 
 interface UseMonacoEditorOptions {
@@ -25,6 +26,9 @@ interface UseMonacoEditorOptions {
   readOnly?: boolean;
   onChange?: (value: string) => void;
   onSave?: () => void;
+  /** Project file path this editor edits; when set, cursor moves report to
+   *  the breadcrumb store so the VS Code-style trail follows the active file. */
+  breadcrumbPath?: string;
 }
 
 export function useMonacoEditor(
@@ -76,6 +80,16 @@ export function useMonacoEditor(
       if (silentRef.current) return;
       optsRef.current.onChange?.(editor.getValue());
     });
+    // VS Code-style breadcrumb: report cursor from the focused editor only.
+    const reportCursor = () => {
+      const path = optsRef.current.breadcrumbPath;
+      if (path) {
+        useBreadcrumbStore.getState().setCursor(path, editor.getPosition()?.lineNumber ?? 1);
+      }
+    };
+    editor.onDidChangeCursorPosition(reportCursor);
+    editor.onDidFocusEditorText(reportCursor);
+    reportCursor();
     editor.addCommand(monaco.KeyMod.CtrlCmd | monaco.KeyCode.KeyS, () => {
       optsRef.current.onSave?.();
     });

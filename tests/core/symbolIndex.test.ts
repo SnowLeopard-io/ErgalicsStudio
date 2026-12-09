@@ -4,6 +4,7 @@ import {
   findDefinition,
   parseSymbols,
   symbolHover,
+  symbolPathAtLine,
 } from '@/core/workbench/symbolIndex';
 
 describe('workspace symbol index', () => {
@@ -37,6 +38,33 @@ describe('workspace symbol index', () => {
     );
     expect(js.map((s) => s.name)).toEqual(['run', 'helper']);
     expect(js[0]?.docstring).toBe('Execute a step');
+  });
+
+  it('resolves the enclosing symbol chain at a breadcrumb cursor line', () => {
+    const symbols = parseSymbols(
+      'model.py',
+      [
+        'class Model:',
+        '    def solve(self, x):',
+        '        return helper(x)',
+        '    def report(self):',
+        '        pass',
+        'def helper(x):',
+        '    return x * 2',
+      ].join('\n'),
+      'python',
+    );
+    // Inside solve(): class → method (outermost first).
+    expect(symbolPathAtLine(symbols, 'model.py', 3).map((s) => s.name)).toEqual([
+      'Model',
+      'solve',
+    ]);
+    // On the top-level helper(): only itself.
+    expect(symbolPathAtLine(symbols, 'model.py', 7).map((s) => s.name)).toEqual(['helper']);
+    // Before any definition: no trail.
+    expect(symbolPathAtLine(symbols, 'model.py', 0)).toEqual([]);
+    // A different file has no enclosing symbols.
+    expect(symbolPathAtLine(symbols, 'other.py', 3)).toEqual([]);
   });
 
   it('prefers a definition in the current file and renders hover details', () => {

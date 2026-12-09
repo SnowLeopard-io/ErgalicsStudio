@@ -148,6 +148,32 @@ export function findDefinition(
   return candidates.find((s) => s.path === currentPath) ?? candidates[0];
 }
 
+/**
+ * Breadcrumb (VS Code style): the chain of symbols enclosing `line` in one
+ * file, outer first. A symbol encloses the line when its definition is at or
+ * above the line and the next symbol at the same or shallower column has not
+ * been reached yet — indentation/column is the nesting proxy here, matching
+ * the regex-level index (no full AST). Used by the editor breadcrumb so a
+ * cursor inside `def devall()` reads `file.py › devall`.
+ */
+export function symbolPathAtLine(
+  symbols: WorkspaceSymbol[],
+  path: string,
+  line: number,
+): WorkspaceSymbol[] {
+  const inFile = symbols
+    .filter((s) => s.path === path && s.line <= line)
+    .sort((a, b) => a.line - b.line || a.column - b.column);
+  const stack: WorkspaceSymbol[] = [];
+  for (const symbol of inFile) {
+    while (stack.length > 0 && stack[stack.length - 1]!.column >= symbol.column) {
+      stack.pop();
+    }
+    stack.push(symbol);
+  }
+  return stack;
+}
+
 /** Hover body: signature + first docstring line + source location. */
 export function symbolHover(symbol: WorkspaceSymbol): string {
   const doc = symbol.docstring ? `\n\n${symbol.docstring}` : '';

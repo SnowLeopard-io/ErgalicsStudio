@@ -94,6 +94,7 @@ export function CodeFileEditor({ path }: { path: string }) {
       }, PUSH_DEBOUNCE_MS);
     },
     onSave: save,
+    breadcrumbPath: path,
   });
 
   // ---- R2.2 Git gutter markers + hunk actions ---------------------------
