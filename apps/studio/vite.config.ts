@@ -111,9 +111,19 @@ export default defineConfig({
     headers: { 'Content-Security-Policy-Report-Only': cspPolicy.reportOnly },
   },
   resolve: {
-    alias: {
-      '@': fileURLToPath(new URL('./src', import.meta.url)),
-    },
+    // Array form keeps the legacy monaco-vim specifier an exact match:
+    // monaco-vim 0.4.4's UMD bundle imports
+    // `monaco-editor/esm/vs/editor/editor.api`, which Monaco >=0.58's
+    // exports map would rewrite to a non-existent nested esm/vs path.
+    // Redirect it to the exported subpath for the same module so both
+    // Vite dev and Rolldown production builds resolve it.
+    alias: [
+      { find: '@', replacement: fileURLToPath(new URL('./src', import.meta.url)) },
+      {
+        find: /^monaco-editor\/esm\/vs\/editor\/editor\.api$/,
+        replacement: 'monaco-editor/editor/editor.api.js',
+      },
+    ],
   },
   build: {
     target: 'esnext',
