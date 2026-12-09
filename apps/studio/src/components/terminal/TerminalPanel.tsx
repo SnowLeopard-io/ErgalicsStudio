@@ -771,12 +771,16 @@ export function TerminalPanel() {
             a vertical divider. The window-level title bar stays above both. */}
         <div className="terminal-groups">
           <div className="terminal-group">
-            <div className="terminal-group-head">
-              <span className="terminal-drawer-title">
-                <TerminalIcon size={12} />
-                <span className="terminal-titlebar-name">{sessionLabel(activeSession.id)}</span>
-              </span>
-            </div>
+            {/* The window titlebar already names the terminal in single-pane
+                mode, so only show a per-pane header once it is split. */}
+            {split && (
+              <div className="terminal-group-head">
+                <span className="terminal-drawer-title">
+                  <TerminalIcon size={12} />
+                  <span className="terminal-titlebar-name">{sessionLabel(activeSession.id)}</span>
+                </span>
+              </div>
+            )}
             <div ref={bodyRef} className="terminal-drawer-body editor-console">
               {entries.length === 0 ? (
                 <div className="terminal-drawer-banner">
