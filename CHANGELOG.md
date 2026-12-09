@@ -10,6 +10,14 @@ All notable changes to Ergalics Studio are documented here. The format follows [
 
 ## [Unreleased]
 
+- v2.7 工作流修复：为 monaco-vim 的旧版 Monaco 导入路径增加精确别名，恢复被 Vite 8 / Rolldown 解析失败阻断的网页构建与全部打包工作流
+
+- v2.7 workflow fix: add an exact alias for monaco-vim's legacy Monaco import path, restoring the web build and all packaging workflows blocked by Vite 8 / Rolldown resolution
+
+- v2.8 R1.1：统一能力注册表落地——套件 UI、Agent 工具与插件交接声明共用一张 descriptor 表；工具注册表成为 `invoke` 视图，插件 manifest 新增并校验 `accepts` / `emits`
+
+- v2.8 R1.1: unified capability registry — suite UI, agent tools and plugin handoff declarations share one descriptor table; the tool registry becomes an `invoke` view and plugin manifests gain validated `accepts` / `emits` fields
+
 - 工作台打磨 v2.7：全局搜索支持正则捕获组替换、保留大小写、冲突保护与跨文件一步撤销，并新增 glob 过滤与结果跳行高亮
 
 - Workbench polish v2.7: workspace search gains regex capture-group replacement, case preservation, dirty-buffer conflict protection and one-step undo across files, plus glob filters and result jump with line highlighting

@@ -17,6 +17,8 @@ export const medBiostatManifest: PluginManifest = {
   license: 'MIT',
   entry: 'example.med-biostat',
   category: 'scientific',
+  accepts: ['csv', 'result'],
+  emits: ['figure', 'result', 'csv'],
   research: {
     tier: 'quasi-research',
     reproducible: true,

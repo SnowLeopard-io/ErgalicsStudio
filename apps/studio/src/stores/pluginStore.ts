@@ -21,6 +21,7 @@ import { useProjectStore } from './projectStore';
 import { useAppStore } from './appStore';
 import { clearScienceOutputs } from '@ergalics/plugin-sdk/bridges';
 import { emitExportSidecar } from '@/core/result/exportHook';
+import { registerPluginCapabilities, unregisterPluginCapabilities } from '@/core/capabilities/pluginBridge';
 import { assertPluginParamUnits } from '@/core/units/plugin-gate';
 import { UnitMismatchError } from '@/core/units/check';
 
@@ -651,6 +652,15 @@ export const usePluginStore = create<PluginStore>((set, get) => ({
         plugin,
       };
       set((s) => ({ registry: [...s.registry.filter((e) => e.id !== id), entry] }));
+      // v2.8 R1.1: manifest-declared handoff facets become capability
+      // descriptors automatically — no plugin-specific host glue.
+      registerPluginCapabilities([{
+        id,
+        name: entry.name,
+        icon: entry.icon,
+        accepts: plugin.manifest.accepts,
+        emits: plugin.manifest.emits,
+      }]);
       logger.info('plugin', 'plugin loaded', { id, version: plugin.manifest.version });
     } catch (err) {
       logger.error('plugin', 'plugin load failed', { id }, err);
@@ -700,6 +710,7 @@ export const usePluginStore = create<PluginStore>((set, get) => ({
         if (app.status === 'computing' || app.status === 'loading') app.setStatus('ready');
         usePluginStore.setState({ computingId: null, canCancelActive: false });
       }
+      unregisterPluginCapabilities([id]);
       set((s) => ({
         registry: s.registry.filter((e) => e.id !== id),
         activeId: s.activeId === id ? null : s.activeId,

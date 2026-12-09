@@ -27,6 +27,8 @@ export const engTrussManifest: PluginManifest = {
   license: 'MIT',
   entry: 'example.eng-truss',
   category: 'scientific',
+  accepts: ['csv', 'result'],
+  emits: ['figure', 'result', 'csv'],
   sandbox: 'trusted',
   research: {
     tier: 'research',

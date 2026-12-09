@@ -102,6 +102,14 @@ export interface PluginManifest {
   domains?: Domain[];
   /** Research-readiness declaration (tier badge + units + benchmarks). */
   research?: PluginResearchMeta;
+  /**
+   * v2.8 typed handoff declaration. `accepts` publishes the artifact kinds
+   * this plugin can receive in the "send to…" menu; `emits` publishes the
+   * kinds its result cards can send. Undeclared plugins only participate in
+   * completion, never in handoff.
+   */
+  accepts?: Array<'csv' | 'mesh' | 'field' | 'figure' | 'result'>;
+  emits?: Array<'csv' | 'mesh' | 'field' | 'figure' | 'result'>;
   /** Package signature (FR-05). Absent = unsigned. */
   signature?: PluginSignature;
   /**

@@ -14,6 +14,7 @@ import {
   type SignatureCheckResult,
 } from './plugin-signing';
 import { validateManifestDataSchema } from './data-schema/schema-guard';
+import { ARTIFACT_KINDS } from './capabilities/types';
 
 const REQUIRED_MANIFEST_FIELDS = ['id', 'entry', 'name', 'version'] as const;
 
@@ -115,6 +116,18 @@ function validateManifest(manifest: PluginManifest): void {
     // without benchmarks is rejected regardless of the reproducibility flag.
     if (research.tier === 'research' && (!Array.isArray(research.benchmarks) || research.benchmarks.length === 0)) {
       throw new Error(`cspkg: research tier "${manifest.id}" must declare non-empty benchmarks`);
+    }
+  }
+  // v2.8 typed handoff declarations must use known artifact kinds; an
+  // unknown kind would create a menu entry no consumer could ever satisfy.
+  for (const field of ['accepts', 'emits'] as const) {
+    const kinds = manifest[field];
+    if (kinds === undefined) continue;
+    if (!Array.isArray(kinds)) throw new Error(`cspkg: manifest ${field} must be an array`);
+    for (const kind of kinds) {
+      if (!(ARTIFACT_KINDS as readonly string[]).includes(String(kind))) {
+        throw new Error(`cspkg: unknown artifact kind "${String(kind)}" in ${field}`);
+      }
     }
   }
   // Declarative dataSchema safety & structural validation (no external $ref,

@@ -17,6 +17,8 @@
 import type { JsonSchema, RegisteredTool, ToolDefinition, ToolResult } from './types';
 import { errorResult } from './types';
 import { checkUnit } from '@/core/units/check';
+import { CapabilityRegistry, capabilityRegistry } from '@/core/capabilities/registry';
+import type { CapabilityDescriptor } from '@/core/capabilities/types';
 
 /** Tools that only read state; safe to run without an explicit opt-in. */
 const READ_ONLY_TOOLS = new Set([
@@ -142,12 +144,35 @@ export interface ToolInvokeOptions {
 }
 
 export class ToolRegistry {
-  private readonly tools = new Map<string, RegisteredTool>();
+  /** The capability table is the source of truth; this facade is a view over
+   *  its `invoke` facet. Tests may pass an isolated table to avoid sharing
+   *  global state; call sites keep the original API unchanged. */
+  private readonly capabilities: CapabilityRegistry;
+
+  constructor(capabilities?: CapabilityRegistry) {
+    this.capabilities = capabilities ?? new CapabilityRegistry();
+  }
 
   register(tool: RegisteredTool): void {
     const name = tool.definition.name;
     if (!name) throw new Error('tool definition requires a name');
-    this.tools.set(name, tool);
+    const descriptor: CapabilityDescriptor = {
+      id: name,
+      name: tool.definition.title ?? name,
+      titleKey: tool.definition.title,
+      descriptionKey: tool.definition.description,
+      source: tool.definition.source === 'mcp' ? 'plugin' : 'builtin',
+      invoke: {
+        params: tool.definition.inputSchema,
+        returns: { type: 'object' },
+        effect: isReadOnlyTool(name) ? 'read' : 'mutate',
+        handler: tool.handler,
+        description: tool.definition.description,
+        title: tool.definition.title,
+        origin: tool.definition.source ?? 'host',
+      },
+    };
+    this.capabilities.register(descriptor);
   }
 
   registerAll(tools: readonly RegisteredTool[]): void {
@@ -155,29 +180,46 @@ export class ToolRegistry {
   }
 
   unregister(name: string): void {
-    this.tools.delete(name);
+    this.capabilities.unregister(name);
   }
 
   /** Replace every tool sourced from `source` (used when an MCP server
    *  reconnects and republishes its tool list). */
   replaceSource(source: 'host' | 'mcp', tools: readonly RegisteredTool[]): void {
-    for (const [name, tool] of [...this.tools]) {
-      if ((tool.definition.source ?? 'host') === source) this.tools.delete(name);
+    for (const d of this.capabilities.filterInvoke()) {
+      if ((d.invoke.origin ?? 'host') === source) this.capabilities.unregister(d.id);
     }
     this.registerAll(tools);
   }
 
   get(name: string): RegisteredTool | undefined {
-    return this.tools.get(name);
+    const d = this.capabilities.get(name);
+    if (!d?.invoke?.handler) return undefined;
+    return {
+      definition: {
+        name: d.id,
+        description: d.invoke.description ?? d.descriptionKey ?? d.name,
+        inputSchema: d.invoke.params,
+        ...(d.invoke.title ? { title: d.invoke.title } : {}),
+        source: d.invoke.origin ?? 'host',
+      },
+      handler: d.invoke.handler,
+    };
   }
 
   size(): number {
-    return this.tools.size;
+    return this.capabilities.filterInvoke().length;
   }
 
   /** Descriptors for `tools/list` — what the model is told it can call. */
   list(): ToolDefinition[] {
-    return [...this.tools.values()].map((t) => t.definition);
+    return this.capabilities.filterInvoke().map((d) => ({
+      name: d.id,
+      description: d.invoke.description ?? d.descriptionKey ?? d.name,
+      inputSchema: d.invoke.params,
+      ...(d.invoke.title ? { title: d.invoke.title } : {}),
+      source: d.invoke.origin ?? 'host',
+    }));
   }
 
   /**
@@ -186,22 +228,23 @@ export class ToolRegistry {
    * needs the message to recover.
    */
   async invoke(name: string, rawArgs: unknown, opts: ToolInvokeOptions = {}): Promise<ToolResult> {
-    const tool = this.tools.get(name);
-    if (!tool) return errorResult(`unknown tool "${name}"`);
+    const descriptor = this.capabilities.get(name);
+    const handler = descriptor?.invoke?.handler;
+    if (!descriptor || !handler) return errorResult(`unknown tool "${name}"`);
     if (!isReadOnlyTool(name) && opts.allowed && !opts.allowed.has(name)) {
       return errorResult(`tool "${name}" is not enabled for this turn`);
     }
     const args = normalizeArgs(rawArgs);
     if (args === null) return errorResult('arguments must be a JSON object');
-    const validation = validateToolArgsDetailed(tool.definition.inputSchema, args);
+    const validation = validateToolArgsDetailed(descriptor.invoke!.params, args);
     if (validation.error) return errorResult(`invalid arguments for "${name}": ${validation.error}`);
     if (validation.warnings.length > 0) {
       // Surface the dimensional caveat to the user-visible transcript without
       // failing the call (pre-v2.3 tools used bare numbers by convention).
-      return textResultWithWarnings(tool, args, validation.warnings);
+      return textResultWithWarnings(handler, args, validation.warnings);
     }
     try {
-      return await tool.handler(args);
+      return await handler(args);
     } catch (err) {
       const msg = err instanceof Error ? err.message : String(err);
       return errorResult(`tool "${name}" failed: ${msg}`);
@@ -210,11 +253,11 @@ export class ToolRegistry {
 }
 
 async function textResultWithWarnings(
-  tool: RegisteredTool,
+  handler: NonNullable<CapabilityDescriptor['invoke']>['handler'],
   args: Record<string, unknown>,
   warnings: string[],
 ): Promise<ToolResult> {
-  const result = await tool.handler(args);
+  const result = await handler!(args);
   return {
     ...result,
     content: [{ type: 'text', text: `${warnings.join('; ')}\n` }, ...result.content],
@@ -238,7 +281,9 @@ function normalizeArgs(raw: unknown): Record<string, unknown> | null {
   return raw as Record<string, unknown>;
 }
 
-/** The process-wide registry the assistant (and, later, MCP) registers into. */
-export const toolRegistry = new ToolRegistry();
+/** The process-wide registry the assistant registers into — a view over the
+ *  shared capability table, so suites and plugins gain agent tools by simply
+ *  publishing an `invoke` facet. */
+export const toolRegistry = new ToolRegistry(capabilityRegistry);
 
 export { MUTATING_TOOLS, READ_ONLY_TOOLS };

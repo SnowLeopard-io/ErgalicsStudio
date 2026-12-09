@@ -21,6 +21,8 @@ export const statsConformalManifest: PluginManifest = {
   license: 'MIT',
   entry: 'example.stats-conformal',
   category: 'scientific',
+  accepts: ['csv', 'result'],
+  emits: ['figure', 'result', 'csv'],
   sandbox: 'trusted',
   research: {
     tier: 'quasi-research',
