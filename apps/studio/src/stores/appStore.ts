@@ -35,6 +35,9 @@ export interface Notification {
    * dismisses the toast.
    */
   action?: { label: string; run: () => void };
+  /** Creation time and read state for the notification center (R6.1). */
+  at?: number;
+  read?: boolean;
 }
 
 interface PerfMetrics {
@@ -130,6 +133,10 @@ interface EditorFileState {
   broken?: boolean;
   /** R5.2 pinned tabs stay left and cannot be closed by the × button. */
   pinned?: boolean;
+  /** R6.2 disk changed while this buffer was open. */
+  externalChange?: boolean;
+  /** Disk snapshot at the time the conflict was detected. */
+  diskContent?: string;
 }
 
 /** One tab in the canvas tab strip: a file preview, an editable file, an
@@ -211,6 +218,11 @@ interface AppStore {
   status: PluginHostStatus;
   banners: Banner[];
   notifications: Notification[];
+  /** Last 50 notifications, independent of toast lifetime. */
+  notificationHistory: Notification[];
+  markNotificationRead: (id: number) => void;
+  markAllNotificationsRead: () => void;
+  clearNotificationHistory: () => void;
   perf: PerfMetrics;
   sidebarOpen: boolean;
   rightPanelOpen: boolean;
@@ -448,6 +460,7 @@ export const useAppStore = create<AppStore>((set, get) => {
   status: 'ready',
   banners: [],
   notifications: [],
+  notificationHistory: [],
   perf: DEFAULT_PERF,
   sidebarOpen: panelPrefs.sidebarOpen,
   rightPanelOpen: panelPrefs.rightPanelOpen,
@@ -509,7 +522,11 @@ export const useAppStore = create<AppStore>((set, get) => {
     if (existing && Date.now() - (notifTimes.get(existing.id) ?? 0) < 1500) return;
     const id = ++notifId;
     notifTimes.set(id, Date.now());
-    set((s) => ({ notifications: [...s.notifications, { id, kind, message, action }] }));
+    const record: Notification = { id, kind, message, action, at: Date.now(), read: false };
+    set((s) => ({
+      notifications: [...s.notifications, record],
+      notificationHistory: [record, ...s.notificationHistory].slice(0, 50),
+    }));
     // Ambience: a quiet cue per toast kind. Lazy import keeps the core store
     // free of the audio module; a failure must never affect the toast itself.
     void import('@/core/ambience/audio')
@@ -527,6 +544,17 @@ export const useAppStore = create<AppStore>((set, get) => {
     }, ttl);
     notifTimers.set(id, timer);
   },
+  markNotificationRead: (id) =>
+    set((s) => ({
+      notificationHistory: s.notificationHistory.map((n) =>
+        n.id === id ? { ...n, read: true } : n,
+      ),
+    })),
+  markAllNotificationsRead: () =>
+    set((s) => ({
+      notificationHistory: s.notificationHistory.map((n) => ({ ...n, read: true })),
+    })),
+  clearNotificationHistory: () => set({ notificationHistory: [] }),
   dismissNotification: (id) => {
     // Cancelling the pending auto-dismiss keeps a dismissed notification from
     // being re-filtered later and stops the timer from firing after unmount.

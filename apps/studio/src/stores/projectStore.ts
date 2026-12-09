@@ -1303,6 +1303,7 @@ export const useProjectStore = create<ProjectStore>((set, get) => ({
       }
     }
     await refreshGitStatusForProject(project);
+    useAppStore.getState().bumpFileOps(); // external change: offer buffer reload
   },
 
   gitCreateBranch: async (name: string, startPoint?: string) => {
@@ -1331,6 +1332,7 @@ export const useProjectStore = create<ProjectStore>((set, get) => ({
       throw new Error(`Merge failed${detail}`);
     }
     await refreshGitStatusForProject(project);
+    useAppStore.getState().bumpFileOps();
   },
 
   gitPush: async (remote: string, branch: string, setUpstream = false) => {
@@ -1353,6 +1355,7 @@ export const useProjectStore = create<ProjectStore>((set, get) => ({
     const repoPath = getProjectRepoPath(project);
     await adapter.pull(repoPath, { remote, branch });
     await refreshGitStatusForProject(project);
+    useAppStore.getState().bumpFileOps();
   },
 
   gitFetch: async (remote: string) => {

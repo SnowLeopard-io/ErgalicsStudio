@@ -67,13 +67,20 @@ export function CodeFileEditor({ path }: { path: string }) {
     [path, updateEditorFile],
   );
 
+  const [showExternalDiff, setShowExternalDiff] = useState(false);
+
   const save = useCallback(() => {
+    const cur = useAppStore.getState().editorFiles[editorTabKey(path)];
+    if (cur?.externalChange) {
+      useAppStore.getState().notify('warning', t('external.change_desc', { path }));
+      return;
+    }
     const editor = editorRef.current;
     if (editor) flush(editor.getValue());
     void saveEditorFile(path);
     // editorRef is a stable ref object returned by useMonacoEditor below.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [flush, saveEditorFile, path]);
+  }, [flush, saveEditorFile, path, t]);
 
   const editorRef = useMonacoEditor(containerRef, {
     language: monacoLang,
@@ -217,13 +224,29 @@ export function CodeFileEditor({ path }: { path: string }) {
     if (fileOpsVersion === opsSnapshot.current) return;
     opsSnapshot.current = fileOpsVersion;
     const cur = useAppStore.getState().editorFiles[editorTabKey(path)];
-    if (!cur || cur.dirty) return;
+    if (!cur) return;
     void readRepoFileText(path).then((text) => {
       // Re-check the live tab state: edits made while the read was in flight
       // replaced the store entry — a stale snapshot must not clobber them.
       const now = useAppStore.getState().editorFiles[editorTabKey(path)];
-      if (!now || now.dirty || now !== cur) return;
-      if (text === null || text === now.payload) return;
+      if (!now || now !== cur || text === null || text === now.payload) return;
+      if (now.dirty) {
+        // R6.2: a dirty buffer must never be overwritten silently. Flag the
+        // conflict so the tab shows the prompt and save() is blocked.
+        useAppStore.setState((s) => {
+          const key = editorTabKey(path);
+          const file = s.editorFiles[key];
+          if (!file) return s;
+          return {
+            editorFiles: {
+              ...s.editorFiles,
+              [key]: { ...file, externalChange: true, diskContent: text },
+            },
+          };
+        });
+        useAppStore.getState().notify('warning', t('external.change_desc', { path }));
+        return;
+      }
       updateEditorFile(path, text);
       const after = useAppStore.getState().editorFiles[editorTabKey(path)];
       // updateEditorFile marks dirty — restore the clean flag after a reload.
@@ -236,7 +259,7 @@ export function CodeFileEditor({ path }: { path: string }) {
         }));
       }
     });
-  }, [fileOpsVersion, path, updateEditorFile]);
+  }, [fileOpsVersion, path, updateEditorFile, t]);
 
   // Search-result navigation: reveal + highlight the target line whenever a
   // new jump is requested for this path (the nonce makes repeated jumps to
@@ -306,6 +329,59 @@ export function CodeFileEditor({ path }: { path: string }) {
 
   return (
     <div className="central-file-editor">
+      {state.externalChange && (
+        <div className="v27-external-prompt" role="alert">
+          <strong>{t('external.change_title')}</strong>
+          <span>{t('external.change_desc', { path })}</span>
+          <div className="v27-keybind-tools">
+            <button
+              type="button"
+              className="btn btn-sm btn-primary"
+              onClick={() => {
+                const key = editorTabKey(path);
+                const disk = useAppStore.getState().editorFiles[key]?.diskContent ?? '';
+                updateEditorFile(path, disk);
+                flush(disk);
+                void saveEditorFile(path);
+                useAppStore.setState((s) => {
+                  const file = s.editorFiles[key];
+                  if (!file) return s;
+                  return { editorFiles: { ...s.editorFiles, [key]: { ...file, externalChange: false, diskContent: undefined, dirty: false } } };
+                });
+                setShowExternalDiff(false);
+              }}
+            >
+              {t('external.reload')}
+            </button>
+            <button
+              type="button"
+              className="btn btn-sm"
+              onClick={() => {
+                useAppStore.setState((s) => {
+                  const key = editorTabKey(path);
+                  const file = s.editorFiles[key];
+                  if (!file) return s;
+                  return { editorFiles: { ...s.editorFiles, [key]: { ...file, externalChange: false } } };
+                });
+                setShowExternalDiff(false);
+              }}
+            >
+              {t('external.keep')}
+            </button>
+            <button type="button" className="btn btn-sm" onClick={() => setShowExternalDiff((v) => !v)}>
+              {t('external.preview')}
+            </button>
+          </div>
+          {showExternalDiff && (
+            <div className="v27-external-diff">
+              <div>--- disk ---</div>
+              <div>{state.diskContent ?? ''}</div>
+              <div>+++ buffer +++</div>
+              <div>{editorRef.current?.getValue() ?? state.payload}</div>
+            </div>
+          )}
+        </div>
+      )}
       <div className="central-file-editor-toolbar">
         <SaveButton dirty={state.dirty} onSave={save} />
         <button type="button" className="btn btn-sm" onClick={openInCodeMode} title={t('workbench.editor.open_in_mode_code')}>

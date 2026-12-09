@@ -927,23 +927,22 @@ export function CentralArea() {
           ? [
               `${tab.key}\u0000${s.editorFiles[tab.key]?.name ?? tab.path}\u0000${
                 s.editorFiles[tab.key]?.dirty ? '1' : '0'
-              }\u0000${s.editorFiles[tab.key]?.pinned ? '1' : '0'}`,
+              }\u0000${s.editorFiles[tab.key]?.pinned ? '1' : '0'}\u0000${s.editorFiles[tab.key]?.externalChange ? '1' : '0'}`,
             ]
           : [],
       ),
     ),
   );
   const editorTabMeta = useMemo(() => {
-    const map = new Map<string, { name: string; dirty: boolean; pinned: boolean }>();
+    const map = new Map<string, { name: string; dirty: boolean; pinned: boolean; external: boolean }>();
     for (const entry of editorTabMetaList) {
-      const first = entry.indexOf('\u0000');
-      const second = entry.indexOf('\u0000', first + 1);
-      const third = entry.indexOf('\u0000', second + 1);
-      if (first < 0 || second < 0) continue;
-      map.set(entry.slice(0, first), {
-        name: entry.slice(first + 1, second),
-        dirty: entry.slice(second + 1, third < 0 ? undefined : third) === '1',
-        pinned: third >= 0 && entry.slice(third + 1) === '1',
+      const parts = entry.split('\u0000');
+      if (parts.length < 2) continue;
+      map.set(parts[0]!, {
+        name: parts[1]!,
+        dirty: parts[2] === '1' || parts[4] === '1',
+        pinned: parts[3] === '1',
+        external: parts[4] === '1',
       });
     }
     return map;
@@ -1635,6 +1634,8 @@ export function CentralArea() {
                   className={`central-tool-tab${active ? ' active' : ''}${
                     tab.kind === 'file' ? ' file-tab' : ''
                   }${tab.kind === 'editor' ? ' editor-tab' : ''}${
+                    editorTabMeta.get(tab.key)?.external ? ' tab-external' : ''
+                  }${
                     dragOverTabKey === tab.key && dragTabKey.current !== tab.key ? ' drop-target' : ''
                   }`}
                   title={label}

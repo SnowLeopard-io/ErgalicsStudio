@@ -9,6 +9,7 @@ import { useAppStore } from '@/stores/appStore';
 import { downloadBlob } from '@/core/download';
 import { LanguageSwitcher } from '@/components/LanguageSwitcher';
 import { ThemeSwitcher } from '@/components/ThemeSwitcher';
+import { NotificationCenter } from '@/components/NotificationCenter';
 import { Dropdown } from '@/components/Dropdown';
 import { ResearchLauncher } from '@/components/ResearchLauncher';
 import { openToolEmbedded } from '@/pages/research/toolRegistry';
@@ -271,6 +272,7 @@ export function TopBar() {
           >
             <HelpIcon size={15} />
           </button>
+          <NotificationCenter />
           <LanguageSwitcher />
           <ThemeSwitcher />
         </div>
