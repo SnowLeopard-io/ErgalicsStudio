@@ -121,6 +121,12 @@ export function TerminalPanel() {
   const setActive = useTerminalStore((s) => s.setActive);
   const setCwdStore = useTerminalStore((s) => s.setCwd);
 
+  const [findOpen, setFindOpen] = useState(false);
+  const [findQuery, setFindQuery] = useState('');
+  const [findIdx, setFindIdx] = useState(0);
+  const [split, setSplit] = useState(false);
+  const [splitSessionId, setSplitSessionId] = useState<string | null>(null);
+  const [splitDraft, setSplitDraft] = useState('');
   const activeSession = sessions.find((x) => x.id === activeId) ?? sessions[0]!;
   // The run session's transcript IS the global editor console (all run output
   // and editor error appends land there); extra sessions own their entries.
@@ -136,6 +142,34 @@ export function TerminalPanel() {
   // Every session sits in its own directory: the prompt shows the ACTIVE
   // session's directory, and a `cd` in one session does not move another.
   const cwd = activeSession.cwd;
+
+  const findHits = useMemo(() => {
+    const q = findQuery.trim().toLowerCase();
+    if (!q) return [] as number[];
+    return entries.flatMap((e, i) => (e.text.toLowerCase().includes(q) ? [i] : []));
+  }, [entries, findQuery]);
+
+  const splitSession = sessions.find((x) => x.id === splitSessionId) ?? sessions[1];
+  const splitEntries = splitSession
+    ? splitSession.id === RUN_SESSION_ID
+      ? runConsole
+      : (transcripts[splitSession.id] ?? [])
+    : [];
+
+  useEffect(() => {
+    if (split && !splitSessionId && sessions[1]) setSplitSessionId(sessions[1].id);
+  }, [split, splitSessionId, sessions]);
+
+  const toggleSplit = () => {
+    if (split) { setSplit(false); return; }
+    if (sessions.length < 2) createSession();
+    setSplit(true);
+  };
+
+  const copyLastOutput = () => {
+    const last = entries.slice(-12).map((e) => e.text).join('\n');
+    void navigator.clipboard?.writeText(last).catch(() => undefined);
+  };
 
   const clearActive = useMemo(
     () =>
@@ -179,10 +213,15 @@ export function TerminalPanel() {
         e.preventDefault();
         toggle();
       }
+      if (open && e.ctrlKey && !e.altKey && !e.metaKey && e.key.toLowerCase() === 'f') {
+        e.preventDefault();
+        setFindOpen(true);
+        setFindIdx(0);
+      }
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [toggle]);
+  }, [toggle, open]);
 
   // Opening the window from a cold session should start warming the
   // interpreter immediately (silent: no runtime-notice chrome for a preempt)
@@ -391,10 +430,16 @@ export function TerminalPanel() {
   );
 
   const submit = useCallback(
-    async (line: string) => {
+    async (line: string, targetSessionId?: string) => {
       const text = line.trim();
       if (!text || busy) return;
-      const sessionId = activeSession.id;
+      const session = targetSessionId ? (sessions.find((x) => x.id === targetSessionId) ?? activeSession) : activeSession;
+      const sessionId = session.id;
+      const sessionCwd = session.cwd;
+      const appendTo = (stream: 'stdout' | 'stderr' | 'info', text: string) => {
+        if (sessionId === RUN_SESSION_ID) useEditorStore.getState().appendConsole({ stream, text });
+        else useTerminalStore.getState().append(sessionId, { stream, text, timestamp: Date.now() });
+      };
 
       const nextHistory = [...(historyRef.current[sessionId] ?? []).slice(-(HISTORY_LIMIT - 1)), text];
       historyRef.current[sessionId] = nextHistory;
@@ -404,10 +449,11 @@ export function TerminalPanel() {
       setBusy(true);
       try {
         if (isClearCommand(text)) {
-          clearActive();
+          if (sessionId === RUN_SESSION_ID) clearRunConsole();
+          else useTerminalStore.getState().clearSession(sessionId);
           return;
         }        // Echo the prompt line so the transcript reads like a shell session.
-        appendActive('info', `${cwd}>${text}`);
+        appendTo('info', `${sessionCwd}>${text}`);
         const cmd = parseReplCommand(text);
 
         // Commands that touch the file system need the project tree in the
@@ -419,12 +465,12 @@ export function TerminalPanel() {
           await syncWorkspaceToProject(appendActive);
           const mounted = await mountWorkspaceFiles(true);
           if (!mounted) {
-            appendActive('stderr', 'the Python workspace is not ready yet');
+            appendTo('stderr', 'the Python workspace is not ready yet');
             return;
           }
           // The rebuild reset the interpreter's directory — put it back where
           // THIS session is.
-          await syncInterpreterCwd(sessionId, cwd);
+          await syncInterpreterCwd(sessionId, sessionCwd);
         }
 
         // Host commands act on the workbench (open / touch / git / pip …).
@@ -448,17 +494,17 @@ export function TerminalPanel() {
         let cdArg = cmd?.arg ?? '';
         let effective = cmd;
         if (cmd?.magic === 'cd' && cdArg === '-') {
-          cdArg = activeSession.prevCwd;
+          cdArg = session.prevCwd;
           effective = { ...cmd, arg: cdArg };
         } else if (cmd?.magic === 'cd') {
           // A relative cd resolves against THIS session's directory.
-          await syncInterpreterCwd(sessionId, cwd);
+          await syncInterpreterCwd(sessionId, sessionCwd);
         }
 
         const code = effective ? buildMagicPython(effective) : text;
         const { out, err } = await runCaptured(code);
-        if (out) appendActive('stdout', out);
-        if (err) appendActive('stderr', err);
+        if (out) appendTo('stdout', out);
+        if (err) appendTo('stderr', err);
         // `cd` moved the interpreter's working directory: re-read it so the
         // prompt shows where we actually are — and remember it for THIS
         // session only.
@@ -471,7 +517,7 @@ export function TerminalPanel() {
         // A user-initiated stop tears the worker down and rejects the in-flight
         // command — that is not an error to print (the stop already logged it).
         if (!stopRequestedRef.current) {
-          appendActive('stderr', err instanceof Error ? err.message : String(err));
+          appendTo('stderr', err instanceof Error ? err.message : String(err));
         }
       } finally {
         setBusy(false);
@@ -480,10 +526,9 @@ export function TerminalPanel() {
     },
     [
       busy,
-      activeSession.id,
-      activeSession.prevCwd,
-      cwd,
-      appendActive,
+      activeSession,
+      sessions,
+      clearRunConsole,
       clearActive,
       setCwdStore,
       runCaptured,
@@ -671,7 +716,11 @@ export function TerminalPanel() {
                 : `${t('terminal.title')} ${sessions.indexOf(activeSession) + 1}`}
             </span>
           </span>
-          <span className="terminal-drawer-actions">
+          <span className="terminal-drawer-actions v27-terminal-tools">
+            <button type="button" className="terminal-win-btn" title={t('terminal.find')} onClick={() => setFindOpen((v) => !v)}>F</button>
+            <button type="button" className="terminal-win-btn" title={t('terminal.copy_last')} onClick={copyLastOutput}>C</button>
+            <button type="button" className="terminal-win-btn" title={t('terminal.clear')} onClick={() => clearActive()}>X</button>
+            <button type="button" className="terminal-win-btn" title={t('terminal.split')} aria-pressed={split} onClick={toggleSplit}>II</button>
             {busy && (
               <button
                 type="button"
@@ -702,12 +751,88 @@ export function TerminalPanel() {
             </div>
           ) : (
             entries.map((e, i) => (
-              <div key={i} className={`editor-console-line is-${e.stream}`}>
+              <div
+                key={i}
+                className={`editor-console-line is-${e.stream}${
+                  findOpen && findHits.includes(i)
+                    ? findHits[findIdx] === i ? ' is-find-current' : ' is-find-hit'
+                    : ''
+                }`}
+              >
                 <span className="editor-console-text">{e.text}</span>
               </div>
             ))
           )}
         </div>
+        {findOpen && (
+          <div className="terminal-find-bar">
+            <input
+              className="input input-sm"
+              type="search"
+              value={findQuery}
+              placeholder={t('terminal.find_placeholder')}
+              autoFocus
+              onChange={(e) => { setFindQuery(e.target.value); setFindIdx(0); }}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') {
+                  e.preventDefault();
+                  if (findHits.length === 0) return;
+                  const step = e.shiftKey ? -1 : 1;
+                  const next = (findIdx + step + findHits.length) % findHits.length;
+                  setFindIdx(next);
+                  const line = findHits[next];
+                  if (line !== undefined) {
+                    bodyRef.current?.querySelectorAll('.editor-console-line')[line]?.scrollIntoView({ block: 'nearest' });
+                  }
+                } else if (e.key === 'Escape') setFindOpen(false);
+              }}
+            />
+            <button type="button" className="icon-btn" title={t('terminal.find_prev')} onClick={() => setFindIdx((i) => (i - 1 + findHits.length) % Math.max(findHits.length, 1))}>up</button>
+            <button type="button" className="icon-btn" title={t('terminal.find_next')} onClick={() => setFindIdx((i) => (i + 1) % Math.max(findHits.length, 1))}>dn</button>
+            <span className="terminal-find-count">{t('terminal.find_count', { current: findHits.length ? findIdx + 1 : 0, total: findHits.length })}</span>
+            <button type="button" className="icon-btn" onClick={() => setFindOpen(false)}>x</button>
+          </div>
+        )}
+        {split && splitSession && (
+          <div className="terminal-pane">
+            <div className="terminal-titlebar">
+              <span className="terminal-drawer-title">
+                <TerminalIcon size={12} />
+                <span className="terminal-titlebar-name">{t('terminal.split')} - {splitSession.id}</span>
+              </span>
+              <button type="button" className="terminal-win-btn" title={t('terminal.close_split')} onClick={() => setSplit(false)}>x</button>
+            </div>
+            <div className="terminal-drawer-body editor-console">
+              {splitEntries.length === 0 ? (
+                <div className="terminal-drawer-banner"><span>{t('terminal.title')}</span></div>
+              ) : (
+                splitEntries.map((e, i) => (
+                  <div key={i} className={`editor-console-line is-${e.stream}`}>
+                    <span className="editor-console-text">{e.text}</span>
+                  </div>
+                ))
+              )}
+            </div>
+            <form
+              className="terminal-drawer-input"
+              onSubmit={(e) => {
+                e.preventDefault();
+                void submit(splitDraft, splitSession.id);
+                setSplitDraft('');
+              }}
+            >
+              <span className="terminal-prompt" aria-hidden="true">{splitSession.cwd + '>'}</span>
+              <textarea
+                className="terminal-input-area"
+                value={splitDraft}
+                rows={1}
+                onChange={(e) => setSplitDraft(e.target.value)}
+                spellCheck={false}
+                aria-label={t('terminal.input')}
+              />
+            </form>
+          </div>
+        )}
         <form
           className="terminal-drawer-input"
           onSubmit={(e) => {

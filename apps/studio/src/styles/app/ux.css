@@ -3125,3 +3125,9 @@
   outline: 1px dashed var(--color-warning);
   outline-offset: -2px;
 }
+
+.terminal-main .terminal-pane {
+  flex: 0 0 42%;
+  min-height: 0;
+  border-top: 1px solid var(--color-border-strong);
+}
