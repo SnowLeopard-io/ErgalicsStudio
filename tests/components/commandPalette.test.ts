@@ -44,7 +44,9 @@ describe('CommandPalette 搜索', () => {
     }
     (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
-    const { CommandPalette } = await import('@/components/CommandPalette');
+    // Command-center redesign: the query input lives in the top-bar trigger
+    // (`.cc-input`) and the results live in a separate anchored panel.
+    const { CommandCenterTrigger, CommandCenterPanel } = await import('@/components/CommandPalette');
     const { useCommandPaletteStore } = await import('@/stores/commandPaletteStore');
     const { setLocale } = await import('@/i18n');
     const { MemoryRouter } = await import('react-router-dom');
@@ -54,12 +56,19 @@ describe('CommandPalette 搜索', () => {
     document.body.appendChild(container);
     root = createRoot(container);
     act(() => {
-      root.render(createElement(MemoryRouter, null, createElement(CommandPalette)));
+      root.render(
+        createElement(
+          MemoryRouter,
+          null,
+          createElement(CommandCenterTrigger),
+          createElement(CommandCenterPanel),
+        ),
+      );
     });
     act(() => {
       useCommandPaletteStore.getState().setOpen(true);
     });
-    input = container.querySelector('.palette-input') as HTMLInputElement;
+    input = container.querySelector('.cc-input') as HTMLInputElement;
     labels = () =>
       Array.from(container.querySelectorAll('.palette-item-label')).map((n) => n.textContent);
   });

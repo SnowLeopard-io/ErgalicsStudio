@@ -6,6 +6,7 @@
 import { useEffect, useRef } from 'react';
 import { useT } from '@/i18n';
 import { useAppStore } from '@/stores/appStore';
+import { BellIcon } from '@/components/icons';
 
 export function NotificationCenter() {
   const t = useT();
@@ -42,7 +43,7 @@ export function NotificationCenter() {
           if (next) markAll();
         }}
       >
-        ◔
+        <BellIcon size={16} />
       </button>
       {unread > 0 && <span className="bell-badge">{unread > 99 ? '99+' : unread}</span>}
       {open && (

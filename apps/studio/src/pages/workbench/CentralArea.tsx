@@ -59,6 +59,7 @@ import { mdToHtml } from '@/core/notebook/notebook';
 import { enhanceMarkdownDom } from '@/core/markdown/enhance';
 import { downloadBlob } from '@/core/download';
 import { getVfs } from '@/core/vfs';
+import { openProjectPreview, toProjectPath } from '@/core/workspace/open-file';
 import { dataUrlToBlob } from '@ergalics/plugin-sdk/tools';
 import { saveBinaryArtifact } from '@/core/workspace-artifacts';
 import { DownloadIcon, MaximizeIcon, MinimizeIcon } from '@/components/icons';
@@ -1436,6 +1437,28 @@ export function CentralArea() {
     const files = Array.from(e.dataTransfer.files);
     for (const file of files) {
       await routeFile(file);
+    }
+    if (files.length === 0) {
+      // Internal drag from the file explorer: tree nodes carry their
+      // repo-relative path as text/plain. Only treat it as a project file
+      // when it really exists — text selections dragged out of the editor
+      // also set text/plain and must be ignored silently.
+      const text = e.dataTransfer.getData('text/plain').trim();
+      if (!text || /[\r\n]/.test(text) || text.length > 512) return;
+      const rel = toProjectPath(text);
+      if (!rel || rel.endsWith('/')) return;
+      const project = useProjectStore.getState().project;
+      if (!project) return;
+      const dir = rel.includes('/') ? rel.slice(0, rel.lastIndexOf('/')) : '';
+      const name = rel.slice(rel.lastIndexOf('/') + 1);
+      try {
+        const entries = await getVfs().readDir(getProjectRepoPath(project), dir);
+        if (entries.some((en) => en.name === name && !en.isDir)) {
+          await openProjectPreview(rel);
+        }
+      } catch {
+        /* not a project file — ignore */
+      }
     }
   };
 

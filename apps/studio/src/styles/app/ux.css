@@ -113,9 +113,14 @@
   cursor: pointer;
 }
 
+.palette-item:hover,
 .palette-item.is-active {
   background: var(--color-accent-soft);
   border-left-color: var(--color-accent);
+}
+
+.palette-item.is-active {
+  color: var(--color-accent-text);
 }
 
 .palette-item-label {
@@ -129,6 +134,246 @@
   font-family: var(--font-mono);
   font-size: var(--font-size-xs);
   color: var(--color-text-tertiary);
+}
+
+/* ---- 顶栏命令中心（搜索触发器 + 单个锚定下拉） ---- */
+
+.topbar-center {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  justify-content: center;
+  padding: 0 var(--space-4);
+}
+
+.cc-trigger {
+  /* Component-local theme tokens: pinned per data-theme so the chrome keeps
+     correct contrast no matter what the surrounding cascade does to the
+     global --color-text-* variables (theme packs, topbar overrides). */
+  --cc-bg: var(--color-bg-primary);
+  --cc-fg: var(--color-text-secondary);
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  width: min(420px, 100%);
+  padding: 4px 10px;
+  border: 1px solid var(--color-border);
+  border-radius: 999px;
+  background: var(--cc-bg);
+  color: var(--cc-fg);
+  font-size: var(--font-size-sm);
+  cursor: pointer;
+  /* One morph timing for the whole open/close motion: trigger shape and
+     panel pop share duration + easing so it reads as a single movement
+     instead of two staggered steps (which felt like stutter). */
+  --cc-morph: 180ms cubic-bezier(0.22, 0.61, 0.36, 1);
+  transition:
+    border-color var(--cc-morph),
+    background var(--cc-morph),
+    color var(--cc-morph),
+    border-radius var(--cc-morph),
+    box-shadow var(--cc-morph);
+}
+
+/* Night mode: explicit light-on-dark values (independent of any inherited
+   --color-text-* that may resolve dark). */
+:root[data-theme='dark'] .cc-trigger {
+  --cc-bg: #0d1117;
+  --cc-fg: #9db0c3;
+}
+
+:root[data-theme='dark'] .cc-trigger.is-open {
+  --cc-bg: #151e28;
+}
+
+:root[data-theme='dark'] .cc-input {
+  color: #e6edf3;
+}
+
+:root[data-theme='dark'] .cc-panel {
+  background: #151e28;
+}
+
+:root[data-theme='dark'] .cc-panel .palette-item:not(.is-active) {
+  color: #e6edf3;
+}
+
+:root[data-theme='dark'] .cc-panel .palette-item-hint,
+:root[data-theme='dark'] .cc-panel .palette-group-label {
+  color: #9db0c3;
+}
+
+/* The chord chip inherits bright styling from the topbar in some themes;
+   pin it to the trigger's own surface so it stays quiet in both themes. */
+.cc-trigger .palette-kbd {
+  background: var(--color-bg-tertiary);
+  color: var(--color-text-secondary);
+  border-color: var(--color-border);
+}
+
+:root[data-theme='dark'] .cc-trigger .palette-kbd {
+  background: #1a2430;
+  color: #9db0c3;
+  border-color: #22303f;
+}
+
+.cc-trigger:hover,
+.cc-trigger.is-open {
+  border-color: var(--color-accent);
+  background: var(--color-bg-elevated);
+  color: var(--color-text-secondary);
+}
+
+/* Open: the trigger is the input (single input row, no duplicate inside).
+   The shape change is a KEYFRAME animation, not a transition: the element is
+   ~26px tall, so every radius >= 13px renders as the same full pill — a
+   999px→6px transition is invisible until its last frame ("suddenly
+   square"). The keyframes jump straight into the visible range instead. */
+.cc-trigger.is-open {
+  border-radius: var(--radius-md);
+  cursor: text;
+  box-shadow: 0 8px 24px -12px rgba(0, 0, 0, 0.35);
+  animation: cc-morph 240ms cubic-bezier(0.22, 0.61, 0.36, 1);
+}
+
+@keyframes cc-morph {
+  0% {
+    border-radius: 999px;
+  }
+  40% {
+    border-radius: 10px;
+  }
+  100% {
+    border-radius: var(--radius-md);
+  }
+}
+
+/* Closing: reverse morph (square back to pill) while the dropdown unmounts. */
+.cc-trigger.is-closing {
+  animation: cc-unmorph 200ms cubic-bezier(0.22, 0.61, 0.36, 1);
+}
+
+@keyframes cc-unmorph {
+  0% {
+    border-radius: var(--radius-md);
+  }
+  40% {
+    border-radius: 10px;
+  }
+  100% {
+    border-radius: 999px;
+  }
+}
+
+.cc-input {
+  flex: 1;
+  min-width: 0;
+  border: none;
+  background: transparent;
+  color: var(--color-text-primary);
+  font-size: var(--font-size-sm);
+  font-family: var(--font-mono);
+  outline: none;
+  padding: 0;
+  /* The open trigger already carries the highlighted frame; the global
+     :focus-visible ring (accent box) inside it is visual noise. */
+  box-shadow: none !important;
+}
+
+.cc-input::placeholder {
+  color: var(--color-text-secondary);
+}
+
+.cc-face {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  border: none;
+  background: transparent;
+  padding: 0;
+  cursor: inherit;
+  text-align: left;
+  /* UA stylesheet pins buttons to `color: buttontext` (black), which beats
+     parent inheritance — restore the trigger's theme color explicitly. */
+  color: inherit;
+}
+
+.cc-placeholder {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  text-align: left;
+}
+
+.cc-panel {
+  position: fixed;
+  z-index: 2100;
+  display: flex;
+  flex-direction: column;
+  max-height: min(460px, calc(100vh - 96px));
+  background: var(--color-bg-elevated);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  box-shadow:
+    0 24px 64px -16px rgba(0, 0, 0, 0.4),
+    0 0 0 1px rgba(255, 255, 255, 0.03) inset;
+  overflow: hidden;
+  animation: cc-pop 180ms cubic-bezier(0.22, 0.61, 0.36, 1);
+  will-change: transform, opacity;
+}
+
+.cc-panel .palette-group:last-child {
+  padding-bottom: var(--space-2);
+}
+
+.cc-panel-centered {
+  left: 50%;
+  top: 11vh;
+  width: 560px;
+  max-width: calc(100vw - 32px);
+  transform: translateX(-50%);
+}
+
+@keyframes cc-pop {
+  from {
+    opacity: 0;
+    transform: translateY(-6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.cc-panel-centered {
+  animation-name: cc-pop-centered;
+}
+
+@keyframes cc-pop-centered {
+  from {
+    opacity: 0;
+    transform: translateX(-50%) translateY(-6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(-50%) translateY(0);
+  }
+}
+
+.cc-panel .palette-results {
+  flex: 1;
+  max-height: none;
+  overflow-y: auto;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cc-panel,
+  .cc-trigger.is-open,
+  .cc-trigger.is-closing {
+    animation: none;
+  }
 }
 
 /* ---- 快捷键帮助对话框 ---- */
@@ -1422,8 +1667,30 @@
 }
 
 .central-overlay-stack > .central-tool-tabs,
-.central-overlay-stack > .central-tab-pane {
+.central-overlay-stack > .central-tab-pane,
+/* SplitWorkspace is a direct child of the overlay stack but was missing from
+   this list, so its panes and the action buttons inherited `pointer-events:
+   none` and looked visible yet could never be clicked. */
+.central-overlay-stack > .editor-grid {
   pointer-events: auto;
+}
+
+/* Split mode is an independent workspace layer: the two panes take over the
+   content area instead of splitting it 50/50 with the single tab pane below.
+   Without this, opening a split produced two blank editors squeezed on top
+   and the underlying tool form crushed into the bottom half. */
+.central-overlay-stack:has(> .editor-grid) > .central-tab-pane {
+  display: none;
+}
+
+/* Each split pane owns a VS Code-style tab + breadcrumb. Keeping the global
+   tab strip and global breadcrumb on screen as well repeated every filename
+   (e.g. `.gitignore` showed up four times) and the global crumb could point at
+   a different file than the pane the user was looking at. Hide both while the
+   split workspace is up; they return as soon as it is closed. */
+.central-overlay-stack:has(> .editor-grid) > .central-tool-tabs,
+.central-overlay-stack:has(> .editor-grid) > .breadcrumb {
+  display: none;
 }
 
 /* 标签窗格：每个打开的标签对应一个常驻挂载的窗格，非活动窗格�?
@@ -2531,6 +2798,18 @@
   font-size: var(--font-size-sm);
 }
 
+/* Empty split pane: no file selected yet. Monaco stays mounted underneath;
+   this hint overlays it (see .split-editor-host) until a file is picked. */
+.split-empty {
+  display: grid;
+  place-items: center;
+  padding: var(--space-3);
+  background: var(--color-bg-primary);
+  color: var(--color-text-tertiary);
+  font-size: var(--font-size-sm);
+  text-align: center;
+}
+
 /* Monaco gutter annotations */
 .gutter-add {
   width: 3px !important;
@@ -2794,6 +3073,11 @@
 /* ---- R5 split panes & pinned tabs --------------------------------------- */
 
 .editor-grid {
+  /* Positioning context for the absolutely-placed .split-actions toolbar.
+     Without it the toolbar anchors to .central-overlay-stack and floats at
+     the very bottom of the content area (over the tool form) instead of the
+     split workspace's own corner. */
+  position: relative;
   display: flex;
   flex-direction: row;
   gap: 2px;
@@ -2816,12 +3100,109 @@
   background: var(--color-bg-primary);
 }
 
-.split-strip {
+/* VS Code-style editor tab strip for each split pane. The tab is the single
+   entry point for switching this pane's file via the shared picker. */
+.split-editor-tabs {
   display: flex;
-  gap: 3px;
-  padding: 3px 5px;
+  align-items: stretch;
+  gap: 2px;
+  min-height: 32px;
+  padding: 0 4px;
   border-bottom: 1px solid var(--color-border);
   background: var(--color-bg-secondary);
+}
+
+.split-file-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  max-width: calc(100% - 56px);
+  padding: 0 10px;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  background: none;
+  color: var(--color-text-secondary);
+  font: inherit;
+  font-size: var(--font-size-sm);
+  cursor: pointer;
+  overflow: hidden;
+  white-space: nowrap;
+}
+
+.split-file-tab:hover {
+  color: var(--color-text-primary);
+  background: var(--color-bg-hover);
+}
+
+.split-file-tab.is-active {
+  color: var(--color-text-primary);
+  border-bottom-color: var(--color-accent);
+  background: var(--color-bg-primary);
+}
+
+.split-file-tab-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.split-save-btn {
+  margin-left: auto;
+  align-self: center;
+  padding: 2px 8px;
+  border: 1px solid var(--color-border);
+  border-radius: 3px;
+  background: var(--color-bg-elevated);
+  color: var(--color-text-secondary);
+  font: inherit;
+  font-size: var(--font-size-xs);
+  cursor: pointer;
+}
+
+.split-save-btn:hover {
+  color: var(--color-accent-text);
+  border-color: var(--color-accent);
+}
+
+.split-breadcrumb {
+  min-height: 24px;
+  padding: 2px 10px;
+  border-bottom: 1px solid var(--color-border);
+}
+
+.split-breadcrumb .is-current {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--color-text-primary);
+}
+
+/* Monaco host always mounted; empty/image states overlay it absolutely so the
+   editor instance survives file switches instead of being torn down. */
+.split-editor-host {
+  position: relative;
+  display: flex;
+  flex: 1;
+  min-height: 0;
+  min-width: 0;
+}
+
+.split-editor-host > .editor-monaco {
+  flex: 1;
+  min-height: 0;
+  min-width: 0;
+}
+
+.split-editor-host > .split-empty,
+.split-editor-host > .split-preview,
+.split-editor-host > .diff-loading {
+  position: absolute;
+  inset: 0;
+}
+
+.split-editor-host > .split-preview {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
 }
 
 .tab-pinned {

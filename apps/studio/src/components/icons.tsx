@@ -174,6 +174,14 @@ export const HelpIcon = (p: IconProps) => (
   </Svg>
 );
 
+/** Bell — notification-center trigger in the top bar. */
+export const BellIcon = (p: IconProps) => (
+  <Svg {...p}>
+    <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9" />
+    <path d="M13.7 21a2 2 0 0 1-3.4 0" />
+  </Svg>
+);
+
 export const SettingsIcon = (p: IconProps) => (
   <Svg {...p}>
     <circle cx="12" cy="12" r="3" />

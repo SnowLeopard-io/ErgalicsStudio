@@ -9,7 +9,7 @@ import { AmbienceLayer } from '@/components/ambience/AmbienceLayer';
 // import { CrossSiteSwitcher } from '@/components/CrossSiteSwitcher';
 import { TemplateTourOverlay } from '@/components/TemplateTourOverlay';
 import { TourGuide } from '@/components/TourGuide';
-import { CommandPalette } from '@/components/CommandPalette';
+import { CommandCenterPanel } from '@/components/CommandPalette';
 import { ShortcutsDialog } from '@/components/ShortcutsDialog';
 import { KeybindingCapture } from '@/components/KeybindingCapture';
 import { useCustomKeybindings } from '@/hooks/useCustomKeybindings';
@@ -84,7 +84,7 @@ function AppShell() {
       <TourGuide />
       {/* 站点悬浮窗（官网/工作台/文档切换）：暂时注释掉，暂不显示。 */}
       {/* <CrossSiteSwitcher /> */}
-      <CommandPalette />
+      <CommandCenterPanel />
       <ShortcutsDialog />
       <KeybindingCapture />
       {/* Landscape-only layout: blocks portrait on touch devices where the

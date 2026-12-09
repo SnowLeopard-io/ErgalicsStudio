@@ -14,7 +14,7 @@ import { Dropdown } from '@/components/Dropdown';
 import { openToolEmbedded } from '@/pages/research/toolRegistry';
 import { ChevronDownIcon, GaugeIcon, MoreIcon, SparklesIcon, HelpIcon } from '@/components/icons';
 import { useAiPanelStore } from '@/stores/aiPanelStore';
-import { useCommandPaletteStore } from '@/stores/commandPaletteStore';
+import { CommandCenterTrigger } from '@/components/CommandPalette';
 import { useShortcutsStore } from '@/stores/shortcutsStore';
 
 import { TopBarDialogs, type TopBarDialogKey } from './TopBarDialogs';
@@ -171,6 +171,12 @@ export function TopBar() {
         ]}
       />
 
+      {/* Command center — VS Code style persistent search trigger; opens the
+          single anchored dropdown (the old centered modal is merged into it). */}
+      <div className="topbar-center">
+        <CommandCenterTrigger />
+      </div>
+
       <div className="topbar-actions">
         {/* Zone 2 — the single work-mode entry point is the conversion menu;
             it lists every mode (including Standard) and the three code
@@ -214,22 +220,9 @@ export function TopBar() {
 
         {/* Zone 4 — global tools. Low-frequency entries (shortcuts) and the
             perf gauge live in the ⋯ overflow menu; the gauge surfaces here
-            only while a perf warning is active. Palette + AI + the guided
-            tour stay direct — the tour must be discoverable at the top right. */}
+            only while a perf warning is active. AI + the guided tour stay
+            direct — the tour must be discoverable at the top right. */}
         <div className="topbar-cluster cluster-icons">
-          <button
-            type="button"
-            className="cluster-btn icon-only topbar-hide-narrow"
-            title={t('ux.palette.open')}
-            aria-label={t('ux.palette.open')}
-            onClick={() => useCommandPaletteStore.getState().toggle()}
-          >
-            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-              <rect x="3" y="4" width="18" height="16" rx="2" />
-              <path d="M7 9l3 3-3 3" />
-              <path d="M13 15h4" />
-            </svg>
-          </button>
           <button
             type="button"
             className={`cluster-btn icon-only${aiOpen ? ' is-active' : ''}`}
@@ -274,7 +267,7 @@ export function TopBar() {
           align="right"
           trigger={<MoreIcon size={16} />}
           items={[
-            { key: 'palette', label: t('ux.palette.open'), onClick: () => useCommandPaletteStore.getState().toggle() },
+            { key: 'palette', label: t('ux.cc.open'), onClick: () => document.querySelector<HTMLElement>('.cc-trigger')?.click() },
             { key: 'shortcuts', label: t('ux.shortcuts.title'), onClick: () => useShortcutsStore.getState().toggle() },
             { key: 'ai', label: t('ai.toggle'), onClick: () => toggleAi() },
             { key: 'settings', label: t('workbench.tools.settings'), onClick: () => navigate('/settings') },
