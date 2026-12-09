@@ -12,6 +12,7 @@ export default tseslint.config(
   {
     ignores: [
       'dist/',
+      '**/dist-check/',
       '.turbo/',
       'apps/*/dist/',
       'apps/docs/.vitepress/dist/',

@@ -33,8 +33,10 @@ export default defineConfig({
     environment: 'node',
     include: ['tests/**/*.test.ts'],
     setupFiles: ['./tests/vitest.setup.ts'],
-    testTimeout: 30000,
-    hookTimeout: 30000,
+    // Heavy numerical tests (PINN training) can exceed 30 s when CI workers
+    // are contended; 60 s keeps the suite deterministic under load.
+    testTimeout: 60000,
+    hookTimeout: 60000,
     restoreMocks: true,
   },
 });

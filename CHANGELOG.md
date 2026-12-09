@@ -8,6 +8,32 @@ All notable changes to Ergalics Studio are documented here. The format follows [
 
 `1.0.0` corresponds to the **SDK v1 contract freeze** (commit `c7b7327`, 2026-09-12). Everything before it belongs to the v0 experimental period, consistent with the "experimental v0 → SDK v1" phase division in the plugin SDK migration guide.
 
+## [Unreleased]
+
+- 工作台打磨 v2.7：全局搜索支持正则捕获组替换、保留大小写、冲突保护与跨文件一步撤销，并新增 glob 过滤与结果跳行高亮
+
+- Workbench polish v2.7: workspace search gains regex capture-group replacement, case preservation, dirty-buffer conflict protection and one-step undo across files, plus glob filters and result jump with line highlighting
+
+- 版本交互：Git 变更树可直接打开 Monaco diff（工作区 / 暂存 / 提交间，双栏或内联），编辑器行号栏显示变更色条并支持 hunk 暂存、撤销与导航；新增计算时间线侧栏显示指纹校验状态
+
+- Version interaction: Git change tree opens an embedded Monaco diff (working tree / index / commit pairs, side-by-side or inline); editor gutter shows change markers with hunk stage, revert and navigation; a compute timeline sidebar shows fingerprint verification state
+
+- 编辑器：minimap / sticky scroll / 括号配对着色可配置；新增 Python / R / JavaScript 工作区符号索引、跨文件跳转定义与签名悬停
+
+- Editor: configurable minimap, sticky scroll and bracket pair colorization; a Python / R / JavaScript workspace symbol index with cross-file go-to-definition and signature hover
+
+- 键盘体系：快捷键可自定义并持久化，支持冲突提示与 JSON 导入导出；命令面板支持 `>` / `@` / `:` 前缀与最近使用置顶；Vim 模式按需加载且默认关闭
+
+- Keyboard: customizable persisted shortcuts with conflict detection and JSON import/export; command palette prefixes `>` / `@` / `:` with recently-used commands on top; lazily loaded Vim mode, off by default
+
+- 空间与通知：双栏编辑器（布局随项目会话持久化）、标签固定与面包屑、文件树目录拖入冲突处理；新增通知中心与外部变更感知
+
+- Layout and notifications: split editor panes persisted per project, pinned tabs, breadcrumbs and folder-drop conflict handling; notification center and external-change awareness
+
+- 终端：缓冲区搜索与命中跳转、复制最近输出、清空与纵向分屏
+
+- Terminal: buffer search with match navigation, copy-last-output, clear and a vertical split pane
+
 ## [v2.2.0] - 2026-12-08 发布 / Release
 
 - 工具箱：新增进制转换器（BigInt 精确的 2–36 进制互转、位分隔、位长与有效位显示）、元素周期表（18 列标准布局 + 镧系 / 锕系条带、按符号 / 名称 / 原子序数搜索、分类图例与点击详情弹卡）与世界时钟（20 时区实时对时、UTC 偏移与相对本地时差）三个快速计算工具

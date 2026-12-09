@@ -462,7 +462,7 @@ export function TerminalPanel() {
         // as it is on disk. Whatever the session wrote goes back into the
         // project first, so a rebuild never loses it.
         if (cmd && needsWorkspace(cmd.magic)) {
-          await syncWorkspaceToProject(appendActive);
+          await syncWorkspaceToProject(appendTo);
           const mounted = await mountWorkspaceFiles(true);
           if (!mounted) {
             appendTo('stderr', 'the Python workspace is not ready yet');
@@ -475,17 +475,17 @@ export function TerminalPanel() {
 
         // Host commands act on the workbench (open / touch / git / pip …).
         if (cmd && isHostCommand(cmd.magic)) {
-          await runHostCommand(cmd, { append: appendActive, cwd, runPython: runCaptured });
+          await runHostCommand(cmd, { append: appendTo, cwd: sessionCwd, runPython: runCaptured });
           return;
         }
 
         // `run` dispatches on the file type: Python runs in the session
         // interpreter, JS / R run in the workbench engines.
         if (cmd?.magic === 'run') {
-          await runScript(cmd.arg, appendActive);
+          await runScript(cmd.arg, appendTo);
           // Whatever the script wrote into the workspace goes back into the
           // project — the terminal must not be a dead end for artefacts.
-          await syncWorkspaceToProject(appendActive);
+          await syncWorkspaceToProject(appendTo);
           return;
         }
 
@@ -529,7 +529,6 @@ export function TerminalPanel() {
       activeSession,
       sessions,
       clearRunConsole,
-      clearActive,
       setCwdStore,
       runCaptured,
       runScript,
