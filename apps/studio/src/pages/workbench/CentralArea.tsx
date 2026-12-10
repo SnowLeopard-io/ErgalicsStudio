@@ -1752,13 +1752,17 @@ export function CentralArea() {
       }}
       onDragOver={(e) => {
         e.preventDefault();
-        // Show the edge bands only for drags that could form a split: a tab
-        // drag (tracked in the ref) or an internal text/plain path drag.
+        // Show the half-canvas bands only for drags that can actually form a
+        // split: file/editor tabs (tool / suite / settings / plugin tabs are
+        // single instances and never split) or an explorer path drag.
         if (codeSplitEnabled || canvasTabs.length === 0) return;
-        const splittable =
-          dragTabKey.current !== null ||
-          (e.dataTransfer.files.length === 0 &&
-            Array.from(e.dataTransfer.types).includes('text/plain'));
+        const dragKey = dragTabKey.current;
+        const draggedTab = dragKey ? canvasTabs.find((tab) => tab.key === dragKey) : null;
+        const splittable = draggedTab
+          ? draggedTab.kind === 'file' || draggedTab.kind === 'editor'
+          : dragKey === null &&
+            e.dataTransfer.files.length === 0 &&
+            Array.from(e.dataTransfer.types).includes('text/plain');
         if (splittable !== splitDrag) setSplitDrag(splittable);
       }}
       onDrop={handleDrop}
@@ -2185,6 +2189,18 @@ export function CentralArea() {
                     {renderTabPane(tab, primaryActive)}
                   </div>
                 ))}
+                {/* Plugin canvas is a single host (one DOM/canvas tree), so it
+                    cannot render inside a split group. When the plugin is the
+                    front surface, the main group explains this instead of
+                    showing an empty pane; closing the split brings it back. */}
+                {primaryActive === null && activePlugin && (
+                  <div className="canvas-split-placeholder">
+                    <span>{t('ux.split.plugin_blocked')}</span>
+                    <button type="button" className="btn btn-ghost" onClick={closeSplit}>
+                      {t('ux.split.close')}
+                    </button>
+                  </div>
+                )}
               </div>
               <div
                 className="split-divider"
