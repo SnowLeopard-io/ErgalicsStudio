@@ -260,17 +260,6 @@ interface AppStore {
   revealFilePath: string | null;
   /** Line/column an editor should reveal (search-result navigation). The
    *  nonce makes repeated jumps to the same line distinct events. */
-  /** R5.1 editor split layout, persisted per project in workbenchSession. */
-  splitLayout: {
-    enabled: boolean;
-    direction: 'horizontal' | 'vertical';
-    paths: [string, string];
-  };
-  setSplitLayout: (layout: Partial<{
-    enabled: boolean;
-    direction: 'horizontal' | 'vertical';
-    paths: [string, string];
-  }>) => void;
   /** Canvas split (drag-to-edge): a secondary editor group beside the main
    *  tab area, with its own tab list and active tab. Persisted per project.
    *  `dir` = 'horizontal' side-by-side / 'vertical' stacked; `side` = which
@@ -502,7 +491,6 @@ export const useAppStore = create<AppStore>((set, get) => {
   lastActivePluginId: null,
   fileOpsVersion: 0,
   revealFilePath: null,
-  splitLayout: { enabled: false, direction: 'horizontal', paths: ['', ''] },
   canvasSplit: null,
   revealTarget: null,
   explorerExpanded: [],
@@ -1234,8 +1222,6 @@ export const useAppStore = create<AppStore>((set, get) => {
     s.activateTab(settingsTabKey);
   },
 
-  setSplitLayout: (layout) =>
-    set((s) => ({ splitLayout: { ...s.splitLayout, ...layout } })),
 
   openSplit: (key, dir, side = 'right') =>
     set((s) => ({

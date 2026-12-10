@@ -8,7 +8,6 @@ import { useProjectStore, getProjectRepoPath } from '@/stores/projectStore';
 import { useAppStore, fileTabKey, type CanvasTab, type FilePreviewState } from '@/stores/appStore';
 import { useEditorStore } from '@/stores/editorStore';
 import { flushEditorFile } from '@/stores/editorFlush';
-import { SplitWorkspace } from '@/components/editor/SplitWorkspace';
 import {
   CloseIcon,
   ToolIcon,
@@ -998,9 +997,6 @@ export function CentralArea() {
   const removeSplitTab = useAppStore((s) => s.removeSplitTab);
   // True while the dragged tab came from the secondary group's strip.
   const dragFromSplit = useRef(false);
-  // R5.1's code-mode split owns the whole content layer; the canvas split
-  // stays out of its way while it is enabled.
-  const codeSplitEnabled = useAppStore((s) => s.splitLayout.enabled);
   const splitContainerRef = useRef<HTMLDivElement | null>(null);
   const splitDividerRef = useRef<{ start: number; startRatio: number; size: number; axis: 'x' | 'y'; sign: 1 | -1 } | null>(null);
   // FLIP for reorder: remember each tab's slot before reorderTabs commits,
@@ -1122,6 +1118,16 @@ export function CentralArea() {
     };
   }, []);
   const showPluginCanvas = useAppStore((s) => s.showPluginCanvas);
+  // The plugin canvas is a single DOM/canvas host and cannot live inside a
+  // split group, so opening it while split is refused (toast, bottom-right)
+  // instead of showing a placeholder pane.
+  const openPluginCanvas = () => {
+    if (splitActive) {
+      useAppStore.getState().notify('info', t('ux.split.plugin_blocked'));
+      return;
+    }
+    showPluginCanvas();
+  };
   // Keep the active tab visible: switching tabs (or opening one beyond the
   // visible edge of the pannable strip) nudges the strip so it stays in view.
   useEffect(() => {
@@ -1470,6 +1476,15 @@ export function CentralArea() {
     }
   };
 
+  // A split whose tabs all disappeared (closed by any route) must not linger:
+  // a stale group would make new drops land in a group that isn't rendered.
+  useEffect(() => {
+    if (!canvasSplit) return;
+    for (const key of canvasSplit.tabs) {
+      if (!canvasTabs.some((tab) => tab.key === key)) removeSplitTab(key);
+    }
+  }, [canvasSplit, canvasTabs, removeSplitTab]);
+
   const clearSplitDrag = () => {
     setSplitDrag(false);
     setSplitZone(null);
@@ -1486,11 +1501,35 @@ export function CentralArea() {
     const fromTab = dragTabKey.current;
     dragTabKey.current = null;
     dragFromSplit.current = false;
+    // Which group actually sits on the dropped side: dropping on a group's own
+    // half must land in that group, not always in the secondary one. With no
+    // visible split (none yet, or a stale one) either half creates it.
+    const leftIsSecondary = splitActive && canvasSplit?.side === 'left';
+    const toSecondary = splitActive
+      ? side === 'left'
+        ? leftIsSecondary
+        : !leftIsSecondary
+      : true;
     if (fromTab) {
       const tab = useAppStore.getState().canvasTabs.find((t) => t.key === fromTab);
       if (!tab) return;
       if (tab.kind === 'file' || tab.kind === 'editor') {
-        openSplit(fromTab, 'horizontal', side);
+        if (toSecondary) {
+          // Both groups must keep at least one tab, otherwise the split would
+          // render an empty pane.
+          const remaining = canvasTabs.filter(
+            (other) => other.key !== fromTab && !splitKeys.includes(other.key),
+          );
+          if (remaining.length === 0) {
+            useAppStore.getState().notify('info', t('ux.split.need_two'));
+            return;
+          }
+          openSplit(fromTab, 'horizontal', side);
+        } else {
+          // Dropped on the main group's own half: park it back there.
+          removeSplitTab(fromTab);
+          useAppStore.getState().activateTab(fromTab);
+        }
       } else {
         // Tool / suite / surface / settings tabs are singletons — their
         // content cannot mount twice.
@@ -1503,11 +1542,28 @@ export function CentralArea() {
     const prevActive = useAppStore.getState().activeTab;
     await openProjectPreview(rel);
     const key = fileTabKey(rel);
-    openSplit(key, 'horizontal', side);
-    // The preview open activates the new tab; hand the primary pane back to
-    // whatever was in front so only the secondary pane changes.
-    if (prevActive && prevActive !== key) {
-      useAppStore.getState().activateTab(prevActive);
+    if (toSecondary) {
+      // The split needs content on both sides; with nothing left in the main
+      // group just open the file there instead of creating an empty pane.
+      const remaining = useAppStore
+        .getState()
+        .canvasTabs.filter((other) => other.key !== key && !splitKeys.includes(other.key));
+      if (remaining.length === 0) {
+        removeSplitTab(key);
+        useAppStore.getState().activateTab(key);
+        return;
+      }
+      openSplit(key, 'horizontal', side);
+      // The preview open activates the new tab; hand the primary pane back to
+      // whatever was in front so only the secondary pane changes.
+      if (prevActive && prevActive !== key) {
+        useAppStore.getState().activateTab(prevActive);
+      }
+    } else {
+      // Main-group half: normal open, and pull it out of the split if it was
+      // already parked there.
+      removeSplitTab(key);
+      useAppStore.getState().activateTab(key);
     }
   };
 
@@ -1732,6 +1788,14 @@ export function CentralArea() {
   const splitEdgePct =
     canvasSplit && canvasSplit.side === 'left' ? 100 - primaryPct : primaryPct;
 
+  // Split mode never leaves the plugin canvas in front (one host only): if it
+  // becomes the front surface by any route, fall back to the main group's tab.
+  useEffect(() => {
+    if (!splitActive || activeTab !== null) return;
+    const fallback = mainTabs[0];
+    if (fallback) useAppStore.getState().activateTab(fallback.key);
+  }, [splitActive, activeTab, mainTabs]);
+
   return (
     <div className="central-wrap" ref={wrapRef}>
       <div
@@ -1755,7 +1819,7 @@ export function CentralArea() {
         // Show the half-canvas bands only for drags that can actually form a
         // split: file/editor tabs (tool / suite / settings / plugin tabs are
         // single instances and never split) or an explorer path drag.
-        if (codeSplitEnabled || canvasTabs.length === 0) return;
+        if (canvasTabs.length === 0) return;
         const dragKey = dragTabKey.current;
         const draggedTab = dragKey ? canvasTabs.find((tab) => tab.key === dragKey) : null;
         const splittable = draggedTab
@@ -1864,11 +1928,11 @@ export function CentralArea() {
                   activeTab === null && pluginTabEntry.id === activeId ? ' active' : ''
                 }`}
                 title={pluginTabEntry.name}
-                onClick={() => showPluginCanvas()}
+                onClick={openPluginCanvas}
                 onKeyDown={(e) => {
                   if (e.key === 'Enter' || e.key === ' ') {
                     e.preventDefault();
-                    showPluginCanvas();
+                    openPluginCanvas();
                   }
                 }}
               >
@@ -2080,6 +2144,11 @@ export function CentralArea() {
                   dragTabKey.current = null;
                   clearSplitDrag();
                   if (dragFromSplit.current) return;
+                  // Do not strip the main group of its last tab.
+                  if (mainTabs.length <= 1) {
+                    useAppStore.getState().notify('info', t('ux.split.need_two'));
+                    return;
+                  }
                   addSplitTab(from);
                   setSplitActive(from);
                 }}
@@ -2166,9 +2235,6 @@ export function CentralArea() {
               editor tabs (tool/plugin surfaces have no meaningful path).
               Hidden while split is active so both group strips share one row. */}
           {breadcrumbPath && !splitActive && <EditorBreadcrumb path={breadcrumbPath} />}
-          {/* R5.1: split panes are an independent workspace layer over the
-              tab strip; each pane owns its own Monaco instance and file. */}
-          <SplitWorkspace />
           {/* 工具标签保持挂载（display 切换），关闭标签才会卸载并回收其
               blob URL；文件/表面编辑器只挂载当前标签——Monaco/Blockly
               实例太重，多文件同时存活是卡顿的主因，缓冲区在 store 里。 */}
@@ -2189,18 +2255,6 @@ export function CentralArea() {
                     {renderTabPane(tab, primaryActive)}
                   </div>
                 ))}
-                {/* Plugin canvas is a single host (one DOM/canvas tree), so it
-                    cannot render inside a split group. When the plugin is the
-                    front surface, the main group explains this instead of
-                    showing an empty pane; closing the split brings it back. */}
-                {primaryActive === null && activePlugin && (
-                  <div className="canvas-split-placeholder">
-                    <span>{t('ux.split.plugin_blocked')}</span>
-                    <button type="button" className="btn btn-ghost" onClick={closeSplit}>
-                      {t('ux.split.close')}
-                    </button>
-                  </div>
-                )}
               </div>
               <div
                 className="split-divider"
@@ -2234,6 +2288,10 @@ export function CentralArea() {
                   dragTabKey.current = null;
                   clearSplitDrag();
                   if (dragFromSplit.current) return;
+                  if (mainTabs.length <= 1) {
+                    useAppStore.getState().notify('info', t('ux.split.need_two'));
+                    return;
+                  }
                   addSplitTab(from);
                 }}
               >
@@ -2265,7 +2323,7 @@ export function CentralArea() {
       {/* Drop invitation: pulsing frame + label while a file drag (OS file or
           explorer node) hovers the workbench. Fades back when a split band
           takes over, so the two hints never fight. */}
-      {dragOver && !dragTabKey.current && !codeSplitEnabled && (
+      {dragOver && !dragTabKey.current && (
         <div
           className={`central-drop-hint${splitZone ? ' is-dimmed' : ''}`}
           aria-hidden="true"
@@ -2274,25 +2332,39 @@ export function CentralArea() {
           <span className="central-drop-hint-label">{t('ux.drop.open')}</span>
         </div>
       )}
-      {splitDrag && !codeSplitEnabled && canvasTabs.length > 0 && (
+      {splitDrag && canvasTabs.length > 0 && (
         <div className="central-split-zones" aria-hidden="true">
-          {(['left', 'right'] as const).map((zone) => (
-            <div
-              key={zone}
-              className={`central-split-zone zone-${zone}${splitZone === zone ? ' is-active' : ''}`}
-              style={zone === 'left' ? { width: `${splitEdgePct}%` } : { left: `${splitEdgePct}%` }}
-              onDragOver={(e) => {
-                e.preventDefault();
-                e.dataTransfer.dropEffect = 'move';
-                if (splitZone !== zone) setSplitZone(zone);
-              }}
-              onDrop={(e) => void handleZoneDrop(e, zone)}
-            >
-              <span className="central-split-zone-label">
-                {zone === 'left' ? t('ux.split.left') : t('ux.split.right')}
-              </span>
-            </div>
-          ))}
+          {(['left', 'right'] as const).map((zone) => {
+            // Label the band by the group it will actually receive the tab.
+            const toSecondary = splitActive
+              ? zone === 'left'
+                ? canvasSplit!.side === 'left'
+                : canvasSplit!.side !== 'left'
+              : true;
+            return (
+              <div
+                key={zone}
+                className={`central-split-zone zone-${zone}${splitZone === zone ? ' is-active' : ''}`}
+                style={zone === 'left' ? { width: `${splitEdgePct}%` } : { left: `${splitEdgePct}%` }}
+                onDragOver={(e) => {
+                  e.preventDefault();
+                  e.dataTransfer.dropEffect = 'move';
+                  if (splitZone !== zone) setSplitZone(zone);
+                }}
+                onDrop={(e) => void handleZoneDrop(e, zone)}
+              >
+                <span className="central-split-zone-label">
+                  {toSecondary
+                    ? zone === 'left'
+                      ? t('ux.split.left')
+                      : t('ux.split.right')
+                    : zone === 'left'
+                      ? t('ux.split.open_left')
+                      : t('ux.split.open_right')}
+                </span>
+              </div>
+            );
+          })}
         </div>
       )}
       {showWelcome && (

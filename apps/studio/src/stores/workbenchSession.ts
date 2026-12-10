@@ -34,8 +34,6 @@ export interface WorkbenchSession {
   /** Last run's console output (the "run results" the terminal mirrors). */
   console: ConsoleEntry[];
   error: string | null;
-  /** R5.1 split editor layout. */
-  split?: { enabled: boolean; direction: 'horizontal' | 'vertical'; paths: [string, string] };
   /** Drag-to-edge canvas split (secondary group with its own tabs). */
   canvasSplit?: {
     dir: 'horizontal' | 'vertical';
@@ -122,15 +120,6 @@ export function sanitizeWorkbenchSession(raw: unknown): WorkbenchSession | null 
   const expandedDirs = Array.isArray(raw.expandedDirs)
     ? [...new Set(raw.expandedDirs.filter((d): d is string => typeof d === 'string' && d !== ''))]
     : [];
-  const rawSplit = raw.split as Record<string, unknown> | undefined;
-  const split =
-    rawSplit && typeof rawSplit.enabled === 'boolean' && Array.isArray(rawSplit.paths)
-      ? {
-          enabled: rawSplit.enabled,
-          direction: rawSplit.direction === 'vertical' ? ('vertical' as const) : ('horizontal' as const),
-          paths: rawSplit.paths.slice(0, 2).map((p) => (typeof p === 'string' ? p : '')) as [string, string],
-        }
-      : undefined;
   // Every split tab must still exist among the restored tabs; a group with no
   // surviving tab collapses instead of showing an empty pane.
   const rawCanvasSplit = raw.canvasSplit as Record<string, unknown> | undefined;
@@ -165,7 +154,6 @@ export function sanitizeWorkbenchSession(raw: unknown): WorkbenchSession | null 
     expandedDirs,
     console: sanitizeConsole(raw.console),
     error: typeof raw.error === 'string' ? raw.error : null,
-    split,
     canvasSplit,
     savedAt: typeof raw.savedAt === 'number' ? raw.savedAt : 0,
   };

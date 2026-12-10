@@ -42,16 +42,7 @@ export interface PaletteCommand {
 
 const MODES: WorkbenchMode[] = ['standard', 'flow', 'block', 'code'];
 
-/** Raw VFS path behind the active canvas tab. Editor tabs use 'editor:path'
- *  and file previews use 'file:path'; anything else (tools, settings) is not
- *  a file and yields ''. Split panes must never receive a tab KEY — only a
- *  real path, or the VFS read fails and the pane renders blank. */
-function activeFilePath(activeTab: string | null): string {
-  if (!activeTab) return '';
-  if (activeTab.startsWith('editor:')) return activeTab.slice('editor:'.length);
-  if (activeTab.startsWith('file:')) return activeTab.slice('file:'.length);
-  return '';
-}
+
 
 const GROUP_ORDER: CommandGroup[] = ['tools', 'modes', 'actions', 'panel', 'nav'];
 
@@ -187,24 +178,6 @@ export function usePaletteEngine() {
         group: 'panel',
         label: t('workbench.menu.toggle_right'),
         run: () => useAppStore.getState().toggleRightPanel(),
-      },
-      {
-        id: 'split-right',
-        group: 'panel',
-        label: t('split.right'),
-        run: () => {
-          const app = useAppStore.getState();
-          app.setSplitLayout({ enabled: true, direction: 'horizontal', paths: [activeFilePath(app.activeTab), app.splitLayout.paths[1] ?? ''] });
-        },
-      },
-      {
-        id: 'split-down',
-        group: 'panel',
-        label: t('split.down'),
-        run: () => {
-          const app = useAppStore.getState();
-          app.setSplitLayout({ enabled: true, direction: 'vertical', paths: [activeFilePath(app.activeTab), app.splitLayout.paths[1] ?? ''] });
-        },
       },
       {
         id: 'workbench',

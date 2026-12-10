@@ -1668,29 +1668,13 @@
 
 .central-overlay-stack > .central-tool-tabs,
 .central-overlay-stack > .central-tab-row,
-.central-overlay-stack > .central-tab-pane,
-/* SplitWorkspace is a direct child of the overlay stack but was missing from
-   this list, so its panes and the action buttons inherited `pointer-events:
-   none` and looked visible yet could never be clicked. */
-.central-overlay-stack > .editor-grid {
+.central-overlay-stack > .central-tab-pane {
   pointer-events: auto;
 }
 
 /* Split mode is an independent workspace layer: the two panes take over the
-   content area instead of splitting it 50/50 with the single tab pane below.
-   Without this, opening a split produced two blank editors squeezed on top
-   and the underlying tool form crushed into the bottom half. */
-.central-overlay-stack:has(> .editor-grid) > .central-tab-pane {
-  display: none;
-}
-
-/* Each split pane owns a VS Code-style tab + breadcrumb. Keeping the global
-   tab strip and global breadcrumb on screen as well repeated every filename
-   (e.g. `.gitignore` showed up four times) and the global crumb could point at
-   a different file than the pane the user was looking at. Hide both while the
-   split workspace is up; they return as soon as it is closed. */
-.central-overlay-stack:has(> .editor-grid) > .central-tool-tabs,
-.central-overlay-stack:has(> .editor-grid) > .breadcrumb {
+   content area instead of splitting it 50/50 with the single tab pane below. */
+.central-overlay-stack:has(> .canvas-split) > .central-tab-pane {
   display: none;
 }
 
@@ -2021,6 +2005,7 @@
    下方开始（标签行高 + 1px 分隔线，均取�?--central-tabs-height 以便紧凑
    档同步缩放）——VS Code 编辑区同款布局，标签条独占一行，画布/窗格占满
    其余空间，互不重叠�?*/
+.central:has(> .central-overlay-stack > .central-tab-row) > .central-plugin-host,
 .central:has(> .central-overlay-stack > .central-tool-tabs) > .central-plugin-host {
   inset: calc(var(--central-tabs-height) + 1px) 0 0 0;
 }
@@ -3078,18 +3063,6 @@
   font-size: var(--font-size-sm);
 }
 
-/* Empty split pane: no file selected yet. Monaco stays mounted underneath;
-   this hint overlays it (see .split-editor-host) until a file is picked. */
-.split-empty {
-  display: grid;
-  place-items: center;
-  padding: var(--space-3);
-  background: var(--color-bg-primary);
-  color: var(--color-text-tertiary);
-  font-size: var(--font-size-sm);
-  text-align: center;
-}
-
 /* Monaco gutter annotations */
 .gutter-add {
   width: 3px !important;
@@ -3350,140 +3323,7 @@
   color: var(--color-text-primary);
 }
 
-/* ---- R5 split panes & pinned tabs --------------------------------------- */
-
-.editor-grid {
-  /* Positioning context for the absolutely-placed .split-actions toolbar.
-     Without it the toolbar anchors to .central-overlay-stack and floats at
-     the very bottom of the content area (over the tool form) instead of the
-     split workspace's own corner. */
-  position: relative;
-  display: flex;
-  flex-direction: row;
-  gap: 2px;
-  flex: 1;
-  min-height: 0;
-  min-width: 0;
-}
-
-.editor-grid.is-vertical {
-  flex-direction: column;
-}
-
-.editor-group {
-  display: flex;
-  flex-direction: column;
-  flex: 1 1 0;
-  min-width: 0;
-  min-height: 0;
-  border: 1px solid var(--color-border);
-  background: var(--color-bg-primary);
-}
-
-/* VS Code-style editor tab strip for each split pane. The tab is the single
-   entry point for switching this pane's file via the shared picker. */
-.split-editor-tabs {
-  display: flex;
-  align-items: stretch;
-  gap: 2px;
-  min-height: 32px;
-  padding: 0 4px;
-  border-bottom: 1px solid var(--color-border);
-  background: var(--color-bg-secondary);
-}
-
-.split-file-tab {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  max-width: calc(100% - 56px);
-  padding: 0 10px;
-  border: 0;
-  border-bottom: 2px solid transparent;
-  background: none;
-  color: var(--color-text-secondary);
-  font: inherit;
-  font-size: var(--font-size-sm);
-  cursor: pointer;
-  overflow: hidden;
-  white-space: nowrap;
-}
-
-.split-file-tab:hover {
-  color: var(--color-text-primary);
-  background: var(--color-bg-hover);
-}
-
-.split-file-tab.is-active {
-  color: var(--color-text-primary);
-  border-bottom-color: var(--color-accent);
-  background: var(--color-bg-primary);
-}
-
-.split-file-tab-name {
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.split-save-btn {
-  margin-left: auto;
-  align-self: center;
-  padding: 2px 8px;
-  border: 1px solid var(--color-border);
-  border-radius: 3px;
-  background: var(--color-bg-elevated);
-  color: var(--color-text-secondary);
-  font: inherit;
-  font-size: var(--font-size-xs);
-  cursor: pointer;
-}
-
-.split-save-btn:hover {
-  color: var(--color-accent-text);
-  border-color: var(--color-accent);
-}
-
-.split-breadcrumb {
-  min-height: 24px;
-  padding: 2px 10px;
-  border-bottom: 1px solid var(--color-border);
-}
-
-.split-breadcrumb .is-current {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  color: var(--color-text-primary);
-}
-
-/* Monaco host always mounted; empty/image states overlay it absolutely so the
-   editor instance survives file switches instead of being torn down. */
-.split-editor-host {
-  position: relative;
-  display: flex;
-  flex: 1;
-  min-height: 0;
-  min-width: 0;
-}
-
-.split-editor-host > .editor-monaco {
-  flex: 1;
-  min-height: 0;
-  min-width: 0;
-}
-
-.split-editor-host > .split-empty,
-.split-editor-host > .split-preview,
-.split-editor-host > .diff-loading {
-  position: absolute;
-  inset: 0;
-}
-
-.split-editor-host > .split-preview {
-  width: 100%;
-  height: 100%;
-  object-fit: contain;
-}
+/* ---- R5 pinned tabs ------------------------------------------------------ */
 
 .tab-pinned {
   font-style: normal;
@@ -3848,23 +3688,6 @@
   flex: 1;
   min-height: 0;
   min-width: 0;
-}
-
-.split-preview {
-  flex: 1;
-  min-height: 0;
-  width: 100%;
-  object-fit: contain;
-  background: var(--color-bg-primary);
-}
-
-.split-actions {
-  position: absolute;
-  right: 8px;
-  bottom: 6px;
-  display: flex;
-  gap: 4px;
-  z-index: 5;
 }
 
 /* R6.2 external-change dirty tab */
