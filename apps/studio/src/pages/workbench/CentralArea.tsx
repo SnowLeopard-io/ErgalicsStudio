@@ -19,6 +19,8 @@ import {
   ClockIcon,
 } from '@/components/icons';
 import { syncSurfaceTabSession } from '@/components/editor/fileEditors/openInMode';
+import { DragGhost, type DragGhostHandle } from '@/components/editor/DragGhost';
+import { fileIcon } from '@/components/FilePicker';
 import { HandoffBanner } from '@/components/HandoffUI';
 import { EditorBreadcrumb } from '@/components/EditorBreadcrumb';
 // Settings embedded in a canvas tab — lazy chunk, same rationale as scene3d.
@@ -77,6 +79,23 @@ import {
   type Viewport2D,
 } from '@/core/viewport2d';
 import type { Scene3DHandle } from '@ergalics/plugin-sdk';
+
+/** 1x1 transparent image used to suppress the browser's static drag image; the
+ *  live DragGhost renders the pointer-following preview instead. */
+let transparentDragImage: HTMLImageElement | null = null;
+function hideNativeDragImage(dt: DataTransfer): void {
+  if (typeof Image === 'undefined') return;
+  if (!transparentDragImage) {
+    transparentDragImage = new Image();
+    transparentDragImage.src = 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7';
+  }
+  try {
+    dt.setDragImage(transparentDragImage, 0, 0);
+  } catch {
+    /* drag image is a progressive enhancement */
+  }
+}
+
 import { FileRouterDialog } from '../plugin-dialog/FileRouterDialog';
 import { PluginDialog } from '../plugin-dialog/PluginDialog';
 import { DataDialog } from './DataDialog';
@@ -997,6 +1016,23 @@ export function CentralArea() {
   const removeSplitTab = useAppStore((s) => s.removeSplitTab);
   // True while the dragged tab came from the secondary group's strip.
   const dragFromSplit = useRef(false);
+  // Live drag ghost: a portalled, pointer-events-none card that follows the
+  // pointer and plays enter/land/exit animations. Its handle is imperative so
+  // the 60Hz dragover stream never re-renders this component.
+  const dragGhostRef = useRef<DragGhostHandle>(null);
+  // Key of a tab that just landed in a group; drives a short settle animation
+  // on its new tab strip so the drop reads as "placed" rather than teleported.
+  const [landedKey, setLandedKey] = useState<string | null>(null);
+  const landedTimer = useRef<number | null>(null);
+  // Tabs kept mounted briefly after a close request so they can play their
+  // disappear animation; removal from the store still happens synchronously.
+  const [closingKeys, setClosingKeys] = useState<Set<string>>(() => new Set());
+  const closeTimers = useRef<Map<string, number>>(new Map());
+  // When a split collapses to a single file, briefly flag the surviving pane
+  // so it fades/scales in — the visual counterpart of the split closing.
+  const [splitJustClosed, setSplitJustClosed] = useState(false);
+  const wasSplitRef = useRef(false);
+  const splitCollapseTimer = useRef<number | null>(null);
   const splitContainerRef = useRef<HTMLDivElement | null>(null);
   const splitDividerRef = useRef<{ start: number; startRatio: number; size: number; sign: 1 | -1 } | null>(null);
   // FLIP for reorder: remember each tab's slot before reorderTabs commits,
@@ -1004,6 +1040,38 @@ export function CentralArea() {
   // motion off inline styles so hover/active styling still works normally.
   const tabFlipPrevRef = useRef<Map<string, number> | null>(null);
   const lastDroppedTabRef = useRef<string | null>(null);
+
+  // Clear the landing / tab-close timers on unmount.
+  useEffect(() => {
+    const timers = closeTimers.current;
+    return () => {
+      if (landedTimer.current !== null) window.clearTimeout(landedTimer.current);
+      if (splitCollapseTimer.current !== null) window.clearTimeout(splitCollapseTimer.current);
+      for (const timer of timers.values()) window.clearTimeout(timer);
+      timers.clear();
+    };
+  }, []);
+
+  // Detect split → single and flag the surviving pane for one fade-in window.
+  useEffect(() => {
+    const nowSplit = !!canvasSplit;
+    if (wasSplitRef.current && !nowSplit) {
+      setSplitJustClosed(true);
+      if (splitCollapseTimer.current !== null) window.clearTimeout(splitCollapseTimer.current);
+      splitCollapseTimer.current = window.setTimeout(() => {
+        setSplitJustClosed(false);
+        splitCollapseTimer.current = null;
+      }, 280);
+    } else if (nowSplit) {
+      setSplitJustClosed(false);
+      if (splitCollapseTimer.current !== null) {
+        window.clearTimeout(splitCollapseTimer.current);
+        splitCollapseTimer.current = null;
+      }
+    }
+    wasSplitRef.current = nowSplit;
+  }, [canvasSplit]);
+
   const captureTabPositions = useCallback(() => {
     const strip = tabStripRef.current;
     if (!strip) return;
@@ -1488,6 +1556,60 @@ export function CentralArea() {
   const clearSplitDrag = () => {
     setSplitDrag(false);
     setSplitZone(null);
+    dragGhostRef.current?.overZone(false);
+  };
+
+  /** Close a tab after its disappear animation. The store removal is delayed
+   *  so the tab stays mounted long enough to shrink and fade; a second click
+   *  on the same tab is ignored while it is closing. */
+  const closeTabAnimated = (key: string) => {
+    const reduceMotion =
+      typeof window.matchMedia === 'function' &&
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (reduceMotion || closeTimers.current.has(key)) {
+      if (!closeTimers.current.has(key)) closeTab(key);
+      return;
+    }
+    setClosingKeys((prev) => new Set(prev).add(key));
+    const timer = window.setTimeout(() => {
+      closeTimers.current.delete(key);
+      setClosingKeys((prev) => {
+        const next = new Set(prev);
+        next.delete(key);
+        return next;
+      });
+      closeTab(key);
+    }, 190);
+    closeTimers.current.set(key, timer);
+  };
+
+  /** Mark a tab as freshly landed: the ghost plays its fade-in/scale-up at
+   *  the drop point, and the tab strip gets a short settle highlight. */
+  const markLanded = (key: string) => {
+    setLandedKey(key);
+    if (landedTimer.current !== null) window.clearTimeout(landedTimer.current);
+    landedTimer.current = window.setTimeout(() => {
+      setLandedKey(null);
+      landedTimer.current = null;
+    }, 420);
+  };
+
+  /** Shared drag-start: remember the key for the drop handlers and start the
+   *  live ghost. `tabLabel` is declared below, so pass the already-resolved
+   *  label/glyph from the JSX call site. */
+  const beginTabDrag = (
+    key: string,
+    label: string,
+    glyph: string,
+    e: React.DragEvent,
+  ) => {
+    dragTabKey.current = key;
+    dragFromSplit.current = false;
+    e.currentTarget.classList.add('is-drag-source');
+    e.dataTransfer.setData('text/plain', key); // Firefox needs data to start a drag
+    e.dataTransfer.effectAllowed = 'move';
+    hideNativeDragImage(e.dataTransfer);
+    dragGhostRef.current?.start(label, glyph, e.clientX, e.clientY);
   };
 
   /** Drop on a half-canvas band: form (or replace) the canvas split. The
@@ -1501,6 +1623,15 @@ export function CentralArea() {
     const fromTab = dragTabKey.current;
     dragTabKey.current = null;
     dragFromSplit.current = false;
+    /** Resolved at every success/failure exit so the ghost never lingers. */
+    const settle = (key?: string) => {
+      if (key) {
+        dragGhostRef.current?.land();
+        markLanded(key);
+      } else {
+        dragGhostRef.current?.finish();
+      }
+    };
     // Which group actually sits on the dropped side: dropping on a group's own
     // half must land in that group, not always in the secondary one. With no
     // visible split (none yet, or a stale one) either half creates it.
@@ -1512,7 +1643,10 @@ export function CentralArea() {
       : true;
     if (fromTab) {
       const tab = useAppStore.getState().canvasTabs.find((t) => t.key === fromTab);
-      if (!tab) return;
+      if (!tab) {
+        settle();
+        return;
+      }
       if (tab.kind === 'file' || tab.kind === 'editor') {
         if (toSecondary) {
           // Both groups must keep at least one tab, otherwise the split would
@@ -1522,6 +1656,7 @@ export function CentralArea() {
           );
           if (remaining.length === 0) {
             useAppStore.getState().notify('info', t('ux.split.need_two'));
+            settle();
             return;
           }
           openSplit(fromTab, side);
@@ -1530,15 +1665,20 @@ export function CentralArea() {
           removeSplitTab(fromTab);
           useAppStore.getState().activateTab(fromTab);
         }
+        settle(fromTab);
       } else {
         // Tool / suite / surface / settings tabs are singletons — their
         // content cannot mount twice.
         useAppStore.getState().notify('info', t('ux.split.unsupported'));
+        settle();
       }
       return;
     }
     const rel = await resolveProjectPath(e.dataTransfer.getData('text/plain'));
-    if (!rel) return;
+    if (!rel) {
+      settle();
+      return;
+    }
     const prevActive = useAppStore.getState().activeTab;
     await openProjectPreview(rel);
     const key = fileTabKey(rel);
@@ -1551,6 +1691,7 @@ export function CentralArea() {
       if (remaining.length === 0) {
         removeSplitTab(key);
         useAppStore.getState().activateTab(key);
+        settle(key);
         return;
       }
       openSplit(key, side);
@@ -1565,6 +1706,7 @@ export function CentralArea() {
       removeSplitTab(key);
       useAppStore.getState().activateTab(key);
     }
+    settle(key);
   };
 
   const onDividerDown = (e: React.PointerEvent<HTMLDivElement>) => {
@@ -1607,6 +1749,8 @@ export function CentralArea() {
     dragFromSplit.current = false;
     if (backToMain) {
       dragTabKey.current = null;
+      dragGhostRef.current?.land();
+      markLanded(backToMain);
       removeSplitTab(backToMain);
       activateTab(backToMain);
       return;
@@ -1786,13 +1930,24 @@ export function CentralArea() {
   const splitEdgePct =
     canvasSplit && canvasSplit.side === 'left' ? 100 - primaryPct : primaryPct;
 
-  // Split mode never leaves the plugin canvas in front (one host only): if it
-  // becomes the front surface by any route, fall back to the main group's tab.
+  // Split mode never leaves the plugin canvas in front (one host only). If
+  // the main group runs out of tabs — e.g. the user closed the last one —
+  // promote the secondary group's front tab back into the main group so the
+  // remaining file expands to full width instead of showing a bare canvas.
   useEffect(() => {
-    if (!splitActive || activeTab !== null) return;
+    if (!splitActive) return;
+    if (mainTabs.length === 0) {
+      const promote = splitTabsList[0];
+      if (promote) {
+        removeSplitTab(promote.key);
+        activateTab(promote.key);
+      }
+      return;
+    }
+    if (activeTab !== null) return;
     const fallback = mainTabs[0];
-    if (fallback) useAppStore.getState().activateTab(fallback.key);
-  }, [splitActive, activeTab, mainTabs]);
+    if (fallback) activateTab(fallback.key);
+  }, [splitActive, activeTab, mainTabs, splitTabsList, removeSplitTab, activateTab]);
 
   return (
     <div className="central-wrap" ref={wrapRef}>
@@ -1802,6 +1957,8 @@ export function CentralArea() {
         e.preventDefault();
         dragDepth.current += 1;
         setDragOver(true);
+        // Re-entering the canvas mid-drag restores the ghost after an exit.
+        if (dragTabKey.current) dragGhostRef.current?.resume();
       }}
       onDragLeave={(e) => {
         e.preventDefault();
@@ -1810,6 +1967,8 @@ export function CentralArea() {
           dragDepth.current = 0;
           setDragOver(false);
           clearSplitDrag();
+          // Tab drag leaving the canvas shrinks to its file glyph and fades.
+          if (dragTabKey.current) dragGhostRef.current?.exit();
         }
       }}
       onDragOver={(e) => {
@@ -1961,7 +2120,7 @@ export function CentralArea() {
                   setConfirmCloseKey(tab.key);
                   return;
                 }
-                closeTab(tab.key);
+                closeTabAnimated(tab.key);
               };
               return (
                 <div
@@ -1976,6 +2135,8 @@ export function CentralArea() {
                     editorTabMeta.get(tab.key)?.external ? ' tab-external' : ''
                   }${
                     dragOverTabKey === tab.key && dragTabKey.current !== tab.key ? ' drop-target' : ''
+                  }${landedKey === tab.key ? ' is-landed' : ''}${
+                    closingKeys.has(tab.key) ? ' is-closing' : ''
                   }`}
                   title={label}
                   onClick={() => {
@@ -1999,12 +2160,12 @@ export function CentralArea() {
                   }}
                   draggable
                   onDragStart={(e) => {
-                    dragTabKey.current = tab.key;
-                    dragFromSplit.current = false;
-                    e.currentTarget.classList.add('is-drag-source');
-                    // Required for Firefox to initiate the drag at all.
-                    e.dataTransfer.setData('text/plain', tab.key);
-                    e.dataTransfer.effectAllowed = 'move';
+                    beginTabDrag(
+                      tab.key,
+                      label,
+                      tab.kind === 'file' || tab.kind === 'editor' ? fileIcon(label) : '◫',
+                      e,
+                    );
                   }}
                   onDragEnd={(e) => {
                     e.currentTarget.classList.remove('is-drag-source');
@@ -2012,6 +2173,9 @@ export function CentralArea() {
                     dragFromSplit.current = false;
                     setDragOverTabKey(null);
                     clearSplitDrag();
+                    // A drop already called land(), whose animation owns the
+                    // teardown; finish() is a no-op there.
+                    dragGhostRef.current?.finish();
                   }}
                   onDragOver={(e) => {
                     if (!dragTabKey.current) return;
@@ -2034,6 +2198,8 @@ export function CentralArea() {
                     dragFromSplit.current = false;
                     setDragOverTabKey(null);
                     if (from && from !== tab.key) {
+                      dragGhostRef.current?.land();
+                      markLanded(from);
                       if (fromSplit) {
                         // Dragged out of the secondary group: back to this one.
                         removeSplitTab(from);
@@ -2145,8 +2311,11 @@ export function CentralArea() {
                   // Do not strip the main group of its last tab.
                   if (mainTabs.length <= 1) {
                     useAppStore.getState().notify('info', t('ux.split.need_two'));
+                    dragGhostRef.current?.finish();
                     return;
                   }
+                  dragGhostRef.current?.land();
+                  markLanded(from);
                   addSplitTab(from);
                   setSplitActive(from);
                 }}
@@ -2156,7 +2325,9 @@ export function CentralArea() {
                   return (
                     <span
                       key={tab.key}
-                      className={`canvas-split-tab${isActive ? ' is-active' : ''}`}
+                      className={`canvas-split-tab${isActive ? ' is-active' : ''}${
+                        landedKey === tab.key ? ' is-landed' : ''
+                      }${closingKeys.has(tab.key) ? ' is-closing' : ''}`}
                       title={tabLabel(tab)}
                       role="tab"
                       aria-selected={isActive}
@@ -2167,15 +2338,23 @@ export function CentralArea() {
                         setSplitActive(tab.key);
                       }}
                       onDragStart={(e) => {
-                        dragTabKey.current = tab.key;
+                        beginTabDrag(
+                          tab.key,
+                          tabLabel(tab),
+                          tab.kind === 'file' || tab.kind === 'editor'
+                            ? fileIcon(tabLabel(tab))
+                            : '◫',
+                          e,
+                        );
+                        // Override the main-group default: this tab came from
+                        // the secondary group.
                         dragFromSplit.current = true;
-                        e.dataTransfer.setData('text/plain', tab.key);
-                        e.dataTransfer.effectAllowed = 'move';
                       }}
                       onDragEnd={() => {
                         dragTabKey.current = null;
                         dragFromSplit.current = false;
                         clearSplitDrag();
+                        dragGhostRef.current?.finish();
                       }}
                       onDragOver={(e) => {
                         if (!dragTabKey.current) return;
@@ -2188,6 +2367,8 @@ export function CentralArea() {
                         e.preventDefault();
                         e.stopPropagation();
                         dragTabKey.current = null;
+                        dragGhostRef.current?.land();
+                        markLanded(from);
                         if (dragFromSplit.current) reorderSplitTabs(from, tab.key);
                         else addSplitTab(from);
                         dragFromSplit.current = false;
@@ -2207,7 +2388,7 @@ export function CentralArea() {
                               ? (useAppStore.getState().editorFiles[tab.key]?.dirty ?? false)
                               : false;
                           if (nowDirty) setConfirmCloseKey(tab.key);
-                          else closeTab(tab.key);
+                          else closeTabAnimated(tab.key);
                         }}
                       >
                         <CloseIcon size={10} />
@@ -2248,7 +2429,11 @@ export function CentralArea() {
                 {mainTabs.map((tab) => (
                   <div
                     key={tab.key}
-                    className={`central-tab-pane${tab.key === primaryActive ? '' : ' tab-hidden'}`}
+                    className={`central-tab-pane${
+                      tab.key === primaryActive
+                        ? ` is-active${closingKeys.has(tab.key) ? ' is-pane-closing' : ''}`
+                        : ' tab-hidden'
+                    }`}
                   >
                     {renderTabPane(tab, primaryActive)}
                   </div>
@@ -2288,15 +2473,18 @@ export function CentralArea() {
                   if (dragFromSplit.current) return;
                   if (mainTabs.length <= 1) {
                     useAppStore.getState().notify('info', t('ux.split.need_two'));
+                    dragGhostRef.current?.finish();
                     return;
                   }
+                  dragGhostRef.current?.land();
+                  markLanded(from);
                   addSplitTab(from);
                 }}
               >
                 {splitTabsList.map((tab) => (
                   <div
                     key={tab.key}
-                    className={`central-tab-pane${tab.key === splitActiveKey ? '' : ' tab-hidden'}`}
+                    className={`central-tab-pane${tab.key === splitActiveKey ? ` is-active${closingKeys.has(tab.key) ? ' is-pane-closing' : ''}` : ' tab-hidden'}`}
                   >
                     {renderTabPane(tab, splitActiveKey)}
                   </div>
@@ -2307,7 +2495,13 @@ export function CentralArea() {
             canvasTabs.map((tab) => (
               <div
                 key={tab.key}
-                className={`central-tab-pane${tab.key === activeTab ? '' : ' tab-hidden'}`}
+                className={`central-tab-pane${
+                  tab.key === activeTab
+                    ? ` is-active${splitJustClosed ? ' is-split-collapsed' : ''}${
+                        closingKeys.has(tab.key) ? ' is-pane-closing' : ''
+                      }`
+                    : ' tab-hidden'
+                }`}
               >
                 {renderTabPane(tab, activeTab)}
               </div>
@@ -2348,6 +2542,15 @@ export function CentralArea() {
                   e.preventDefault();
                   e.dataTransfer.dropEffect = 'move';
                   if (splitZone !== zone) setSplitZone(zone);
+                  // Grow the ghost while a valid landing band is hovered.
+                  if (dragTabKey.current) dragGhostRef.current?.overZone(true);
+                }}
+                onDragLeave={(e) => {
+                  // Child label fires dragleave while crossing; only clear the
+                  // ghost highlight when leaving the band itself.
+                  if (!e.currentTarget.contains(e.relatedTarget as Node)) {
+                    dragGhostRef.current?.overZone(false);
+                  }
                 }}
                 onDrop={(e) => void handleZoneDrop(e, zone)}
               >
@@ -2515,7 +2718,7 @@ export function CentralArea() {
               type="button"
               className="btn"
               onClick={() => {
-                if (confirmCloseKey) closeTab(confirmCloseKey);
+                if (confirmCloseKey) closeTabAnimated(confirmCloseKey);
                 setConfirmCloseKey(null);
               }}
             >
@@ -2530,7 +2733,7 @@ export function CentralArea() {
                 void saveEditorFile(path).then((ok) => {
                   // Only close on a successful write — a failed save keeps
                   // the tab (and its buffer) intact.
-                  if (ok) closeTab(confirmCloseKey);
+                  if (ok) closeTabAnimated(confirmCloseKey);
                   setConfirmCloseKey(null);
                 });
               }}
@@ -2550,6 +2753,9 @@ export function CentralArea() {
       <HandoffBanner />
       <ScienceOutputStrip />
       <DataEditorDock />
+      {/* Live drag pointer preview — portalled to <body>, pointer-events:none,
+          so it never covers content or changes a drop target's hit region. */}
+      <DragGhost ref={dragGhostRef} />
     </div>
   );
 }
