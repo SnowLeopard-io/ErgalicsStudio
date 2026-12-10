@@ -36,6 +36,14 @@ export interface WorkbenchSession {
   error: string | null;
   /** R5.1 split editor layout. */
   split?: { enabled: boolean; direction: 'horizontal' | 'vertical'; paths: [string, string] };
+  /** Drag-to-edge canvas split (secondary group with its own tabs). */
+  canvasSplit?: {
+    dir: 'horizontal' | 'vertical';
+    side: 'left' | 'right';
+    ratio: number;
+    tabs: string[];
+    active: string | null;
+  };
   savedAt: number;
 }
 
@@ -123,6 +131,31 @@ export function sanitizeWorkbenchSession(raw: unknown): WorkbenchSession | null 
           paths: rawSplit.paths.slice(0, 2).map((p) => (typeof p === 'string' ? p : '')) as [string, string],
         }
       : undefined;
+  // Every split tab must still exist among the restored tabs; a group with no
+  // surviving tab collapses instead of showing an empty pane.
+  const rawCanvasSplit = raw.canvasSplit as Record<string, unknown> | undefined;
+  const splitTabs = Array.isArray(rawCanvasSplit?.tabs)
+    ? rawCanvasSplit.tabs.filter((k): k is string => typeof k === 'string' && keys.has(k))
+    : [];
+  const canvasSplit =
+    rawCanvasSplit &&
+    splitTabs.length > 0
+      ? {
+          tabs: splitTabs,
+          dir: rawCanvasSplit.dir === 'vertical' ? ('vertical' as const) : ('horizontal' as const),
+          side: rawCanvasSplit.side === 'left' ? ('left' as const) : ('right' as const),
+          ratio:
+            typeof rawCanvasSplit.ratio === 'number' &&
+            rawCanvasSplit.ratio >= 0.08 &&
+            rawCanvasSplit.ratio <= 0.92
+              ? rawCanvasSplit.ratio
+              : 0.5,
+          active:
+            typeof rawCanvasSplit.active === 'string' && splitTabs.includes(rawCanvasSplit.active)
+              ? rawCanvasSplit.active
+              : splitTabs[0]!,
+        }
+      : undefined;
   return {
     tabs,
     activeTab,
@@ -133,6 +166,7 @@ export function sanitizeWorkbenchSession(raw: unknown): WorkbenchSession | null 
     console: sanitizeConsole(raw.console),
     error: typeof raw.error === 'string' ? raw.error : null,
     split,
+    canvasSplit,
     savedAt: typeof raw.savedAt === 'number' ? raw.savedAt : 0,
   };
 }

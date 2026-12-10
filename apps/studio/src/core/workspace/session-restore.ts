@@ -74,4 +74,19 @@ export async function restoreWorkbenchSession(
       : (app.canvasTabs[0]?.key ?? null);
   if (active) app.activateTab(active);
   else app.showPluginCanvas();
+
+  // Canvas split last: at least one of its tabs must have survived the reopen.
+  if (
+    saved.canvasSplit &&
+    saved.canvasSplit.tabs.some((key) => app.canvasTabs.some((tab) => tab.key === key))
+  ) {
+    useAppStore.setState({
+      canvasSplit: {
+        ...saved.canvasSplit,
+        tabs: saved.canvasSplit.tabs.filter((key) =>
+          app.canvasTabs.some((tab) => tab.key === key),
+        ),
+      },
+    });
+  }
 }

@@ -1667,6 +1667,7 @@
 }
 
 .central-overlay-stack > .central-tool-tabs,
+.central-overlay-stack > .central-tab-row,
 .central-overlay-stack > .central-tab-pane,
 /* SplitWorkspace is a direct child of the overlay stack but was missing from
    this list, so its panes and the action buttons inherited `pointer-events:
@@ -1716,6 +1717,285 @@
   flex: 1;
   min-height: 0;
   border-radius: 0;
+}
+
+/* ---- Drag-to-split canvas (lightweight two-pane) ---- */
+
+/* Split container occupies the whole pane layer under the tab strip. The
+   primary pane takes `ratio`, the secondary eats the rest; the 5px divider
+   shows an accent hairline on hover. */
+.canvas-split {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  position: relative;
+  pointer-events: auto;
+}
+.canvas-split.is-vertical {
+  flex-direction: column;
+}
+.canvas-split-primary,
+.canvas-split-secondary {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  position: relative;
+  overflow: hidden;
+}
+.canvas-split-secondary {
+  flex: 1 1 0;
+}
+.canvas-split.is-vertical .canvas-split-secondary {
+  border-left: none;
+}
+.canvas-split-primary > .central-tab-pane,
+.canvas-split-secondary > .central-tab-pane {
+  flex: 1;
+  min-height: 0;
+}
+.split-divider {
+  flex: 0 0 6px;
+  cursor: col-resize;
+  position: relative;
+  z-index: 5;
+  background: transparent;
+  order: 2;
+}
+.canvas-split.is-vertical .split-divider {
+  flex-basis: 6px;
+  cursor: row-resize;
+}
+/* Invisible sash until hovered (VS Code): a hairline appears on the gap. */
+.split-divider::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  margin: auto;
+  width: 1px;
+  height: 100%;
+  background: transparent;
+  transition: background-color 120ms ease;
+}
+.canvas-split.is-vertical .split-divider::after {
+  width: 100%;
+  height: 1px;
+}
+.split-divider:hover::after,
+.split-divider:active::after {
+  background: var(--color-accent);
+}
+/* Pane order follows the drop side: a left drop puts the secondary pane on
+   the left (divider stays in the middle). */
+.canvas-split-primary {
+  order: 1;
+}
+.canvas-split-secondary {
+  order: 3;
+}
+.canvas-split.side-left .canvas-split-secondary {
+  order: 1;
+  border-right: 1px solid var(--color-border);
+}
+.canvas-split.side-left .canvas-split-primary {
+  order: 3;
+}
+.canvas-split.is-vertical.side-left .canvas-split-secondary {
+  border-right: none;
+  border-top: 1px solid var(--color-border);
+}
+/* The seam itself carries the group divider so no void shows between panes. */
+.split-divider {
+  background: var(--color-canvas);
+  border-left: 1px solid var(--color-border);
+}
+
+/* Secondary group's strip: a flex segment of the shared tab row, split from
+   the main strip by the same 6px gap as the pane divider, so both rows line
+   up at any ratio. */
+.central-tab-row {
+  display: flex;
+  flex-direction: column;
+  flex-shrink: 0;
+}
+.central-tab-row.is-split {
+  flex-direction: row;
+  align-items: stretch;
+}
+.central-tab-row.is-split > .central-tool-tabs {
+  flex-shrink: 1;
+  min-width: 0;
+}
+.canvas-split-gap {
+  flex: 0 0 6px;
+  background: var(--color-bg-elevated);
+  border-bottom: 1px solid var(--color-border);
+}
+.canvas-split-tabs {
+  flex: 1 1 0;
+  min-width: 0;
+  display: flex;
+  align-items: stretch;
+  gap: 2px;
+  height: var(--central-tabs-height);
+  padding: 0 var(--space-2);
+  border-bottom: 1px solid var(--color-border);
+  background: var(--color-bg-elevated);
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.canvas-split-tabs::-webkit-scrollbar {
+  display: none;
+}
+.central-drop-hint {
+  position: absolute;
+  inset: 8px;
+  z-index: 24;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+  animation: drop-hint-in 160ms cubic-bezier(0.22, 0.61, 0.36, 1);
+}
+.central-drop-hint-frame {
+  position: absolute;
+  inset: 0;
+  border: 2px dashed var(--color-accent);
+  border-radius: var(--radius-lg);
+  background: color-mix(in srgb, var(--color-accent) 8%, transparent);
+  animation: drop-hint-breathe 1.6s ease-in-out infinite;
+}
+.central-drop-hint-label {
+  position: relative;
+  padding: 6px 14px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--color-accent) 24%, var(--color-bg-elevated));
+  color: var(--color-text-primary);
+  font-size: var(--font-size-xs);
+  box-shadow: 0 4px 14px rgb(0 0 0 / 28%);
+}
+.central-drop-hint.is-dimmed {
+  opacity: 0.25;
+}
+@keyframes drop-hint-in {
+  from {
+    opacity: 0;
+    transform: scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+@keyframes drop-hint-breathe {
+  0%,
+  100% {
+    border-color: color-mix(in srgb, var(--color-accent) 55%, transparent);
+  }
+  50% {
+    border-color: var(--color-accent);
+  }
+}
+.canvas-split-tab {
+  flex: 0 0 auto;
+  max-width: 180px;
+  min-width: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 6px 0 10px;
+  border-bottom: 2px solid transparent;
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-xs);
+  cursor: pointer;
+  user-select: none;
+}
+.canvas-split-tab:hover {
+  color: var(--color-text-primary);
+  background: color-mix(in srgb, var(--color-text-primary) 6%, transparent);
+}
+.canvas-split-tab.is-active {
+  border-bottom-color: var(--color-accent);
+  color: var(--color-text-primary);
+  background: var(--color-bg-elevated);
+}
+.canvas-split-tab-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.split-unsplit-btn {
+  margin-left: auto;
+  align-self: center;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  border-radius: var(--radius-sm);
+  border: none;
+  background: transparent;
+  color: var(--color-text-muted);
+  font-size: 12px;
+  cursor: pointer;
+  transition: background-color 120ms ease, color 120ms ease;
+}
+.split-unsplit-btn:hover {
+  background: var(--color-bg-hover, rgba(128, 128, 128, 0.18));
+  color: var(--color-text-primary);
+}
+
+/* Half-canvas drop zones: while a splittable drag (tab or file-tree path) is
+   over the canvas, the hovered half lights up as a VS Code-style ghost
+   preview — inset dashed rectangle with a centered hint label. */
+.central-split-zones {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  top: calc(var(--central-tabs-height) + 1px);
+  z-index: 25;
+  pointer-events: none;
+}
+.central-split-zone {
+  position: absolute;
+  pointer-events: auto;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 2px solid transparent;
+  border-radius: var(--radius-md);
+  background: transparent;
+  margin: 0;
+}
+.central-split-zone.zone-left {
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: 50%;
+}
+.central-split-zone.zone-right {
+  left: 50%;
+  right: 0;
+  top: 0;
+  bottom: 0;
+}
+.central-split-zone.is-active {
+  margin: 8px;
+  border-color: var(--color-accent);
+  background: color-mix(in srgb, var(--color-accent) 12%, transparent);
+}
+.central-split-zone-label {
+  padding: 4px 10px;
+  border-radius: var(--radius-sm);
+  background: color-mix(in srgb, var(--color-accent) 22%, var(--color-bg-elevated));
+  color: var(--color-text-primary);
+  font-size: var(--font-size-xs);
+  opacity: 0;
+  pointer-events: none;
+}
+.central-split-zone.is-active .central-split-zone-label {
+  opacity: 1;
 }
 
 /* 套件标签条：多个内嵌套件互相切换（浏览器标签页式）�?*/

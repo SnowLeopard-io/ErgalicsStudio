@@ -271,6 +271,28 @@ interface AppStore {
     direction: 'horizontal' | 'vertical';
     paths: [string, string];
   }>) => void;
+  /** Canvas split (drag-to-edge): a secondary editor group beside the main
+   *  tab area, with its own tab list and active tab. Persisted per project.
+   *  `dir` = 'horizontal' side-by-side / 'vertical' stacked; `side` = which
+   *  edge the group sits on; `ratio` = the main group's share (0.08–0.92). */
+  canvasSplit: {
+    dir: 'horizontal' | 'vertical';
+    side: 'left' | 'right';
+    ratio: number;
+    tabs: string[];
+    active: string | null;
+  } | null;
+  /** Open (or re-target) the split, moving `key` into the secondary group. */
+  openSplit: (key: string, dir: 'horizontal' | 'vertical', side?: 'left' | 'right') => void;
+  /** Focus a tab inside the secondary group. */
+  setSplitActive: (key: string) => void;
+  /** Move a tab from the main group into the secondary group. */
+  addSplitTab: (key: string) => void;
+  /** Move a tab back to the main group; the split collapses when emptied. */
+  removeSplitTab: (key: string) => void;
+  reorderSplitTabs: (fromKey: string, toKey: string) => void;
+  closeSplit: () => void;
+  setSplitRatio: (ratio: number) => void;
   revealTarget: { path: string; line: number; column?: number; nonce: number } | null;
   /** Request that an editor reveal a position. */
   setRevealTarget: (path: string, line: number, column?: number) => void;
@@ -481,6 +503,7 @@ export const useAppStore = create<AppStore>((set, get) => {
   fileOpsVersion: 0,
   revealFilePath: null,
   splitLayout: { enabled: false, direction: 'horizontal', paths: ['', ''] },
+  canvasSplit: null,
   revealTarget: null,
   explorerExpanded: [],
   mode: 'standard',
@@ -986,7 +1009,14 @@ export const useAppStore = create<AppStore>((set, get) => {
           }
         }
       }
-      return { canvasTabs: [], activeTab: null, filePreviews: {}, editorFiles: {}, mode: 'standard' as WorkbenchMode };
+      return {
+        canvasTabs: [],
+        activeTab: null,
+        filePreviews: {},
+        editorFiles: {},
+        canvasSplit: null,
+        mode: 'standard' as WorkbenchMode,
+      };
     });
     void import('./pluginStore')
       .then((m) => {
@@ -1040,11 +1070,26 @@ export const useAppStore = create<AppStore>((set, get) => {
             ? nextSurface.mode
             : 'standard'
           : undefined;
+      // Closing a tab inside the secondary group drops it from that group;
+      // the split itself collapses once the group runs out of tabs.
+      let canvasSplit = s.canvasSplit;
+      if (canvasSplit?.tabs.includes(key)) {
+        const tabs = canvasSplit.tabs.filter((k) => k !== key);
+        canvasSplit =
+          tabs.length === 0
+            ? null
+            : {
+                ...canvasSplit,
+                tabs,
+                active: canvasSplit.active === key ? (tabs[tabs.length - 1] ?? null) : canvasSplit.active,
+              };
+      }
       return {
         canvasTabs: next,
         filePreviews,
         editorFiles,
         activeTab: nextActive,
+        ...(canvasSplit ? { canvasSplit } : {}),
         ...(nextMode ? { mode: nextMode } : {}),
       };
     });
@@ -1191,6 +1236,67 @@ export const useAppStore = create<AppStore>((set, get) => {
 
   setSplitLayout: (layout) =>
     set((s) => ({ splitLayout: { ...s.splitLayout, ...layout } })),
+
+  openSplit: (key, dir, side = 'right') =>
+    set((s) => ({
+      canvasSplit: {
+        dir,
+        side,
+        // Keep the user's current ratio when only swapping direction or tab.
+        ratio: s.canvasSplit?.ratio ?? 0.5,
+        tabs: s.canvasSplit?.tabs.includes(key)
+          ? s.canvasSplit.tabs
+          : [...(s.canvasSplit?.tabs ?? []), key],
+        active: key,
+      },
+    })),
+  setSplitActive: (key) =>
+    set((s) =>
+      s.canvasSplit?.tabs.includes(key)
+        ? { canvasSplit: { ...s.canvasSplit, active: key } }
+        : s,
+    ),
+  addSplitTab: (key) =>
+    set((s) => {
+      if (!s.canvasSplit) return s;
+      if (s.canvasSplit.tabs.includes(key)) {
+        return { canvasSplit: { ...s.canvasSplit, active: key } };
+      }
+      return {
+        canvasSplit: {
+          ...s.canvasSplit,
+          tabs: [...s.canvasSplit.tabs, key],
+          active: key,
+        },
+      };
+    }),
+  removeSplitTab: (key) =>
+    set((s) => {
+      if (!s.canvasSplit) return s;
+      const tabs = s.canvasSplit.tabs.filter((k) => k !== key);
+      if (tabs.length === 0) return { canvasSplit: null };
+      const active =
+        s.canvasSplit.active === key ? (tabs[tabs.length - 1] ?? null) : s.canvasSplit.active;
+      return { canvasSplit: { ...s.canvasSplit, tabs, active } };
+    }),
+  reorderSplitTabs: (fromKey, toKey) =>
+    set((s) => {
+      if (!s.canvasSplit) return s;
+      const tabs = [...s.canvasSplit.tabs];
+      const from = tabs.indexOf(fromKey);
+      const to = tabs.indexOf(toKey);
+      if (from < 0 || to < 0 || from === to) return s;
+      tabs.splice(from, 1);
+      tabs.splice(to, 0, fromKey);
+      return { canvasSplit: { ...s.canvasSplit, tabs } };
+    }),
+  closeSplit: () => set({ canvasSplit: null }),
+  setSplitRatio: (ratio) =>
+    set((s) =>
+      s.canvasSplit
+        ? { canvasSplit: { ...s.canvasSplit, ratio: Math.min(0.92, Math.max(0.08, ratio)) } }
+        : s,
+    ),
   toggleTabPin: (path: string) =>
     set((s) => {
       const key = editorTabKey(path);

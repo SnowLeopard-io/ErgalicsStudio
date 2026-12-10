@@ -5,7 +5,7 @@ import { lazyRetry } from '@/core/lazyRetry';
 import { useT, useLocale } from '@/i18n';
 import { usePluginStore, setHostContainers, rerenderActivePlugin } from '@/stores/pluginStore';
 import { useProjectStore, getProjectRepoPath } from '@/stores/projectStore';
-import { useAppStore, type FilePreviewState } from '@/stores/appStore';
+import { useAppStore, fileTabKey, type CanvasTab, type FilePreviewState } from '@/stores/appStore';
 import { useEditorStore } from '@/stores/editorStore';
 import { flushEditorFile } from '@/stores/editorFlush';
 import { SplitWorkspace } from '@/components/editor/SplitWorkspace';
@@ -983,6 +983,26 @@ export function CentralArea() {
   // as a drop target (state — drives the drop-target highlight).
   const dragTabKey = useRef<string | null>(null);
   const [dragOverTabKey, setDragOverTabKey] = useState<string | null>(null);
+  // Drag-to-edge canvas split: `splitDrag` marks an in-flight drag that could
+  // form a split (a tab drag or an internal file-tree path drag), `splitZone`
+  // is the edge band currently hovered. Both are cleared on drop/leave/end.
+  const [splitDrag, setSplitDrag] = useState(false);
+  const [splitZone, setSplitZone] = useState<'left' | 'right' | null>(null);
+  const canvasSplit = useAppStore((s) => s.canvasSplit);
+  const openSplit = useAppStore((s) => s.openSplit);
+  const closeSplit = useAppStore((s) => s.closeSplit);
+  const setSplitRatio = useAppStore((s) => s.setSplitRatio);
+  const addSplitTab = useAppStore((s) => s.addSplitTab);
+  const setSplitActive = useAppStore((s) => s.setSplitActive);
+  const reorderSplitTabs = useAppStore((s) => s.reorderSplitTabs);
+  const removeSplitTab = useAppStore((s) => s.removeSplitTab);
+  // True while the dragged tab came from the secondary group's strip.
+  const dragFromSplit = useRef(false);
+  // R5.1's code-mode split owns the whole content layer; the canvas split
+  // stays out of its way while it is enabled.
+  const codeSplitEnabled = useAppStore((s) => s.splitLayout.enabled);
+  const splitContainerRef = useRef<HTMLDivElement | null>(null);
+  const splitDividerRef = useRef<{ start: number; startRatio: number; size: number; axis: 'x' | 'y'; sign: 1 | -1 } | null>(null);
   // FLIP for reorder: remember each tab's slot before reorderTabs commits,
   // then slide it from the old slot to the new one. Web Animations keeps the
   // motion off inline styles so hover/active styling still works normally.
@@ -1430,10 +1450,113 @@ export function CentralArea() {
     };
   }, []);
 
+  /** Resolve a dragged `text/plain` payload to an existing project file path
+   *  (repo-relative), or null. Guards against editor text selections, which
+   *  also arrive as text/plain but never match a workspace file. */
+  const resolveProjectPath = async (text: string): Promise<string | null> => {
+    const trimmed = text.trim();
+    if (!trimmed || /[\r\n]/.test(trimmed) || trimmed.length > 512) return null;
+    const rel = toProjectPath(trimmed);
+    if (!rel || rel.endsWith('/')) return null;
+    const project = useProjectStore.getState().project;
+    if (!project) return null;
+    const dir = rel.includes('/') ? rel.slice(0, rel.lastIndexOf('/')) : '';
+    const name = rel.slice(rel.lastIndexOf('/') + 1);
+    try {
+      const entries = await getVfs().readDir(getProjectRepoPath(project), dir);
+      return entries.some((en) => en.name === name && !en.isDir) ? rel : null;
+    } catch {
+      return null;
+    }
+  };
+
+  const clearSplitDrag = () => {
+    setSplitDrag(false);
+    setSplitZone(null);
+  };
+
+  /** Drop on a half-canvas band: form (or replace) the canvas split. The
+   *  secondary pane lands on the side that was dropped on. */
+  const handleZoneDrop = async (e: React.DragEvent, side: 'left' | 'right') => {
+    e.preventDefault();
+    e.stopPropagation();
+    dragDepth.current = 0;
+    setDragOver(false);
+    clearSplitDrag();
+    const fromTab = dragTabKey.current;
+    dragTabKey.current = null;
+    dragFromSplit.current = false;
+    if (fromTab) {
+      const tab = useAppStore.getState().canvasTabs.find((t) => t.key === fromTab);
+      if (!tab) return;
+      if (tab.kind === 'file' || tab.kind === 'editor') {
+        openSplit(fromTab, 'horizontal', side);
+      } else {
+        // Tool / suite / surface / settings tabs are singletons — their
+        // content cannot mount twice.
+        useAppStore.getState().notify('info', t('ux.split.unsupported'));
+      }
+      return;
+    }
+    const rel = await resolveProjectPath(e.dataTransfer.getData('text/plain'));
+    if (!rel) return;
+    const prevActive = useAppStore.getState().activeTab;
+    await openProjectPreview(rel);
+    const key = fileTabKey(rel);
+    openSplit(key, 'horizontal', side);
+    // The preview open activates the new tab; hand the primary pane back to
+    // whatever was in front so only the secondary pane changes.
+    if (prevActive && prevActive !== key) {
+      useAppStore.getState().activateTab(prevActive);
+    }
+  };
+
+  const onDividerDown = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (e.button !== 0 || !canvasSplit) return;
+    e.preventDefault();
+    e.currentTarget.setPointerCapture(e.pointerId);
+    const container = splitContainerRef.current;
+    if (!container) return;
+    const rect = container.getBoundingClientRect();
+    const axis = canvasSplit.dir === 'vertical' ? 'y' : 'x';
+    splitDividerRef.current = {
+      start: axis === 'x' ? e.clientX : e.clientY,
+      startRatio: canvasSplit.ratio,
+      size: axis === 'x' ? rect.width : rect.height,
+      axis,
+      // Secondary on the left: dragging right shrinks the primary pane.
+      sign: canvasSplit.side === 'left' ? -1 : 1,
+    };
+  };
+  const onDividerMove = (e: React.PointerEvent<HTMLDivElement>) => {
+    const drag = splitDividerRef.current;
+    if (!drag || drag.size <= 0) return;
+    const delta = ((drag.axis === 'x' ? e.clientX : e.clientY) - drag.start) * drag.sign;
+    setSplitRatio(Math.min(0.92, Math.max(0.08, drag.startRatio + delta / drag.size)));
+  };
+  const onDividerUp = (e: React.PointerEvent<HTMLDivElement>) => {
+    splitDividerRef.current = null;
+    try {
+      e.currentTarget.releasePointerCapture(e.pointerId);
+    } catch {
+      /* capture may already be released */
+    }
+  };
+
   const handleDrop = async (e: React.DragEvent) => {
     e.preventDefault();
     dragDepth.current = 0;
     setDragOver(false);
+    clearSplitDrag();
+    // A tab dragged out of the secondary group lands back in the main group.
+    const backToMain = dragFromSplit.current ? dragTabKey.current : null;
+    dragFromSplit.current = false;
+    if (backToMain) {
+      dragTabKey.current = null;
+      removeSplitTab(backToMain);
+      activateTab(backToMain);
+      return;
+    }
     const files = Array.from(e.dataTransfer.files);
     for (const file of files) {
       await routeFile(file);
@@ -1443,22 +1566,8 @@ export function CentralArea() {
       // repo-relative path as text/plain. Only treat it as a project file
       // when it really exists — text selections dragged out of the editor
       // also set text/plain and must be ignored silently.
-      const text = e.dataTransfer.getData('text/plain').trim();
-      if (!text || /[\r\n]/.test(text) || text.length > 512) return;
-      const rel = toProjectPath(text);
-      if (!rel || rel.endsWith('/')) return;
-      const project = useProjectStore.getState().project;
-      if (!project) return;
-      const dir = rel.includes('/') ? rel.slice(0, rel.lastIndexOf('/')) : '';
-      const name = rel.slice(rel.lastIndexOf('/') + 1);
-      try {
-        const entries = await getVfs().readDir(getProjectRepoPath(project), dir);
-        if (entries.some((en) => en.name === name && !en.isDir)) {
-          await openProjectPreview(rel);
-        }
-      } catch {
-        /* not a project file — ignore */
-      }
+      const rel = await resolveProjectPath(e.dataTransfer.getData('text/plain'));
+      if (rel) await openProjectPreview(rel);
     }
   };
 
@@ -1514,6 +1623,115 @@ export function CentralArea() {
     if (showWelcome) void useProjectStore.getState().loadRecent();
   }, [showWelcome]);
 
+  /** Human label for a canvas tab (shared by the strip and the split header). */
+  const tabLabel = (tab: CanvasTab): string => {
+    if (tab.kind === 'tool') {
+      const def = getTool(tab.id);
+      return def ? t(def.titleKey) : tab.id;
+    }
+    if (tab.kind === 'settings') return t('settings.title');
+    if (tab.kind === 'editor') return editorTabMeta.get(tab.key)?.name ?? tab.path;
+    if (tab.kind === 'surface') {
+      return (
+        tab.label ??
+        (tab.path?.split('/').pop() ??
+          (boundFilePath && tab.mode === mode
+            ? boundFilePath.split('/').pop()!
+            : t(`workbench.mode.${tab.mode}`)))
+      );
+    }
+    return filePreviews[tab.key]?.name ?? tab.path;
+  };
+
+  /** Content of one canvas tab pane. `activeKey` is the tab the pane layer
+   *  should treat as focused (the primary pane uses `primaryActive`, not the
+   *  raw `activeTab`, so activating the split tab never blanks the primary);
+   *  `forceMount` renders an editor even when not active — used by the split's
+   *  secondary pane, whose tab is excluded from the primary, so no two Monaco
+   *  instances ever bind the same file. */
+  const renderTabPane = (
+    tab: CanvasTab,
+    activeKey: string | null,
+    forceMount = false,
+  ): JSX.Element | null => {
+    if (tab.kind === 'tool') return <EmbeddedToolView toolId={tab.id} />;
+    if (tab.kind === 'settings')
+      return (
+        <Suspense fallback={null}>
+          <LazySettingsPage embedded />
+        </Suspense>
+      );
+    if (tab.kind === 'editor') {
+      // Only the focused file editor stays mounted. Monaco and
+      // Blockly are expensive (workers, DOM, completion
+      // providers), so keeping every open file alive made a
+      // multi-file workspace crawl. Buffers live in
+      // appStore.editorFiles and each editor flushes on unmount,
+      // so switching tabs loses nothing but scroll position.
+      if (!forceMount && tab.key !== activeKey) return null;
+      const Cmp =
+        tab.editor === 'code'
+          ? LazyCodeFileEditor
+          : tab.editor === 'block'
+            ? LazyBlockFileEditor
+            : tab.editor === 'diff'
+              ? LazyDiffFileEditor
+              : LazyFlowFileEditor;
+      return (
+        <Suspense fallback={<PreviewLoading />}>
+          <Cmp path={tab.path} />
+        </Suspense>
+      );
+    }
+    if (tab.kind === 'surface') {
+      // Only the focused surface stays mounted: Blockly/Monaco
+      // each own an editor session, so keeping hidden surfaces
+      // alive would let them fight over the active IR.
+      if (!forceMount && tab.key !== activeKey) return null;
+      const Cmp =
+        tab.mode === 'flow'
+          ? LazyFlowSurface
+          : tab.mode === 'block'
+            ? LazyBlockSurface
+            : LazyCodeSurface;
+      return (
+        <Suspense fallback={<PreviewLoading />}>
+          <Cmp />
+        </Suspense>
+      );
+    }
+    const preview = filePreviews[tab.key];
+    return preview ? <PreviewOverlay preview={preview} /> : null;
+  };
+  // Two editor groups over one tab list: `canvasSplit.tabs` owns the keys that
+  // belong to the secondary group (in strip order); everything else is the
+  // main group. Each group has its own front tab.
+  const splitKeys = canvasSplit?.tabs ?? [];
+  const splitTabsList = splitKeys
+    .map((key) => canvasTabs.find((tab) => tab.key === key))
+    .filter((tab): tab is CanvasTab => !!tab);
+  const mainTabs = canvasSplit
+    ? canvasTabs.filter((tab) => !splitKeys.includes(tab.key))
+    : canvasTabs;
+  const splitActive = splitTabsList.length > 0;
+  const splitActiveKey =
+    canvasSplit?.active && splitKeys.includes(canvasSplit.active)
+      ? canvasSplit.active
+      : (splitTabsList[0]?.key ?? null);
+  // If the active tab belongs to the secondary group, the main group keeps
+  // showing its own front tab instead of going blank.
+  const primaryActive =
+    canvasSplit && activeTab && splitKeys.includes(activeTab)
+      ? (mainTabs[0]?.key ?? null)
+      : activeTab;
+  // Peer-group layout: while split is active the main strip shrinks to the
+  // primary column and the secondary group's strip sits in the same top row.
+  const primaryPct = canvasSplit ? Math.round(canvasSplit.ratio * 100) : 50;
+  // Drop-zone boundary follows the real divider: the left band ends where the
+  // primary pane ends (or where the secondary begins, when it sits left).
+  const splitEdgePct =
+    canvasSplit && canvasSplit.side === 'left' ? 100 - primaryPct : primaryPct;
+
   return (
     <div className="central-wrap" ref={wrapRef}>
       <div
@@ -1529,9 +1747,20 @@ export function CentralArea() {
         if (dragDepth.current <= 0) {
           dragDepth.current = 0;
           setDragOver(false);
+          clearSplitDrag();
         }
       }}
-      onDragOver={(e) => e.preventDefault()}
+      onDragOver={(e) => {
+        e.preventDefault();
+        // Show the edge bands only for drags that could form a split: a tab
+        // drag (tracked in the ref) or an internal text/plain path drag.
+        if (codeSplitEnabled || canvasTabs.length === 0) return;
+        const splittable =
+          dragTabKey.current !== null ||
+          (e.dataTransfer.files.length === 0 &&
+            Array.from(e.dataTransfer.types).includes('text/plain'));
+        if (splittable !== splitDrag) setSplitDrag(splittable);
+      }}
       onDrop={handleDrop}
     >
       <div
@@ -1586,9 +1815,16 @@ export function CentralArea() {
           activeTab 为 null 即插件画布处于前台。 */}
       {(canvasTabs.length > 0 || pluginTabEntry) && (
         <div className="central-overlay-stack">
+          {/* One row, two editor groups: with split active the main strip takes
+              the primary share and the secondary group's strip takes the rest,
+              separated by the same 6px gap as the pane divider below — both
+              rows use identical flex bases, so the strips always line up with
+              the divider (VS Code editor-group layout). */}
+          <div className={`central-tab-row${splitActive ? ' is-split' : ''}`}>
           <div
             ref={setTabStripEl}
             className="central-tool-tabs"
+            style={splitActive ? { flex: `0 1 ${primaryPct}%` } : undefined}
             role="tablist"
             aria-label={t('suite.tabs')}
             onKeyDown={(e) => {
@@ -1638,25 +1874,11 @@ export function CentralArea() {
                 <span className="central-tool-tab-name">{pluginTabEntry.name}</span>
               </div>
             )}
-            {sortedTabs.map((tab) => {
-              const active = tab.key === activeTab;
-              const label =
-                tab.kind === 'tool'
-                  ? (() => {
-                      const def = getTool(tab.id);
-                      return def ? t(def.titleKey) : tab.id;
-                    })()
-                  : tab.kind === 'settings'
-                    ? t('settings.title')
-                    : tab.kind === 'editor'
-                      ? (editorTabMeta.get(tab.key)?.name ?? tab.path)
-                      : tab.kind === 'surface'
-                        ? (tab.label ??
-                          (tab.path?.split('/').pop() ??
-                            (boundFilePath && tab.mode === mode
-                              ? boundFilePath.split('/').pop()!
-                              : t(`workbench.mode.${tab.mode}`))))
-                        : (filePreviews[tab.key]?.name ?? tab.path);
+            {sortedTabs
+              .filter((tab) => !splitKeys.includes(tab.key))
+              .map((tab) => {
+              const active = tab.key === primaryActive;
+              const label = tabLabel(tab);
               // Editor tabs surface unsaved edits with a dirty dot, and their
               // close button routes through the save/discard confirmation.
               const dirty = tab.kind === 'editor' && (editorTabMeta.get(tab.key)?.dirty ?? false);
@@ -1712,6 +1934,7 @@ export function CentralArea() {
                   draggable
                   onDragStart={(e) => {
                     dragTabKey.current = tab.key;
+                    dragFromSplit.current = false;
                     e.currentTarget.classList.add('is-drag-source');
                     // Required for Firefox to initiate the drag at all.
                     e.dataTransfer.setData('text/plain', tab.key);
@@ -1720,7 +1943,9 @@ export function CentralArea() {
                   onDragEnd={(e) => {
                     e.currentTarget.classList.remove('is-drag-source');
                     dragTabKey.current = null;
+                    dragFromSplit.current = false;
                     setDragOverTabKey(null);
+                    clearSplitDrag();
                   }}
                   onDragOver={(e) => {
                     if (!dragTabKey.current) return;
@@ -1738,12 +1963,20 @@ export function CentralArea() {
                   onDrop={(e) => {
                     e.preventDefault();
                     const from = dragTabKey.current;
+                    const fromSplit = dragFromSplit.current;
                     dragTabKey.current = null;
+                    dragFromSplit.current = false;
                     setDragOverTabKey(null);
                     if (from && from !== tab.key) {
-                      captureTabPositions();
-                      lastDroppedTabRef.current = from;
-                      reorderTabs(from, tab.key);
+                      if (fromSplit) {
+                        // Dragged out of the secondary group: back to this one.
+                        removeSplitTab(from);
+                        activateTab(from);
+                      } else {
+                        captureTabPositions();
+                        lastDroppedTabRef.current = from;
+                        reorderTabs(from, tab.key);
+                      }
                     }
                   }}
                   onKeyDown={(e) => {
@@ -1823,71 +2056,225 @@ export function CentralArea() {
               </div>
             )}
           </div>
+          {/* Secondary group's strip: same row, same height, split by the same
+              6px gap as the pane divider below. Its tabs switch independently
+              of the main group and can be dragged back out. */}
+          {splitActive && canvasSplit && (
+            <>
+              <div className="canvas-split-gap" aria-hidden="true" />
+              <div
+                className="canvas-split-tabs"
+                onDragOver={(e) => {
+                  if (!dragTabKey.current) return;
+                  e.preventDefault();
+                  e.dataTransfer.dropEffect = 'move';
+                }}
+                onDrop={(e) => {
+                  const from = dragTabKey.current;
+                  if (!from || !canvasSplit) return;
+                  e.preventDefault();
+                  dragTabKey.current = null;
+                  clearSplitDrag();
+                  if (dragFromSplit.current) return;
+                  addSplitTab(from);
+                  setSplitActive(from);
+                }}
+              >
+                {splitTabsList.map((tab) => {
+                  const isActive = tab.key === splitActiveKey;
+                  return (
+                    <span
+                      key={tab.key}
+                      className={`canvas-split-tab${isActive ? ' is-active' : ''}`}
+                      title={tabLabel(tab)}
+                      role="tab"
+                      aria-selected={isActive}
+                      draggable
+                      onClick={() => {
+                        // Group-local focus: the main group keeps its own front
+                        // tab, so switching here never disturbs it.
+                        setSplitActive(tab.key);
+                      }}
+                      onDragStart={(e) => {
+                        dragTabKey.current = tab.key;
+                        dragFromSplit.current = true;
+                        e.dataTransfer.setData('text/plain', tab.key);
+                        e.dataTransfer.effectAllowed = 'move';
+                      }}
+                      onDragEnd={() => {
+                        dragTabKey.current = null;
+                        dragFromSplit.current = false;
+                        clearSplitDrag();
+                      }}
+                      onDragOver={(e) => {
+                        if (!dragTabKey.current) return;
+                        e.preventDefault();
+                        e.dataTransfer.dropEffect = 'move';
+                      }}
+                      onDrop={(e) => {
+                        const from = dragTabKey.current;
+                        if (!from || from === tab.key) return;
+                        e.preventDefault();
+                        e.stopPropagation();
+                        dragTabKey.current = null;
+                        if (dragFromSplit.current) reorderSplitTabs(from, tab.key);
+                        else addSplitTab(from);
+                        dragFromSplit.current = false;
+                      }}
+                    >
+                      <span className="canvas-split-tab-name">{tabLabel(tab)}</span>
+                      <button
+                        type="button"
+                        className="central-tool-tab-close"
+                        aria-label={t('suite.close')}
+                        title={t('suite.close')}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          if (tab.kind === 'editor') flushEditorFile(tab.key);
+                          const nowDirty =
+                            tab.kind === 'editor'
+                              ? (useAppStore.getState().editorFiles[tab.key]?.dirty ?? false)
+                              : false;
+                          if (nowDirty) setConfirmCloseKey(tab.key);
+                          else closeTab(tab.key);
+                        }}
+                      >
+                        <CloseIcon size={10} />
+                      </button>
+                    </span>
+                  );
+                })}
+                <button
+                  type="button"
+                  className="split-unsplit-btn"
+                  aria-label={t('ux.split.close')}
+                  title={t('ux.split.close')}
+                  onClick={closeSplit}
+                >
+                  ⧉
+                </button>
+              </div>
+            </>
+          )}
+          </div>
           {/* VS Code-style breadcrumb sits directly under the tab strip:
               file path + enclosing symbols at the cursor. Only for file-backed
-              editor tabs (tool/plugin surfaces have no meaningful path). */}
-          {breadcrumbPath && <EditorBreadcrumb path={breadcrumbPath} />}
+              editor tabs (tool/plugin surfaces have no meaningful path).
+              Hidden while split is active so both group strips share one row. */}
+          {breadcrumbPath && !splitActive && <EditorBreadcrumb path={breadcrumbPath} />}
           {/* R5.1: split panes are an independent workspace layer over the
               tab strip; each pane owns its own Monaco instance and file. */}
           <SplitWorkspace />
           {/* 工具标签保持挂载（display 切换），关闭标签才会卸载并回收其
               blob URL；文件/表面编辑器只挂载当前标签——Monaco/Blockly
               实例太重，多文件同时存活是卡顿的主因，缓冲区在 store 里。 */}
-          {canvasTabs.map((tab) => (
+          {canvasSplit && splitActive ? (
             <div
-              key={tab.key}
-              className={`central-tab-pane${tab.key === activeTab ? '' : ' tab-hidden'}`}
+              ref={splitContainerRef}
+              className={`canvas-split side-${canvasSplit.side}${canvasSplit.dir === 'vertical' ? ' is-vertical' : ''}`}
             >
-              {(() => {
-                if (tab.kind === 'tool') return <EmbeddedToolView toolId={tab.id} />;
-                if (tab.kind === 'settings')
-                  return (
-                    <Suspense fallback={null}>
-                      <LazySettingsPage embedded />
-                    </Suspense>
-                  );
-                if (tab.kind === 'editor') {
-                  // Only the focused file editor stays mounted. Monaco and
-                  // Blockly are expensive (workers, DOM, completion
-                  // providers), so keeping every open file alive made a
-                  // multi-file workspace crawl. Buffers live in
-                  // appStore.editorFiles and each editor flushes on unmount,
-                  // so switching tabs loses nothing but scroll position.
-                  if (tab.key !== activeTab) return null;
-                  const Cmp =
-                    tab.editor === 'code'
-                      ? LazyCodeFileEditor
-                      : tab.editor === 'block'
-                        ? LazyBlockFileEditor
-                        : tab.editor === 'diff'
-                          ? LazyDiffFileEditor
-                          : LazyFlowFileEditor;
-                  return (
-                    <Suspense fallback={<PreviewLoading />}>
-                      <Cmp path={tab.path} />
-                    </Suspense>
-                  );
-                }
-                if (tab.kind === 'surface') {
-                  // Only the focused surface stays mounted: Blockly/Monaco
-                  // each own an editor session, so keeping hidden surfaces
-                  // alive would let them fight over the active IR.
-                  if (tab.key !== activeTab) return null;
-                  const Cmp =
-                    tab.mode === 'flow'
-                      ? LazyFlowSurface
-                      : tab.mode === 'block'
-                        ? LazyBlockSurface
-                        : LazyCodeSurface;
-                  return (
-                    <Suspense fallback={<PreviewLoading />}>
-                      <Cmp />
-                    </Suspense>
-                  );
-                }
-                const preview = filePreviews[tab.key];
-                return preview ? <PreviewOverlay preview={preview} /> : null;
-              })()}
+              <div
+                className="canvas-split-primary"
+                style={{ flex: `0 1 ${primaryPct}%` }}
+              >
+                {mainTabs.map((tab) => (
+                  <div
+                    key={tab.key}
+                    className={`central-tab-pane${tab.key === primaryActive ? '' : ' tab-hidden'}`}
+                  >
+                    {renderTabPane(tab, primaryActive)}
+                  </div>
+                ))}
+              </div>
+              <div
+                className="split-divider"
+                role="separator"
+                aria-orientation={canvasSplit.dir === 'vertical' ? 'horizontal' : 'vertical'}
+                onPointerDown={onDividerDown}
+                onPointerMove={onDividerMove}
+                onPointerUp={onDividerUp}
+                onPointerCancel={onDividerUp}
+              />
+              {/* Secondary group: every tab it owns keeps its own pane; the
+                  focused one is visible. Dropping a main-group tab here moves
+                  it into this group. */}
+              <div
+                className="canvas-split-secondary"
+                onDragOver={(e) => {
+                  if (!dragTabKey.current) return;
+                  const t0 = useAppStore.getState().canvasTabs.find((x) => x.key === dragTabKey.current);
+                  if (!t0 || (t0.kind !== 'file' && t0.kind !== 'editor')) return;
+                  e.preventDefault();
+                  e.dataTransfer.dropEffect = 'move';
+                  e.stopPropagation();
+                }}
+                onDrop={(e) => {
+                  const from = dragTabKey.current;
+                  if (!from) return;
+                  e.preventDefault();
+                  e.stopPropagation();
+                  const t0 = useAppStore.getState().canvasTabs.find((x) => x.key === from);
+                  if (!t0 || (t0.kind !== 'file' && t0.kind !== 'editor')) return;
+                  dragTabKey.current = null;
+                  clearSplitDrag();
+                  if (dragFromSplit.current) return;
+                  addSplitTab(from);
+                }}
+              >
+                {splitTabsList.map((tab) => (
+                  <div
+                    key={tab.key}
+                    className={`central-tab-pane${tab.key === splitActiveKey ? '' : ' tab-hidden'}`}
+                  >
+                    {renderTabPane(tab, splitActiveKey)}
+                  </div>
+                ))}
+              </div>
+            </div>
+          ) : (
+            canvasTabs.map((tab) => (
+              <div
+                key={tab.key}
+                className={`central-tab-pane${tab.key === activeTab ? '' : ' tab-hidden'}`}
+              >
+                {renderTabPane(tab, activeTab)}
+              </div>
+            ))
+          )}
+        </div>
+      )}
+      {/* Edge drop bands for drag-to-split: shown only while a splittable
+          drag (tab or file-tree path) is over the canvas, below the tab strip
+          so tab reordering keeps working. */}
+      {/* Drop invitation: pulsing frame + label while a file drag (OS file or
+          explorer node) hovers the workbench. Fades back when a split band
+          takes over, so the two hints never fight. */}
+      {dragOver && !dragTabKey.current && !codeSplitEnabled && (
+        <div
+          className={`central-drop-hint${splitZone ? ' is-dimmed' : ''}`}
+          aria-hidden="true"
+        >
+          <span className="central-drop-hint-frame" />
+          <span className="central-drop-hint-label">{t('ux.drop.open')}</span>
+        </div>
+      )}
+      {splitDrag && !codeSplitEnabled && canvasTabs.length > 0 && (
+        <div className="central-split-zones" aria-hidden="true">
+          {(['left', 'right'] as const).map((zone) => (
+            <div
+              key={zone}
+              className={`central-split-zone zone-${zone}${splitZone === zone ? ' is-active' : ''}`}
+              style={zone === 'left' ? { width: `${splitEdgePct}%` } : { left: `${splitEdgePct}%` }}
+              onDragOver={(e) => {
+                e.preventDefault();
+                e.dataTransfer.dropEffect = 'move';
+                if (splitZone !== zone) setSplitZone(zone);
+              }}
+              onDrop={(e) => void handleZoneDrop(e, zone)}
+            >
+              <span className="central-split-zone-label">
+                {zone === 'left' ? t('ux.split.left') : t('ux.split.right')}
+              </span>
             </div>
           ))}
         </div>
