@@ -5,7 +5,7 @@ import { lazyRetry } from '@/core/lazyRetry';
 import { useT, useLocale } from '@/i18n';
 import { usePluginStore, setHostContainers, rerenderActivePlugin } from '@/stores/pluginStore';
 import { useProjectStore, getProjectRepoPath } from '@/stores/projectStore';
-import { useAppStore, fileTabKey, type CanvasTab, type FilePreviewState } from '@/stores/appStore';
+import { useAppStore, fileTabKey, type CanvasTab } from '@/stores/appStore';
 import { useEditorStore } from '@/stores/editorStore';
 import { flushEditorFile } from '@/stores/editorFlush';
 import {
@@ -51,19 +51,16 @@ const LazyCodeSurface = lazyRetry(() =>
   import('@/components/editor/CodeEditor').then((m) => ({ default: m.CodeEditor })),
 );
 import { Modal } from '@/components/Modal';
-import { ToolShell } from '@/components/ToolShell';
-import { EmptyProject } from '@/components/EmptyState';
 import { Tagline } from '@/components/Tagline';
-import { getTool } from '@/pages/research/toolRegistry';
 import { logger } from '@ergalics/plugin-sdk';
-import { mdToHtml } from '@/core/notebook/notebook';
-import { enhanceMarkdownDom } from '@/core/markdown/enhance';
-import { downloadBlob } from '@/core/download';
+import { getTool } from '@/pages/research/toolRegistry';
 import { getVfs } from '@/core/vfs';
 import { openProjectPreview, toProjectPath } from '@/core/workspace/open-file';
-import { dataUrlToBlob } from '@ergalics/plugin-sdk/tools';
-import { saveBinaryArtifact } from '@/core/workspace-artifacts';
-import { DownloadIcon, MaximizeIcon, MinimizeIcon } from '@/components/icons';
+import {
+  PreviewOverlay,
+  PreviewLoading,
+} from './FilePreviewOverlay';
+import { EmbeddedToolView, PluginExportMenu } from './CanvasOverlays';
 // B1: three (~400KB) must stay out of the first-screen bundle. The scene3d
 // module is dynamically imported on first 3-D demand; the created handle is
 // still cached in `scene3dRef` and exposed synchronously via `getThree`, while
@@ -105,778 +102,6 @@ import { DataEditorDock } from '@/components/data-editor/DataEditorHost';
 import { useFileRouting } from './useFileRouting';
 import { ModeIcon } from '@/components/WorkbenchModes';
 
-function fmtSize(n: number): string {
-  if (!Number.isFinite(n) || n <= 0) return '';
-  if (n < 1024) return `${n} B`;
-  if (n < 1024 * 1024) return `${(n / 1024).toFixed(1)} KB`;
-  return `${(n / (1024 * 1024)).toFixed(2)} MB`;
-}
-
-const IMG_MIME: Record<string, string> = {
-  png: 'image/png',
-  jpg: 'image/jpeg',
-  jpeg: 'image/jpeg',
-  gif: 'image/gif',
-  webp: 'image/webp',
-  svg: 'image/svg+xml',
-  bmp: 'image/bmp',
-  avif: 'image/avif',
-};
-
-/** True when a markdown image src must not be touched (external / inline). */
-function isExternalImgSrc(src: string): boolean {
-  return /^(https?:|data:|blob:|mailto:)/i.test(src) || src.startsWith('#');
-}
-
-function imgExt(path: string): string {
-  const m = /\.(\w+)$/.exec(path);
-  return m ? (m[1]?.toLowerCase() ?? '') : '';
-}
-
-/** Join a base dir with a relative segment path, resolving `.` / `..`. */
-function joinRelPath(base: string, rel: string): string {
-  const parts = base ? base.split('/') : [];
-  for (const seg of rel.split('/')) {
-    if (seg === '..') parts.pop();
-    else if (seg !== '.' && seg !== '') parts.push(seg);
-  }
-  return parts.join('/');
-}
-
-/**
- * Candidate project paths for a markdown image src: resolved against the md
- * file's directory first, then the project root (the common case — artifacts
- * saved into `figures/` at the repo root are referenced root-relatively).
- */
-function mdImageCandidates(src: string, mdPath: string): string[] {
-  const raw = src.trim();
-  if (!raw || isExternalImgSrc(raw)) return [];
-  const dir = mdPath.includes('/') ? mdPath.slice(0, mdPath.lastIndexOf('/')) : '';
-  const rel = raw.startsWith('/') ? raw.slice(1) : raw.replace(/^\.\//, '');
-  const candidates: string[] = [];
-  const fromDir = raw.startsWith('/') ? '' : joinRelPath(dir, rel);
-  if (fromDir && fromDir !== rel) candidates.push(fromDir);
-  if (rel) candidates.push(rel);
-  // Browsers percent-encode hrefs; also try the decoded form for non-ASCII names.
-  try {
-    const decoded = decodeURIComponent(rel);
-    if (decoded !== rel && !candidates.includes(decoded)) candidates.push(decoded);
-  } catch {
-    /* malformed percent-encoding — literal form already covered */
-  }
-  return candidates;
-}
-
-const MD_VIEWS = ['edit', 'preview', 'split'] as const;
-type MdView = (typeof MD_VIEWS)[number];
-
-/** Bounded recursive walk of the workspace tree collecting image files for
- *  the markdown "insert image" picker (workspace-sourced only — no local
- *  file dialog). Depth/amount caps keep pathological trees responsive. */
-async function listWorkspaceImages(rootPath: string): Promise<{ path: string; size: number }[]> {
-  const out: { path: string; size: number }[] = [];
-  const walk = async (dir: string, depth: number): Promise<void> => {
-    if (depth > 6 || out.length >= 500) return;
-    const entries = await getVfs().readDir(rootPath, dir); // missing dir → []
-    for (const entry of entries) {
-      if (entry.isDir) await walk(entry.path, depth + 1);
-      else if (IMG_MIME[imgExt(entry.name)]) out.push({ path: entry.path, size: entry.size });
-    }
-  };
-  await walk('', 0);
-  return out.sort((a, b) => a.path.localeCompare(b.path));
-}
-
-/**
- * File preview overlay (VS Code editor-area style). Renders by kind:
- * text → monospace `<pre>`; markdown → editable preview/split with save-back
- * to the working tree; image/pdf/video/audio → binary blob URL embed;
- * unknown → info placeholder + download. The canvas stays mounted underneath.
- */
-
-/** Binary content placeholder shown between "tab opened" and "bytes ready". */
-function PreviewLoading() {
-  return (
-    <div className="central-file-loading" role="status">
-      <span className="central-file-loading-spinner" aria-hidden="true" />
-      <p>{useT()('workbench.preview.loading')}</p>
-    </div>
-  );
-}
-
-/**
- * unknown → info placeholder + download. The canvas stays mounted underneath.
- */
-function PreviewOverlay({ preview }: { preview: FilePreviewState }) {
-  const t = useT();
-  const project = useProjectStore((s) => s.project);
-  const notify = useAppStore((s) => s.notify);
-  const bumpFileOps = useAppStore((s) => s.bumpFileOps);
-
-  const [view, setView] = useState<MdView>('preview');
-  const [mdText, setMdText] = useState(preview.content ?? '');
-  // Markdown preview host — upgraded in place after each render (mermaid
-  // diagrams, KaTeX math) via the async enhancer.
-  const mdPreviewRef = useRef<HTMLDivElement>(null);
-  const mdEditRef = useRef<HTMLTextAreaElement>(null);
-  // Blob URLs created for project-relative markdown images (resolved VFS path
-  // → URL). Cached so React re-renders don't re-read bytes; revoked on unmount.
-  const mdImgUrlsRef = useRef(new Map<string, string>());
-
-  // "Insert image" picker: online URL or a clickable workspace-file table —
-  // deliberately no OS file dialog (workspace discipline + portable md).
-  const [imgPickerOpen, setImgPickerOpen] = useState(false);
-  const [imgUrl, setImgUrl] = useState('');
-  const [wsImages, setWsImages] = useState<{ path: string; size: number }[] | null>(null);
-
-  // Re-arm the draft + view whenever a different file is opened.
-  useEffect(() => {
-    setMdText(preview.content ?? '');
-    setView('preview');
-  }, [preview.path, preview.kind]); // eslint-disable-line react-hooks/exhaustive-deps
-
-  // Enhance the rendered markdown (mermaid → SVG, TeX → KaTeX) whenever the
-  // preview text or the visible pane changes.
-  useEffect(() => {
-    if (view !== 'preview' && view !== 'split') return;
-    const el = mdPreviewRef.current;
-    if (el) void enhanceMarkdownDom(el);
-  }, [mdText, view]);
-
-  // Resolve project-relative markdown images to blob URLs read from the VFS:
-  // `<img src="figures/x.png">` would otherwise hit the app origin and 404.
-  // Runs after the enhancer effect, so DOMPurify-stripped-free relative srcs
-  // are rewritten in place; the cache keeps keystroke re-renders cheap.
-  useEffect(() => {
-    if ((view !== 'preview' && view !== 'split') || !project) return;
-    const host = mdPreviewRef.current;
-    if (!host) return;
-    const rootPath = getProjectRepoPath(project);
-    const cache = mdImgUrlsRef.current;
-    let cancelled = false;
-    const apply = async () => {
-      const imgs = Array.from(host.querySelectorAll('img[src]'));
-      for (const img of imgs) {
-        const raw = img.getAttribute('src') ?? '';
-        const candidates = mdImageCandidates(raw, preview.path);
-        if (!candidates.length) continue;
-        let url = '';
-        for (const path of candidates) {
-          const hit = cache.get(path);
-          if (hit) {
-            url = hit;
-            break;
-          }
-          try {
-            const bytes = await getVfs().readFileBinary(rootPath, path);
-            if (cancelled) return;
-            const blob = new Blob([bytes as BlobPart], {
-              type: IMG_MIME[imgExt(path)] ?? 'application/octet-stream',
-            });
-            url = URL.createObjectURL(blob);
-            cache.set(path, url);
-            break;
-          } catch {
-            /* try the next candidate path */
-          }
-        }
-        if (!cancelled && url && img.getAttribute('src') !== url) img.setAttribute('src', url);
-      }
-    };
-    void apply();
-    return () => {
-      cancelled = true;
-    };
-  }, [mdText, view, project, preview.path]);
-
-  // Revoke the markdown image blob URLs when the overlay unmounts.
-  useEffect(() => {
-    const cache = mdImgUrlsRef.current;
-    return () => {
-      for (const url of cache.values()) {
-        try {
-          URL.revokeObjectURL(url);
-        } catch {
-          /* already revoked */
-        }
-      }
-      cache.clear();
-    };
-  }, []);
-
-  // Revoke the binary blob URL when the overlay unmounts (the store also
-  // revokes on close, so this guards the mode-switch / new-file path).
-  useEffect(() => {
-    return () => {
-      if (preview.blobUrl) {
-        try {
-          URL.revokeObjectURL(preview.blobUrl);
-        } catch {
-          /* already revoked */
-        }
-      }
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-
-  const saveMarkdown = async () => {
-    if (!project) return;
-    const vfs = getVfs();
-    const rootPath = getProjectRepoPath(project);
-    try {
-      await vfs.writeFile(rootPath, preview.path, mdText);
-      notify('success', t('workbench.preview.saved'));
-      bumpFileOps(); // let the explorer refresh its listings
-    } catch {
-      notify('error', t('workbench.preview.save_failed'));
-    }
-  };
-
-  const downloadFile = async () => {
-    if (!project) return;
-    const vfs = getVfs();
-    const rootPath = getProjectRepoPath(project);
-    try {
-      const blob = preview.blobUrl
-        ? await (await fetch(preview.blobUrl)).blob()
-        : new Blob([(await vfs.readFileBinary(rootPath, preview.path)) as BlobPart], {
-            type: preview.mimeType,
-          });
-      downloadBlob(preview.name, blob, preview.mimeType);
-    } catch {
-      notify('error', t('workbench.preview.download_failed'));
-    }
-  };
-
-  /** Insert an image reference into the md draft at the cursor. `ref` is a
-   *  workspace-relative path (picked from the workspace table) or an external
-   *  http(s) URL typed by the user. Switches to split view first so the
-   *  result is visible. */
-  const insertImageRef = (ref: string) => {
-    if (view === 'preview') setView('split');
-    const snippet = `![](${ref})`;
-    const ta = mdEditRef.current;
-    const start = ta && view !== 'preview' ? (ta.selectionStart ?? mdText.length) : mdText.length;
-    const end = ta && view !== 'preview' ? (ta.selectionEnd ?? start) : start;
-    const next = mdText.slice(0, start) + snippet + mdText.slice(end);
-    setMdText(next);
-    requestAnimationFrame(() => {
-      if (!ta) return;
-      ta.focus();
-      const pos = start + snippet.length;
-      ta.setSelectionRange(pos, pos);
-    });
-  };
-
-  // Load the workspace image table each time the picker opens.
-  useEffect(() => {
-    if (!imgPickerOpen || !project) return undefined;
-    let alive = false;
-    void listWorkspaceImages(getProjectRepoPath(project)).then((list) => {
-      if (!alive) setWsImages(list);
-    });
-    return () => {
-      alive = true;
-    };
-  }, [imgPickerOpen, project]);
-
-  const insertOnlineImage = () => {
-    const url = imgUrl.trim();
-    if (!/^https?:\/\/\S+$/i.test(url)) {
-      notify('warning', t('workbench.preview.image_url_invalid'));
-      return;
-    }
-    insertImageRef(url);
-    setImgUrl('');
-    setImgPickerOpen(false);
-  };
-
-  let body: JSX.Element;
-  switch (preview.kind) {
-    case 'text':
-      body = (
-        <>
-          <pre className="central-file-preview-content">{preview.content}</pre>
-          {(preview.content?.length ?? 0) >= 200_000 && (
-            <p className="central-file-preview-note">{t('workbench.preview.truncated')}</p>
-          )}
-        </>
-      );
-      break;
-    case 'markdown':
-      body = (
-        <div className="central-md">
-          <div className="central-md-toolbar">
-            <div className="central-md-modes" role="group" aria-label={t('workbench.preview.mode_label')}>
-              {MD_VIEWS.map((m) => (
-                <button
-                  key={m}
-                  type="button"
-                  className={`explorer-pill${view === m ? ' active' : ''}`}
-                  onClick={() => setView(m)}
-                >
-                  {t(`workbench.preview.mode_${m}`)}
-                </button>
-              ))}
-            </div>
-            <div className="central-md-actions">
-              <button type="button" className="btn btn-sm" onClick={() => setImgPickerOpen(true)}>
-                {t('workbench.preview.insert_image')}
-              </button>
-              <button type="button" className="btn btn-sm" onClick={() => void saveMarkdown()}>
-                {t('workbench.preview.save')}
-              </button>
-            </div>
-          </div>
-          <Modal
-            open={imgPickerOpen}
-            title={t('workbench.preview.insert_image')}
-            onClose={() => setImgPickerOpen(false)}
-            width={520}
-          >
-            <div className="md-img-picker">
-              <div className="md-img-url">
-                <input
-                  type="url"
-                  value={imgUrl}
-                  placeholder={t('workbench.preview.image_url_placeholder')}
-                  onChange={(e) => setImgUrl(e.target.value)}
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter') insertOnlineImage();
-                  }}
-                />
-                <button type="button" className="btn btn-sm" onClick={insertOnlineImage}>
-                  {t('workbench.preview.image_insert')}
-                </button>
-              </div>
-              <div className="md-img-workspace">{t('workbench.preview.image_workspace')}</div>
-              {wsImages === null ? (
-                <p className="md-img-empty">{t('workbench.preview.loading')}</p>
-              ) : wsImages.length === 0 ? (
-                <p className="md-img-empty">{t('workbench.preview.image_workspace_empty')}</p>
-              ) : (
-                <div className="md-img-list" role="listbox" aria-label={t('workbench.preview.image_workspace')}>
-                  {wsImages.map((f) => (
-                    <button
-                      key={f.path}
-                      type="button"
-                      role="option"
-                      aria-selected={false}
-                      className="md-img-row"
-                      title={t('workbench.preview.image_pick')}
-                      onClick={() => {
-                        insertImageRef(f.path);
-                        setImgPickerOpen(false);
-                      }}
-                    >
-                      <span className="md-img-path">{f.path}</span>
-                      <span className="md-img-size">{fmtSize(f.size)}</span>
-                    </button>
-                  ))}
-                </div>
-              )}
-            </div>
-          </Modal>
-          <div className={`central-md-body mode-${view}`}>
-            {(view === 'edit' || view === 'split') && (
-              <textarea
-                ref={mdEditRef}
-                className="central-md-edit"
-                value={mdText}
-                spellCheck={false}
-                onChange={(e) => setMdText(e.target.value)}
-                onKeyDown={(e) => {
-                  // Editor-standard save shortcut: Ctrl/Cmd+S writes the
-                  // draft back to the working tree without leaving the keys.
-                  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') {
-                    e.preventDefault();
-                    void saveMarkdown();
-                  }
-                }}
-              />
-            )}
-            {(view === 'preview' || view === 'split') && (
-              <div
-                ref={mdPreviewRef}
-                className="central-md-preview"
-                dangerouslySetInnerHTML={{ __html: mdToHtml(mdText) }}
-              />
-            )}
-          </div>
-        </div>
-      );
-      break;
-    case 'image':
-      body = (
-        <div className="central-file-media">
-          {preview.blobUrl ? (
-            <img src={preview.blobUrl} alt={preview.name} />
-          ) : (
-            <PreviewLoading />
-          )}
-        </div>
-      );
-      break;
-    case 'pdf':
-      body = (
-        <div className="central-file-media">
-          {preview.blobUrl ? (
-            // object 带内建回退：环境阻止内嵌 PDF 查看器时显示下载提示。
-            <object data={preview.blobUrl} type="application/pdf" title={preview.name}>
-              <div className="central-file-unknown">
-                <p className="central-file-unknown-title">{t('workbench.preview.pdf_blocked')}</p>
-                <button type="button" className="btn" onClick={() => void downloadFile()}>
-                  {t('workbench.preview.download')}
-                </button>
-              </div>
-            </object>
-          ) : (
-            <PreviewLoading />
-          )}
-        </div>
-      );
-      break;
-    case 'video':
-      body = (
-        <div className="central-file-media">
-          {preview.blobUrl ? <video src={preview.blobUrl} controls /> : <PreviewLoading />}
-        </div>
-      );
-      break;
-    case 'audio':
-      body = (
-        <div className="central-file-media">
-          {preview.blobUrl ? <audio src={preview.blobUrl} controls /> : <PreviewLoading />}
-        </div>
-      );
-      break;
-    default:
-      body = (
-        <div className="central-file-unknown">
-          <div className="central-file-unknown-icon">?</div>
-          <p className="central-file-unknown-title">{t('workbench.preview.unsupported')}</p>
-          <p className="central-file-unknown-desc">
-            {preview.mimeType}
-            {preview.size > 0 ? ` · ${fmtSize(preview.size)}` : ''}
-          </p>
-          <button type="button" className="btn" onClick={() => void downloadFile()}>
-            {t('workbench.preview.download')}
-          </button>
-        </div>
-      );
-  }
-
-  // 画布标签条已提供文件名、只读标识与关闭按钮，这里只渲染预览本体，
-  // 避免标签行下方再出现一条重复的头部标签（与内嵌套件同一约定）。
-  // “用插件打开”列表在右栏文件信息下方（见 RightPanel）。
-  return <div className="central-file-preview">{body}</div>;
-}
-
-/**
- * Research suite embedded in the canvas area (opaque overlay, canvas stays
- * mounted underneath — same contract as PreviewOverlay). The tool page ships
- * its own ToolShell, which drops its header/status bar in embedded mode; the
- * canvas tab strip (see CentralArea) carries the title and close affordance,
- * so no per-suite header is rendered here.
- */
-function EmbeddedToolView({ toolId }: { toolId: string }) {
-  const toolDef = getTool(toolId);
-  // Project gate (mirrors the /studio route): project-bound tools must not
-  // render their body without a project — several suites produce a blank
-  // pane in that case instead of a usable empty state.
-  const project = useProjectStore((s) => s.project);
-  if (!toolDef) return null;
-  if (toolDef.requireProject && !project) {
-    return (
-      <div className="central-tool-view">
-        <div className="central-tool-view-body">
-          <ToolShell toolId={toolId}>
-            <EmptyProject />
-          </ToolShell>
-        </div>
-      </div>
-    );
-  }
-  const Page = toolDef.component;
-  return (
-    <div className="central-tool-view">
-      <div className="central-tool-view-body">
-        <Suspense
-          fallback={
-            <div className="central-tool-loading">
-              <span className="spinner" />
-            </div>
-          }
-        >
-          <Page />
-        </Suspense>
-      </div>
-    </div>
-  );
-}
-
-/**
- * Unified plugin-canvas export control (single consolidation point for the
- * former per-plugin "Snapshot PNG" buttons): captures the foreground canvas
- * (2-D bitmap or 3-D scene snapshot) and either downloads it or writes it
- * into the project workspace `figures/` dir. 3-D viewports additionally get
- * transparent-background variants.
- */
-function PluginExportMenu({
-  canvasRef,
-  scene3dRef,
-  fullscreen,
-  onToggleFullscreen,
-}: {
-  canvasRef: React.RefObject<HTMLCanvasElement | null>;
-  scene3dRef: React.RefObject<Scene3DHandle | null>;
-  fullscreen: boolean;
-  onToggleFullscreen: () => void;
-}) {
-  const t = useT();
-  const notify = useAppStore((s) => s.notify);
-  const project = useProjectStore((s) => s.project);
-  const activePluginName = usePluginStore(
-    (s) => s.registry.find((e) => e.id === s.activeId)?.plugin?.manifest.name ?? null,
-  );
-  const [open, setOpen] = useState(false);
-  // Probed when the menu opens: transparent variants exist only for a 3-D
-  // viewport (`Scene3DHandle.snapshot({ transparent })` drops background +
-  // reference furniture; the 2-D bitmap always carries its painted backdrop).
-  const [is3d, setIs3d] = useState(false);
-
-  // Close on outside click / Escape (same contract as the explorer menu).
-  useEffect(() => {
-    if (!open) return;
-    const close = () => setOpen(false);
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setOpen(false);
-    };
-    window.addEventListener('mousedown', close);
-    window.addEventListener('keydown', onKey);
-    return () => {
-      window.removeEventListener('mousedown', close);
-      window.removeEventListener('keydown', onKey);
-    };
-  }, [open]);
-
-  /** `<plugin-name>-20260101-120000` — collision-free, filesystem-safe. */
-  const baseName = (): string => {
-    const safe = (activePluginName ?? 'canvas').replace(/[^\w.-]+/g, '_').slice(0, 40);
-    const d = new Date();
-    const pad = (n: number) => String(n).padStart(2, '0');
-    return `${safe}-${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.getDate())}-${pad(d.getHours())}${pad(d.getMinutes())}${pad(d.getSeconds())}`;
-  };
-
-  /** Current frame as a PNG data URL: 3-D snapshot handle first, else the 2-D
-   *  bitmap. `transparent` only affects the 3-D path. */
-  const snapshotDataUrl = (transparent: boolean): string | null => {
-    const three = scene3dRef.current;
-    if (three?.isVisible()) {
-      try {
-        return three.snapshot(transparent ? { transparent: true } : undefined);
-      } catch {
-        return null;
-      }
-    }
-    const canvas = canvasRef.current;
-    if (!canvas) return null;
-    try {
-      return canvas.toDataURL('image/png');
-    } catch {
-      return null;
-    }
-  };
-
-  const grabPng = (transparent: boolean): Blob | null => {
-    const url = snapshotDataUrl(transparent);
-    return url ? dataUrlToBlob(url) : null;
-  };
-
-  const doDownload = (transparent: boolean) => {
-    const blob = grabPng(transparent);
-    if (!blob) {
-      notify('warning', t('workbench.export.no_canvas'));
-      return;
-    }
-    downloadBlob(`${baseName()}.png`, blob, 'image/png');
-  };
-
-  const doSaveWorkspace = async (transparent: boolean) => {
-    if (!project) {
-      notify('warning', t('workbench.export.no_project'));
-      return;
-    }
-    try {
-      const blob = grabPng(transparent);
-      if (!blob) {
-        notify('warning', t('workbench.export.no_canvas'));
-        return;
-      }
-      const bytes = new Uint8Array(await blob.arrayBuffer());
-      const path = await saveBinaryArtifact(project, 'figures', `${baseName()}.png`, bytes);
-      notify('success', t('workbench.export.saved', { path }));
-    } catch (err) {
-      logger.error('workbench', 'plugin canvas export failed', err);
-      notify('error', t('workbench.export.failed'));
-    }
-  };
-
-  /** True 1920×1080 re-render, independent of the on-screen viewport size.
-   *  3-D: the scene handle re-renders off-size via its sized snapshot. 2-D:
-   *  temporarily stretch the live canvas to 1920×1080 CSS px (plugins size
-   *  their bitmap from clientWidth at draw start), force one synchronous
-   *  re-render, let two frames flush, snapshot, then restore and re-render. */
-  const grabPng1080 = async (): Promise<Blob | null> => {
-    const three = scene3dRef.current;
-    if (three?.isVisible()) {
-      try {
-        return dataUrlToBlob(three.snapshot({ width: 1920, height: 1080 }));
-      } catch {
-        return null;
-      }
-    }
-    const canvas = canvasRef.current;
-    if (!canvas) return null;
-    const prevStyle = canvas.getAttribute('style') ?? '';
-    canvas.style.width = '1920px';
-    canvas.style.height = '1080px';
-    try {
-      rerenderActivePlugin();
-      // Two rAFs: first flushes layout + plugin draw, second guarantees the
-      // bitmap blit is committed before toDataURL reads it back.
-      await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
-      return dataUrlToBlob(canvas.toDataURL('image/png'));
-    } catch {
-      return null;
-    } finally {
-      canvas.setAttribute('style', prevStyle);
-      rerenderActivePlugin();
-    }
-  };
-
-  const doDownload1080 = async () => {
-    const blob = await grabPng1080();
-    if (!blob) {
-      notify('warning', t('workbench.export.no_canvas'));
-      return;
-    }
-    downloadBlob(`${baseName()}-1080p.png`, blob, 'image/png');
-  };
-
-  /** Encode the active 3-D scene as a downloadable model file. */
-  const exportModel = async (format: 'glb' | 'stl', toWorkspace: boolean) => {
-    const three = scene3dRef.current;
-    if (!three?.isVisible()) {
-      notify('warning', t('workbench.export.no_canvas'));
-      return;
-    }
-    try {
-      const bytes = new Uint8Array(await three.exportModel(format));
-      const name = `${baseName()}.${format}`;
-      if (toWorkspace) {
-        if (!project) {
-          notify('warning', t('workbench.export.no_project'));
-          return;
-        }
-        const path = await saveBinaryArtifact(project, 'data', name, bytes);
-        notify('success', t('workbench.export.saved', { path }));
-      } else {
-        const mime = format === 'glb' ? 'model/gltf-binary' : 'model/stl';
-        downloadBlob(name, new Blob([bytes], { type: mime }), mime);
-      }
-    } catch (err) {
-      logger.error('workbench', `3D model export (${format}) failed`, err);
-      notify('error', t('workbench.export.failed'));
-    }
-  };
-
-  const runAndClose = (fn: () => void) => () => {
-    setOpen(false);
-    fn();
-  };
-
-  const menuBtn = (label: string, onClick: () => void, key: string) => (
-    <button key={key} type="button" role="menuitem" className="central-export-item" onClick={onClick}>
-      {label}
-    </button>
-  );
-
-  return (
-    <div className="central-export" onMouseDown={(e) => e.stopPropagation()}>
-      <button
-        type="button"
-        className="central-export-btn"
-        title={fullscreen ? t('workbench.export.fullscreen_exit') : t('workbench.export.fullscreen')}
-        aria-label={fullscreen ? t('workbench.export.fullscreen_exit') : t('workbench.export.fullscreen')}
-        aria-pressed={fullscreen}
-        onClick={onToggleFullscreen}
-      >
-        {fullscreen ? <MinimizeIcon size={13} /> : <MaximizeIcon size={13} />}
-        <span>{fullscreen ? t('workbench.export.fullscreen_exit') : t('workbench.export.fullscreen')}</span>
-      </button>
-      <button
-        type="button"
-        className="central-export-btn"
-        title={t('workbench.export.menu')}
-        aria-label={t('workbench.export.menu')}
-        aria-haspopup="menu"
-        aria-expanded={open}
-        onClick={() => {
-          if (!open) setIs3d(!!scene3dRef.current?.isVisible());
-          setOpen((o) => !o);
-        }}
-      >
-        <DownloadIcon size={13} />
-        <span>{t('workbench.export.menu')}</span>
-      </button>
-      {open && (
-        <div className="central-export-menu" role="menu">
-          {menuBtn(t('workbench.export.download_png'), runAndClose(() => doDownload(false)), 'dl')}
-          {menuBtn(
-            t('workbench.export.download_png_1080p'),
-            runAndClose(() => void doDownload1080()),
-            'dl1080',
-          )}
-          {menuBtn(
-            t('workbench.export.save_workspace'),
-            runAndClose(() => void doSaveWorkspace(false)),
-            'ws',
-          )}
-          {is3d && (
-            <>
-              {menuBtn(
-                t('workbench.export.download_png_transparent'),
-                runAndClose(() => doDownload(true)),
-                'dlt',
-              )}
-              {menuBtn(
-                t('workbench.export.save_workspace_transparent'),
-                runAndClose(() => void doSaveWorkspace(true)),
-                'wst',
-              )}
-              {menuBtn(
-                t('workbench.export.download_glb'),
-                runAndClose(() => void exportModel('glb', false)),
-                'glb',
-              )}
-              {menuBtn(
-                t('workbench.export.download_stl'),
-                runAndClose(() => void exportModel('stl', false)),
-                'stl',
-              )}
-              {menuBtn(
-                t('workbench.export.save_model'),
-                runAndClose(() => void exportModel('glb', true)),
-                'gws',
-              )}
-            </>
-          )}
-        </div>
-      )}
-    </div>
-  );
-}
 
 export function CentralArea() {
   const t = useT();
@@ -926,8 +151,18 @@ export function CentralArea() {
   const activeTab = useAppStore((s) => s.activeTab);
   // Welcome screen: shown only when nothing is open — no plugin canvas and no
   // file/surface tab. Once a tab exists the welcome steps aside for it.
+  // Closing the last tab restores the last plugin asynchronously; during that
+  // gap activePlugin is null, so suppress welcome until the restore resolves
+  // instead of flashing the empty state for one frame.
   const recentProjects = useProjectStore((s) => s.recent);
-  const showWelcome = !activePlugin && canvasTabs.length === 0;
+  const lastActivePluginId = useAppStore((s) => s.lastActivePluginId);
+  const pluginRestorePending = usePluginStore(
+    (s) =>
+      !activePlugin &&
+      !!lastActivePluginId &&
+      s.registry.some((entry) => entry.id === lastActivePluginId),
+  );
+  const showWelcome = !activePlugin && !pluginRestorePending && canvasTabs.length === 0;
   const mode = useAppStore((s) => s.mode);
   const filePreviews = useAppStore((s) => s.filePreviews);
   // Mode surfaces opened from a file are labelled with that file: one file is
@@ -1028,11 +263,6 @@ export function CentralArea() {
   // disappear animation; removal from the store still happens synchronously.
   const [closingKeys, setClosingKeys] = useState<Set<string>>(() => new Set());
   const closeTimers = useRef<Map<string, number>>(new Map());
-  // When a split collapses to a single file, briefly flag the surviving pane
-  // so it fades/scales in — the visual counterpart of the split closing.
-  const [splitJustClosed, setSplitJustClosed] = useState(false);
-  const wasSplitRef = useRef(false);
-  const splitCollapseTimer = useRef<number | null>(null);
   const splitContainerRef = useRef<HTMLDivElement | null>(null);
   const splitDividerRef = useRef<{ start: number; startRatio: number; size: number; sign: 1 | -1 } | null>(null);
   // FLIP for reorder: remember each tab's slot before reorderTabs commits,
@@ -1046,31 +276,10 @@ export function CentralArea() {
     const timers = closeTimers.current;
     return () => {
       if (landedTimer.current !== null) window.clearTimeout(landedTimer.current);
-      if (splitCollapseTimer.current !== null) window.clearTimeout(splitCollapseTimer.current);
       for (const timer of timers.values()) window.clearTimeout(timer);
       timers.clear();
     };
   }, []);
-
-  // Detect split → single and flag the surviving pane for one fade-in window.
-  useEffect(() => {
-    const nowSplit = !!canvasSplit;
-    if (wasSplitRef.current && !nowSplit) {
-      setSplitJustClosed(true);
-      if (splitCollapseTimer.current !== null) window.clearTimeout(splitCollapseTimer.current);
-      splitCollapseTimer.current = window.setTimeout(() => {
-        setSplitJustClosed(false);
-        splitCollapseTimer.current = null;
-      }, 280);
-    } else if (nowSplit) {
-      setSplitJustClosed(false);
-      if (splitCollapseTimer.current !== null) {
-        window.clearTimeout(splitCollapseTimer.current);
-        splitCollapseTimer.current = null;
-      }
-    }
-    wasSplitRef.current = nowSplit;
-  }, [canvasSplit]);
 
   const captureTabPositions = useCallback(() => {
     const strip = tabStripRef.current;
@@ -1207,7 +416,6 @@ export function CentralArea() {
   // 插件画布标签：只要当前激活了插件、或本次会话曾激活过（切到文件/
   // 套件标签时插件会被自动停用以省资源），标签就常驻标签条，点击可
   // 恢复插件视图。真正卸载（uninstall）后 registry 中已无条目，标签消失。
-  const lastActivePluginId = useAppStore((s) => s.lastActivePluginId);
   const pluginTabId = usePluginStore((s) => s.activeId) ?? lastActivePluginId;
   const pluginTabEntry = usePluginStore((s) =>
     pluginTabId ? (s.registry.find((e) => e.id === pluginTabId) ?? null) : null,
@@ -1912,6 +1120,9 @@ export function CentralArea() {
     ? canvasTabs.filter((tab) => !splitKeys.includes(tab.key))
     : canvasTabs;
   const splitActive = splitTabsList.length > 0;
+  // Render-side only: during the collapse frame canvasSplit is still set but
+  // the main group has no tabs, so treat it as single-pane to avoid a flash.
+  const renderSplit = splitActive && mainTabs.length > 0;
   const splitActiveKey =
     canvasSplit?.active && splitKeys.includes(canvasSplit.active)
       ? canvasSplit.active
@@ -1922,6 +1133,11 @@ export function CentralArea() {
     canvasSplit && activeTab && splitKeys.includes(activeTab)
       ? (mainTabs[0]?.key ?? null)
       : activeTab;
+  // During the collapse frame the secondary tab must not vanish from the
+  // single strip: treat every split key as a normal tab and the live active
+  // tab as focused until the layout actually switches to single-pane.
+  const renderSplitKeys = renderSplit ? splitKeys : [];
+  const renderPrimaryActive = renderSplit ? primaryActive : activeTab;
   // Peer-group layout: while split is active the main strip shrinks to the
   // primary column and the secondary group's strip sits in the same top row.
   const primaryPct = canvasSplit ? Math.round(canvasSplit.ratio * 100) : 50;
@@ -2045,11 +1261,11 @@ export function CentralArea() {
               separated by the same 6px gap as the pane divider below — both
               rows use identical flex bases, so the strips always line up with
               the divider (VS Code editor-group layout). */}
-          <div className={`central-tab-row${splitActive ? ' is-split' : ''}`}>
+          <div className={`central-tab-row${renderSplit ? ' is-split' : ''}`}>
           <div
             ref={setTabStripEl}
             className="central-tool-tabs"
-            style={splitActive ? { flex: `0 1 ${primaryPct}%` } : undefined}
+            style={renderSplit ? { flex: `0 1 ${primaryPct}%` } : undefined}
             role="tablist"
             aria-label={t('suite.tabs')}
             onKeyDown={(e) => {
@@ -2100,9 +1316,9 @@ export function CentralArea() {
               </div>
             )}
             {sortedTabs
-              .filter((tab) => !splitKeys.includes(tab.key))
+              .filter((tab) => !renderSplitKeys.includes(tab.key))
               .map((tab) => {
-              const active = tab.key === primaryActive;
+              const active = tab.key === renderPrimaryActive;
               const label = tabLabel(tab);
               // Editor tabs surface unsaved edits with a dirty dot, and their
               // close button routes through the save/discard confirmation.
@@ -2291,7 +1507,7 @@ export function CentralArea() {
           {/* Secondary group's strip: same row, same height, split by the same
               6px gap as the pane divider below. Its tabs switch independently
               of the main group and can be dragged back out. */}
-          {splitActive && canvasSplit && (
+          {renderSplit && canvasSplit && (
             <>
               <div className="canvas-split-gap" aria-hidden="true" />
               <div
@@ -2413,11 +1629,16 @@ export function CentralArea() {
               file path + enclosing symbols at the cursor. Only for file-backed
               editor tabs (tool/plugin surfaces have no meaningful path).
               Hidden while split is active so both group strips share one row. */}
-          {breadcrumbPath && !splitActive && <EditorBreadcrumb path={breadcrumbPath} />}
+          {breadcrumbPath && !renderSplit && <EditorBreadcrumb path={breadcrumbPath} />}
           {/* 工具标签保持挂载（display 切换），关闭标签才会卸载并回收其
               blob URL；文件/表面编辑器只挂载当前标签——Monaco/Blockly
               实例太重，多文件同时存活是卡顿的主因，缓冲区在 store 里。 */}
-          {canvasSplit && splitActive ? (
+          {/* Skip the split layout during the collapse frame where the main
+              group has run out of tabs. Otherwise the last secondary file is
+              painted at half width for one frame, then jumps to full width
+              when the promotion effect clears canvasSplit — a visible flash.
+              Rendering the single pane directly keeps the transition steady. */}
+          {renderSplit && canvasSplit ? (
             <div
               ref={splitContainerRef}
               className={`canvas-split side-${canvasSplit.side}`}
@@ -2497,9 +1718,7 @@ export function CentralArea() {
                 key={tab.key}
                 className={`central-tab-pane${
                   tab.key === activeTab
-                    ? ` is-active${splitJustClosed ? ' is-split-collapsed' : ''}${
-                        closingKeys.has(tab.key) ? ' is-pane-closing' : ''
-                      }`
+                    ? ` is-active${closingKeys.has(tab.key) ? ' is-pane-closing' : ''}`
                     : ' tab-hidden'
                 }`}
               >

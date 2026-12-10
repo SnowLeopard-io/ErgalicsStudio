@@ -1707,21 +1707,6 @@
   }
 }
 
-/* A split collapsing back to one file settles the surviving pane in. */
-.central-tab-pane.is-split-collapsed {
-  animation: split-collapse-in 280ms cubic-bezier(0.22, 1, 0.36, 1);
-}
-@keyframes split-collapse-in {
-  from {
-    opacity: 0.4;
-    transform: scale(0.985);
-  }
-  to {
-    opacity: 1;
-    transform: scale(1);
-  }
-}
-
 /* Closing a tab fades its canvas out (store removal is delayed by
    closeTabAnimated, so the pane stays mounted for this window). */
 .central-tab-pane.is-pane-closing {
@@ -4007,7 +3992,6 @@
   .drag-ghost.is-exiting .drag-ghost-card,
   .drag-ghost.is-releasing .drag-ghost-card,
   .central-tab-pane.is-active,
-  .central-tab-pane.is-split-collapsed,
   .central-tab-pane.is-pane-closing {
     animation: none;
   }
