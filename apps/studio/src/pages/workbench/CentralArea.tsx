@@ -998,7 +998,7 @@ export function CentralArea() {
   // True while the dragged tab came from the secondary group's strip.
   const dragFromSplit = useRef(false);
   const splitContainerRef = useRef<HTMLDivElement | null>(null);
-  const splitDividerRef = useRef<{ start: number; startRatio: number; size: number; axis: 'x' | 'y'; sign: 1 | -1 } | null>(null);
+  const splitDividerRef = useRef<{ start: number; startRatio: number; size: number; sign: 1 | -1 } | null>(null);
   // FLIP for reorder: remember each tab's slot before reorderTabs commits,
   // then slide it from the old slot to the new one. Web Animations keeps the
   // motion off inline styles so hover/active styling still works normally.
@@ -1524,7 +1524,7 @@ export function CentralArea() {
             useAppStore.getState().notify('info', t('ux.split.need_two'));
             return;
           }
-          openSplit(fromTab, 'horizontal', side);
+          openSplit(fromTab, side);
         } else {
           // Dropped on the main group's own half: park it back there.
           removeSplitTab(fromTab);
@@ -1553,7 +1553,7 @@ export function CentralArea() {
         useAppStore.getState().activateTab(key);
         return;
       }
-      openSplit(key, 'horizontal', side);
+      openSplit(key, side);
       // The preview open activates the new tab; hand the primary pane back to
       // whatever was in front so only the secondary pane changes.
       if (prevActive && prevActive !== key) {
@@ -1574,12 +1574,10 @@ export function CentralArea() {
     const container = splitContainerRef.current;
     if (!container) return;
     const rect = container.getBoundingClientRect();
-    const axis = canvasSplit.dir === 'vertical' ? 'y' : 'x';
     splitDividerRef.current = {
-      start: axis === 'x' ? e.clientX : e.clientY,
+      start: e.clientX,
       startRatio: canvasSplit.ratio,
-      size: axis === 'x' ? rect.width : rect.height,
-      axis,
+      size: rect.width,
       // Secondary on the left: dragging right shrinks the primary pane.
       sign: canvasSplit.side === 'left' ? -1 : 1,
     };
@@ -1587,7 +1585,7 @@ export function CentralArea() {
   const onDividerMove = (e: React.PointerEvent<HTMLDivElement>) => {
     const drag = splitDividerRef.current;
     if (!drag || drag.size <= 0) return;
-    const delta = ((drag.axis === 'x' ? e.clientX : e.clientY) - drag.start) * drag.sign;
+    const delta = (e.clientX - drag.start) * drag.sign;
     setSplitRatio(Math.min(0.92, Math.max(0.08, drag.startRatio + delta / drag.size)));
   };
   const onDividerUp = (e: React.PointerEvent<HTMLDivElement>) => {
@@ -2241,7 +2239,7 @@ export function CentralArea() {
           {canvasSplit && splitActive ? (
             <div
               ref={splitContainerRef}
-              className={`canvas-split side-${canvasSplit.side}${canvasSplit.dir === 'vertical' ? ' is-vertical' : ''}`}
+              className={`canvas-split side-${canvasSplit.side}`}
             >
               <div
                 className="canvas-split-primary"
@@ -2259,7 +2257,7 @@ export function CentralArea() {
               <div
                 className="split-divider"
                 role="separator"
-                aria-orientation={canvasSplit.dir === 'vertical' ? 'horizontal' : 'vertical'}
+                aria-orientation="vertical"
                 onPointerDown={onDividerDown}
                 onPointerMove={onDividerMove}
                 onPointerUp={onDividerUp}

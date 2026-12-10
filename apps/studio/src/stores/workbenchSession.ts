@@ -36,7 +36,6 @@ export interface WorkbenchSession {
   error: string | null;
   /** Drag-to-edge canvas split (secondary group with its own tabs). */
   canvasSplit?: {
-    dir: 'horizontal' | 'vertical';
     side: 'left' | 'right';
     ratio: number;
     tabs: string[];
@@ -131,7 +130,6 @@ export function sanitizeWorkbenchSession(raw: unknown): WorkbenchSession | null 
     splitTabs.length > 0
       ? {
           tabs: splitTabs,
-          dir: rawCanvasSplit.dir === 'vertical' ? ('vertical' as const) : ('horizontal' as const),
           side: rawCanvasSplit.side === 'left' ? ('left' as const) : ('right' as const),
           ratio:
             typeof rawCanvasSplit.ratio === 'number' &&

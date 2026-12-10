@@ -262,17 +262,16 @@ interface AppStore {
    *  nonce makes repeated jumps to the same line distinct events. */
   /** Canvas split (drag-to-edge): a secondary editor group beside the main
    *  tab area, with its own tab list and active tab. Persisted per project.
-   *  `dir` = 'horizontal' side-by-side / 'vertical' stacked; `side` = which
-   *  edge the group sits on; `ratio` = the main group's share (0.08–0.92). */
+   *  `side` = which edge the group sits on; `ratio` = the main group's share
+   *  (0.08–0.92). Always side-by-side. */
   canvasSplit: {
-    dir: 'horizontal' | 'vertical';
     side: 'left' | 'right';
     ratio: number;
     tabs: string[];
     active: string | null;
   } | null;
   /** Open (or re-target) the split, moving `key` into the secondary group. */
-  openSplit: (key: string, dir: 'horizontal' | 'vertical', side?: 'left' | 'right') => void;
+  openSplit: (key: string, side?: 'left' | 'right') => void;
   /** Focus a tab inside the secondary group. */
   setSplitActive: (key: string) => void;
   /** Move a tab from the main group into the secondary group. */
@@ -1223,12 +1222,11 @@ export const useAppStore = create<AppStore>((set, get) => {
   },
 
 
-  openSplit: (key, dir, side = 'right') =>
+  openSplit: (key, side = 'right') =>
     set((s) => ({
       canvasSplit: {
-        dir,
         side,
-        // Keep the user's current ratio when only swapping direction or tab.
+        // Keep the user's current ratio when only re-targeting the split.
         ratio: s.canvasSplit?.ratio ?? 0.5,
         tabs: s.canvasSplit?.tabs.includes(key)
           ? s.canvasSplit.tabs

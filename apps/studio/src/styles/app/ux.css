@@ -1715,9 +1715,6 @@
   position: relative;
   pointer-events: auto;
 }
-.canvas-split.is-vertical {
-  flex-direction: column;
-}
 .canvas-split-primary,
 .canvas-split-secondary {
   display: flex;
@@ -1729,9 +1726,6 @@
 }
 .canvas-split-secondary {
   flex: 1 1 0;
-}
-.canvas-split.is-vertical .canvas-split-secondary {
-  border-left: none;
 }
 .canvas-split-primary > .central-tab-pane,
 .canvas-split-secondary > .central-tab-pane {
@@ -1746,10 +1740,6 @@
   background: transparent;
   order: 2;
 }
-.canvas-split.is-vertical .split-divider {
-  flex-basis: 6px;
-  cursor: row-resize;
-}
 /* Invisible sash until hovered (VS Code): a hairline appears on the gap. */
 .split-divider::after {
   content: '';
@@ -1760,10 +1750,6 @@
   height: 100%;
   background: transparent;
   transition: background-color 120ms ease;
-}
-.canvas-split.is-vertical .split-divider::after {
-  width: 100%;
-  height: 1px;
 }
 .split-divider:hover::after,
 .split-divider:active::after {
@@ -1783,10 +1769,6 @@
 }
 .canvas-split.side-left .canvas-split-primary {
   order: 3;
-}
-.canvas-split.is-vertical.side-left .canvas-split-secondary {
-  border-right: none;
-  border-top: 1px solid var(--color-border);
 }
 /* The seam itself carries the group divider so no void shows between panes. */
 .split-divider {
