@@ -15,6 +15,7 @@ import {
   type EngineeringStudy,
   type GeometryEntity,
 } from './types';
+import { earcut } from './earcut';
 
 export class GeometryParseError extends Error {
   constructor(message: string) {
@@ -653,107 +654,42 @@ function planarContains(ring: RingPt[], px: number, py: number): boolean {
   return inside;
 }
 
-function segCross(o: RingPt, p: RingPt, q: RingPt): number {
-  return (p[0] - o[0]) * (q[1] - o[1]) - (p[1] - o[1]) * (q[0] - o[0]);
-}
-
-/** Proper-intersection test between segment (a,b) and (c,d). */
-function segmentsCross(a: RingPt, b: RingPt, c: RingPt, d: RingPt): boolean {
-  const d1 = segCross(c, d, a);
-  const d2 = segCross(c, d, b);
-  const d3 = segCross(a, b, c);
-  const d4 = segCross(a, b, d);
-  return d1 * d2 < 0 && d3 * d4 < 0;
-}
-
-function pointInTriangle(p: RingPt, a: RingPt, b: RingPt, c: RingPt): boolean {
-  const d1 = segCross(a, p, b);
-  const d2 = segCross(b, p, c);
-  const d3 = segCross(c, p, a);
-  const hasNeg = d1 < 0 || d2 < 0 || d3 < 0;
-  const hasPos = d1 > 0 || d2 > 0 || d3 > 0;
-  return !(hasNeg && hasPos);
-}
-
-/** Splice hole rings into the outer ring through mutually visible vertex
- *  pairs, then ear-clip the merged polygon. Returns the merged point list and
- *  triangle index triples into it. */
+/** Triangulate an outer ring with holes using the vendored mapbox earcut.
+ *  Earcut handles hole winding, bridge visibility and ear clipping robustly;
+ *  the previous hand-rolled bridge+ear-clip produced spurious large triangles
+ *  across the plate and filled the holes (V2.4 grid-viewer bug). */
 function triangulateLoopWithHoles(
   outer: [number, number, number][],
   holes: [number, number, number][][],
 ): { points: [number, number, number][]; tris: [number, number, number][] } {
-  const o2 = (p: [number, number, number]): RingPt => [p[0], p[1]] as const;
-  // Unified ring: outer points first, each bridged hole appended after —
-  // polygon indices always reference this single array.
-  const ring = outer.slice();
-  let poly = outer.map((_, i) => i);
-  if (planarArea(outer.map(o2)) < 0) poly.reverse();
-  for (const hole of holes) {
-    const base = ring.length;
-    ring.push(...hole);
-    const holeIdx = hole.map((_, i) => base + i);
-    if (planarArea(hole.map(o2)) < 0) holeIdx.reverse(); // same winding as outer
-    let bridged = false;
-    outer:
-    for (let i = 0; i < poly.length; i += 1) {
-      for (let j = 0; j < holeIdx.length; j += 1) {
-        const a = o2(ring[poly[i]!]!);
-        const b = o2(ring[holeIdx[j]!]!);
-        let visible = true;
-        for (let k = 0; k < poly.length && visible; k += 1) {
-          if (k === i || (k + 1) % poly.length === i || k === (i - 1 + poly.length) % poly.length) continue;
-          if (segmentsCross(a, b, o2(ring[poly[k]!]!), o2(ring[poly[(k + 1) % poly.length]!]!))) visible = false;
-        }
-        for (let k = 0; k < holeIdx.length && visible; k += 1) {
-          if (k === j || (k + 1) % holeIdx.length === j || k === (j - 1 + holeIdx.length) % holeIdx.length) continue;
-          if (segmentsCross(a, b, o2(ring[holeIdx[k]!]!), o2(ring[holeIdx[(k + 1) % holeIdx.length]!]!))) visible = false;
-        }
-        if (visible) {
-          const rotated = [...holeIdx.slice(j), ...holeIdx.slice(0, j), holeIdx[j]!];
-          poly = [...poly.slice(0, i + 1), ...rotated, ...poly.slice(i + 1)];
-          bridged = true;
-          break outer;
-        }
-      }
+  // Flatten to [x0,y0,x1,y1,...]. earcut expects rings WITHOUT the duplicated
+  // closing point and deduces winding itself.
+  const points: [number, number, number][] = [];
+  const pushRing = (ring: [number, number, number][]): number => {
+    const start = points.length;
+    for (const p of ring) points.push(p);
+    // Drop the closing duplicate if present (arcs/circles emit first==last).
+    if (points.length > start + 1) {
+      const a = points[start]!, b = points[points.length - 1]!;
+      if (a[0] === b[0] && a[1] === b[1]) points.pop();
     }
-    if (!bridged) {
-      // Unreachable hole — drop its points again rather than corrupt the face.
-      for (let i = ring.length - 1; i >= base; i -= 1) ring.splice(i, 1);
-      poly = poly.filter((v) => v < base);
-      continue;
-    }
+    return points.length - start;
+  };
+  const outerCount = pushRing(outer);
+  const holeIndices: number[] = [];
+  for (const h of holes) {
+    holeIndices.push(points.length);
+    pushRing(h);
   }
+  if (outerCount < 3) return { points, tris: [] };
+  const data: number[] = [];
+  for (const p of points) data.push(p[0], p[1]);
+  const flat = earcut(data, holeIndices, 2);
   const tris: [number, number, number][] = [];
-  const rest = poly.filter((v, i) => i === 0 || v !== poly[i - 1]);
-  let guard = 0;
-  while (rest.length > 2 && guard < 100_000) {
-    guard += 1;
-    let clipped = false;
-    for (let i = 0; i < rest.length; i += 1) {
-      const a = rest[(i - 1 + rest.length) % rest.length]!;
-      const b = rest[i]!;
-      const c = rest[(i + 1) % rest.length]!;
-      const pa = o2(ring[a]!);
-      const pb = o2(ring[b]!);
-      const pc = o2(ring[c]!);
-      if (segCross(pa, pb, pc) <= 0) continue; // reflex or collinear
-      let empty = true;
-      for (const v of rest) {
-        if (v === a || v === b || v === c) continue;
-        if (pointInTriangle(o2(ring[v]!), pa, pb, pc)) {
-          empty = false;
-          break;
-        }
-      }
-      if (!empty) continue;
-      tris.push([a, b, c]);
-      rest.splice(i, 1);
-      clipped = true;
-      break;
-    }
-    if (!clipped) break; // degenerate ring — keep whatever was clipped
+  for (let i = 0; i < flat.length; i += 3) {
+    tris.push([flat[i]!, flat[i + 1]!, flat[i + 2]!]);
   }
-  return { points: ring, tris };
+  return { points, tris };
 }
 
 function layerTag(layer: string, groups: Map<string, number>): number {
