@@ -78,11 +78,14 @@ export function ProbePanel({
   mesh,
   fields,
   finalTime,
+  pickedPoint,
 }: {
   mesh: EngineeringMesh;
   fields: readonly EngineeringField[];
   /** Physical time of the last transient frame, when reported by the solver. */
   finalTime?: number;
+  /** Latest canvas pick; a fresh array each click re-drives the readout. */
+  pickedPoint?: readonly [number, number, number] | null;
 }) {
   const t = useT();
   const sendFigure = useSendFigure();
@@ -94,6 +97,13 @@ export function ProbePanel({
   const [profileSpec, setProfileSpec] = useState<ProbePlot | null>(null);
   const [historySpec, setHistorySpec] = useState<ProbePlot | null>(null);
   const [plotName, setPlotName] = useState('');
+
+  useEffect(() => {
+    if (!pickedPoint) return;
+    setPoint([pickedPoint[0], pickedPoint[1], pickedPoint[2]]);
+    setSample(null);
+    setHistorySpec(null);
+  }, [pickedPoint]);
 
   // Packed history fields encode time in `components`, not vector components:
   // they must not leak into the spatial probe or profile series.
@@ -153,7 +163,9 @@ export function ProbePanel({
     <div className="ind-card">
       <header className="ind-card-head">
         <strong>{t('industrial.probe.title')}</strong>
-        <span className="ind-hint">{t('industrial.probe.hint')}</span>
+        <span className="ind-hint">
+          {t('industrial.probe.hint')} · {t('industrial.probe.click_hint')}
+        </span>
       </header>
       <div className="ind-toolbar analysis-row">
         <button

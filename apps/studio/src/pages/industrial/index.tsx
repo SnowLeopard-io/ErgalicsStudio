@@ -1000,6 +1000,7 @@ export function PostPage() {
   const study = useEngineeringStore((s) => s.study);
   const result = useEngineeringStore((s) => s.result);
   const [fieldName, setFieldName] = useState('');
+  const [pickedPoint, setPickedPoint] = useState<Vec3 | null>(null);
   const sendFigure = useSendFigure();
   const { outputText, outputFigure, outputPng, outputPdf } = useIndustrialOutput();
   const fields = result?.fields ?? study?.fields ?? [];
@@ -1199,7 +1200,12 @@ export function PostPage() {
                 height={430}
               />
             ) : (
-              <MeshCanvas mesh={study.mesh} field={field} height={430} />
+              <MeshCanvas
+                mesh={study.mesh}
+                field={field}
+                onPick={setPickedPoint}
+                height={430}
+              />
             )}
             {histogram && (
               <div className="ind-card">
@@ -1215,6 +1221,7 @@ export function PostPage() {
                   mesh={study.mesh}
                   fields={fields}
                   finalTime={result?.metrics.finalTime}
+                  pickedPoint={pickedPoint}
                 />
                 <FramePanel
                   mesh={study.mesh}
