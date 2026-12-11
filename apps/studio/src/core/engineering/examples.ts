@@ -2,10 +2,11 @@
 // Industrial sample studies (shown in the example dialog's Industrial tab
 // and in the shared import window).
 //
-// Every sample is generated in code so it needs no bundled binary asset and
-// always matches the current neutral model. The studies are deliberately
-// solvable out of the box: each one carries a material, a solver step and the
-// boundary conditions that step needs.
+// CAD/FEM sample decks are bundled as plain-text files under
+// examples/data/cad/ (loaded via import.meta.glob) rather than generated inline,
+// so the raw input a user would import stays inspectable as a real file. The
+// studies are deliberately solvable out of the box: each one carries a
+// material, a solver step and the boundary conditions that step needs.
 // ==========================================================================
 
 import { rectStructuredMesh } from '@ergalics/sci-kernels/fem/mesh/domain';
@@ -19,6 +20,22 @@ import { parseAnsys } from './formats/ansys';
 import { parseNastran } from './formats/nastran';
 import { parseOpenfoam } from './formats/openfoam';
 import { parseVtk } from './formats/vtk';
+
+// Bundled CAD sample decks live as plain files under examples/data/cad/. A
+// single eager glob keeps them available in both the browser build and vitest
+// (which shares Vite's module graph) without any async loading in the builders.
+const CAD_DECKS = import.meta.glob<string>('../../../../../examples/data/cad/*', {
+  query: '?raw',
+  import: 'default',
+  eager: true,
+});
+
+function cadDeck(name: string): string {
+  const key = Object.keys(CAD_DECKS).find((k) => k.endsWith('/' + name));
+  const text = key ? CAD_DECKS[key] : undefined;
+  if (text === undefined) throw new Error(`Missing bundled CAD sample: ${name}`);
+  return text;
+}
 import type {
   BoundaryCondition,
   EngineeringFormat,
@@ -473,307 +490,8 @@ function finishImported(
   };
 }
 
-/** 16×8 CPS4 quad plate — 153 nodes / 128 elements. */
-function abaqusQuadPlateDeck(): string {
-  const nx = 16;
-  const ny = 8;
-  const width = 1.6;
-  const height = 0.8;
-  const id = (i: number, j: number) => j * (nx + 1) + i + 1;
-  const lines = ['*HEADING', 'Quad plate · CPS4 · 16×8', '*NODE, NSET=Nall'];
-  for (let j = 0; j <= ny; j += 1) {
-    for (let i = 0; i <= nx; i += 1) {
-      lines.push(`${id(i, j)}, ${((i * width) / nx).toFixed(4)}, ${((j * height) / ny).toFixed(4)}, 0.`);
-    }
-  }
-  lines.push('*ELEMENT, TYPE=CPS4, ELSET=Eall');
-  let element = 1;
-  for (let j = 0; j < ny; j += 1) {
-    for (let i = 0; i < nx; i += 1) {
-      lines.push(`${element++}, ${id(i, j)}, ${id(i + 1, j)}, ${id(i + 1, j + 1)}, ${id(i, j + 1)}`);
-    }
-  }
-  lines.push(
-    '*MATERIAL, NAME=Steel',
-    '*DENSITY', '7850.',
-    '*ELASTIC', '2.1E11, 0.3',
-    '*SOLID SECTION, ELSET=Eall, MATERIAL=Steel',
-  );
-  return lines.join('\n');
-}
-
-/** 12×4 CQUAD4 shell plate — 65 nodes / 48 elements. */
-function nastranQuadPlateDeck(): string {
-  const nx = 12;
-  const ny = 4;
-  const width = 1.5;
-  const height = 0.5;
-  const id = (i: number, j: number) => j * (nx + 1) + i + 1;
-  const lines = ['CEND', 'BEGIN BULK'];
-  for (let j = 0; j <= ny; j += 1) {
-    for (let i = 0; i <= nx; i += 1) {
-      lines.push(`GRID,${id(i, j)},,${((i * width) / nx).toFixed(4)},${((j * height) / ny).toFixed(4)},0.`);
-    }
-  }
-  let element = 1;
-  for (let j = 0; j < ny; j += 1) {
-    for (let i = 0; i < nx; i += 1) {
-      lines.push(`CQUAD4,${element++},1,${id(i, j)},${id(i + 1, j)},${id(i + 1, j + 1)},${id(i, j + 1)}`);
-    }
-  }
-  // MAT1,MID,E,G,NU,RHO — G stays blank so NU/RHO land in their own fields.
-  lines.push('MAT1,1,7.0E10,,0.33,2.7E3', 'ENDDATA');
-  return lines.join('\n');
-}
-
-/** 20×10 legacy VTK quad mesh with temperature / flux point data. */
-function vtkQuadPlateDeck(): string {
-  const nx = 20;
-  const ny = 10;
-  const width = 2;
-  const height = 1;
-  const id = (i: number, j: number) => j * (nx + 1) + i;
-  const points: string[] = [];
-  const temperature: string[] = [];
-  const flux: string[] = [];
-  for (let j = 0; j <= ny; j += 1) {
-    for (let i = 0; i <= nx; i += 1) {
-      const x = (i * width) / nx;
-      const y = (j * height) / ny;
-      points.push(`${x.toFixed(4)} ${y.toFixed(4)} 0`);
-      temperature.push((293.15 + (100 * x) / width).toFixed(3));
-      flux.push(((2.4e5 * (1 - x / width)) | 0).toString());
-    }
-  }
-  const cells: string[] = [];
-  let quads = 0;
-  for (let j = 0; j < ny; j += 1) {
-    for (let i = 0; i < nx; i += 1) {
-      cells.push(`4 ${id(i, j)} ${id(i + 1, j)} ${id(i + 1, j + 1)} ${id(i, j + 1)}`);
-      quads += 1;
-    }
-  }
-  return [
-    '# vtk DataFile Version 3.0',
-    'Quad heat plate',
-    'ASCII',
-    'DATASET UNSTRUCTURED_GRID',
-    `POINTS ${(nx + 1) * (ny + 1)} float`,
-    points.join(' '),
-    `CELLS ${quads} ${quads * 5}`,
-    cells.join(' '),
-    'CELL_TYPES ' + quads,
-    Array.from({ length: quads }, () => '9').join(' '),
-    `POINT_DATA ${(nx + 1) * (ny + 1)}`,
-    'SCALARS temperature float 1',
-    'LOOKUP_TABLE default',
-    temperature.join(' '),
-    'SCALARS flux float 1',
-    'LOOKUP_TABLE default',
-    flux.join(' '),
-  ].join('\n');
-}
-
-/** Structured-point tet block (4×3×2 cells → 6 tets each). */
-function tetBlockCells(nx = 4, ny = 3, nz = 2): {
-  points: Array<[number, number, number]>;
-  tets: [number, number, number, number][];
-} {
-  const width = 1;
-  const height = 0.8;
-  const depth = 0.6;
-  const id = (i: number, j: number, k: number) => (k * (ny + 1) + j) * (nx + 1) + i;
-  const points: Array<[number, number, number]> = [];
-  for (let k = 0; k <= nz; k += 1) {
-    for (let j = 0; j <= ny; j += 1) {
-      for (let i = 0; i <= nx; i += 1) {
-        points.push([(i * width) / nx, (j * height) / ny, (k * depth) / nz]);
-      }
-    }
-  }
-  const tets: [number, number, number, number][] = [];
-  for (let k = 0; k < nz; k += 1) {
-    for (let j = 0; j < ny; j += 1) {
-      for (let i = 0; i < nx; i += 1) {
-        const v = [
-          id(i, j, k), id(i + 1, j, k), id(i + 1, j + 1, k), id(i, j + 1, k),
-          id(i, j, k + 1), id(i + 1, j, k + 1), id(i + 1, j + 1, k + 1), id(i, j + 1, k + 1),
-        ] as const;
-        // Cube split around the 0–6 diagonal; every tet keeps a positive volume.
-        tets.push(
-          [v[0], v[1], v[2], v[6]],
-          [v[0], v[2], v[3], v[6]],
-          [v[0], v[3], v[7], v[6]],
-          [v[0], v[7], v[4], v[6]],
-          [v[0], v[4], v[5], v[6]],
-          [v[0], v[5], v[1], v[6]],
-        );
-      }
-    }
-  }
-  return { points, tets };
-}
-
-/** ASCII .vtu wrapped around the tet block, with a linear temperature field. */
-function vtuTetBlockDeck(): string {
-  const { points, tets } = tetBlockCells();
-  const maxZ = Math.max(...points.map((point) => point[2]));
-  const offsets: number[] = [];
-  let running = 0;
-  for (const tet of tets) {
-    running += tet.length;
-    offsets.push(running);
-  }
-  return [
-    '<?xml version="1.0"?>',
-    '<VTKFile type="UnstructuredGrid" version="0.1" byte_order="LittleEndian">',
-    `<UnstructuredGrid><Piece NumberOfPoints="${points.length}" NumberOfCells="${tets.length}">`,
-    '<PointData><DataArray type="Float64" Name="temperature" NumberOfComponents="1" format="ascii">',
-    points.map((point) => (293.15 + (80 * point[2]) / maxZ).toFixed(3)).join(' '),
-    '</DataArray></PointData>',
-    '<Points><DataArray type="Float64" NumberOfComponents="3" format="ascii">',
-    points.map((point) => point.map((value) => value.toFixed(4)).join(' ')).join(' '),
-    '</DataArray></Points>',
-    '<Cells>',
-    `<DataArray type="Int32" Name="connectivity" format="ascii">${tets.flat().join(' ')}</DataArray>`,
-    `<DataArray type="Int32" Name="offsets" format="ascii">${offsets.join(' ')}</DataArray>`,
-    `<DataArray type="UInt8" Name="types" format="ascii">${tets.map(() => '10').join(' ')}</DataArray>`,
-    '</Cells>',
-    '</Piece></UnstructuredGrid></VTKFile>',
-  ].join('\n');
-}
-
-/** Ansys SOLID285 (tet4) block — same 4×3×2 discretisation as the VTU sample. */
-function ansysTetBlockDeck(): string {
-  const { points, tets } = tetBlockCells();
-  const lines = ['/PREP7', 'ET,1,SOLID285', 'MP,EX,1,1.2E11', 'MP,NUXY,1,0.34', 'MP,KXX,1,400'];
-  points.forEach((point, index) => {
-    lines.push(`N,${index + 1},${point[0].toFixed(4)},${point[1].toFixed(4)},${point[2].toFixed(4)}`);
-  });
-  for (const tet of tets) {
-    lines.push(`E,${tet.map((node) => node + 1).join(',')}`);
-  }
-  lines.push('FINISH');
-  return lines.join('\n');
-}
-
-/** Two-cell-layer channel: 12 owner cells plus U/p internal fields. */
-function openfoamChannelDeck(): string {
-  const nx = 4;
-  const ny = 3;
-  const id = (i: number, j: number) => j * (nx + 1) + i;
-  const points: string[] = [];
-  for (let j = 0; j <= ny; j += 1) {
-    for (let i = 0; i <= nx; i += 1) {
-      points.push(`(${(i / nx).toFixed(4)} ${(j / ny).toFixed(4)} 0)`);
-    }
-  }
-  const faces: string[] = [];
-  const owners: number[] = [];
-  let cell = 0;
-  for (let j = 0; j < ny; j += 1) {
-    for (let i = 0; i < nx; i += 1) {
-      faces.push(`4(${id(i, j)} ${id(i + 1, j)} ${id(i + 1, j + 1)} ${id(i, j + 1)})`);
-      owners.push(cell++);
-    }
-  }
-  const header = (object: string) => [
-    'FoamFile', '{', 'version 2.0;', 'format ascii;', `object ${object};`, '}', '',
-  ].join('\n');
-  const velocity = Array.from({ length: cell }, (_, index) => `(1.5 ${(0.2 * index).toFixed(2)} 0)`);
-  const pressure = Array.from({ length: cell }, (_, index) => (1e5 - 250 * index).toFixed(1));
-  return [
-    header('points'),
-    `${points.length}`, '(', points.join('\n'), ')',
-    header('faces'),
-    `${faces.length}`, '(', faces.join('\n'), ')',
-    header('owner'),
-    `${owners.length}`, '(', owners.join('\n'), ')',
-    header('U'),
-    'dimensions [0 1 -1 0 0 0 0];',
-    `internalField nonuniform List<vector> ${cell}`,
-    '(', velocity.join('\n'), ')',
-    header('p'),
-    'dimensions [0 2 -2 0 0 0 0];',
-    `internalField nonuniform List<scalar> ${cell}`,
-    '(', pressure.join('\n'), ')',
-  ].join('\n');
-}
-
-/** Layered bracket outline: fillet arc, holes, slots and centre lines. */
-function dxfBracketDeck(): string {
-  const entity = (kind: string, layer: string, values: Array<[number, string | number]>) =>
-    ['0', kind, '8', layer, ...values.flatMap(([code, value]) => [String(code), String(value)])].join('\n');
-  const line = (layer: string, x1: number, y1: number, x2: number, y2: number) =>
-    entity('LINE', layer, [[10, x1], [20, y1], [11, x2], [21, y2]]);
-  const circle = (layer: string, x: number, y: number, r: number) =>
-    entity('CIRCLE', layer, [[10, x], [20, y], [40, r]]);
-  const arc = (layer: string, x: number, y: number, r: number, start: number, end: number) =>
-    entity('ARC', layer, [[10, x], [20, y], [40, r], [50, start], [51, end]]);
-  const slot = (layer: string, x: number, y: number, w: number, h: number) =>
-    entity('LWPOLYLINE', layer, [
-      [90, 4], [70, 1],
-      [10, x], [20, y],
-      [10, x + w], [20, y],
-      [10, x + w], [20, y + h],
-      [10, x], [20, y + h],
-    ]);
-  return [
-    '0', 'SECTION', '2', 'ENTITIES',
-    line('OUTLINE', 0, 0, 1.6, 0),
-    line('OUTLINE', 1.6, 0, 1.6, 0.75),
-    arc('OUTLINE', 1.45, 0.75, 0.15, 0, 90),
-    line('OUTLINE', 1.45, 0.9, 0, 0.9),
-    line('OUTLINE', 0, 0.9, 0, 0),
-    circle('HOLES', 0.35, 0.45, 0.09),
-    circle('HOLES', 0.75, 0.45, 0.09),
-    circle('HOLES', 1.15, 0.45, 0.09),
-    slot('SLOTS', 0.2, 0.15, 0.35, 0.14),
-    slot('SLOTS', 0.2, 0.61, 0.35, 0.14),
-    line('CENTER', 0, 0.45, 1.6, 0.45),
-    line('CENTER', 0.8, 0, 0.8, 0.9),
-    '0', 'ENDSEC',
-    '0', 'EOF',
-  ].join('\n');
-}
-
-/** STEP wireframe frame: 8 vertices, 12 box edges plus two face diagonals. */
-function stepFrameDeck(): string {
-  const xs = [0, 1.2];
-  const ys = [0, 0.8];
-  const zs = [0, 0.4];
-  const points: Array<[number, number, number]> = [];
-  for (const z of zs) for (const y of ys) for (const x of xs) points.push([x, y, z]);
-  const edges: Array<[number, number]> = [
-    [1, 2], [2, 4], [4, 3], [3, 1],
-    [5, 6], [6, 8], [8, 7], [7, 5],
-    [1, 5], [2, 6], [3, 7], [4, 8],
-    [1, 7], [2, 8],
-  ];
-  const lines = [
-    'ISO-10303-21;',
-    'HEADER;',
-    "FILE_DESCRIPTION(('Frame'),'2;1');",
-    "FILE_NAME('frame.step','2024-01-01T00:00:00',('ergalics'),(''),'','','');",
-    "FILE_SCHEMA(('AUTOMOTIVE_DESIGN'));",
-    'ENDSEC;',
-    'DATA;',
-  ];
-  points.forEach((point, index) => {
-    lines.push(`#${index + 1}=CARTESIAN_POINT('p${index + 1}',(${point.map((value) => value.toFixed(3)).join(',')}));`);
-  });
-  points.forEach((_, index) => {
-    lines.push(`#${100 + index + 1}=VERTEX_POINT('v${index + 1}',#${index + 1});`);
-  });
-  edges.forEach(([from, to], index) => {
-    lines.push(`#${200 + index + 1}=EDGE_CURVE('e${index + 1}',#${100 + from},#${100 + to},.T.);`);
-  });
-  lines.push('#1000=(LENGTH_UNIT()NAMED_UNIT(*)SI_UNIT($,.METRE.));', 'ENDSEC;', 'END-ISO-10303-21;');
-  return lines.join('\n');
-}
-
 const abaqusQuadPlate = (): EngineeringStudy => {
-  const study = parseAbaqus(abaqusQuadPlateDeck(), 'quad_plate.inp');
+  const study = parseAbaqus(cadDeck('quad_plate.inp'), 'quad_plate.inp');
   const step = makeStep('Uniform tension', 'static-structural', { thickness: 0.012 });
   const fixed = addGroup(study.mesh, 'Fixed edge', 0, nodeMembersOn(study.mesh, 'x', 'min'));
   const tip = addGroup(study.mesh, 'Tension edge', 1, elementMembersOn(study.mesh, 'x', 'max'));
@@ -784,7 +502,7 @@ const abaqusQuadPlate = (): EngineeringStudy => {
 };
 
 const nastranQuadPlate = (): EngineeringStudy => {
-  const study = parseNastran(nastranQuadPlateDeck(), 'quad_plate.bdf');
+  const study = parseNastran(cadDeck('quad_plate.bdf'), 'quad_plate.bdf');
   const step = makeStep('Tip load', 'static-structural', { thickness: 0.01 });
   const fixed = addGroup(study.mesh, 'Clamped edge', 0, nodeMembersOn(study.mesh, 'x', 'min'));
   const tip = addGroup(study.mesh, 'Tip edge', 1, elementMembersOn(study.mesh, 'x', 'max'));
@@ -795,7 +513,7 @@ const nastranQuadPlate = (): EngineeringStudy => {
 };
 
 const vtkQuadPlateHeat = (): EngineeringStudy => {
-  const study = parseVtk(vtkQuadPlateDeck(), 'quad_heat.vtk');
+  const study = parseVtk(cadDeck('quad_heat.vtk'), 'quad_heat.vtk');
   const step = makeStep('Steady heat', 'steady-heat');
   const hot = addGroup(study.mesh, 'Hot edge', 0, nodeMembersOn(study.mesh, 'x', 'min'));
   const cold = addGroup(study.mesh, 'Cold edge', 0, nodeMembersOn(study.mesh, 'x', 'max'));
@@ -811,7 +529,7 @@ const vtkQuadPlateHeat = (): EngineeringStudy => {
 };
 
 const vtuTetBlockHeat = (): EngineeringStudy => {
-  const study = parseVtk(vtuTetBlockDeck(), 'tet_block.vtu');
+  const study = parseVtk(cadDeck('tet_block.vtu'), 'tet_block.vtu');
   const step = makeStep('Steady heat (3-D)', 'steady-heat');
   const bottom = addGroup(study.mesh, 'Bottom (hot)', 0, nodeMembersOn(study.mesh, 'z', 'min'));
   const top = addGroup(study.mesh, 'Top (cold)', 0, nodeMembersOn(study.mesh, 'z', 'max'));
@@ -828,7 +546,7 @@ const vtuTetBlockHeat = (): EngineeringStudy => {
 };
 
 const ansysTetBlockHeat = (): EngineeringStudy => {
-  const study = parseAnsys(ansysTetBlockDeck(), 'tet_block.cdb');
+  const study = parseAnsys(cadDeck('tet_block.cdb'), 'tet_block.cdb');
   const step = makeStep('Steady heat (3-D)', 'steady-heat');
   const bottom = addGroup(study.mesh, 'Bottom (hot)', 0, nodeMembersOn(study.mesh, 'z', 'min'));
   const top = addGroup(study.mesh, 'Top (cold)', 0, nodeMembersOn(study.mesh, 'z', 'max'));
@@ -845,15 +563,15 @@ const ansysTetBlockHeat = (): EngineeringStudy => {
 };
 
 const openfoamChannel = (): EngineeringStudy => {
-  const study = parseOpenfoam(openfoamChannelDeck(), 'channel');
+  const study = parseOpenfoam(cadDeck('channel.foam'), 'channel');
   return { ...study, metadata: { ...study.metadata, example: 'industrial' } };
 };
 
 const dxfBracket = (): EngineeringStudy =>
-  geometryToStudy(parseDxf(dxfBracketDeck(), 'bracket.dxf'), 'Bracket plate (DXF)');
+  geometryToStudy(parseDxf(cadDeck('bracket.dxf'), 'bracket.dxf'), 'Bracket plate (DXF)');
 
 const stepFrame = (): EngineeringStudy =>
-  geometryToStudy(parseStep(stepFrameDeck(), 'frame.step'), 'Frame (STEP)');
+  geometryToStudy(parseStep(cadDeck('frame.step'), 'frame.step'), 'Frame (STEP)');
 
 export const INDUSTRIAL_EXAMPLES: IndustrialExample[] = [
   {
