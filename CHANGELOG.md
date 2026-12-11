@@ -10,6 +10,10 @@ All notable changes to Ergalics Studio are documented here. The format follows [
 
 ## [Unreleased]
 
+- v2.4 R2.1 帧序列管线：热求解器的压缩历史场可展开为逐帧场快照，支持按区间与步长选取子帧，并为预览提供有界的 LRU 帧缓存；后处理页新增帧轨道与当前帧云图预览
+
+- v2.4 R2.1 frame pipeline: packed solver history expands into per-frame field snapshots with inclusive range/stride selection and a bounded LRU cache; the post-processing page gains a scrub track and per-frame contour preview
+
 - v2.4 R1.3 数据探针：工程后处理面板支持指定坐标的单点取值、沿两点路径的距离—场量剖面，以及瞬态算例固定点的时序曲线；剖面与时序图可直接送往 Figure Studio，并复用字段单位标注
 
 - v2.4 R1.3 field probe: the engineering post-processing panel reads all fields at a coordinate, extracts distance-vs-field profiles along a two-point path and plots fixed-point histories for transient studies; profiles and histories go straight to Figure Studio with field units preserved
