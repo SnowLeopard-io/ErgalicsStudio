@@ -983,7 +983,7 @@
     "defaultMetrics": {
       "bench-rows": "2000",
       "bench-total": "2030 ms",
-      "bench-rate": "985 rows/s",
+      "bench-rate": "985.1 rows/s",
       "bench-best": "logistic"
     },
     "extremeParams": {
@@ -991,8 +991,8 @@
     },
     "extremeMetrics": {
       "bench-rows": "2000",
-      "bench-total": "2001 ms",
-      "bench-rate": "999.3 rows/s",
+      "bench-total": "1927 ms",
+      "bench-rate": "1038 rows/s",
       "bench-best": "logistic"
     },
     "refresh": {
@@ -1013,8 +1013,8 @@
     "discipline": "machine learning / NLP",
     "defaultMetrics": {
       "bench-docs": "300",
-      "bench-total": "196.4 ms",
-      "bench-rate": "1528 docs/s",
+      "bench-total": "192 ms",
+      "bench-rate": "1562 docs/s",
       "bench-tfidf": "pass",
       "bench-lda": "pass"
     },
@@ -1023,8 +1023,8 @@
     },
     "extremeMetrics": {
       "bench-docs": "300",
-      "bench-total": "223.2 ms",
-      "bench-rate": "1344 docs/s",
+      "bench-total": "164.3 ms",
+      "bench-rate": "1825 docs/s",
       "bench-tfidf": "pass",
       "bench-lda": "pass"
     },
