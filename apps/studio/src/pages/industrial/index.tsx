@@ -14,6 +14,8 @@ import { ToolIcon } from '@/components/icons';
 import { EngineeringImportButton } from './ImportButton';
 import { CadViewport, type CadViewPreset } from './CadViewport';
 import { sampleTetField } from '@/core/engineering/volume';
+import { traceStreamlines } from '@/core/engineering/streamlines';
+import type { Vec3 } from '@/core/engineering/fieldProbe';
 import { artifactBaseName, buildReportPdf, safeName, useIndustrialArtifacts, useIndustrialOutput } from './artifacts';
 import { useProjectStore } from '@/stores/projectStore';
 import { useEngineeringStore } from '@/stores/engineeringStore';
@@ -1566,6 +1568,9 @@ export function FluidPage() {
   const activeStepId = useEngineeringStore((s) => s.activeStepId);
   const [fieldName, setFieldName] = useState('');
   const [inletSpeed, setInletSpeed] = useState('1');
+  const [showStreamlines, setShowStreamlines] = useState(false);
+  const [seedDensity, setSeedDensity] = useState(12);
+  const [manualSeeds, setManualSeeds] = useState<Vec3[]>([]);
   const notify = useAppStore((s) => s.notify);
   const { locale } = useLocale();
   // This page only solves potential flow. Another study's heat/structural
@@ -1578,6 +1583,14 @@ export function FluidPage() {
   const isFlow = step?.kind === 'potential-flow';
   const fields = result?.fields ?? study?.fields ?? [];
   const velocityField = isFlow ? fields.find((item) => item.name === 'velocity') ?? null : null;
+  const streamlines = useMemo(() => {
+    if (!showStreamlines || !study || !velocityField) return [];
+    return traceStreamlines(study.mesh, velocityField, {
+      seedDensity,
+      seeds: manualSeeds,
+      maxSteps: 300,
+    });
+  }, [showStreamlines, study, velocityField, seedDensity, manualSeeds]);
   // Potential flow returns a normalised velocity field, so speed is the
   // meaningful colour map rather than the first field in the list.
   const preferredField = isFlow ? 'speed' : fields[0]?.name ?? '';
@@ -1645,6 +1658,34 @@ export function FluidPage() {
               </label>
             )}
             <FieldPicker fields={fields} value={field?.name ?? ''} onChange={setFieldName} />
+            {isFlow && (
+              <>
+                <button
+                  type="button"
+                  className={`btn btn-sm${showStreamlines ? ' btn-primary' : ''}`}
+                  aria-pressed={showStreamlines}
+                  onClick={() => setShowStreamlines((value) => !value)}
+                >
+                  {t('industrial.streamlines')}
+                </button>
+                <label className="ind-field">
+                  <span>{t('industrial.streamline_density')}</span>
+                  <input
+                    className="input input-sm ind-num"
+                    type="number"
+                    min={2}
+                    max={40}
+                    value={seedDensity}
+                    onChange={(e) => setSeedDensity(Math.max(2, Math.min(40, Number(e.target.value) || 2)))}
+                  />
+                </label>
+                {manualSeeds.length > 0 && (
+                  <button type="button" className="btn btn-sm" onClick={() => setManualSeeds([])}>
+                    {t('industrial.streamline_clear_seeds')}
+                  </button>
+                )}
+              </>
+            )}
           </div>
           <EngineeringImportButton />
           {dialog}
@@ -1663,9 +1704,19 @@ export function FluidPage() {
           </div>
         ) : (
           <>
-            <MeshCanvas mesh={study.mesh} field={field} vectors={velocityField} height={380} />
+            <MeshCanvas
+              mesh={study.mesh}
+              field={field}
+              vectors={velocityField}
+              streamlines={streamlines}
+              onPick={showStreamlines
+                ? (point) => setManualSeeds((seeds) => [...seeds, point])
+                : undefined}
+              height={380}
+            />
             <div className="ind-hint">
               {typeof navigator !== 'undefined' && 'gpu' in navigator ? t('industrial.gpu_available') : t('industrial.gpu_unavailable')} · {t('industrial.fluid_hint')}
+              {showStreamlines ? ` · ${t('industrial.streamline_hint')}` : ''}
             </div>
             {result && (
               <div className="ind-metrics">

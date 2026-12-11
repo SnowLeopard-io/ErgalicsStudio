@@ -7,9 +7,11 @@
 // expose one identical set of view actions instead of two diverging copies.
 // ==========================================================================
 
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, type MouseEvent } from 'react';
 import { useT } from '@/i18n';
 import type { EngineeringField, EngineeringMesh } from '@/core/engineering/types';
+import type { Streamline } from '@/core/engineering/streamlines';
+import type { Vec3 } from '@/core/engineering/fieldProbe';
 import type { CadViewPreset } from './CadViewport';
 
 const PRESETS: readonly CadViewPreset[] = ['fit', 'front', 'top', 'side'];
@@ -87,18 +89,24 @@ export function MeshCanvas({
   mesh,
   field,
   vectors,
+  streamlines,
   height = 420,
   snapshotRequest = 0,
   onSnapshotReady,
+  onPick,
 }: {
   mesh: EngineeringMesh;
   field?: EngineeringField | null;
   /** Optional element-centred vector field (e.g. potential-flow velocity).
    *  Drawn as arrows on top of the colour map. */
   vectors?: EngineeringField | null;
+  /** Static streamlines, coloured by along-path speed. */
+  streamlines?: readonly Streamline[];
   height?: number;
   snapshotRequest?: number;
   onSnapshotReady?: (url: string) => void;
+  /** Called with model coordinates when the user clicks the canvas. */
+  onPick?: (point: Vec3) => void;
 }) {
   const ref = useRef<HTMLCanvasElement>(null);
   const readyRef = useRef(onSnapshotReady);
@@ -199,6 +207,7 @@ export function MeshCanvas({
           ctx.fill();
         }
       }
+      drawStreamlines(ctx, streamlines, px, py);
       drawVectors(ctx, mesh, vectors, positions);
     };
 
@@ -209,8 +218,66 @@ export function MeshCanvas({
     const observer = new ResizeObserver(() => draw());
     observer.observe(canvas);
     return () => observer.disconnect();
-  }, [mesh, field, vectors, height]);
-  return <canvas ref={ref} className="ind-mesh-canvas" style={{ height }} />;
+  }, [mesh, field, vectors, streamlines, height]);
+
+  const handlePick = (event: MouseEvent<HTMLCanvasElement>) => {
+    if (!onPick) return;
+    const canvas = ref.current;
+    if (!canvas) return;
+    const rect = canvas.getBoundingClientRect();
+    const [minX, minY, , maxX, maxY] = mesh.bounds;
+    const spanX = maxX - minX || 1;
+    const spanY = maxY - minY || 1;
+    const pad = 18;
+    const scale = Math.min((rect.width - pad * 2) / spanX, (rect.height - pad * 2) / spanY);
+    const offX = (rect.width - spanX * scale) / 2;
+    const offY = (rect.height - spanY * scale) / 2;
+    const x = minX + (event.clientX - rect.left - offX) / scale;
+    const y = minY + (rect.height - (event.clientY - rect.top) - offY) / scale;
+    onPick([x, y, 0]);
+  };
+
+  return (
+    <canvas
+      ref={ref}
+      className="ind-mesh-canvas"
+      style={{ height, cursor: onPick ? 'crosshair' : undefined }}
+      onClick={handlePick}
+    />
+  );
+}
+
+/** Draw integrated streamlines as one static overlay, coloured by speed. */
+function drawStreamlines(
+  ctx: CanvasRenderingContext2D,
+  lines: readonly Streamline[] | undefined,
+  px: (x: number) => number,
+  py: (y: number) => number,
+): void {
+  if (!lines || lines.length === 0) return;
+  let maxSpeed = 0;
+  for (const line of lines) {
+    for (const speed of line.speeds) if (speed > maxSpeed) maxSpeed = speed;
+  }
+  if (!(maxSpeed > 0)) maxSpeed = 1;
+  let drawn = 0;
+  ctx.lineWidth = 1.6;
+  ctx.lineCap = 'round';
+  for (const line of lines) {
+    for (let i = 1; i < line.points.length; i += 1) {
+      if (drawn >= 20000) return;
+      const a = line.points[i - 1]!;
+      const b = line.points[i]!;
+      const speed = line.speeds[i - 1] ?? 0;
+      const ratio = Math.max(0, Math.min(1, speed / maxSpeed));
+      ctx.strokeStyle = `hsla(${220 - 220 * ratio}, 90%, 55%, 0.85)`;
+      ctx.beginPath();
+      ctx.moveTo(px(a[0]), py(a[1]));
+      ctx.lineTo(px(b[0]), py(b[1]));
+      ctx.stroke();
+      drawn += 1;
+    }
+  }
 }
 
 /**

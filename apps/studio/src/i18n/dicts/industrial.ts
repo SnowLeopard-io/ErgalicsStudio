@@ -577,6 +577,10 @@ export const industrialZh: LocaleDictionary = {
   'industrial.frames.hint': '选择区间与步长后，在下方轨道中切换帧',
   'industrial.frames.active': '当前帧场量',
   'industrial.frames.time': '时间',
+  'industrial.streamlines': '显示流线',
+  'industrial.streamline_density': '撒种密度',
+  'industrial.streamline_clear_seeds': '清除手动种子',
+  'industrial.streamline_hint': '点击画布可添加种子点，流线按速度着色',
 };
 
 export const industrialEn: LocaleDictionary = {
@@ -1154,4 +1158,8 @@ export const industrialEn: LocaleDictionary = {
   'industrial.frames.hint': 'Pick a range and stride, then scrub the track below',
   'industrial.frames.active': 'Active field',
   'industrial.frames.time': 'Time',
+  'industrial.streamlines': 'Show streamlines',
+  'industrial.streamline_density': 'Seed density',
+  'industrial.streamline_clear_seeds': 'Clear manual seeds',
+  'industrial.streamline_hint': 'Click the canvas to add seeds; streamlines are coloured by speed',
 };
