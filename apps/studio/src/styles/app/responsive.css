@@ -1033,7 +1033,34 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+}
+
+/* Header controls (depth slider, date brush, replay/export buttons) stay on
+   one reflowable row instead of squeezing the date input into a stub. */
+.ind-card-head > span {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
   gap: 8px;
+}
+
+.ind-card-head label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: var(--font-size-xs);
+  color: var(--color-text-secondary);
+  white-space: nowrap;
+}
+
+.ind-card-head input[type='date'] {
+  min-width: 132px;
+}
+
+.ind-card-head input[type='range'] {
+  width: 120px;
 }
 
 .ind-prop-grid {

@@ -59,6 +59,10 @@ export interface LayoutOptions {
   rowHeight?: number;
   nodeWidth?: number;
   nodeHeight?: number;
+  /** Rows per visual column before a layer wraps into extra columns. */
+  maxRowsPerColumn?: number;
+  /** Breathing room around the drawing (px, applied on every side). */
+  padding?: number;
 }
 
 /**
@@ -142,10 +146,15 @@ function computeLayers(graph: LineageGraph): Map<string, number> {
  * assignment is unique per node — no two boxes overlap.
  */
 export function layoutDag(graph: LineageGraph, opts: LayoutOptions = {}): LineageLayout {
-  const colWidth = opts.colWidth ?? 208;
-  const rowHeight = opts.rowHeight ?? 56;
-  const nodeWidth = opts.nodeWidth ?? 152;
+  const colWidth = opts.colWidth ?? 224;
+  const rowHeight = opts.rowHeight ?? 52;
+  const nodeWidth = opts.nodeWidth ?? 176;
   const nodeHeight = opts.nodeHeight ?? 36;
+  // A layer taller than this wraps into extra columns. Without the cap an
+  // all-isolated graph (e.g. result records sharing no parent) degenerated
+  // into one endless vertical strip with the whole canvas empty beside it.
+  const maxRows = Math.max(1, opts.maxRowsPerColumn ?? 8);
+  const pad = Math.max(0, opts.padding ?? 0);
 
   if (graph.nodes.length === 0) {
     return { positions: {}, width: 0, height: 0 };
@@ -188,30 +197,36 @@ export function layoutDag(graph: LineageGraph, opts: LayoutOptions = {}): Lineag
     layers.set(l, scored.map((s) => s.id));
   }
 
-  // Place: x by layer, y centered per layer.
+  // Place: each layer becomes one or more visual columns (wrapping at
+  // `maxRows`), so wide layers fan out instead of growing without bound.
   const positions: Record<string, LineagePosition> = {};
-  const maxRows = Math.max(...sortedLayers.map((l) => layers.get(l)!.length));
-  const height = maxRows * rowHeight;
-  let maxLayer = 0;
+  const chunks: Array<{ ids: string[]; col: number }> = [];
+  let col = 0;
   for (const l of sortedLayers) {
-    maxLayer = Math.max(maxLayer, l);
     const ids = layers.get(l)!;
-    const blockHeight = ids.length * rowHeight;
+    for (let start = 0; start < ids.length; start += maxRows) {
+      chunks.push({ ids: ids.slice(start, start + maxRows), col });
+      col += 1;
+    }
+  }
+  const height = Math.max(...chunks.map((chunk) => chunk.ids.length)) * rowHeight;
+  for (const chunk of chunks) {
+    const blockHeight = chunk.ids.length * rowHeight;
     const top = (height - blockHeight) / 2;
-    ids.forEach((id, row) => {
+    chunk.ids.forEach((id, row) => {
       rowOf.set(id, row);
       positions[id] = {
-        layer: l,
+        layer: layer.get(id) ?? 0,
         row,
-        x: l * colWidth,
-        y: top + row * rowHeight,
+        x: pad + chunk.col * colWidth,
+        y: pad + top + row * rowHeight,
       };
     });
   }
 
   return {
     positions,
-    width: (maxLayer + 1) * colWidth - (colWidth - nodeWidth),
-    height: Math.max(height - (rowHeight - nodeHeight), nodeHeight),
+    width: pad * 2 + col * colWidth - (colWidth - nodeWidth),
+    height: pad * 2 + Math.max(height - (rowHeight - nodeHeight), nodeHeight),
   };
 }

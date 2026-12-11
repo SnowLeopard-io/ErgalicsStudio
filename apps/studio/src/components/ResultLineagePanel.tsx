@@ -5,7 +5,10 @@
 
 import { useMemo, useRef, useState } from 'react';
 import { LineageCanvas } from './LineageCanvas';
+import { DatePicker } from './DatePicker';
+import { ExportArtifacts } from './ExportArtifacts';
 import { buildResultLineage, replayBranch } from '@/core/lineage/resultGraph';
+import { lineageExportBackground, standaloneLineageSvg } from '@/core/lineage/svg-export';
 import { useResultStore } from '@/stores/resultStore';
 import { useAppStore } from '@/stores/appStore';
 import { useT } from '@/i18n';
@@ -14,27 +17,42 @@ export function ResultLineagePanel() {
   const t = useT();
   const records = useResultStore((s) => s.records);
   const notify = useAppStore((s) => s.notify);
-  const [depth, setDepth] = useState(2);
+  const [depth, setDepth] = useState(3);
   const [since, setSince] = useState('');
   const [selected, setSelected] = useState<string | null>(null);
   const canvasRef = useRef<HTMLDivElement>(null);
-  const graph = useMemo(
-    () => buildResultLineage(records, { depth, ...(since ? { since } : {}) }),
-    [records, depth, since],
-  );
 
-  const exportSvg = () => {
-    const svg = canvasRef.current?.querySelector('svg');
-    if (!svg) return;
-    const url = URL.createObjectURL(new Blob([
-      new XMLSerializer().serializeToString(svg),
-    ], { type: 'image/svg+xml' }));
-    const link = document.createElement('a');
-    link.href = url;
-    link.download = 'ergalics-computation-flow.svg';
-    link.click();
-    URL.revokeObjectURL(url);
-  };
+  // A record with a parent/child chain makes a useful focused view; a lone
+  // newest record would leave the canvas almost empty, so fall back to the
+  // whole-project graph when nothing is linked.
+  const latestLinkedId = useMemo(() => {
+    const ids = new Set(records.map((record) => record.resultId));
+    const linked = new Set<string>();
+    for (const record of records) {
+      if (record.parentResultId && ids.has(record.parentResultId)) {
+        linked.add(record.resultId);
+        linked.add(record.parentResultId);
+      }
+    }
+    if (linked.size === 0) return null;
+    let latest: { id: string; at: number } | null = null;
+    for (const record of records) {
+      if (!linked.has(record.resultId)) continue;
+      const at = Date.parse(record.createdAt) || 0;
+      if (!latest || at > latest.at) latest = { id: record.resultId, at };
+    }
+    return latest?.id ?? null;
+  }, [records]);
+  const centerId = selected ? selected.replace(/^result:/, '') : latestLinkedId;
+  const graph = useMemo(
+    () =>
+      buildResultLineage(records, {
+        ...(centerId ? { centerId } : {}),
+        depth,
+        ...(since ? { since } : {}),
+      }),
+    [records, centerId, depth, since],
+  );
 
   const replay = () => {
     if (!selected) return;
@@ -44,6 +62,11 @@ export function ResultLineagePanel() {
   };
 
   const onKeyDown = (event: React.KeyboardEvent<HTMLDivElement>) => {
+    if (event.key === 'Escape' && selected) {
+      event.preventDefault();
+      setSelected(null);
+      return;
+    }
     if (graph.nodes.length === 0) return;
     const index = graph.nodes.findIndex((node) => node.id === selected);
     if (event.key === 'ArrowRight' || event.key === 'ArrowDown') {
@@ -62,10 +85,19 @@ export function ResultLineagePanel() {
   };
 
   return (
-    <section className="card" aria-label={t('lineage.result_flow')}>
+    <section className="card lineage-panel" aria-label={t('lineage.result_flow')}>
       <header className="ind-card-head">
         <strong>{t('lineage.result_flow')}</strong>
         <span>
+          {selected && (
+            <button
+              type="button"
+              className="btn btn-sm lineage-back"
+              onClick={() => setSelected(null)}
+            >
+              {t('lineage.back')}
+            </button>
+          )}
           <label>
             {t('lineage.depth')}
             <input
@@ -78,22 +110,44 @@ export function ResultLineagePanel() {
           </label>
           <label>
             {t('lineage.since')}
-            <input type="date" value={since} onChange={(event) => setSince(event.target.value)} />
+            <DatePicker
+              value={since}
+              onChange={setSince}
+              placeholder={t('lineage.since_placeholder')}
+            />
           </label>
           <button type="button" className="btn btn-sm" onClick={replay} disabled={!selected}>
             {t('lineage.replay')}
           </button>
-          <button type="button" className="btn btn-sm" onClick={exportSvg}>
-            SVG
-          </button>
         </span>
       </header>
-      <div ref={canvasRef} tabIndex={0} onKeyDown={onKeyDown}>
+      <div ref={canvasRef} className="lineage-panel-scroll" tabIndex={0} onKeyDown={onKeyDown}>
         <LineageCanvas graph={graph} selectedId={selected} onNodeClick={setSelected} />
       </div>
-      <p role="status" aria-live="polite">
-        {selected ? t('lineage.selected', { id: selected }) : t('lineage.empty')}
+      <p className="lineage-status" role="status" aria-live="polite">
+        {selected
+          ? t('lineage.selected', { id: selected })
+          : graph.nodes.length > 0
+            ? t('lineage.click_hint')
+            : t('lineage.empty')}
       </p>
+      <ExportArtifacts
+        artifacts={[
+          {
+            key: 'svg',
+            label: t('lineage.export_svg'),
+            filename: 'computation-flow.svg',
+            mime: 'image/svg+xml',
+            dir: 'results',
+            disabled: graph.nodes.length === 0,
+            content: () => {
+              const svg = canvasRef.current?.querySelector('svg');
+              if (!svg) return null;
+              return standaloneLineageSvg(svg, lineageExportBackground());
+            },
+          },
+        ]}
+      />
     </section>
   );
 }
