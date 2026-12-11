@@ -1206,7 +1206,13 @@ export function PostPage() {
                 <SvgPlot spec={histogram} />
               </div>
             )}
-            {fields.length > 0 && <ProbePanel mesh={study.mesh} fields={fields} />}
+            {fields.length > 0 && (
+              <ProbePanel
+                mesh={study.mesh}
+                fields={fields}
+                finalTime={result?.metrics.finalTime}
+              />
+            )}
             {result && (
               <div className="ind-table-wrap">
                 <table className="sweep-table">

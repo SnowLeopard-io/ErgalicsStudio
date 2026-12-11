@@ -564,6 +564,10 @@ export const industrialZh: LocaleDictionary = {
   'industrial.probe.no_profile': '路径无效或该区域无场数据',
   'industrial.probe.plane_hint': '当前为二维网格，Z 坐标将被忽略',
   'industrial.probe.profile_title': '路径剖面',
+  'industrial.probe.history': '点时序',
+  'industrial.probe.history_title': '点时序曲线',
+  'industrial.probe.no_history': '该算例没有瞬态历史场数据',
+  'industrial.probe.read': '读取',
   'industrial.probe.figure_name': '图表名称',
 };
 
@@ -1129,5 +1133,9 @@ export const industrialEn: LocaleDictionary = {
   'industrial.probe.no_profile': 'Invalid path or no field data in this region',
   'industrial.probe.plane_hint': '2-D mesh: the Z coordinate is ignored',
   'industrial.probe.profile_title': 'Path profile',
+  'industrial.probe.history': 'Point history',
+  'industrial.probe.history_title': 'Point history curve',
+  'industrial.probe.no_history': 'No transient history field in this study',
+  'industrial.probe.read': 'Read',
   'industrial.probe.figure_name': 'Figure name',
 };
