@@ -4,6 +4,7 @@ import {
   probePoints,
   samplePath,
   sampleHistory,
+  samplePackedHistory,
   seriesFromSamples,
   type HistoryFrame,
 } from '../apps/studio/src/core/engineering/fieldProbe';
@@ -182,5 +183,25 @@ describe('fieldProbe: point history', () => {
     const hist = sampleHistory(mesh, withExtra, p, ['T']);
     expect(hist[0]!.values).toHaveLength(1);
     expect(hist[0]!.values[0]!.name).toBe('T');
+  });
+
+  it('unpacks the solver-packed temperature history field', () => {
+    const count = 3;
+    const base = linearField(mesh);
+    const values = new Float64Array(mesh.nodes.length * count);
+    for (let f = 0; f < count; f += 1) {
+      for (let i = 0; i < mesh.nodes.length; i += 1) {
+        values[i * count + f] = base.values[i]! * (f + 1);
+      }
+    }
+    const packed: EngineeringField = {
+      ...base, name: 'temperatureHistory', components: count, values,
+    };
+    const hist = samplePackedHistory(mesh, packed, p, { finalTime: 1 });
+    expect(hist.map((h) => h.time)).toEqual([0, 0.5, 1]);
+    const series = seriesFromSamples(hist, 'temperatureHistory');
+    expect(series[0]).toBeCloseTo(10.4, 6);
+    expect(series[1]).toBeCloseTo(20.8, 6);
+    expect(series[2]).toBeCloseTo(31.2, 6);
   });
 });

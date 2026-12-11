@@ -369,6 +369,49 @@ export function sampleHistory(
   return out;
 }
 
+export interface PackedHistoryOptions {
+  /** Uniform physical time step. Overrides `finalTime`. */
+  dt?: number;
+  /** Physical time of the last frame, used when `dt` is absent. */
+  finalTime?: number;
+  /** Reject points farther than this from the mesh (default Infinity). */
+  maxDist?: number;
+}
+
+/**
+ * Sample the packed transient field produced by the heat solver. The solver
+ * stores all snapshots in one field, with `components` = frame count and
+ * values interleaved per entry (`values[entry * frames + frame]`). This helper
+ * unpacks each frame and probes the same fixed point, yielding a history that
+ * the shared plot adapter can consume directly.
+ */
+export function samplePackedHistory(
+  mesh: EngineeringMesh,
+  field: EngineeringField,
+  point: Vec3,
+  options: PackedHistoryOptions = {},
+): HistoryPoint[] {
+  const frames = field.components;
+  if (frames < 2) return [];
+  const entryCount = field.location === 'element' ? mesh.elements.length : mesh.nodes.length;
+  if (field.values.length < entryCount * frames) return [];
+  const out: HistoryPoint[] = [];
+  const dt = options.dt ?? (frames > 1 && options.finalTime !== undefined ? options.finalTime / (frames - 1) : 1);
+  for (let f = 0; f < frames; f += 1) {
+    const values = new Float64Array(entryCount);
+    for (let i = 0; i < entryCount; i += 1) values[i] = field.values[i * frames + f]!;
+    const sampled = probePoint(mesh, [{
+      name: field.name,
+      location: field.location,
+      components: 1,
+      values,
+      ...(field.unit ? { unit: field.unit } : {}),
+    }], point, options.maxDist);
+    if (sampled) out.push({ time: f * dt, values: sampled.values });
+  }
+  return out;
+}
+
 /** Extract a single component series from a path or history for plotting. */
 export function seriesFromSamples(
   samples: readonly { values: ProbeValue[] }[],
