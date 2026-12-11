@@ -1,6 +1,6 @@
 {
   "name": "@ergalics/sci-kernels",
-  "version": "2.2.0",
+  "version": "2.3.0",
   "private": true,
   "type": "module",
   "description": "Pure scientific computing, statistics, signal processing, FEM, chemistry, geospatial, audio, and GPU/3D kernels shared by Ergalics Studio and its plugins",

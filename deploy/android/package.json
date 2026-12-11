@@ -1,6 +1,6 @@
 {
   "name": "ergalics-studio-android",
-  "version": "2.2.0",
+  "version": "2.3.0",
   "private": true,
   "description": "Ergalics Studio Android distribution — the same Web renderer inside a Capacitor WebView",
   "scripts": {

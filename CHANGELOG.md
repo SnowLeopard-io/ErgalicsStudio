@@ -46,6 +46,20 @@ All notable changes to Ergalics Studio are documented here. The format follows [
 
 - Terminal: buffer search with match navigation, copy-last-output, clear and a vertical split pane
 
+## [v2.3.0] - 2026-12-11 发布 / Release
+
+- 画布分屏：把标签或资源管理器文件拖到画布左右边缘即可分屏，两个编辑组各有独立标签与前台文件，分隔条可自由拖动（8%–92%），布局随项目会话恢复；拖入时显示放置提示动画
+
+- Canvas split: drag a tab or an explorer file to the left/right edge of the canvas to split; the two groups keep independent tabs and active files, the sash moves freely (8%–92%) and the layout persists per project, with a drop hint animation
+
+- 顶栏命令中心：搜索框与结果列表合一为可形变的悬浮下拉，Ctrl/Cmd+K 随时唤起，支持 `>` / `@` / `:` 前缀与最近使用置顶
+
+- Command center: the trigger and result list merge into one morphing floating dropdown (Ctrl/Cmd+K), with `>` / `@` / `:` prefixes and recently used commands on top
+
+- 移除旧的双栏编辑器分屏（SplitWorkspace）及其命令、会话字段与样式；插件画布为单实例，分屏期间拒绝打开并给出提示
+
+- Removed the legacy split editor workspace with its commands, session fields and styles; the plugin canvas is a single instance, so opening it during a split is refused with a toast
+
 ## [v2.2.0] - 2026-12-08 发布 / Release
 
 - 工具箱：新增进制转换器（BigInt 精确的 2–36 进制互转、位分隔、位长与有效位显示）、元素周期表（18 列标准布局 + 镧系 / 锕系条带、按符号 / 名称 / 原子序数搜索、分类图例与点击详情弹卡）与世界时钟（20 时区实时对时、UTC 偏移与相对本地时差）三个快速计算工具
