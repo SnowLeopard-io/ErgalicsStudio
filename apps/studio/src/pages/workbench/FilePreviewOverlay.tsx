@@ -7,13 +7,7 @@ import { mdToHtml } from '@/core/notebook/notebook';
 import { enhanceMarkdownDom } from '@/core/markdown/enhance';
 import { downloadBlob } from '@/core/download';
 import { getVfs } from '@/core/vfs';
-
-function fmtSize(n: number): string {
-  if (!Number.isFinite(n) || n <= 0) return '';
-  if (n < 1024) return `${n} B`;
-  if (n < 1024 * 1024) return `${(n / 1024).toFixed(1)} KB`;
-  return `${(n / (1024 * 1024)).toFixed(2)} MB`;
-}
+import { fmtSize } from './format';
 
 const IMG_MIME: Record<string, string> = {
   png: 'image/png',
@@ -373,7 +367,7 @@ export function PreviewOverlay({ preview }: { preview: FilePreviewState }) {
                       }}
                     >
                       <span className="md-img-path">{f.path}</span>
-                      <span className="md-img-size">{fmtSize(f.size)}</span>
+                      <span className="md-img-size">{fmtSize(f.size, '')}</span>
                     </button>
                   ))}
                 </div>
@@ -460,7 +454,7 @@ export function PreviewOverlay({ preview }: { preview: FilePreviewState }) {
           <p className="central-file-unknown-title">{t('workbench.preview.unsupported')}</p>
           <p className="central-file-unknown-desc">
             {preview.mimeType}
-            {preview.size > 0 ? ` · ${fmtSize(preview.size)}` : ''}
+            {preview.size > 0 ? ` · ${fmtSize(preview.size, '')}` : ''}
           </p>
           <button type="button" className="btn" onClick={() => void downloadFile()}>
             {t('workbench.preview.download')}

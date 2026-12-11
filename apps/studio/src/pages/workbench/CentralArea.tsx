@@ -1,4 +1,4 @@
-import { Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type JSX } from 'react';
+import { Suspense, useEffect, useMemo, useRef, useState, type JSX } from 'react';
 import { createPortal } from 'react-dom';
 import { useShallow } from 'zustand/react/shallow';
 import { lazyRetry } from '@/core/lazyRetry';
@@ -19,7 +19,7 @@ import {
   ClockIcon,
 } from '@/components/icons';
 import { syncSurfaceTabSession } from '@/components/editor/fileEditors/openInMode';
-import { DragGhost, dragGhost, type DragGhostHandle } from '@/components/editor/DragGhost';
+import { DragGhost, dragGhost, hideNativeDragImage, type DragGhostHandle } from '@/components/editor/DragGhost';
 import { fileIcon } from '@/components/FilePicker';
 import { HandoffBanner } from '@/components/HandoffUI';
 import { EditorBreadcrumb } from '@/components/EditorBreadcrumb';
@@ -61,6 +61,8 @@ import {
   PreviewLoading,
 } from './FilePreviewOverlay';
 import { EmbeddedToolView, PluginExportMenu } from './CanvasOverlays';
+import { useViewport2dGestures } from './useViewport2dGestures';
+import { useTabAnimations } from './useTabAnimations';
 // B1: three (~400KB) must stay out of the first-screen bundle. The scene3d
 // module is dynamically imported on first 3-D demand; the created handle is
 // still cached in `scene3dRef` and exposed synchronously via `getThree`, while
@@ -68,30 +70,11 @@ import { EmbeddedToolView, PluginExportMenu } from './CanvasOverlays';
 let scene3dModule: Promise<typeof import('@/core/scene3d')> | null = null;
 const loadScene3dModule = () => (scene3dModule ??= import('@/core/scene3d'));
 import {
-  getViewport2d,
-  setViewport2d,
   resetViewport2d,
   wrapCanvas2d,
   clearCanvas2dInViewport,
-  type Viewport2D,
 } from '@/core/viewport2d';
 import type { Scene3DHandle } from '@ergalics/plugin-sdk';
-
-/** 1x1 transparent image used to suppress the browser's static drag image; the
- *  live DragGhost renders the pointer-following preview instead. */
-let transparentDragImage: HTMLImageElement | null = null;
-function hideNativeDragImage(dt: DataTransfer): void {
-  if (typeof Image === 'undefined') return;
-  if (!transparentDragImage) {
-    transparentDragImage = new Image();
-    transparentDragImage.src = 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7';
-  }
-  try {
-    dt.setDragImage(transparentDragImage, 0, 0);
-  } catch {
-    /* drag image is a progressive enhancement */
-  }
-}
 
 import { FileRouterDialog } from '../plugin-dialog/FileRouterDialog';
 import { PluginDialog } from '../plugin-dialog/PluginDialog';
@@ -225,6 +208,10 @@ export function CentralArea() {
   })();
   const activateTab = useAppStore((s) => s.activateTab);
   const closeTab = useAppStore((s) => s.closeTab);
+  const {
+    landedKey, closingKeys, setTabStripEl, captureTabPositions,
+    markDropped, markLanded, closeTabAnimated,
+  } = useTabAnimations({ tabs: sortedTabs, activeTab, closeTab });
   const reorderTabs = useAppStore((s) => s.reorderTabs);
   const saveEditorFile = useAppStore((s) => s.saveEditorFile);
   // Editor tab with unsaved edits pending a close confirmation (design doc
@@ -249,151 +236,14 @@ export function CentralArea() {
   const setSplitActive = useAppStore((s) => s.setSplitActive);
   const reorderSplitTabs = useAppStore((s) => s.reorderSplitTabs);
   const removeSplitTab = useAppStore((s) => s.removeSplitTab);
+  const splitContainerRef = useRef<HTMLDivElement | null>(null);
+  const splitDividerRef = useRef<{ start: number; startRatio: number; size: number; sign: 1 | -1 } | null>(null);
   // True while the dragged tab came from the secondary group's strip.
   const dragFromSplit = useRef(false);
   // Live drag ghost: a portalled, pointer-events-none card that follows the
   // pointer and plays enter/land/exit animations. Its handle is imperative so
   // the 60Hz dragover stream never re-renders this component.
   const dragGhostRef = useRef<DragGhostHandle>(null);
-  // Key of a tab that just landed in a group; drives a short settle animation
-  // on its new tab strip so the drop reads as "placed" rather than teleported.
-  const [landedKey, setLandedKey] = useState<string | null>(null);
-  const landedTimer = useRef<number | null>(null);
-  // Tabs kept mounted briefly after a close request so they can play their
-  // disappear animation; removal from the store still happens synchronously.
-  const [closingKeys, setClosingKeys] = useState<Set<string>>(() => new Set());
-  const closeTimers = useRef<Map<string, number>>(new Map());
-  const splitContainerRef = useRef<HTMLDivElement | null>(null);
-  const splitDividerRef = useRef<{ start: number; startRatio: number; size: number; sign: 1 | -1 } | null>(null);
-  // FLIP for reorder: remember each tab's slot before reorderTabs commits,
-  // then slide it from the old slot to the new one. Web Animations keeps the
-  // motion off inline styles so hover/active styling still works normally.
-  const tabFlipPrevRef = useRef<Map<string, number> | null>(null);
-  const lastDroppedTabRef = useRef<string | null>(null);
-
-  // Clear the landing / tab-close timers on unmount.
-  useEffect(() => {
-    const timers = closeTimers.current;
-    return () => {
-      if (landedTimer.current !== null) window.clearTimeout(landedTimer.current);
-      for (const timer of timers.values()) window.clearTimeout(timer);
-      timers.clear();
-    };
-  }, []);
-
-  const captureTabPositions = useCallback(() => {
-    const strip = tabStripRef.current;
-    if (!strip) return;
-    const positions = new Map<string, number>();
-    strip.querySelectorAll<HTMLElement>('.central-tool-tab[data-tab-key]').forEach((el) => {
-      positions.set(el.dataset.tabKey ?? '', el.offsetLeft);
-    });
-    tabFlipPrevRef.current = positions;
-  }, []);
-  useLayoutEffect(() => {
-    const before = tabFlipPrevRef.current;
-    tabFlipPrevRef.current = null;
-    if (!before || before.size === 0) return;
-    if (typeof window.matchMedia === 'function' &&
-        window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-    const strip = tabStripRef.current;
-    if (!strip) return;
-    const dropped = lastDroppedTabRef.current;
-    lastDroppedTabRef.current = null;
-    strip.querySelectorAll<HTMLElement>('.central-tool-tab[data-tab-key]').forEach((el) => {
-      if (typeof el.animate !== 'function') return;
-      const prev = before.get(el.dataset.tabKey ?? '');
-      if (prev === undefined) return;
-      const dx = prev - el.offsetLeft;
-      if (Math.abs(dx) < 1) return;
-      const isDropped = el.dataset.tabKey === dropped;
-      el.animate(
-        isDropped
-          ? [
-              { transform: `translate(${dx}px, -3px) scale(1.02)`, opacity: 0.82 },
-              { transform: 'translate(0, 0) scale(1)', opacity: 1 },
-            ]
-          : [{ transform: `translateX(${dx}px)` }, { transform: 'translateX(0)' }],
-        {
-          duration: isDropped ? 260 : 210,
-          easing: 'cubic-bezier(0.22, 1, 0.36, 1)',
-        },
-      );
-    });
-  }, [sortedTabs]);
-  // Tab strip panning: the scrollbar stays hidden, so the strip pans via
-  // wheel (vertical delta → horizontal) and mouse drag; a small movement
-  // threshold keeps tab clicks working while dragging pans the row. The
-  // active tab also auto-scrolls into view when tabs switch or open.
-  const tabStripRef = useRef<HTMLDivElement | null>(null);
-  const tabStripCleanupRef = useRef<(() => void) | null>(null);
-  const setTabStripEl = useCallback((el: HTMLDivElement | null) => {
-    if (tabStripCleanupRef.current) {
-      tabStripCleanupRef.current();
-      tabStripCleanupRef.current = null;
-    }
-    tabStripRef.current = el;
-    if (!el) return;
-    let dragging = false;
-    let moved = false;
-    let suppressClick = false;
-    let startX = 0;
-    let startScroll = 0;
-    const onWheel = (e: WheelEvent) => {
-      const dx = Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY;
-      if (!dx || el.scrollWidth <= el.clientWidth) return;
-      e.preventDefault();
-      el.scrollLeft += dx;
-    };
-    el.addEventListener('wheel', onWheel, { passive: false });
-    const onPointerDown = (e: PointerEvent) => {
-      if (e.button !== 0) return;
-      // A press on a tab starts a native HTML5 drag (tab reorder); capturing
-      // the pointer for strip-panning would suppress that drag, so presses
-      // landing on tabs are left to the drag driver (wheel still pans).
-      if ((e.target as HTMLElement | null)?.closest?.('.central-tool-tab')) return;
-      dragging = true;
-      moved = false;
-      startX = e.clientX;
-      startScroll = el.scrollLeft;
-    };
-    el.addEventListener('pointerdown', onPointerDown);
-    const onPointerMove = (e: PointerEvent) => {
-      if (!dragging) return;
-      const dx = e.clientX - startX;
-      if (!moved && Math.abs(dx) > 4) {
-        moved = true;
-        el.setPointerCapture(e.pointerId);
-        el.classList.add('is-dragging');
-      }
-      if (moved) el.scrollLeft = startScroll - dx;
-    };
-    el.addEventListener('pointermove', onPointerMove);
-    const endDrag = () => {
-      if (!dragging) return;
-      dragging = false;
-      el.classList.remove('is-dragging');
-      // A drag ending over a tab must not also activate it.
-      suppressClick = moved;
-    };
-    el.addEventListener('pointerup', endDrag);
-    el.addEventListener('pointercancel', endDrag);
-    const onClickCapture = (e: MouseEvent) => {
-      if (!suppressClick) return;
-      suppressClick = false;
-      e.stopPropagation();
-      e.preventDefault();
-    };
-    el.addEventListener('click', onClickCapture, true);
-    tabStripCleanupRef.current = () => {
-      el.removeEventListener('wheel', onWheel);
-      el.removeEventListener('pointerdown', onPointerDown);
-      el.removeEventListener('pointermove', onPointerMove);
-      el.removeEventListener('pointerup', endDrag);
-      el.removeEventListener('pointercancel', endDrag);
-      el.removeEventListener('click', onClickCapture, true);
-    };
-  }, []);
   const showPluginCanvas = useAppStore((s) => s.showPluginCanvas);
   // The plugin canvas is a single DOM/canvas host and cannot live inside a
   // split group, so opening it while split is refused (toast, bottom-right)
@@ -405,18 +255,11 @@ export function CentralArea() {
     }
     showPluginCanvas();
   };
-  // Keep the active tab visible: switching tabs (or opening one beyond the
-  // visible edge of the pannable strip) nudges the strip so it stays in view.
-  useEffect(() => {
-    const el = tabStripRef.current;
-    if (!el || !activeTab) return;
-    el.querySelector<HTMLElement>('.central-tool-tab.active')
-      ?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
-  }, [activeTab, canvasTabs.length]);
   // 插件画布标签：只要当前激活了插件、或本次会话曾激活过（切到文件/
   // 套件标签时插件会被自动停用以省资源），标签就常驻标签条，点击可
   // 恢复插件视图。真正卸载（uninstall）后 registry 中已无条目，标签消失。
-  const pluginTabId = usePluginStore((s) => s.activeId) ?? lastActivePluginId;
+  const activeId = usePluginStore((s) => s.activeId);
+  const pluginTabId = activeId ?? lastActivePluginId;
   const pluginTabEntry = usePluginStore((s) =>
     pluginTabId ? (s.registry.find((e) => e.id === pluginTabId) ?? null) : null,
   );
@@ -432,213 +275,13 @@ export function CentralArea() {
   const [pluginDialogOpen, setPluginDialogOpen] = useState(false);
   const [exampleDialogOpen, setExampleDialogOpen] = useState(false);
   const [newProjectBusy, setNewProjectBusy] = useState(false);
-  // Mirror of the viewport for rendering: the viewport store lives outside
-  // React, so this state exists purely to surface a visible zoom badge /
-  // reset affordance (invisible viewport state already caused two "render is
-  // broken" reports — pan drift and accidental wheel shrink).
-  const [vp2d, setVp2d] = useState<Viewport2D>({ x: 0, y: 0, scale: 1 });
-
   // File ingestion (drop → sniff → scientific import / plugin routing) lives
   // in its own hook so this component stays focused on the viewport.
   const { chooser, routeFile, loadIntoPlugin, closeChooser } = useFileRouting();
 
-  // 2D viewport pan/zoom. The pan/zoom lives in a host-level viewport store and
-  // is injected into the plugin's drawing through the canvas context transform
-  // (re-applied on every canvas resize at the start of each draw), so the
-  // frame stays put and the *content* moves — re-rendered from data on every
-  // change, revealing content that was previously outside the frame. Rendering
-  // is synchronous on input so the content tracks the cursor 1:1.
-  const drag2d = useRef<{
-    startX: number;
-    startY: number;
-    baseX: number;
-    baseY: number;
-  } | null>(null);
-  // Touch multi-pointer state. One finger pans; two fingers pinch-zoom.
-  // Without dedicated pinch handling the second finger's moves were read as
-  // pan deltas against the first finger's origin, so the viewport flipped
-  // between two far-apart offsets on every event (the tablet flicker) and
-  // pinch could never zoom.
-  const touchPoints = useRef<Map<number, { x: number; y: number }>>(new Map());
-  const pinch = useRef<{ dist: number; cx: number; cy: number } | null>(null);
-
-  // Pan/zoom only makes sense on a bare 2D viewport: the 3D canvas is up
-  // (OrbitControls owns the input there) and plugin DOM must keep its own
-  // pointer interactions. The 2D canvas is pointer-events:none, so pointer
-  // events on a 2D viewport land exactly on the dom-host root.
-  const pan2dAllowed = (target: EventTarget | null) =>
-    !scene3dRef.current?.isVisible() && target === domRef.current;
-
-  // Clamp the drag so the frame can never be shifted fully out of view. At
-  // scale 1 most plugins paint exactly the canvas area, and an unbounded pan
-  // used to reveal a fully empty bitmap that read as "the render broke".
-  // Reaching content a plugin draws beyond its frame needs slack, so the cap
-  // is 2× the host size — enough for off-frame data, never empty-screenable.
-  const clampPan = (x: number, y: number): { x: number; y: number } => {
-    const host = wrapperRef.current;
-    if (!host) return { x, y };
-    const r = host.getBoundingClientRect();
-    const maxX = r.width * 2;
-    const maxY = r.height * 2;
-    return {
-      x: Math.min(maxX, Math.max(-maxX, x)),
-      y: Math.min(maxY, Math.max(-maxY, y)),
-    };
-  };
-
-  const onPointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
-    if (!pan2dAllowed(e.target)) return;
-    touchPoints.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
-    if (touchPoints.current.size === 2) {
-      // Second finger down: switch from pan to pinch-zoom.
-      const [a, b] = [...touchPoints.current.values()] as [{ x: number; y: number }, { x: number; y: number }];
-      pinch.current = {
-        dist: Math.max(1, Math.hypot(a!.x - b!.x, a!.y - b!.y)),
-        cx: (a!.x + b!.x) / 2,
-        cy: (a!.y + b!.y) / 2,
-      };
-      drag2d.current = null;
-    } else if (touchPoints.current.size === 1) {
-      const v = getViewport2d();
-      drag2d.current = {
-        startX: e.clientX,
-        startY: e.clientY,
-        baseX: v.x,
-        baseY: v.y,
-      };
-    }
-    e.currentTarget.setPointerCapture(e.pointerId);
-    e.currentTarget.style.cursor = 'grabbing';
-  };
-
-  const onPointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
-    const tracked = touchPoints.current.get(e.pointerId);
-    if (tracked) {
-      tracked.x = e.clientX;
-      tracked.y = e.clientY;
-    }
-    if (pinch.current && touchPoints.current.size >= 2) {
-      // Pinch: scale around the finger midpoint and follow its translation.
-      const [a, b] = [...touchPoints.current.values()] as [{ x: number; y: number }, { x: number; y: number }];
-      const dist = Math.max(1, Math.hypot(a!.x - b!.x, a!.y - b!.y));
-      const cx = (a!.x + b!.x) / 2;
-      const cy = (a!.y + b!.y) / 2;
-      const rect = wrapperRef.current?.getBoundingClientRect();
-      if (rect) {
-        const v = getViewport2d();
-        // Host-space midpoint before/after this move.
-        const mx = pinch.current.cx - rect.left;
-        const my = pinch.current.cy - rect.top;
-        const nx = cx - rect.left;
-        const ny = cy - rect.top;
-        const next = Math.min(12, Math.max(0.1, v.scale * (dist / pinch.current.dist)));
-        const k = next / v.scale;
-        const p = clampPan(nx - (mx - v.x) * k + (nx - mx), ny - (my - v.y) * k + (ny - my));
-        setViewport2d({ x: p.x, y: p.y, scale: next });
-        setVp2d({ x: p.x, y: p.y, scale: next });
-        rerenderActivePlugin();
-      }
-      pinch.current = { dist, cx, cy };
-      return;
-    }
-    const drag = drag2d.current;
-    if (drag) {
-      const v = getViewport2d();
-      const p = clampPan(
-        drag.baseX + (e.clientX - drag.startX),
-        drag.baseY + (e.clientY - drag.startY),
-      );
-      setViewport2d({ x: p.x, y: p.y, scale: v.scale });
-      setVp2d({ x: p.x, y: p.y, scale: v.scale });
-      rerenderActivePlugin();
-    } else if (pan2dAllowed(e.target)) {
-      e.currentTarget.style.cursor = 'grab';
-    } else {
-      e.currentTarget.style.cursor = '';
-    }
-  };
-
-  const onPointerEnd = (e: React.PointerEvent<HTMLDivElement>) => {
-    const tracked = touchPoints.current.delete(e.pointerId);
-    if (!tracked && !drag2d.current && !pinch.current) return;
-    if (touchPoints.current.size >= 2) {
-      // A third finger lifted; re-anchor the pinch on the remaining two.
-      const [a, b] = [...touchPoints.current.values()] as [{ x: number; y: number }, { x: number; y: number }];
-      pinch.current = {
-        dist: Math.max(1, Math.hypot(a!.x - b!.x, a!.y - b!.y)),
-        cx: (a!.x + b!.x) / 2,
-        cy: (a!.y + b!.y) / 2,
-      };
-      return;
-    }
-    pinch.current = null;
-    if (touchPoints.current.size === 1) {
-      // One finger left on the glass: resume panning from its position so the
-      // view does not jump back to the stale single-finger drag origin.
-      const [p] = [...touchPoints.current.values()] as [{ x: number; y: number }];
-      const v = getViewport2d();
-      drag2d.current = { startX: p!.x, startY: p!.y, baseX: v.x, baseY: v.y };
-      return;
-    }
-    drag2d.current = null;
-    e.currentTarget.style.cursor = '';
-    try {
-      e.currentTarget.releasePointerCapture(e.pointerId);
-    } catch {
-      /* capture may already be released */
-    }
-  };
-
-  const onDoubleClick = (e: React.MouseEvent<HTMLDivElement>) => {
-    if (!pan2dAllowed(e.target)) return;
-    resetViewport2d();
-    setVp2d({ x: 0, y: 0, scale: 1 });
-    rerenderActivePlugin();
-  };
-
-  // Wheel is attached natively with passive:false so preventDefault works.
-  useEffect(() => {
-    const host = wrapperRef.current;
-    if (!host) return;
-    const onWheel = (e: WheelEvent) => {
-      if (scene3dRef.current?.isVisible()) return;
-      if (e.target !== domRef.current) return;
-      // Plain wheel zooms around the cursor — the universal canvas gesture.
-      // Ctrl/cmd+wheel (trackpad pinch arrives as ctrl+wheel) also works.
-      // An accidental zoom is never "stuck": the badge offers one-click reset
-      // and double-click resets too.
-      e.preventDefault();
-      const canvas = canvasRef.current;
-      if (!canvas) return;
-      const rect = host.getBoundingClientRect();
-      const px = e.clientX - rect.left;
-      const py = e.clientY - rect.top;
-      const v = getViewport2d();
-      const factor = Math.exp(-e.deltaY * 0.0012);
-      const next = Math.min(12, Math.max(0.1, v.scale * factor));
-      const k = next / v.scale;
-      // Keep the point under the cursor stationary while zooming.
-      const nextVp = {
-        x: px - (px - v.x) * k,
-        y: py - (py - v.y) * k,
-        scale: next,
-      };
-      setViewport2d(nextVp);
-      setVp2d(nextVp);
-      rerenderActivePlugin();
-    };
-    host.addEventListener('wheel', onWheel, { passive: false });
-    return () => host.removeEventListener('wheel', onWheel);
-  }, []);
-
-  // Reset the viewport when the active plugin changes so pan/zoom never leaks
-  // between plugins.
-  const activeId = usePluginStore((s) => s.activeId);
-  useEffect(() => {
-    resetViewport2d();
-    setVp2d({ x: 0, y: 0, scale: 1 });
-    rerenderActivePlugin();
-  }, [activeId]);
+  // 2D viewport gestures live in their own hook (pan / pinch / wheel / reset).
+  const { vp2d, setVp2d, onPointerDown, onPointerMove, onPointerEnd, onDoubleClick } =
+    useViewport2dGestures({ wrapperRef, domRef, canvasRef, scene3dRef, activeId });
 
   useEffect(() => {
     if (activeTab !== null) return;
@@ -765,41 +408,6 @@ export function CentralArea() {
     setSplitDrag(false);
     setSplitZone(null);
     dragGhostRef.current?.overZone(false);
-  };
-
-  /** Close a tab after its disappear animation. The store removal is delayed
-   *  so the tab stays mounted long enough to shrink and fade; a second click
-   *  on the same tab is ignored while it is closing. */
-  const closeTabAnimated = (key: string) => {
-    const reduceMotion =
-      typeof window.matchMedia === 'function' &&
-      window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    if (reduceMotion || closeTimers.current.has(key)) {
-      if (!closeTimers.current.has(key)) closeTab(key);
-      return;
-    }
-    setClosingKeys((prev) => new Set(prev).add(key));
-    const timer = window.setTimeout(() => {
-      closeTimers.current.delete(key);
-      setClosingKeys((prev) => {
-        const next = new Set(prev);
-        next.delete(key);
-        return next;
-      });
-      closeTab(key);
-    }, 190);
-    closeTimers.current.set(key, timer);
-  };
-
-  /** Mark a tab as freshly landed: the ghost plays its fade-in/scale-up at
-   *  the drop point, and the tab strip gets a short settle highlight. */
-  const markLanded = (key: string) => {
-    setLandedKey(key);
-    if (landedTimer.current !== null) window.clearTimeout(landedTimer.current);
-    landedTimer.current = window.setTimeout(() => {
-      setLandedKey(null);
-      landedTimer.current = null;
-    }, 420);
   };
 
   /** Shared drag-start: remember the key for the drop handlers and start the
@@ -1440,7 +1048,7 @@ export function CentralArea() {
                         activateTab(from);
                       } else {
                         captureTabPositions();
-                        lastDroppedTabRef.current = from;
+                        markDropped(from);
                         reorderTabs(from, tab.key);
                       }
                     }

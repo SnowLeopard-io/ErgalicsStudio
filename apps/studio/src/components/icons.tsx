@@ -292,24 +292,6 @@ export const LoaderIcon = (p: IconProps) => (
   </Svg>
 );
 
-/** Warning triangle — stderr lines in the console. */
-export const AlertIcon = (p: IconProps) => (
-  <Svg {...p}>
-    <path d="M12 4.5 21 20H3z" />
-    <path d="M12 10v4.5" />
-    <path d="M12 17.5h.01" />
-  </Svg>
-);
-
-/** Circled i — informational console lines. */
-export const InfoIcon = (p: IconProps) => (
-  <Svg {...p}>
-    <circle cx="12" cy="12" r="9" />
-    <path d="M12 11v5.5" />
-    <path d="M12 7.8h.01" />
-  </Svg>
-);
-
 /** Terminal window — empty-console placeholder. */
 export const TerminalIcon = (p: IconProps) => (
   <Svg {...p}>

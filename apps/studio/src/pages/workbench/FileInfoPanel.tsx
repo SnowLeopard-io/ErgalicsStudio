@@ -10,13 +10,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useT } from '@/i18n';
 import type { FilePreviewState } from '@/stores/appStore';
-
-function fmtSize(n: number): string {
-  if (!Number.isFinite(n) || n <= 0) return '—';
-  if (n < 1024) return `${n} B`;
-  if (n < 1024 * 1024) return `${(n / 1024).toFixed(1)} KB`;
-  return `${(n / (1024 * 1024)).toFixed(2)} MB`;
-}
+import { fmtSize } from './format';
 
 const GUIDE: ReadonlyArray<{ match: (p: string) => boolean; key: string }> = [
   { match: (p) => p === 'project.clproj', key: 'explorer.file_clproj' },

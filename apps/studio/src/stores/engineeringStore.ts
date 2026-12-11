@@ -1026,11 +1026,6 @@ function defaultStepName(kind: EngineeringStepKind): string {
   }
 }
 
-/** Convenience: default case of a study (used by pages). */
-export function caseOf(study: EngineeringStudy): EngineeringCase {
-  return ensureCase(study.cases)[0]!;
-}
-
 /** Convenience: material currently used by the study. */
 export function primaryMaterial(study: EngineeringStudy): EngineeringMaterial | undefined {
   return resolveMaterial(study.materials, study.materialAssignment, 0);
