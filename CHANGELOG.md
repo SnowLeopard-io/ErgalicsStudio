@@ -10,6 +10,18 @@ All notable changes to Ergalics Studio are documented here. The format follows [
 
 ## [Unreleased]
 
+- v2.4 R1.3 数据探针：工程后处理面板支持指定坐标的单点取值、沿两点路径的距离—场量剖面，以及瞬态算例固定点的时序曲线；剖面与时序图可直接送往 Figure Studio，并复用字段单位标注
+
+- v2.4 R1.3 field probe: the engineering post-processing panel reads all fields at a coordinate, extracts distance-vs-field profiles along a two-point path and plots fixed-point histories for transient studies; profiles and histories go straight to Figure Studio with field units preserved
+
+- 修复 DXF 网格查看器的三角化错误：带孔轮廓改用可靠的 earcut 剖分，单元与面积统计恢复正确，孔内不再生成伪三角形
+
+- Fix DXF mesh triangulation: contours with holes now use a robust earcut decomposition, restoring correct element counts and areas and removing spurious triangles inside holes
+
+- 工程示例数据外置：CAD/FEM 示例文件移至 `examples/data/cad/`，由构建期静态加载，不再内联在源码生成器中
+
+- Externalize engineering examples: CAD/FEM sample files now live under `examples/data/cad/` and are loaded as build-time assets instead of being generated inline
+
 - v2.7 工作流修复：为 monaco-vim 的旧版 Monaco 导入路径增加精确别名，恢复被 Vite 8 / Rolldown 解析失败阻断的网页构建与全部打包工作流
 
 - v2.7 workflow fix: add an exact alias for monaco-vim's legacy Monaco import path, restoring the web build and all packaging workflows blocked by Vite 8 / Rolldown resolution
