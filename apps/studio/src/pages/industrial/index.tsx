@@ -68,6 +68,7 @@ import {
 } from './shared';
 import { downloadSnapshot, MeshCanvas, ModeShapeCanvas, ViewPresetBar, ViewToggle } from './viewers';
 import { ProbePanel } from './ProbePanel';
+import { FramePanel } from './FramePanel';
 import { openFemLab, runFemLabCheck, type SimulationCheck } from './interop';
 
 // --------------------------------------------------------------------------
@@ -1207,11 +1208,18 @@ export function PostPage() {
               </div>
             )}
             {fields.length > 0 && (
-              <ProbePanel
-                mesh={study.mesh}
-                fields={fields}
-                finalTime={result?.metrics.finalTime}
-              />
+              <>
+                <ProbePanel
+                  mesh={study.mesh}
+                  fields={fields}
+                  finalTime={result?.metrics.finalTime}
+                />
+                <FramePanel
+                  mesh={study.mesh}
+                  fields={fields}
+                  finalTime={result?.metrics.finalTime}
+                />
+              </>
             )}
             {result && (
               <div className="ind-table-wrap">

@@ -569,6 +569,14 @@ export const industrialZh: LocaleDictionary = {
   'industrial.probe.no_history': '该算例没有瞬态历史场数据',
   'industrial.probe.read': '读取',
   'industrial.probe.figure_name': '图表名称',
+  'industrial.frames.title': '瞬态帧预览',
+  'industrial.frames.count': '共 {total} 帧，当前选取 {shown} 帧',
+  'industrial.frames.start': '起始帧',
+  'industrial.frames.end': '结束帧',
+  'industrial.frames.stride': '步长',
+  'industrial.frames.hint': '选择区间与步长后，在下方轨道中切换帧',
+  'industrial.frames.active': '当前帧场量',
+  'industrial.frames.time': '时间',
 };
 
 export const industrialEn: LocaleDictionary = {
@@ -1138,4 +1146,12 @@ export const industrialEn: LocaleDictionary = {
   'industrial.probe.no_history': 'No transient history field in this study',
   'industrial.probe.read': 'Read',
   'industrial.probe.figure_name': 'Figure name',
+  'industrial.frames.title': 'Transient frame preview',
+  'industrial.frames.count': '{total} frames total, {shown} selected',
+  'industrial.frames.start': 'First frame',
+  'industrial.frames.end': 'Last frame',
+  'industrial.frames.stride': 'Stride',
+  'industrial.frames.hint': 'Pick a range and stride, then scrub the track below',
+  'industrial.frames.active': 'Active field',
+  'industrial.frames.time': 'Time',
 };

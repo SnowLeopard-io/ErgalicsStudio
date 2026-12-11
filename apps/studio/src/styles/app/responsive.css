@@ -502,6 +502,29 @@
   gap: 8px;
 }
 
+/* Transient frame scrub track: fixed-height horizontal rail so a 50-frame
+   selection stays usable without wrapping into dozens of rows. */
+.ind-frame-track {
+  display: flex;
+  flex-wrap: nowrap;
+  gap: 6px;
+  overflow-x: auto;
+  padding: 8px 0;
+}
+
+.ind-frame-track .btn {
+  flex: 0 0 auto;
+  min-width: 72px;
+  display: inline-flex;
+  flex-direction: column;
+  line-height: 1.25;
+}
+
+.ind-frame-track small {
+  font-size: var(--font-size-xs);
+  color: var(--color-text-secondary);
+}
+
 .ind-importbar {
   padding: 10px;
   border: 1px dashed var(--color-border);
