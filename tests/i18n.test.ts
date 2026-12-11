@@ -1,6 +1,9 @@
 // i18n tests (spec §8 — 中英双语)
 import { describe, it, expect, beforeEach } from 'vitest';
 import { setLocale, getLocale, t, LOCALES, dictionaries } from '@/i18n';
+import { zhCN } from '@/i18n/zh-CN';
+import { enUS } from '@/i18n/en-US';
+import { MODULE_ZH, MODULE_EN } from '@/i18n/modules';
 
 describe('i18n', () => {
   beforeEach(() => {
@@ -48,6 +51,13 @@ describe('i18n', () => {
     expect(missingInEn).toEqual([]);
     expect(missingInZh).toEqual([]);
     expect(zh).toEqual(en);
+  });
+
+  it('keeps module dictionaries free of shadowed base keys', () => {
+    // Modules are merged over the base catalogs, so any shared key silently
+    // turns the base translation into dead copy. Each key needs one owner.
+    expect(Object.keys(MODULE_ZH).filter((k) => k in zhCN)).toEqual([]);
+    expect(Object.keys(MODULE_EN).filter((k) => k in enUS)).toEqual([]);
   });
 
   it('translates every research-module key in both locales', () => {
