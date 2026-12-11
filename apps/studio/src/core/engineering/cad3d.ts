@@ -9,6 +9,7 @@
 
 import * as THREE from 'three';
 import { marchingTets, type VoxelField } from '@ergalics/sci-kernels/gpu/mesh3d';
+import { probePoint } from './fieldProbe';
 import type {
   EngineeringField,
   EngineeringGeometry,
@@ -247,6 +248,125 @@ export function isosurfaceToScene(
   const mesh = new THREE.Mesh(geometry, material);
   mesh.name = 'isosurface';
   return mesh;
+}
+
+export type SliceAxis = 'x' | 'y' | 'z';
+
+/**
+ * Sample a scalar field on an axis-aligned plane and return a vertex-coloured
+ * mesh. The plane position is a 0–1 fraction of the model bounds, so the UI
+ * slider stays meaningful for any unit scale.
+ */
+export function slicePlaneToScene(
+  mesh: EngineeringMesh,
+  field: EngineeringField,
+  axis: SliceAxis,
+  position: number,
+  resolution = 64,
+): THREE.Mesh | null {
+  const [minX, minY, minZ, maxX, maxY, maxZ] = mesh.bounds;
+  const mins = [minX, minY, minZ];
+  const maxs = [maxX, maxY, maxZ];
+  const axisIndex = axis === 'x' ? 0 : axis === 'y' ? 1 : 2;
+  const axes = ([0, 1, 2] as const).filter((i) => i !== axisIndex) as [number, number];
+  const n = Math.max(4, Math.min(96, Math.floor(resolution)));
+  const sliceCoord = mins[axisIndex]! + Math.max(0, Math.min(1, position)) * (maxs[axisIndex]! - mins[axisIndex]!);
+  const tolerance = Math.max(maxs[axisIndex]! - mins[axisIndex]!, 1) * 1e-6;
+
+  let lo = Infinity;
+  let hi = -Infinity;
+  for (const value of field.values) {
+    if (!Number.isFinite(value)) continue;
+    const magnitude = field.components <= 1 ? value : Math.abs(value);
+    if (magnitude < lo) lo = magnitude;
+    if (magnitude > hi) hi = magnitude;
+  }
+  if (!(hi > lo)) hi = lo + 1;
+
+  const positions: number[] = [];
+  const colors: number[] = [];
+  const indices: number[] = [];
+  for (let j = 0; j <= n; j += 1) {
+    const v = j / n;
+    for (let i = 0; i <= n; i += 1) {
+      const u = i / n;
+      const point: [number, number, number] = [0, 0, 0];
+      point[axisIndex] = sliceCoord;
+      point[axes[0]] = mins[axes[0]]! + u * (maxs[axes[0]]! - mins[axes[0]]!);
+      point[axes[1]] = mins[axes[1]]! + v * (maxs[axes[1]]! - mins[axes[1]]!);
+      const sample = probePoint(mesh, [field], point, tolerance);
+      const value = sample?.values[0]?.magnitude ?? lo;
+      const colour = fieldColour((value - lo) / (hi - lo));
+      positions.push(point[0], point[1], point[2]);
+      colors.push(colour.r, colour.g, colour.b);
+      if (i < n && j < n) {
+        const a = j * (n + 1) + i;
+        indices.push(a, a + 1, a + n + 1, a + 1, a + n + 2, a + n + 1);
+      }
+    }
+  }
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+  geometry.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
+  geometry.setIndex(indices);
+  geometry.computeVertexNormals();
+  const material = new THREE.MeshBasicMaterial({
+    vertexColors: true, side: THREE.DoubleSide, transparent: true, opacity: 0.92,
+    depthWrite: false,
+  });
+  const plane = new THREE.Mesh(geometry, material);
+  plane.renderOrder = 2;
+  plane.name = `slice:${axis}`;
+  return plane;
+}
+
+/** Sparse coloured point cloud approximating volume rendering of a voxel field. */
+export function volumePointsToScene(
+  voxel: VoxelField,
+  bounds: [number, number, number, number, number, number],
+  maxPoints = 20000,
+): THREE.Points | null {
+  const total = voxel.nx * voxel.ny * voxel.nz;
+  if (total === 0) return null;
+  const stride = Math.max(1, Math.ceil(Math.sqrt(total / maxPoints)));
+  const [minX, minY, minZ, maxX, maxY, maxZ] = bounds;
+  let lo = Infinity;
+  let hi = -Infinity;
+  for (const value of voxel.values) {
+    if (!Number.isFinite(value)) continue;
+    if (value < lo) lo = value;
+    if (value > hi) hi = value;
+  }
+  if (!(hi > lo)) hi = lo + 1;
+  const positions: number[] = [];
+  const colors: number[] = [];
+  for (let z = 0; z < voxel.nz; z += stride) {
+    for (let y = 0; y < voxel.ny; y += stride) {
+      for (let x = 0; x < voxel.nx; x += stride) {
+        const value = voxel.values[x + y * voxel.nx + z * voxel.nx * voxel.ny]!;
+        if (!Number.isFinite(value)) continue;
+        const colour = fieldColour((value - lo) / (hi - lo));
+        positions.push(
+          minX + (x / Math.max(1, voxel.nx - 1)) * (maxX - minX),
+          minY + (y / Math.max(1, voxel.ny - 1)) * (maxY - minY),
+          minZ + (z / Math.max(1, voxel.nz - 1)) * (maxZ - minZ),
+        );
+        colors.push(colour.r, colour.g, colour.b);
+      }
+    }
+  }
+  if (positions.length === 0) return null;
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+  geometry.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
+  const span = Math.max(maxX - minX, maxY - minY, maxZ - minZ, 1);
+  const material = new THREE.PointsMaterial({
+    size: span * 0.012, vertexColors: true, transparent: true, opacity: 0.32,
+    depthWrite: false,
+  });
+  const points = new THREE.Points(geometry, material);
+  points.name = 'volume-points';
+  return points;
 }
 
 /** Axis-aligned bounding box helper framed by the CAD viewport. */

@@ -15,6 +15,7 @@ import { EngineeringImportButton } from './ImportButton';
 import { CadViewport, type CadViewPreset } from './CadViewport';
 import { sampleTetField } from '@/core/engineering/volume';
 import { traceStreamlines } from '@/core/engineering/streamlines';
+import type { SliceAxis } from '@/core/engineering/cad3d';
 import type { Vec3 } from '@/core/engineering/fieldProbe';
 import { artifactBaseName, buildReportPdf, safeName, useIndustrialArtifacts, useIndustrialOutput } from './artifacts';
 import { useProjectStore } from '@/stores/projectStore';
@@ -1021,6 +1022,12 @@ export function PostPage() {
   const [amplitude, setAmplitude] = useState(1);
   const [speed, setSpeed] = useState(0.5);
   const [isoLevel, setIsoLevel] = useState(0.5);
+  const [showMesh, setShowMesh] = useState(true);
+  const [showIso, setShowIso] = useState(true);
+  const [showSlice, setShowSlice] = useState(false);
+  const [showVolume, setShowVolume] = useState(false);
+  const [sliceAxis, setSliceAxis] = useState<SliceAxis>('x');
+  const [slicePosition, setSlicePosition] = useState(0.5);
   const isoVolume = useMemo(() => {
     if (!study || !is3d || !field) return null;
     const voxel = sampleTetField(study.mesh, field, { resolution: 48 });
@@ -1147,6 +1154,66 @@ export function PostPage() {
               <span className="ind-hint">{t('industrial.cad_hint')}</span>
             </div>
           )}
+          {is3d && (
+            <div className="ind-toolbar analysis-row">
+              <button
+                type="button"
+                className={`btn btn-sm${showMesh ? ' btn-primary' : ''}`}
+                aria-pressed={showMesh}
+                onClick={() => setShowMesh((v) => !v)}
+              >
+                {t('industrial.layer_mesh')}
+              </button>
+              <button
+                type="button"
+                className={`btn btn-sm${showIso ? ' btn-primary' : ''}`}
+                aria-pressed={showIso}
+                onClick={() => setShowIso((v) => !v)}
+              >
+                {t('industrial.layer_iso')}
+              </button>
+              <button
+                type="button"
+                className={`btn btn-sm${showSlice ? ' btn-primary' : ''}`}
+                aria-pressed={showSlice}
+                onClick={() => setShowSlice((v) => !v)}
+              >
+                {t('industrial.layer_slice')}
+              </button>
+              <button
+                type="button"
+                className={`btn btn-sm${showVolume ? ' btn-primary' : ''}`}
+                aria-pressed={showVolume}
+                onClick={() => setShowVolume((v) => !v)}
+              >
+                {t('industrial.layer_volume')}
+              </button>
+              {showSlice && (
+                <>
+                  <select
+                    className="input input-sm"
+                    aria-label={t('industrial.slice_axis')}
+                    value={sliceAxis}
+                    onChange={(e) => setSliceAxis(e.target.value as SliceAxis)}
+                  >
+                    {(['x', 'y', 'z'] as const).map((axis) => (
+                      <option key={axis} value={axis}>{axis.toUpperCase()}</option>
+                    ))}
+                  </select>
+                  <label className="ind-field">
+                    <span>{t('industrial.slice_position')}</span>
+                    <input
+                      className="input input-sm"
+                      type="range" min={0} max={1} step={0.01}
+                      value={slicePosition}
+                      onChange={(e) => setSlicePosition(Number(e.target.value))}
+                    />
+                    <span className="mono">{slicePosition.toFixed(2)}</span>
+                  </label>
+                </>
+              )}
+            </div>
+          )}
         </IndustrialActions>
         {!study ? (
           <NoStudy toolId="post-processing" />
@@ -1194,8 +1261,15 @@ export function PostPage() {
             ) : is3d ? (
               <CadViewport
                 mesh={study.mesh}
+                field={field}
                 isoVolume={isoVolume}
                 isoLevel={isoLevel}
+                showMesh={showMesh}
+                showIso={showIso}
+                showSlice={showSlice}
+                showVolume={showVolume}
+                sliceAxis={sliceAxis}
+                slicePosition={slicePosition}
                 wireframe
                 height={430}
               />

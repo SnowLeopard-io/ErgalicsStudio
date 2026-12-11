@@ -12,6 +12,9 @@ import {
   geometryToScene,
   isosurfaceToScene,
   meshToScene,
+  slicePlaneToScene,
+  volumePointsToScene,
+  type SliceAxis,
 } from '@/core/engineering/cad3d';
 import type { VoxelField } from '@ergalics/sci-kernels/gpu/mesh3d';
 import { disposeObjectTree, fitCameraToObject } from '@ergalics/sci-kernels/gpu/three-utils';
@@ -35,6 +38,14 @@ export interface CadViewportProps {
   /** Optional 3-D isosurface overlay (sampled volume + contour level). */
   isoVolume?: VoxelField | null;
   isoLevel?: number;
+  /** Independent visibility switches for the three coexisting 3-D layers. */
+  showMesh?: boolean;
+  showIso?: boolean;
+  showSlice?: boolean;
+  showVolume?: boolean;
+  sliceAxis?: SliceAxis;
+  /** Slice plane position as a 0–1 fraction of the model bounds. */
+  slicePosition?: number;
   /** Called with a PNG data URL when the user asks for a snapshot. */
   onSnapshotReady?: (url: string) => void;
   snapshotRequest?: number;
@@ -67,6 +78,12 @@ export function CadViewport({
   preset = 'fit',
   isoVolume = null,
   isoLevel = 0.5,
+  showMesh = true,
+  showIso = true,
+  showSlice = false,
+  showVolume = false,
+  sliceAxis = 'x',
+  slicePosition = 0.5,
   snapshotRequest = 0,
   onSnapshotReady,
 }: CadViewportProps) {
@@ -169,15 +186,23 @@ export function CadViewport({
     if (geometry) {
       handle.content.add(geometryToScene(geometry, { layers }));
     }
-    if (mesh) {
+    if (showMesh && mesh) {
       handle.content.add(meshToScene(mesh, field ?? null, { wireframe }));
     }
-    if (isoVolume) {
+    if (showIso && isoVolume) {
       const iso = isosurfaceToScene(
         isoVolume, isoLevel, 0x38bdf8,
         mesh ? mesh.bounds : undefined,
       );
       if (iso) handle.content.add(iso);
+    }
+    if (showSlice && mesh && field && field.components === 1) {
+      const plane = slicePlaneToScene(mesh, field, sliceAxis, slicePosition, 48);
+      if (plane) handle.content.add(plane);
+    }
+    if (showVolume && isoVolume && mesh) {
+      const cloud = volumePointsToScene(isoVolume, mesh.bounds as [number, number, number, number, number, number]);
+      if (cloud) handle.content.add(cloud);
     }
     const box = engineeringBounds(geometry, mesh);
     const size = box.getSize(new THREE.Vector3());
@@ -199,7 +224,10 @@ export function CadViewport({
     handle.camera.updateProjectionMatrix();
     handle.controls.update();
     handle.grid.visible = showGrid;
-  }, [geometry, mesh, field, wireframe, layers, preset, showGrid, ready, isoVolume, isoLevel]);
+  }, [
+    geometry, mesh, field, wireframe, layers, preset, showGrid, ready,
+    isoVolume, isoLevel, showMesh, showIso, showSlice, showVolume, sliceAxis, slicePosition,
+  ]);
 
   // Snapshot is request-driven to avoid re-rendering on every frame.
   useEffect(() => {
