@@ -1,10 +1,10 @@
 // ==========================================================================
 // Ergalics Studio — compact date picker
 //
-// Native <input type="date"> renders as the OS control (an oversized,
-// mismatched widget in the dark workbench), so the lineage time brush uses
-// this small themed calendar popover instead. Value format stays the same
-// `YYYY-MM-DD` string the rest of the app parses.
+// A native date input renders as the OS control (an oversized, mismatched
+// widget in the dark workbench), so the lineage time brush uses this small
+// themed calendar popover instead. Value format stays the same `YYYY-MM-DD`
+// string the rest of the app parses.
 // ==========================================================================
 
 import { useEffect, useMemo, useRef, useState } from 'react';
