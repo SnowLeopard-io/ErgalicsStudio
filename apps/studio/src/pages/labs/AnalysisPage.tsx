@@ -33,6 +33,7 @@ import type { PlotSpec } from '@ergalics/plugin-sdk/plot';
 import { sendSpecToFigure } from '../research/researchUi';
 import { ToolShell } from '@/components/ToolShell';
 import { NarrativePanel } from '@/components/NarrativePanel';
+import { PublicationChartsPanel } from './PublicationChartsPanel';
 
 type ChartKind = 'line' | 'scatter' | 'histogram' | 'bar';
 type TestKind = 't1' | 't2' | 'mw' | 'pearson';
@@ -1104,6 +1105,7 @@ export default function AnalysisPage() {
             )}
           </>
         )}
+        <PublicationChartsPanel />
       </div>
     </ToolShell>
   );

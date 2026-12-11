@@ -1,0 +1,131 @@
+// ==========================================================================
+// Publication chart family UI (V2.4 R3.1) — CSV in, vector PlotSpec out.
+// Every generated chart uses the shared SVG renderer and can be sent straight
+// to Figure Studio or exported as SVG/PDF.
+// ==========================================================================
+
+import { useMemo, useState } from 'react';
+import { useT } from '@/i18n';
+import { buildPDF, downloadBytes, renderSVG } from '@ergalics/plugin-sdk/plot';
+import type { PlotSpec } from '@ergalics/plugin-sdk/plot';
+import {
+  boxPlotSpec, densityContourPlotSpec, dualAxisPlotSpec, errorBarPlotSpec,
+  qqPlotSpec, regressionPlotSpec, violinPlotSpec, type GroupSample,
+} from '@/core/analysis/publicationCharts';
+import { sendSpecToFigure } from '../research/researchUi';
+
+type ChartType = 'box' | 'violin' | 'qq' | 'error' | 'regression' | 'density' | 'dual';
+
+const SAMPLE = `group,x,y,y2
+A,1.1,2.0,10
+A,1.9,3.4,20
+A,3.2,4.1,31
+B,1.2,5.2,12
+B,2.4,5.8,25
+B,3.7,7.1,37`;
+
+function parseTable(text: string): string[][] {
+  return text.split(/\r?\n/).map((line) => line.split(',').map((cell) => cell.trim())).filter((row) => row.some(Boolean));
+}
+
+function groupsOf(rows: string[][]): GroupSample[] {
+  const data = rows[0]?.some((cell) => /[a-zA-Z]/.test(cell)) ? rows.slice(1) : rows;
+  const byName = new Map<string, number[]>();
+  for (const row of data) {
+    const value = Number(row[1]);
+    if (!Number.isFinite(value)) continue;
+    const name = row[0] || 'group';
+    byName.set(name, [...(byName.get(name) ?? []), value]);
+  }
+  return [...byName].map(([name, values]) => ({ name, values }));
+}
+
+function numeric(rows: string[][], column: number): number[] {
+  const data = rows[0]?.some((cell) => Number.isNaN(Number(cell))) ? rows.slice(1) : rows;
+  return data.map((row) => Number(row[column])).filter(Number.isFinite);
+}
+
+export function PublicationChartsPanel() {
+  const t = useT();
+  const [text, setText] = useState(SAMPLE);
+  const [type, setType] = useState<ChartType>('box');
+
+  const spec = useMemo<PlotSpec | null>(() => {
+    const rows = parseTable(text);
+    if (rows.length < 2) return null;
+    switch (type) {
+      case 'box': return boxPlotSpec(groupsOf(rows));
+      case 'violin': return violinPlotSpec(groupsOf(rows));
+      case 'qq': return qqPlotSpec(numeric(rows, 1));
+      case 'error':
+        return errorBarPlotSpec(groupsOf(rows).map((group) => {
+          const mean = group.values.reduce((sum, v) => sum + v, 0) / (group.values.length || 1);
+          const sd = Math.sqrt(group.values.reduce((sum, v) => sum + (v - mean) ** 2, 0) / Math.max(1, group.values.length - 1));
+          return { name: group.name, mean, error: sd };
+        }));
+      case 'regression': {
+        const x = numeric(rows, 1);
+        const y = numeric(rows, 2);
+        return regressionPlotSpec(x.map((value, i) => ({ x: value, y: y[i] ?? Number.NaN })));
+      }
+      case 'density': {
+        const x = numeric(rows, 1);
+        const y = numeric(rows, 2);
+        return densityContourPlotSpec(x.map((value, i) => ({ x: value, y: y[i] ?? Number.NaN })));
+      }
+      case 'dual':
+        return dualAxisPlotSpec(numeric(rows, 1), numeric(rows, 2), numeric(rows, 3));
+      default: return null;
+    }
+  }, [text, type]);
+
+  const markup = useMemo(() => (spec ? renderSVG(spec) : ''), [spec]);
+  const name = `${type}-chart`;
+
+  return (
+    <section className="analysis-section">
+      <h4 className="share-section-title">{t('analysis.pubcharts.title')}</h4>
+      <div className="analysis-actions">
+        <label className="research-field">
+          <span>{t('analysis.pubcharts.chart')}</span>
+          <select className="input input-sm" value={type} onChange={(e) => setType(e.target.value as ChartType)}>
+            {(['box', 'violin', 'qq', 'error', 'regression', 'density', 'dual'] as const).map((kind) => (
+              <option key={kind} value={kind}>{t(`analysis.pubcharts.${kind}`)}</option>
+            ))}
+          </select>
+        </label>
+      </div>
+      <textarea
+        className="input"
+        rows={5}
+        aria-label={t('analysis.pubcharts.input')}
+        value={text}
+        onChange={(e) => setText(e.target.value)}
+      />
+      {markup && (
+        <>
+          <div className="chart-preview" dangerouslySetInnerHTML={{ __html: markup }} />
+          <div className="analysis-actions">
+            <button type="button" className="btn btn-sm btn-primary" onClick={() => sendSpecToFigure(t('analysis.pubcharts.title'), spec!)}>
+              {t('analysis.pubcharts.send')}
+            </button>
+            <button
+              type="button"
+              className="btn btn-sm"
+              onClick={() => downloadBytes(new TextEncoder().encode(markup), `${name}.svg`, 'image/svg+xml')}
+            >
+              {t('analysis.pubcharts.svg')}
+            </button>
+            <button
+              type="button"
+              className="btn btn-sm"
+              onClick={() => void buildPDF(markup).then((bytes) => downloadBytes(bytes, `${name}.pdf`, 'application/pdf'))}
+            >
+              {t('analysis.pubcharts.pdf')}
+            </button>
+          </div>
+        </>
+      )}
+    </section>
+  );
+}
