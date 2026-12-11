@@ -10,6 +10,10 @@ All notable changes to Ergalics Studio are documented here. The format follows [
 
 ## [Unreleased]
 
+- v2.4 完成：新增 RK4 流线积分（自动撒种 / 点击撒种 / 沿程速度着色，二维画布与三维 GPU 线几何均可显示）、可拖动的场量切片与等值面/体渲染图层开关、二维云图点击拾取、帧相机绑定、WebCodecs H.264/MP4 与 GIF 回退的动画导出，以及接入 Figure Studio 的箱线/小提琴/QQ/误差棒/双 Y 轴/回归置信带/密度等高线图族
+
+- v2.4 complete: RK4 streamline integration with uniform and click seeding plus speed colouring on both the 2-D canvas and a 3-D GPU line geometry; draggable field slice with isosurface/volume layer switches; click-to-probe on 2-D contours; frame-bound cameras; WebCodecs H.264/MP4 export with GIF fallback; and a publication chart family (box, violin, Q–Q, error bars, dual axis, regression bands, density contours) wired into Figure Studio
+
 - v2.4 R2.1 帧序列管线：热求解器的压缩历史场可展开为逐帧场快照，支持按区间与步长选取子帧，并为预览提供有界的 LRU 帧缓存；后处理页新增帧轨道与当前帧云图预览
 
 - v2.4 R2.1 frame pipeline: packed solver history expands into per-frame field snapshots with inclusive range/stride selection and a bounded LRU cache; the post-processing page gains a scrub track and per-frame contour preview
