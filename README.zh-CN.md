@@ -6,7 +6,7 @@
 
 <p><b>运行在浏览器里的科学计算工作站。</b></p>
 
-<p>交互式数据探索 · 165 个内置插件 · WebGPU 计算 · 可复现研究 · 出版级图表</p>
+<p>交互式数据探索 · 165 个内置插件 · WebGPU 计算 · 可复现研究 · 期刊模板图表导出</p>
 
 <p>
   <a href="https://snowleopard-io.github.io/ErgalicsStudio/app/"><b>打开工作台</b></a> ·
@@ -23,40 +23,41 @@
 </p>
 
 <p>
-  <a href="https://www.oschina.net/oa2026/winners"><img alt="第四届开放原子开源大赛 · 创新软件奖" src="https://img.shields.io/badge/%F0%9F%8F%86%20%E7%AC%AC%E5%9B%9B%E5%B1%8A%E5%BC%80%E6%94%BE%E5%8E%9F%E5%AD%90%E5%BC%80%E6%BA%90%E5%A4%A7%E8%B5%9B2026-%E5%88%9B%E6%96%B0%E8%BD%AF%E4%BB%B6%E5%A5%96-a9801a?style=for-the-badge&labelColor=8a6716" /></a>
+  <a href="https://www.oschina.net/oa2026/winners"><img alt="第四届开放原子开源大赛 · 创新软件奖" src="https://img.shields.io/badge/OpenAtom%202026-%E5%88%9B%E6%96%B0%E8%BD%AF%E4%BB%B6%E5%A5%96-a9801a?style=for-the-badge&labelColor=8a6716" /></a>
   <br/>
-  <a href="https://www.oschina.net/os2026/winners"><img alt="2026 上海开源软件应用创新大赛 · 最佳探索奖（商飞 CFD 赛题）" src="https://img.shields.io/badge/%F0%9F%8F%85%20%E4%B8%8A%E6%B5%B7%E5%BC%80%E6%BA%90%E5%A4%A7%E8%B5%9B2026-%E6%9C%80%E4%BD%B3%E6%8E%A2%E7%B4%A2%E5%A5%96%20%C2%B7%20%E5%95%86%E9%A3%9ECFD-1f6fb2?style=for-the-badge&labelColor=143f68" /></a>
+  <a href="https://www.oschina.net/os2026/winners"><img alt="2026 上海开源软件应用创新大赛 · 最佳探索奖（商飞 CFD 赛题）" src="https://img.shields.io/badge/Shanghai%20Open%20Source%202026-%E6%9C%80%E4%BD%B3%E6%8E%A2%E7%B4%A2%E5%A5%96%20%C2%B7%20%E5%95%86%E9%A3%9ECFD-1f6fb2?style=for-the-badge&labelColor=143f68" /></a>
 </p>
 
 </div>
 
 ![标准模式：拖入文件，立即看到结果](apps/docs/assets/screenshots/platform/mode-standard-welcome.png)
 
-*标准模式工作台：拖入数据集，选择插件，右侧调参数——可视化、统计结果和
-导出随即呈现。*
+*标准模式工作台：拖入数据集，选择插件，右侧调参数——可视化、统计结果和导出随即呈现。*
 
-## Ergalics Studio 是什么？
+## Ergalics Studio 是什么
 
-打开一个网页，你就拥有了一台完整的科学工作站：导入数据、交互式探索、
-搭建分析管线、运行 GPU 加速仿真、用 Python/R/JavaScript 操作同一个
-项目，最后导出数字可被另一位研究者用一个脚本重新核验的图表与报告。
-全部计算都发生在浏览器内——WebGPU、Rust/WASM 核心、真正的 CPython
-（Pyodide）和 webR——因此作者与读者共享同一套运行时，数据保存在本机
-IndexedDB 中并带有 Git 式版本历史，同一份静态构建覆盖在线、离线与隔离
-网络三类环境。
+打开一个网页，你就拥有了一台完整的科学工作站：导入数据、交互式探索、搭建分析管线、运行 GPU 加速仿真、用 Python / R / JavaScript 操作同一个项目，最后导出数字可被另一位研究者用一个脚本重新核验的图表与报告。
 
-**四种工作模式，一套共享中间表示：**
+工作台内的计算与存储都在你的设备上完成——WebGPU、Rust/WASM 核心、Pyodide 中的 CPython 和 webR——作者与读者因此共享同一套运行时。数据保存在本机 IndexedDB 中并带有 Git 式版本历史，同一份静态构建可用于在线、离线与隔离网络部署。在线 AI 智能体是唯一需要外部端点的功能。
+
+### 四种工作模式，一套共享中间表示
 
 | 模式 | 适合 | 你做什么 |
 | --- | --- | --- |
-| **标准** | "我有数据 → 我要看结果" | 把 CSV/HDF5/NetCDF/FITS/Zarr/Parquet 文件拖到插件上，结果即刻渲染。 |
-| **流程** | 可重复的管线 | 把 63 个内置区块连成 DAG；内容寻址的构建引擎只重跑你改过的分支。 |
+| **标准** | "我有数据 → 我要看结果" | 把 CSV / HDF5 / NetCDF / FITS / Zarr / Parquet 文件拖到插件上，结果即刻渲染。 |
+| **流程** | 可重复的管线 | 把 74 个内置区块连成 DAG；内容寻址的构建引擎只重跑你改过的分支。 |
 | **积木** | 学习与教学 | Scratch 式 Blockly 编辑器，一个绿色"运行"帽启动程序——底层调用同一套 `studio.*` API。 |
 | **代码** | 真正写脚本 | Monaco 中的 Python / R / JavaScript；切换语言时通过共享 IR 翻译整个缓冲区。 |
 
-共享 IR 是关键：一个分析从积木开始、改成流程、最后用代码完成，每次
-转换都是经过测试锁定的往返——同一个分析的教学版本和生产版本是同一个
-对象。
+共享 IR 使一个分析可以从积木开始、改成流程、最后用代码完成，每种转换都有往返测试覆盖。同一个分析的教学版本和生产版本使用同一套表示。
+
+![积木模式：加载遥测、归一化、绘图](apps/docs/assets/screenshots/platform/mode-block.png)
+
+*积木模式：一个"运行"帽启动程序，加载遥测数据、归一化并绘制结果。*
+
+![代码模式：Monaco 中的 Python / R / JavaScript](apps/docs/assets/screenshots/platform/mode-code.png)
+
+*代码模式：带语言切换器的 Monaco 编辑器；切换语言时，浮动预览对话框先展示等价代码，确认后才应用。*
 
 ## 获奖
 
@@ -65,36 +66,19 @@ IndexedDB 中并带有 Git 式版本历史，同一份静态构建覆盖在线�
 | **创新软件奖** | 第四届开放原子开源大赛 · 2026 开源产业解决方案创新赛 | 开放原子开源基金会 / 北京市经济和信息化局 | Ergalics Studio 平台 |
 | **最佳探索奖** | 2026 上海开源软件应用创新大赛 | OSCHINA | Fluid 1D/3D 双向耦合求解器（商飞流体 CFD 赛题） |
 
-官方获奖名单：
-[OpenAtom 2026](https://www.oschina.net/oa2026/winners) ·
-[上海 2026](https://www.oschina.net/os2026/winners)。
-
-![积木模式：Scratch 式程序——加载遥测、归一化、绘图](apps/docs/assets/screenshots/platform/mode-block.png)
-
-*积木模式：一个"运行"帽启动程序，加载遥测数据、归一化并绘制结果。*
-
-![代码模式：Monaco 中的 Python / R / JavaScript](apps/docs/assets/screenshots/platform/mode-code.png)
-
-*代码模式：带 Python / R / JavaScript 切换器的 Monaco 编辑器；切换语言
-时浮动预览对话框先展示等价代码，确认后才应用。*
-
-## 在这里你到底能做什么？
-
-**从一个文件拖放开始，分析真实的科学数据。** 165 个内置插件覆盖 19 个
-学科分组：统计、物理、化学、生物、医学、地球科学、天文、材料、工程、
-经济等。每个插件都在运行前声明所需的列、单位与取值约束——格式不匹配会
-变成可读的错误提示，而不是一个错误的图。结论以结构化数字（R²、RMSE、
-置信区间）发布在图表旁边，可导出为 CSV 或出版级图表。
+官方获奖名单：[OpenAtom 2026](https://www.oschina.net/oa2026/winners) · [上海 2026](https://www.oschina.net/os2026/winners)。
 
 ![流程模式：已编译的管线与逐节点输出](apps/docs/assets/screenshots/platform/mode-flow.png)
 
-*流程模式：Normalize → Histogram / Scatter / Summary，编译为 DAG 后按
-拓扑顺序执行，逐节点缓存。*
+*流程模式：Normalize → Histogram / Scatter / Summary，编译为 DAG 后按拓扑顺序执行，逐节点缓存。*
+
+## 在这里能做什么
+
+**从文件拖放开始分析科学数据。** 165 个内置插件覆盖 19 个学科分组：统计、物理、化学、生物、医学、地球科学、天文、材料、工程、经济等。每个插件在运行前声明所需的列、单位与取值约束，格式不匹配会变成可读的错误提示。结论以结构化数字（R²、RMSE、置信区间）发布在图表旁边，可导出为 CSV 或出版图表。
 
 ### 图表与可视化分析
 
-从快速直方图到复变函数定义域着色曲面，每种可视化都是同一数据模型之上的
-一个插件，带分析叠加层（趋势线、密度直方图、均值标记）与一键 CSV 导出。
+从快速直方图到复变函数定义域着色曲面，每种可视化都是同一数据模型之上的一个插件，带分析叠加层（趋势线、密度直方图、均值标记）与一键 CSV 导出。
 
 | 曲面 | 分布 |
 | --- | --- |
@@ -103,17 +87,13 @@ IndexedDB 中并带有 Git 式版本历史，同一份静态构建覆盖在线�
 | <img src="apps/docs/assets/screenshots/plugins/sankey.png" alt="桑基图" height="210" /> | <img src="apps/docs/assets/screenshots/plugins/violin.png" alt="小提琴图" height="210" /> |
 | *桑基流量分解。* | *小提琴分布比较。* |
 
-**在 GPU 上运行重负载的数值任务。** 14 个可复用 WGSL 内核加上编译为
-WebAssembly 的 Rust 核心，支撑粒子系统、N 体与格子玻尔兹曼求解器、稀疏
-线性代数、FEM（弹性、塑性、模态分析、瞬态动力学）、特征值问题，以及
-拿下商飞 CFD 赛题的 1D–3D 流体网络双向耦合。每个内核都配有宿主侧 CPU
-实现，结果在有无独立显卡的机器上一致；2D 画布与 Three.js 场景共用一个
-视口，3D 场景可导出为 GLB/STL。
+### GPU 计算与仿真
+
+14 个可复用 WGSL 内核加上编译为 WebAssembly 的 Rust 核心，支撑粒子系统、N 体与格子玻尔兹曼求解器、稀疏线性代数、FEM（弹性、塑性、模态分析、瞬态动力学）、特征值问题，以及 1D–3D 流体网络双向耦合。每个内核都配有 CPU 实现；当 WebGPU 不可用或数据量低于配置阈值时，执行会自动回退到 CPU 路径。2D 画布与 Three.js 场景共用一个视口，3D 场景可导出为 GLB/STL。
 
 ![Fluid 1D/3D 耦合器：耦合 CFD 算例输出](apps/docs/assets/screenshots/plugins/fluid-cfd-coupler/field-voxels-case-a.png)
 
-*获奖的商飞 CFD 赛题成果——Fluid 1D/3D 双向耦合求解器，直接运行在
-工作台内。*
+*Fluid 1D/3D 双向耦合求解器——在 2026 上海开源软件应用创新大赛商飞 CFD 赛题中获得最佳探索奖——运行在工作台内。*
 
 | N 体 | 格子玻尔兹曼 |
 | --- | --- |
@@ -122,57 +102,59 @@ WebAssembly 的 Rust 核心，支撑粒子系统、N 体与格子玻尔兹曼求
 | <img src="apps/docs/assets/screenshots/plugins/wave-interference.png" alt="波动干涉" height="210" /> | <img src="apps/docs/assets/screenshots/plugins/terrain-3d-mesh.png" alt="三维地形网格" height="210" /> |
 | *二维波动方程干涉。* | *共享视口中的 Three.js 地形网格。* |
 
-**用 SQL 查询 GB 级 CSV。** 数 GB 的文件以 Arrow 批次流式送入浏览器内的
-DuckDB——一个 1 GB 的 CSV（约 500 万行 × 20 列）变成可查询的表，设计
-目标是 `GROUP BY` 十秒左右完成、JS 峰值内存低于 500 MB，全程界面保持
-响应。工作集始终只有一个 Arrow 批次，因此文件上限跟随磁盘与 DuckDB 的
-落盘溢出预算，而不是标签页内存。
+### 用 SQL 查询大文件
 
-**在页面内完成贝叶斯统计。** Inference Forge 在 WebAssembly 中运行
-HMC/NUTS 采样，输出与桌面统计软件同级的诊断——94% HDI、MCSE、R-hat/ESS、
-WAIC/PSIS-LOO 模型比较、后验预测检验和 trace 图。Model Lab 提供 OLS、
-逻辑回归、岭回归与多项式回归及残差诊断；Causal Lab 计算后门调整集、
-IPW 与双重差分。
+数 GB 的文件以 Arrow 批次流式送入浏览器内的 DuckDB。一个 1 GB 的 CSV（约 500 万行 × 20 列）可导入为可查询表，设计目标为 `GROUP BY` 十秒左右完成、JS 峰值内存低于 500 MB、界面全程保持响应。这些是设计目标，并非各平台上的实测结果。工作集始终只有一个 Arrow 批次，因此文件上限跟随磁盘与 DuckDB 的落盘溢出预算，而不是标签页内存。
+
+### 统计、因果与贝叶斯推断
+
+Inference Forge 在 WebAssembly 中运行 HMC/NUTS 采样，输出与桌面统计软件同级的诊断——94% HDI、MCSE、R-hat/ESS、WAIC/PSIS-LOO 模型比较、后验预测检验和 trace 图。Model Lab 提供 OLS、逻辑回归、岭回归与多项式回归及残差诊断；Causal Lab 计算后门调整集、IPW 与双重差分。
 
 ![Inference Forge：浏览器内的 NUTS 后验](apps/docs/assets/screenshots/platform/laboratory/inferenceforge-posterior.png)
 
-*Inference Forge：浏览器内 NUTS 采样得到的后验摘要、模型比较与
-trace/密度图。*
+*Inference Forge：浏览器内 NUTS 采样得到的后验摘要、模型比较与 trace/密度图。*
 
-**产出可直接投稿的图表与报告。** Figure Studio 在 IEEE / Elsevier 模板上
-合成多面板出版图，支持 SVG / PDF / 600 dpi PNG 导出、双语图注起草和期刊
-投稿预检。每个导出的面板都携带其 `sourceResultId`——论文里的每一张图都
-能追溯到产生它的那次运行：参数、数据指纹与执行后端。Report 工具把叙述、
-图表、表格和交互筛选打包成一个自包含的 HTML。
+### 出版图表与可复现性
+
+Figure Studio 在 IEEE / Elsevier 模板上合成多面板图表，支持 SVG / PDF / 600 dpi PNG 导出、双语图注起草和期刊投稿预检。每个导出的面板记录其 `sourceResultId`；对应的运行记录保存了产生该结果的参数、数据指纹与执行后端。Report 工具把叙述、图表、表格和交互筛选打包成一个自包含的 HTML。
 
 ![Figure Studio：多面板出版级图表](apps/docs/assets/screenshots/platform/laboratory/figurestudio-em.png)
 
 *Figure Studio，IEEE 单栏模板。*
 
-**证明每个数字从哪里来。** Notebook 只保存一次输出；Ergalics 记录每个
-数字是谁算出来的、用什么算出来的。每次运行写入一份不可变的
-`ResultRecord`：插件与版本、完整参数、输入字节的 SHA-256 指纹、环境与
-导出哈希。一键生成 `repro.lock`、独立运行的 `reproduce.py`（对照这些
-指纹重新核对报告中的数字），以及包含溯源、代码和数据的论文随附补充包
-ZIP——校验器随结论一起交付。
+每次运行写入一条 `ResultRecord`：插件与版本、完整参数、输入字节的 SHA-256 指纹、环境与导出哈希。一键生成 `repro.lock`、可独立运行的 `reproduce.py`（对照这些指纹重新核对报告中的数字），以及包含溯源、代码和数据的论文随附补充包 ZIP；校验脚本随该捆绑包一并交付。
 
-**在同一个工作台上做工程。** 工业套件把 DXF、STEP、Gmsh、Abaqus、VTK、
-Nastran、Ansys 和 OpenFOAM 文件解析成一个中立工程研究（Engineering
-Study）——节点、单元、分组、材料、工况与场——由所有下游工具共享，
-几何只需导入一次，就能贯穿网格、工况、2D/3D FEM 求解、后处理、设计
-扫描和免网格快速计算器（管路压降、热阻堆叠、梁校核、疲劳、公差链、
-安全系数）。
+### 工程仿真
+
+工业套件把 DXF、STEP、Gmsh、Abaqus、VTK、Nastran、Ansys 和 OpenFOAM 文件解析成一个中立工程研究——节点、单元、分组、材料、工况与场——由所有下游工具共享。几何只需导入一次，就能贯穿网格、工况、2D/3D FEM 求解、后处理、设计扫描和免网格快速计算器（管路压降、热阻堆叠、梁校核、疲劳、公差链、安全系数）。
 
 | 结构 | 电路 |
 | --- | --- |
 | <img src="apps/docs/assets/screenshots/plugins/eng-truss.png" alt="工程桁架" height="210" /> | <img src="apps/docs/assets/screenshots/plugins/eng-circuit.png" alt="电路分析" height="210" /> |
 | *桁架杆件内力与变形。* | *交互式电路分析。* |
 
-**掌握自己的科研记录。** 项目由 Git 管理（isomorphic-git 运行在
-IndexedDB 之上），侧边栏 Git 面板、Conventional-Commit 历史、运行与出图
-自动提交。35 个科研工具——误差传播、信号分析、Notebook、参数扫描、数据
-溯源、LaTeX 写作、文献管理——共享同一套项目、内核和存储，因此图表、
-Notebook 和导出数据集永远指向同一次运行。
+### 同一窗口内的科研工具
+
+项目由 Git 管理（isomorphic-git 运行在 IndexedDB 之上），侧边栏 Git 面板、Conventional-Commit 历史、运行与出图自动提交。科研界面中注册的 52 个工具——误差传播、信号分析、Notebook、参数扫描、数据溯源、LaTeX 写作、文献管理——共享同一套项目、内核和存储，因此图表、Notebook 和导出数据集可以关联到同一次运行。
+
+![Signal Lab：振动信号的 Welch PSD](apps/docs/assets/screenshots/platform/laboratory/signallab-psd.png)
+
+*Signal Lab：加速度时间序列的 Welch 功率谱，主峰清晰；另有 FFT 频谱、窗函数与滤波。*
+
+![SQL Workbench：对项目文件执行 DuckDB 查询](apps/docs/assets/screenshots/platform/laboratory/sql-workbench.png)
+
+*SQL Workbench：DuckDB-WASM 对项目文件执行连接、聚合与窗口查询，结果接入数据溯源。*
+
+![Reproducibility Lock：已验证的可复现捆绑包](apps/docs/assets/screenshots/platform/laboratory/reproducibility-lock.png)
+
+*Reproducibility Lock：`repro.lock` 导出、漂移检查、一键复现与验证过的捆绑包导出。*
+
+| Notebook | 数据溯源 |
+| --- | --- |
+| <img src="apps/docs/assets/screenshots/platform/laboratory/notebook.png" alt="Notebook" height="210" /> | <img src="apps/docs/assets/screenshots/platform/laboratory/data-lineage.png" alt="数据溯源" height="210" /> |
+| *Markdown + Python 单元格，可对当前项目重新执行。* | *由运行历史重建的文件→运行溯源 DAG。* |
+| <img src="apps/docs/assets/screenshots/platform/laboratory/parameter-sweeps.png" alt="参数扫描" height="210" /> | <img src="apps/docs/assets/screenshots/platform/laboratory/report-builder.png" alt="报告生成" height="210" /> |
+| *网格与拉丁超立方扫描及响应曲面。* | *叙述 + 图表 + 表格 → 一个自包含 HTML。* |
 
 ### 覆盖各学科
 
@@ -186,34 +168,9 @@ Notebook 和导出数据集永远指向同一次运行。
 | <img src="apps/docs/assets/screenshots/plugins/mats-xrd.png" alt="材料 XRD 插件" height="210" /> | <img src="apps/docs/assets/screenshots/plugins/econ-blackscholes.png" alt="经济 Black–Scholes 插件" height="210" /> |
 | *粉末 XRD 谱图分析。* | *Black–Scholes 期权定价曲面。* |
 
-### 同一窗口内的科研工具
-
-![Signal Lab：振动信号的 Welch PSD](apps/docs/assets/screenshots/platform/laboratory/signallab-psd.png)
-
-*Signal Lab：加速度时间序列的 Welch 功率谱，主峰清晰；另有 FFT 频谱、
-窗函数与滤波。*
-
-![SQL Workbench：对项目文件执行 DuckDB 查询](apps/docs/assets/screenshots/platform/laboratory/sql-workbench.png)
-
-*SQL Workbench：DuckDB-WASM 对项目文件执行连接、聚合与窗口查询，结果
-接入数据溯源。*
-
-![Reproducibility Lock：已验证的可复现捆绑包](apps/docs/assets/screenshots/platform/laboratory/reproducibility-lock.png)
-
-*Reproducibility Lock：`repro.lock` 导出、漂移检查、一键复现与验证过的
-捆绑包导出。*
-
-| Notebook | 数据溯源 |
-| --- | --- |
-| <img src="apps/docs/assets/screenshots/platform/laboratory/notebook.png" alt="Notebook" height="210" /> | <img src="apps/docs/assets/screenshots/platform/laboratory/data-lineage.png" alt="数据溯源" height="210" /> |
-| *Markdown + Python 单元格，可对当前项目重新执行。* | *由运行历史重建的文件→运行溯源 DAG。* |
-| <img src="apps/docs/assets/screenshots/platform/laboratory/parameter-sweeps.png" alt="参数扫描" height="210" /> | <img src="apps/docs/assets/screenshots/platform/laboratory/report-builder.png" alt="报告生成" height="210" /> |
-| *网格与拉丁超立方扫描及响应曲面。* | *叙述 + 图表 + 表格 → 一个自包含 HTML。* |
-
 ## 科学计算内核
 
-工作台只是表层；上面的每一项能力都由带独立测试套件的纯 TypeScript
-内核支撑，每个内核都针对一个让研究者付出真实代价的失败模式：
+工作台只是表层；上面的每一项能力都由带独立测试套件的纯 TypeScript 内核支撑。下表把科研中常见的失败模式与对应的内核逐一对应。
 
 | 科研痛点 | 内核提供 |
 | --- | --- |
@@ -225,10 +182,10 @@ Notebook 和导出数据集永远指向同一次运行。
 | 从相关数据得出因果结论 | 因果内核：DAG d-分离、后门路径枚举与最小调整集、IPW 与双重差分估计量。 |
 | 六个月后回答"这个数字是哪来的" | 可复现内核：带种子的随机数、跨平台稳定哈希、运行清单，以及支撑 `repro.lock` 与增量构建系统的 DAG→Python 代码生成。 |
 | 文件大到浏览器装不下 | 流式管线：增量 CSV 解析、O(1) 内存的流式统计（Welford、t-digest、HyperLogLog）与 Apache Arrow 灌入 DuckDB。 |
-| 手工化学计算偏离实验记录本 | 湿实验化学套件：化学式解析器（全部 118 种元素、严格电荷写法）、方程式守恒校验（元素 + 电荷）、稀释配液计算（单次配液与梯度稀释）、强电解质/混合体系/缓冲体系的酸碱与 pH 计算、产率与原子经济性、浓度单位换算——外加湿实验装置模型（转移 / 混匀 / 守恒），带实验台上下文写入运行记录。 |
-| 均值与相关系数在相消数据上漂移 | 统计内核采用补偿求和（Kahan 风格）：均值与相关系数累加修正了朴素求和在相消数据上最高 50% 的相对误差。 |
+| 手工化学计算偏离实验记录本 | 湿实验化学套件：覆盖全部 118 种元素的化学式解析器、方程式守恒校验（元素 + 电荷）、稀释配液计算、强电解质/混合体系/缓冲体系的酸碱与 pH 计算、产率与原子经济性、浓度单位换算——外加湿实验装置模型，带实验台上下文写入运行记录。 |
+| 均值与相关系数在相消数据上漂移 | 统计内核采用 Neumaier 补偿求和。对 `[1e16, 1, -1e16, 1]`，朴素求和得到 1，正确值为 2；均值、方差与相关系数都使用修正后的求和结果。 |
 
-数值求解一侧，FEM/求解器栈已经长成一个自成体系的小型有限元系统：
+FEM/求解器栈由以下部分组成：
 
 | 层 | 内容 |
 | --- | --- |
@@ -239,32 +196,23 @@ Notebook 和导出数据集永远指向同一次运行。
 | 后处理 | 雨流计数 + Basquin / Goodman / Miner 疲劳评估 |
 | 性能契约 | 计数排序 CSR 组装、求解卸载到专用 Worker、GPU 暖启动 + f64 CPU 精化——由 `bench/` 基线强制约束 |
 
-WGSL 内核库——radix-2 FFT、稀疏 SpMV、矩阵乘、k-means、D2Q9 格子玻尔兹曼
-碰撞/流动、全对全 N 体与波动方程 leapfrog——每个 GPU 内核都配有确定性
-CPU 实现用于验证与回退；基于 WGSL 的 FEM 特征值求解器遵循同样的双路径
-契约。
+WGSL 内核库——radix-2 FFT、稀疏 SpMV、矩阵乘、k-means、D2Q9 格子玻尔兹曼碰撞/流动、全对全 N 体与波动方程 leapfrog——每个 GPU 内核都配有确定性 CPU 实现，用于验证与回退；基于 WGSL 的 FEM 特征值求解器遵循同样的双路径契约。
 
 ## 内置插件目录
 
-165 个插件分为**随工作台自动加载的 155 个科学插件**与**按需启用的 10 个
-趣味插件**，在侧边栏按 **19 个学科分组**组织：图表、数学与统计、物理、
-化学、生物、医学、地球科学、环境、天文、材料、工程、经济、心理、社会
-科学、数据、计算机科学、特效、音乐与艺术科学、趣味。
-
-它们成为研究级工具而非演示的三个机制：
+165 个插件分为**随工作台自动加载的 155 个科学插件**与**按需启用的 10 个趣味插件**，在侧边栏按 **19 个学科分组**组织：图表、数学与统计、物理、化学、生物、医学、地球科学、环境、天文、材料、工程、经济、心理、社会科学、数据、计算机科学、特效、音乐与艺术科学、趣味。
 
 | 机制 | 说明 |
 | --- | --- |
 | 声明式契约 | 每个插件清单携带研究就绪等级（`research` / `quasi-research` / `demonstration` / `educational`）、声明的物理单位、基准测试 id 与可复现标志——在插件市场和详情面板中以彩色徽章呈现。 |
-| 科学结论总线 | 插件把结构化结论（R²、RMSE、LOOCV、置信区间、收敛与守恒诊断）发布到视口下方的统一输出条，每张图都自带数字和可引用的 result id。 |
-| 策展式发现 | 带标签、热度与分类筛选的插件市场目录，研究级插件一键「发送到 Figure Studio」。 |
+| 科学结论总线 | 插件把结构化结论（R²、RMSE、LOOCV、置信区间、收敛与守恒诊断）发布到视口下方的统一输出条，每张图都附带数字和可引用的 result id。 |
+| 策展式发现 | 带标签、热度与分类筛选的插件市场目录，`research` 级插件可一键「发送到 Figure Studio」。 |
 
 ![电磁特征值求解器——工作台内的腔体模式报告](apps/docs/assets/screenshots/plugins/em-eigensolver/solve-report.png)
 
 *电磁特征值求解器插件：腔体模式求解及其报告、诊断与导出操作。*
 
-学科分组抽样一览——量子力学、传染病动力学、结构工程、气候统计、地球
-观测与统计学：
+学科分组抽样一览——量子力学、传染病动力学、结构工程、气候统计、地球观测与统计学：
 
 | 物理 | 生物 |
 | --- | --- |
@@ -277,21 +225,13 @@ CPU 实现用于验证与回退；基于 WGSL 的 FEM 特征值求解器遵循�
 
 ## 插件平台
 
-插件系统通过一套稳定的 SDK v1 契约同时服务内置目录与第三方包：插件声明
-输入、参数、输出和可选的 3D 渲染器；宿主负责文件路由、参数持久化和结果
-记录，并通过代理 API 把数据交给插件。
+插件系统通过一套稳定的 SDK v1 契约同时服务内置目录与第三方包：插件声明输入、参数、输出和可选的 3D 渲染器；宿主负责文件路由、参数持久化和结果记录，并通过代理 API 把数据交给插件。
 
-第三方插件以 `.cspkg` 包发布，包含经过校验的清单和可选的 **Ed25519
-签名**。它们在 **Web Worker** 中经 postMessage RPC 桥接执行，并使用
-转移的 `OffscreenCanvas`——插件获得数据与渲染能力，DOM 和网络访问权
-保留在宿主一侧。内置插件经过同一套契约与同一个沙箱，因此"已安装"和
-"已隔离"对第一方与第三方代码意味着同一件事。
+第三方插件以 `.cspkg` 包发布，包含经过校验的清单和可选的 **Ed25519 签名**。它们在 **Web Worker** 中经 postMessage RPC 桥接执行，并使用转移的 `OffscreenCanvas`——插件获得数据与渲染能力，DOM 和网络访问权保留在宿主一侧。内置插件经过同一套契约与同一个沙箱，因此"已安装"和"已隔离"对第一方与第三方代码意味着同一件事。
 
-文档：[插件系统](apps/docs/technical/03-plugin-system.md) ·
-[插件指南](apps/docs/guide/plugins.md) ·
-[SDK 契约](apps/docs/sdk/v1-contract.md)。
+文档：[插件系统](apps/docs/technical/03-plugin-system.md) · [插件指南](apps/docs/guide/plugins.md) · [SDK 契约](apps/docs/sdk/v1-contract.md)。
 
-## 为日常科研打造的工作台
+## 工作台功能
 
 | 能力 | 说明 |
 | --- | --- |
@@ -311,10 +251,7 @@ CPU 实现用于验证与回退；基于 WGSL 的 FEM 特征值求解器遵循�
 | **在线智能体** | 配置了 OpenAI 兼容端点并获得用户授权时 | 基于声明式宿主工具的工具调用循环，流式输出中间推理与工具事件，可选画布视觉。 |
 | **离线规则引擎** | 默认模式，以及网络调用失败时的兜底 | 意图匹配，并从当前项目的数据文件合成代码。 |
 
-智能体通过 JSON-Schema 工具发出结构化调用——插件激活与参数设置、画布
-快照、数据文件读写、带自动列映射的模式感知数据修补，以及代码执行。数字
-返回时附带其 `resultId`，助手逐字引用已记录的结果，而不是自行重新推导。
-变更类工具与只读工具分别授权，单个工具可在策略面板中关闭。
+智能体通过 JSON-Schema 工具发出结构化调用——插件激活与参数设置、画布快照、数据文件读写、带自动列映射的模式感知数据修补，以及代码执行。数字返回时附带其 `resultId`，助手逐字引用已记录的结果，而不是自行重新推导。变更类工具与只读工具分别授权，单个工具可在策略面板中关闭。
 
 ## 数据规模
 
@@ -324,15 +261,14 @@ CPU 实现用于验证与回退；基于 WGSL 的 FEM 特征值求解器遵循�
 | 24 MB – ~2 GB | CSV/TSV 以 Arrow 批次流式送入 DuckDB-WASM；连接、聚合与窗口查询照常运行。 |
 | ~2 – 10 GB | 同样的流式导入，在 DuckDB 内存预算内运行并自动落盘溢出；工作集始终只是一个 Arrow 批次。 |
 
-流式统计（Welford、t-digest、HyperLogLog）在同一遍扫描中完成，因此
-GB 级列画像对每列只需 O(1) 内存。
+流式统计（Welford、t-digest、HyperLogLog）在同一遍扫描中完成，因此 GB 级列画像对每列只需 O(1) 内存。
 
 ## 测试与质量
 
 | 质量防线 | 覆盖范围 |
 | --- | --- |
-| 4500+ 单元测试（Vitest） | 数据与 I/O、统计内核、插件与沙箱、GPU 计算、Git 适配器、工作区 VFS、科学输出记录、三种模式的 IR 往返。 |
-| 14 个 Playwright E2E 脚本 | 冒烟、UI、3D、插件、WebGPU、积木 / 代码模式、AI 样例与科研模块。 |
+| Vitest 单元测试 | 数据与 I/O、统计内核、插件与沙箱、GPU 计算、Git 适配器、工作区 VFS、科学输出记录、三种模式的 IR 往返。 |
+| 11 个 Playwright E2E 脚本 | 冒烟、UI、3D、插件、WebGPU、积木 / 代码模式、AI 样例与科研模块。 |
 | L4 验收门禁 | 30 张证据卡，每张要求默认结果、一次非默认运行、导出对账、刷新恢复与独立重算；任一卡片缺证据时 `pnpm run l4:gate` 使发布失败。 |
 | 性能基准 | 基线保存在 `bench/`，由 CI 强制执行。 |
 
@@ -348,13 +284,11 @@ GB 级列画像对每列只需 O(1) 内存。
 | 存储 | IndexedDB 之上的 VFS 抽象；Git 管理的项目历史 |
 | 扩展 | SDK v1 插件契约；第三方 `.cspkg` 包在 Web Worker 中经 RPC 桥接运行，由 Ed25519 签名把关 |
 
-全部计算都在你的设备上执行——同一份构建同时服务在线使用、离线工作和
-隔离网络部署，数据始终保存在浏览器自己的存储里。
+工作台内的计算在你的设备上执行，数据保存在浏览器存储中；同一份构建可用于在线、离线与隔离网络部署。可选的在线 AI 智能体需要另行配置端点。
 
 ## 本地运行
 
-Ergalics Studio 是一个 pnpm + Turborepo 工作区。依赖 **Node.js 22** 与
-**pnpm 12**；只有重新构建 WASM 核心时才需要 Rust。
+Ergalics Studio 是一个 pnpm + Turborepo 工作区。依赖 **Node.js 22** 与 **pnpm 12**；只有重新构建 WASM 核心时才需要 Rust。
 
 ```bash
 pnpm install        # 安装全部工作区依赖
@@ -365,8 +299,7 @@ pnpm run build:web  # 仅构建前端，无需 Rust
 pnpm run build:wasm # 重新编译 Rust 核心（wasm32-unknown-unknown）
 ```
 
-生产构建输出到 `apps/studio/dist/`。`deploy/` 下的桌面端与移动端包装保留
-各自的 npm lockfile。
+生产构建输出到 `apps/studio/dist/`。`deploy/` 下的桌面端与移动端包装保留各自的 npm lockfile。
 
 验证改动：
 
@@ -389,7 +322,7 @@ pnpm run test:e2e   # Playwright 端到端测试
 | `native/ergalics-core/` | Rust → WASM 核心 |
 | `deploy/` | Windows、Linux、Android 与桌面端打包 |
 | `tests/` | 单元、集成与验收测试 |
-| `bench/` | 性能基线与 L4 验收证据 |
+| `bench/` | 性能基线与验收证据 |
 
 ## 文档
 
@@ -400,9 +333,7 @@ pnpm run test:e2e   # Playwright 端到端测试
 - [测试与质量](apps/docs/guide/testing.md)
 - [文档站](https://snowleopard-io.github.io/ErgalicsStudio/app/docs/)
 
-缺陷与需求请提交到
-[GitHub Issues](https://github.com/SnowLeopard-io/ErgalicsStudio/issues)。
-安全问题见 [`SECURITY.md`](SECURITY.md)。
+缺陷与需求请提交到 [GitHub Issues](https://github.com/SnowLeopard-io/ErgalicsStudio/issues)。安全问题见 [`SECURITY.md`](SECURITY.md)。
 
 ## 许可证
 
