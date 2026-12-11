@@ -550,6 +550,14 @@
   border-radius: var(--radius-sm);
 }
 
+/* Empty-state text lives inside the bordered scroller, so it needs its own
+   inset instead of hugging the border. */
+.etl-tablewrap > .analysis-note,
+.schema-tablewrap > .analysis-note {
+  margin: 0;
+  padding: var(--space-3);
+}
+
 .etl-null {
   color: var(--color-text-tertiary);
   font-style: italic;

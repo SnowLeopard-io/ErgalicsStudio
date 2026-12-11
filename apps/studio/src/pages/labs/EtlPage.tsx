@@ -34,6 +34,8 @@ import type {
 } from '@/core/dataeng/etl';
 import { ToolShell } from '@/components/ToolShell';
 import { ExportArtifacts } from '@/components/ExportArtifacts';
+import { DataFilePickerModal } from '@/components/DataFilePickerModal';
+import { resolveDataFile } from '@/core/dataFiles';
 
 const STEP_KINDS: readonly EtlStepKind[] = [
   'filter',
@@ -108,6 +110,8 @@ export default function EtlPage() {
   const fileRef = useRef<HTMLInputElement | null>(null);
   const joinFileRef = useRef<HTMLInputElement | null>(null);
   const joinModeRef = useRef(false);
+  /** Which role the shared project file picker is currently filling. */
+  const [pickTarget, setPickTarget] = useState<'source' | 'join' | null>(null);
 
   const columnNames = (table: EtTable | null): string[] => (table?.columns ?? []).map((c) => c.name);
 
@@ -148,6 +152,24 @@ export default function EtlPage() {
     if (!file) return;
     const text = await file.text();
     ingestText(text, file.name, joinModeRef.current);
+  };
+
+  /** Pick a file already in the project (or a bundled example) through the
+   *  shared data-file window instead of an OS file dialog. */
+  const onProjectFileChosen = async (name: string): Promise<void> => {
+    const isJoin = pickTarget === 'join';
+    setPickTarget(null);
+    try {
+      const text = await resolveDataFile(name);
+      if (text === undefined) {
+        setError(t('etl.project_unreadable', { name }));
+        return;
+      }
+      ingestText(text, name, isJoin);
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : String(err);
+      setError(t('etl.project_unreadable', { name, msg }));
+    }
   };
 
   const fetchUrl = async (): Promise<void> => {
@@ -283,7 +305,9 @@ export default function EtlPage() {
 
         <div className="analysis-row">
           <button type="button" className="btn" onClick={() => onPickFile(false)}>{t('etl.upload')}</button>
+          <button type="button" className="btn" onClick={() => setPickTarget('source')}>{t('etl.pick_project')}</button>
           <button type="button" className="btn" onClick={() => onPickFile(true)}>{t('etl.upload_join')}</button>
+          <button type="button" className="btn" onClick={() => setPickTarget('join')}>{t('etl.pick_project_join')}</button>
           <input
             className="input"
             type="text"
@@ -439,6 +463,12 @@ export default function EtlPage() {
               content: () => JSON.stringify(stepsToFlowGraph(steps, { source: sourceName || 'data.csv' }), null, 2),
             },
           ]}
+        />
+
+        <DataFilePickerModal
+          open={pickTarget !== null}
+          onChoose={(name) => void onProjectFileChosen(name)}
+          onClose={() => setPickTarget(null)}
         />
       </div>
     </ToolShell>
