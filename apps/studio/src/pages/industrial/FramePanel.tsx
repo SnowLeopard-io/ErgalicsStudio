@@ -3,10 +3,11 @@
 // track over the frame sequence decoded from solver history fields.
 // ==========================================================================
 
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useT } from '@/i18n';
 import { buildFrameSequence, selectFrameRange } from '@/core/engineering/frameSequence';
 import { fieldLabel } from './labels';
+import { CadViewport, type CadCameraState } from './CadViewport';
 import { MeshCanvas } from './viewers';
 import type { EngineeringField, EngineeringMesh } from '@/core/engineering/types';
 
@@ -38,11 +39,24 @@ export function FramePanel({
     [frames, start, end, stride],
   );
 
-  if (frames.length < 2 || selected.length === 0) return null;
-
-  const activeIndex = Math.min(activeWanted, selected.length - 1);
-  const activeFrame = selected[activeIndex]!;
+  const activeIndex = selected.length > 0 ? Math.min(activeWanted, selected.length - 1) : 0;
+  const activeFrame = selected[activeIndex] ?? frames[0] ?? { index: 0, time: 0, fields: [] };
   const activeField = activeFrame.fields.find((f) => f.location === 'node') ?? activeFrame.fields[0] ?? null;
+  const is3d = mesh.elements.some((element) => element.type === 'tet4');
+  const [cameras, setCameras] = useState<Record<number, CadCameraState>>({});
+  const [cameraRequest, setCameraRequest] = useState(0);
+  const savedCamera = cameras[activeFrame.index] ?? null;
+
+  // A frame change asks the 3-D viewport to restore that frame's camera.
+  useEffect(() => {
+    setCameraRequest((token) => token + 1);
+  }, [activeFrame.index]);
+
+  const handleCameraChange = (state: CadCameraState) => {
+    setCameras((previous) => ({ ...previous, [activeFrame.index]: state }));
+  };
+
+  if (frames.length < 2 || selected.length === 0) return null;
 
   return (
     <div className="ind-card">
@@ -109,7 +123,20 @@ export function FramePanel({
             {t('industrial.frames.active')}: {fieldLabel(t, activeField.name)} ·
             {' '}{t('industrial.frames.time')} {activeFrame.time.toFixed(3)}
           </p>
-          <MeshCanvas mesh={mesh} field={activeField} height={340} />
+          {is3d ? (
+            <CadViewport
+              mesh={mesh}
+              field={activeField}
+              wireframe
+              height={340}
+              showIso={false}
+              cameraState={savedCamera}
+              cameraRequest={cameraRequest}
+              onCameraChange={handleCameraChange}
+            />
+          ) : (
+            <MeshCanvas mesh={mesh} field={activeField} height={340} />
+          )}
         </>
       )}
     </div>

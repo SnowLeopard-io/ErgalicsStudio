@@ -26,6 +26,14 @@ import type {
 
 export type CadViewPreset = 'fit' | 'front' | 'top' | 'side';
 
+/** Renderer-neutral camera snapshot bound to an animation frame. */
+export interface CadCameraState {
+  position: [number, number, number];
+  target: [number, number, number];
+  up: [number, number, number];
+  fov: number;
+}
+
 export interface CadViewportProps {
   geometry?: EngineeringGeometry | null;
   mesh?: EngineeringMesh | null;
@@ -49,6 +57,11 @@ export interface CadViewportProps {
   /** Called with a PNG data URL when the user asks for a snapshot. */
   onSnapshotReady?: (url: string) => void;
   snapshotRequest?: number;
+  /** Restore a frame-bound camera when `cameraRequest` changes. */
+  cameraState?: CadCameraState | null;
+  cameraRequest?: number;
+  /** Emitted when orbit controls settle; used to bind a camera to a frame. */
+  onCameraChange?: (state: CadCameraState) => void;
 }
 
 interface SceneHandle {
@@ -86,6 +99,9 @@ export function CadViewport({
   slicePosition = 0.5,
   snapshotRequest = 0,
   onSnapshotReady,
+  cameraState,
+  cameraRequest = 0,
+  onCameraChange,
 }: CadViewportProps) {
   const hostRef = useRef<HTMLDivElement>(null);
   const handleRef = useRef<SceneHandle | null>(null);
@@ -94,6 +110,10 @@ export function CadViewport({
   // (and re-download) the PNG after each unrelated parent re-render.
   const onSnapshotReadyRef = useRef(onSnapshotReady);
   onSnapshotReadyRef.current = onSnapshotReady;
+  const onCameraChangeRef = useRef(onCameraChange);
+  onCameraChangeRef.current = onCameraChange;
+  const cameraStateRef = useRef(cameraState);
+  cameraStateRef.current = cameraState;
   const [ready, setReady] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -131,6 +151,17 @@ export function CadViewport({
     const controls = new OrbitControls(camera, renderer.domElement);
     controls.enableDamping = true;
     controls.dampingFactor = 0.08;
+    const emitCamera = () => {
+      const emit = onCameraChangeRef.current;
+      if (!emit) return;
+      emit({
+        position: [camera.position.x, camera.position.y, camera.position.z],
+        target: [controls.target.x, controls.target.y, controls.target.z],
+        up: [camera.up.x, camera.up.y, camera.up.z],
+        fov: camera.fov,
+      });
+    };
+    controls.addEventListener('change', emitCamera);
 
     const content = new THREE.Group();
     scene.add(content);
@@ -168,6 +199,7 @@ export function CadViewport({
     return () => {
       cancelAnimationFrame(raf);
       observer?.disconnect();
+      controls.removeEventListener('change', emitCamera);
       controls.dispose();
       disposeObjectTree(content);
       disposeObjectTree(grid);
@@ -228,6 +260,23 @@ export function CadViewport({
     geometry, mesh, field, wireframe, layers, preset, showGrid, ready,
     isoVolume, isoLevel, showMesh, showIso, showSlice, showVolume, sliceAxis, slicePosition,
   ]);
+
+  // Restore the camera bound to a frame only when the parent explicitly asks,
+  // so normal orbiting does not feed back into this effect.
+  useEffect(() => {
+    if (cameraRequest === 0) return;
+    const state = cameraStateRef.current;
+    if (!state) return;
+    const handle = handleRef.current;
+    if (!handle) return;
+    handle.camera.position.set(...state.position);
+    handle.camera.up.set(...state.up);
+    handle.camera.fov = state.fov;
+    handle.camera.updateProjectionMatrix();
+    handle.controls.target.set(...state.target);
+    handle.controls.update();
+    handle.renderer.render(handle.scene, handle.camera);
+  }, [cameraRequest]);
 
   // Snapshot is request-driven to avoid re-rendering on every frame.
   useEffect(() => {
