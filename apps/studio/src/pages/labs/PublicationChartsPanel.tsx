@@ -7,6 +7,7 @@
 import { useMemo, useState } from 'react';
 import { useT } from '@/i18n';
 import { buildPDF, downloadBytes, renderSVG } from '@ergalics/plugin-sdk/plot';
+import { encodeAnimation, type FramePixels } from '@/core/animation/videoExport';
 import type { PlotSpec } from '@ergalics/plugin-sdk/plot';
 import {
   boxPlotSpec, densityContourPlotSpec, dualAxisPlotSpec, errorBarPlotSpec,
@@ -49,6 +50,7 @@ export function PublicationChartsPanel() {
   const t = useT();
   const [text, setText] = useState(SAMPLE);
   const [type, setType] = useState<ChartType>('box');
+  const [animating, setAnimating] = useState(false);
 
   const spec = useMemo<PlotSpec | null>(() => {
     const rows = parseTable(text);
@@ -81,6 +83,47 @@ export function PublicationChartsPanel() {
 
   const markup = useMemo(() => (spec ? renderSVG(spec) : ''), [spec]);
   const name = `${type}-chart`;
+
+  const exportCurveGrowth = async () => {
+    if (!spec) return;
+    setAnimating(true);
+    try {
+      const steps = 24;
+      const frames: FramePixels[] = [];
+      for (let step = 1; step <= steps; step += 1) {
+        const partial: PlotSpec = {
+          ...spec,
+          series: spec.series.map((series) => ({
+            ...series,
+            ...(series.points
+              ? { points: series.points.slice(0, Math.ceil(series.points.length * step / steps)) }
+              : {}),
+          })),
+        };
+        const image = new Image();
+        image.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(renderSVG(partial))}`;
+        await image.decode();
+        const canvas = document.createElement('canvas');
+        canvas.width = spec.width;
+        canvas.height = spec.height;
+        const ctx = canvas.getContext('2d');
+        if (!ctx) throw new Error('Canvas 2-D context unavailable');
+        ctx.drawImage(image, 0, 0, canvas.width, canvas.height);
+        const pixels = ctx.getImageData(0, 0, canvas.width, canvas.height);
+        frames.push({ width: canvas.width, height: canvas.height, data: pixels.data });
+      }
+      const blob = await encodeAnimation(frames, { fps: 12, format: 'mp4' });
+      const extension = blob.type === 'video/mp4' ? 'mp4' : 'gif';
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = `${name}-growth.${extension}`;
+      link.click();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    } finally {
+      setAnimating(false);
+    }
+  };
 
   return (
     <section className="analysis-section">
@@ -122,6 +165,14 @@ export function PublicationChartsPanel() {
               onClick={() => void buildPDF(markup).then((bytes) => downloadBytes(bytes, `${name}.pdf`, 'application/pdf'))}
             >
               {t('analysis.pubcharts.pdf')}
+            </button>
+            <button
+              type="button"
+              className="btn btn-sm"
+              disabled={animating}
+              onClick={() => void exportCurveGrowth()}
+            >
+              {t('analysis.pubcharts.animate')}
             </button>
           </div>
         </>
