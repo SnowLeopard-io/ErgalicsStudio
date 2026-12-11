@@ -72,5 +72,9 @@
     "vitest": "^5.1.1",
     "wabt": "^1.0.39",
     "zod": "^4.6.7"
+  },
+  "dependencies": {
+    "gifenc": "^1.0.3",
+    "mp4-muxer": "^5.2.2"
   }
 }
