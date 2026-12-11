@@ -4001,3 +4001,15 @@
   }
 }
 
+/* Touch drag: the pointer-event shim in core/touchDrag.ts arms a long-press
+   on draggable surfaces, then prevents touchmove itself. Setting touch-action
+   here (not none — lists must still scroll) stops the browser from claiming
+   the gesture for pan/zoom before the shim can take over. */
+@media (pointer: coarse) {
+  .central-tool-tab,
+  .canvas-split-tab,
+  .explorer-row {
+    touch-action: pan-x pan-y;
+  }
+}
+

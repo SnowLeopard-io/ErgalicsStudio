@@ -906,26 +906,6 @@
   color: var(--color-text-primary);
 }
 
-.central-drop-hint {
-  position: absolute;
-  inset: 14px;
-  z-index: 10;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: var(--space-3);
-  border: 2px dashed var(--color-accent);
-  border-radius: var(--radius-md);
-  background: var(--color-accent-soft);
-  color: var(--color-accent-text);
-  font-size: var(--font-size-md);
-  font-weight: 600;
-  pointer-events: none;
-  backdrop-filter: blur(1px);
-  animation: drop-hint-pulse 1.4s ease-in-out infinite;
-}
-
 /* Unified scientific-output strip: structured numerical conclusions
    (R², residuals, CIs, conservation diagnostics) published by the active
    plugin, rendered as an instrument readout under the viewport. */
@@ -1368,18 +1348,6 @@
   overflow: hidden;
   text-overflow: ellipsis;
   color: var(--color-text-secondary);
-}
-
-/* Restrained instrument-console pulse: the dashed frame breathes, the icon
-   stays still �?signaling "drop here" without a bouncing payload. */
-@keyframes drop-hint-pulse {
-  0%, 100% { box-shadow: inset 0 0 0 0 var(--color-glow); }
-  50% { box-shadow: inset 0 0 0 4px var(--color-glow); }
-}
-
-.central-drop-hint-icon {
-  opacity: 0.9;
-  filter: drop-shadow(0 0 6px var(--color-glow));
 }
 
 /* ---- right panel ---- */

@@ -19,7 +19,7 @@ import {
   ClockIcon,
 } from '@/components/icons';
 import { syncSurfaceTabSession } from '@/components/editor/fileEditors/openInMode';
-import { DragGhost, type DragGhostHandle } from '@/components/editor/DragGhost';
+import { DragGhost, dragGhost, type DragGhostHandle } from '@/components/editor/DragGhost';
 import { fileIcon } from '@/components/FilePicker';
 import { HandoffBanner } from '@/components/HandoffUI';
 import { EditorBreadcrumb } from '@/components/EditorBreadcrumb';
@@ -949,6 +949,10 @@ export function CentralArea() {
 
   const handleDrop = async (e: React.DragEvent) => {
     e.preventDefault();
+    // A workspace file drag reaches the canvas with a live ghost; a successful
+    // drop should pop it at the cursor. Tab / OS-file drops own their own
+    // ghost handling, and isActive() keeps those calls from doubling up.
+    const settleGhost = dragGhost.isActive();
     dragDepth.current = 0;
     setDragOver(false);
     clearSplitDrag();
@@ -964,8 +968,10 @@ export function CentralArea() {
       return;
     }
     const files = Array.from(e.dataTransfer.files);
+    let opened = false;
     for (const file of files) {
       await routeFile(file);
+      opened = true;
     }
     if (files.length === 0) {
       // Internal drag from the file explorer: tree nodes carry their
@@ -973,7 +979,16 @@ export function CentralArea() {
       // when it really exists — text selections dragged out of the editor
       // also set text/plain and must be ignored silently.
       const rel = await resolveProjectPath(e.dataTransfer.getData('text/plain'));
-      if (rel) await openProjectPreview(rel);
+      if (rel) {
+        await openProjectPreview(rel);
+        opened = true;
+      }
+    }
+    if (settleGhost) {
+      // The explorer's dragend also calls finish(), but land() marks the ghost
+      // busy first, so the release animation cannot override a successful drop.
+      if (opened) dragGhost.land();
+      else dragGhost.finish();
     }
   };
 
@@ -1174,7 +1189,9 @@ export function CentralArea() {
         dragDepth.current += 1;
         setDragOver(true);
         // Re-entering the canvas mid-drag restores the ghost after an exit.
-        if (dragTabKey.current) dragGhostRef.current?.resume();
+        // Explorer file drags use the ghost too, so key off its active state
+        // rather than only off a tab drag.
+        if (dragGhost.isActive()) dragGhost.resume();
       }}
       onDragLeave={(e) => {
         e.preventDefault();
@@ -1183,8 +1200,9 @@ export function CentralArea() {
           dragDepth.current = 0;
           setDragOver(false);
           clearSplitDrag();
-          // Tab drag leaving the canvas shrinks to its file glyph and fades.
-          if (dragTabKey.current) dragGhostRef.current?.exit();
+          // Tab / explorer drag leaving the canvas shrinks to its file glyph
+          // and fades, so a workspace grab reads the same as a tab drag.
+          if (dragGhost.isActive()) dragGhost.exit();
         }
       }}
       onDragOver={(e) => {
@@ -1733,7 +1751,8 @@ export function CentralArea() {
           so tab reordering keeps working. */}
       {/* Drop invitation: pulsing frame + label while a file drag (OS file or
           explorer node) hovers the workbench. Fades back when a split band
-          takes over, so the two hints never fight. */}
+          takes over, so the two hints never fight. This is the only full-canvas
+          invitation — the legacy text hint was removed to stop them stacking. */}
       {dragOver && !dragTabKey.current && (
         <div
           className={`central-drop-hint${splitZone ? ' is-dimmed' : ''}`}
@@ -1762,7 +1781,8 @@ export function CentralArea() {
                   e.dataTransfer.dropEffect = 'move';
                   if (splitZone !== zone) setSplitZone(zone);
                   // Grow the ghost while a valid landing band is hovered.
-                  if (dragTabKey.current) dragGhostRef.current?.overZone(true);
+                  // Workspace file drags share the ghost with tab drags.
+                  if (dragGhost.isActive()) dragGhost.overZone(true);
                 }}
                 onDragLeave={(e) => {
                   // Child label fires dragleave while crossing; only clear the
@@ -1892,17 +1912,6 @@ export function CentralArea() {
               </footer>
             </div>
           </div>
-        </div>
-      )}
-
-      {dragOver && (
-        <div className="central-drop-hint">
-          <svg className="central-drop-hint-icon" width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-            <path d="M12 16V4" />
-            <path d="M7 9l5-5 5 5" />
-            <path d="M4 15v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3" />
-          </svg>
-          <span>{t('workbench.drag_hint')}</span>
         </div>
       )}
 

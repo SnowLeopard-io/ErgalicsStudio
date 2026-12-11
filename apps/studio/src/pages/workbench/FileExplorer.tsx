@@ -29,6 +29,8 @@ import {
 import type { VfsEntry } from '@/core/vfs';
 import { codeLanguageForFile } from '@/components/editor/fileEditors/shared';
 import { editorStoreOpenInMode } from '@/components/editor/fileEditors/openInMode';
+import { dragGhost, hideNativeDragImage } from '@/components/editor/DragGhost';
+import { fileIcon } from '@/components/FilePicker';
 import { openProjectFile } from '@/core/workspace/open-file';
 import {
   ChevronDownIcon,
@@ -164,6 +166,28 @@ export function FileExplorer() {
   const rootDir = '';
   /** Drag source, tracked via ref so it survives the drop event. */
   const dragRef = useRef<VfsEntry | null>(null);
+  /** Deferred drop-target clear. dragleave fires when the pointer crosses
+   *  from a row into one of its child spans, so clearing synchronously makes
+   *  the highlight blink. Defer to the next frame; a dragover on the same row
+   *  (which fires continuously, including from children) cancels it. This is
+   *  also robust for the touch-drag shim, whose dragleave has no relatedTarget. */
+  const targetClearRef = useRef<number | null>(null);
+  const cancelTargetClear = () => {
+    if (targetClearRef.current !== null) {
+      window.cancelAnimationFrame(targetClearRef.current);
+      targetClearRef.current = null;
+    }
+  };
+  const scheduleTargetClear = (path: string) => {
+    cancelTargetClear();
+    targetClearRef.current = window.requestAnimationFrame(() => {
+      targetClearRef.current = null;
+      setDropTarget((d) => (d === path ? null : d));
+    });
+  };
+  useEffect(() => () => {
+    if (targetClearRef.current !== null) window.cancelAnimationFrame(targetClearRef.current);
+  }, []);
 
   /** Git change letter per path (A/M/D/U), from the shared Git panel state.
    *  Explorer and Git view share one source of truth, so a commit/checkout
@@ -829,15 +853,17 @@ export function FileExplorer() {
             ? (e) => {
                 if (e.dataTransfer.types.includes('Files')) {
                   e.preventDefault();
+                  cancelTargetClear();
                   setDropTarget(rootDir);
                 } else if (canDropInto(dragRef.current, rootDir)) {
                   e.preventDefault();
+                  cancelTargetClear();
                   setDropTarget(rootDir);
                 }
               }
             : undefined
         }
-        onDragLeave={isRoot ? () => setDropTarget((d) => (d === rootDir ? null : d)) : undefined}
+        onDragLeave={isRoot ? () => scheduleTargetClear(rootDir) : undefined}
         onDrop={
           isRoot
             ? (e) => {
@@ -884,19 +910,25 @@ export function FileExplorer() {
                     dragRef.current = e;
                     ev.dataTransfer.effectAllowed = 'move';
                     ev.dataTransfer.setData('text/plain', e.path);
+                    // Use the same live preview a canvas tab drag shows, so a
+                    // workspace grab also shrinks into its glyph on exit/drop.
+                    hideNativeDragImage(ev.dataTransfer);
+                    dragGhost.start(e.name, '▣', ev.clientX, ev.clientY);
                   }}
                   onDragOver={(ev) => {
                     if (ev.dataTransfer.types.includes('Files')) {
                       ev.preventDefault();
                       ev.stopPropagation();
+                      cancelTargetClear();
                       setDropTarget(e.path);
                     } else if (canDropInto(dragRef.current, e.path)) {
                       ev.preventDefault();
                       ev.stopPropagation();
+                      cancelTargetClear();
                       setDropTarget(e.path);
                     }
                   }}
-                  onDragLeave={() => setDropTarget((d) => (d === e.path ? null : d))}
+                  onDragLeave={() => scheduleTargetClear(e.path)}
                   onDrop={(ev) => {
                     void onDropTarget(e.path)(ev);
                   }}
@@ -931,6 +963,8 @@ export function FileExplorer() {
                   dragRef.current = e;
                   ev.dataTransfer.effectAllowed = 'move';
                   ev.dataTransfer.setData('text/plain', e.path);
+                  hideNativeDragImage(ev.dataTransfer);
+                  dragGhost.start(e.name, fileIcon(e.name), ev.clientX, ev.clientY);
                 }}
                 onDragOver={(ev) => {
                   // Files land in the row's parent directory.
@@ -982,9 +1016,19 @@ export function FileExplorer() {
       className="file-explorer"
       tabIndex={0}
       onKeyDown={handleKeyDown}
+      onDragEnter={() => {
+        // A canvas tab drag collapses its ghost on canvas-leave. Re-entering
+        // any explorer row must bring the same card back; dragenter bubbles
+        // from every child, so this fires regardless of row-level handlers.
+        if (dragGhost.isActive()) dragGhost.resume();
+      }}
       onDragEnd={() => {
         dragRef.current = null;
         setDropTarget(null);
+        cancelTargetClear();
+        // A successful canvas drop already called land(); finish() is a no-op
+        // there. Otherwise the ghost shrinks and fades on release.
+        dragGhost.finish();
       }}
       // 点击树区域以外的空白（容器、提示文字、区块边缘）→ 取消当前选中；
       // 行/按钮/右键菜单/内联输入框内的按下不受影响。

@@ -27,6 +27,7 @@ import { PythonRuntimeNotice } from '@/components/PythonRuntimeNotice';
 import { TerminalPanel } from '@/components/terminal/TerminalPanel';
 import { AiAssistantOverlay } from '@/components/AiAssistantOverlay';
 import { useTourStore, tourSeen } from '@/stores/tourStore';
+import { installTouchDrag } from '@/core/touchDrag';
 
 /** Process-wide guard: the project restore must run once per page load even
  *  under React StrictMode (which mounts/unmounts/remounts in dev). */
@@ -64,6 +65,11 @@ export default function WorkbenchPage() {
     }, 900);
     return () => window.clearTimeout(timer);
   }, []);
+
+  // Touch browsers never fire HTML5 drag events. Translate a long-press into
+  // the same dragstart/dragover/drop sequence so tabs and explorer files can
+  // be dragged on tablets without duplicating any drop logic.
+  useEffect(() => installTouchDrag(), []);
 
   useEffect(() => {
     perfMonitor.start();

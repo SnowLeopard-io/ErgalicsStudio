@@ -27,6 +27,43 @@ export interface DragGhostHandle {
   land: () => void;
   /** Release animation: shrink and fade even when the drop was rejected. */
   finish: () => void;
+  /** True while a tab / explorer drag owns the ghost — stays true across a
+   *  canvas exit so a sibling drop surface can resume the same card. */
+  isActive: () => boolean;
+}
+
+/**
+ * Imperative facade shared by the canvas and the file explorer. The ghost is
+ * portalled to <body> and driven without React state, so every drag source
+ * can reach the same instance through this module-level handle. Calls are
+ * no-ops until the ghost mounts.
+ */
+let activeHandle: DragGhostHandle | null = null;
+export const dragGhost: DragGhostHandle = {
+  start: (label, glyph, x, y) => activeHandle?.start(label, glyph, x, y),
+  resume: () => activeHandle?.resume(),
+  overZone: (active) => activeHandle?.overZone(active),
+  exit: () => activeHandle?.exit(),
+  land: () => activeHandle?.land(),
+  finish: () => activeHandle?.finish(),
+  isActive: () => activeHandle?.isActive() ?? false,
+};
+
+/** 1x1 transparent image used to suppress the browser's static drag image;
+ *  the live DragGhost renders the pointer-following preview instead. */
+let transparentDragImage: HTMLImageElement | null = null;
+export function hideNativeDragImage(dt: DataTransfer): void {
+  if (typeof Image === 'undefined') return;
+  if (!transparentDragImage) {
+    transparentDragImage = new Image();
+    transparentDragImage.src =
+      'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7';
+  }
+  try {
+    dt.setDragImage(transparentDragImage, 0, 0);
+  } catch {
+    /* drag image is a progressive enhancement */
+  }
 }
 
 export const DragGhost = forwardRef<DragGhostHandle>(function DragGhost(_props, ref) {
@@ -37,10 +74,14 @@ export const DragGhost = forwardRef<DragGhostHandle>(function DragGhost(_props, 
   const posRef = useRef({ x: 0, y: 0 });
   const rafRef = useRef<number | null>(null);
   const timerRef = useRef<number | null>(null);
-  // `busy` means an exit/land animation owns the teardown, so a later dragend
-  // must not cut it short. `active` means a tab drag is currently in flight.
-  const busyRef = useRef(false);
+  // `owned` stays true from start() until finish()/land(): a real drag still
+  // owns the ghost. `active` only means "the card is currently shown" — exit()
+  // hides the card on canvas-leave while the drag is still owned, so a sibling
+  // drop zone (the file explorer) can resume it. `busy` means an exit/land/
+  // release animation owns teardown and a later dragend must not cut it short.
+  const ownedRef = useRef(false);
   const activeRef = useRef(false);
+  const busyRef = useRef(false);
 
   const clearTimer = useCallback(() => {
     if (timerRef.current !== null) {
@@ -83,92 +124,136 @@ export const DragGhost = forwardRef<DragGhostHandle>(function DragGhost(_props, 
     };
   }, [queueMove]);
 
+  // The ghost owns no React state during a drag; the imperative handle is
+  // published to the module facade so the sidebar can start the same ghost.
+  const handleRef = useRef<DragGhostHandle | null>(null);
+  useEffect(
+    () => () => {
+      if (activeHandle === handleRef.current) activeHandle = null;
+    },
+    [],
+  );
+
   useImperativeHandle(
     ref,
-    () => ({
-      start(label, glyph, x, y) {
-        const el = rootRef.current;
-        if (!el) return;
-        clearTimer();
-        if (rafRef.current !== null) {
-          window.cancelAnimationFrame(rafRef.current);
-          rafRef.current = null;
-        }
-        busyRef.current = false;
-        activeRef.current = true;
-        if (labelRef.current) labelRef.current.textContent = label;
-        if (glyphRef.current) glyphRef.current.textContent = glyph;
-        el.classList.remove('is-exiting', 'is-landing', 'is-releasing', 'is-over-zone');
-        el.classList.add('is-visible');
-        posRef.current = { x, y };
-        paint();
-      },
-      resume() {
-        const el = rootRef.current;
-        if (!el) return;
-        clearTimer();
-        busyRef.current = false;
-        activeRef.current = true;
-        el.classList.remove('is-exiting', 'is-landing', 'is-releasing');
-        el.classList.add('is-visible');
-      },
-      overZone(active) {
-        rootRef.current?.classList.toggle('is-over-zone', active);
-      },
-      exit() {
-        const el = rootRef.current;
-        if (!el || !activeRef.current || busyRef.current) return;
-        busyRef.current = true;
-        el.classList.remove('is-over-zone');
-        el.classList.add('is-exiting');
-        clearTimer();
-        timerRef.current = window.setTimeout(() => {
-          timerRef.current = null;
-          el.classList.remove('is-visible', 'is-exiting');
-          activeRef.current = false;
+    () => {
+      const resetVisual = (el: HTMLDivElement) => {
+        el.classList.remove(
+          'is-visible', 'is-exiting', 'is-landing', 'is-over-zone', 'is-releasing',
+        );
+      };
+
+      const handle: DragGhostHandle = {
+        isActive: () => ownedRef.current,
+        start(label, glyph, x, y) {
+          const el = rootRef.current;
+          if (!el) return;
+          clearTimer();
+          if (rafRef.current !== null) {
+            window.cancelAnimationFrame(rafRef.current);
+            rafRef.current = null;
+          }
           busyRef.current = false;
-        }, 260);
-      },
-      land() {
-        const el = rootRef.current;
-        if (!el || !activeRef.current) return;
-        clearTimer();
-        busyRef.current = true;
-        el.classList.remove('is-over-zone', 'is-exiting');
-        el.classList.add('is-landing');
-        timerRef.current = window.setTimeout(() => {
-          timerRef.current = null;
-          el.classList.remove('is-visible', 'is-landing');
-          activeRef.current = false;
+          ownedRef.current = true;
+          activeRef.current = true;
+          if (labelRef.current) labelRef.current.textContent = label;
+          if (glyphRef.current) glyphRef.current.textContent = glyph;
+          el.classList.remove('is-exiting', 'is-landing', 'is-releasing', 'is-over-zone');
+          el.classList.add('is-visible');
+          posRef.current = { x, y };
+          paint();
+        },
+        resume() {
+          const el = rootRef.current;
+          if (!el || !ownedRef.current) return;
+          // Already fully shown: idempotent, so dragover can call this freely.
+          if (activeRef.current && !busyRef.current) return;
+          clearTimer();
           busyRef.current = false;
-        }, 300);
-      },
-      finish() {
-        const el = rootRef.current;
-        if (!el || busyRef.current) return;
-        if (activeRef.current) {
-          // Pointer released: play a fade-out so the card never just blinks
-          // away. Successful drops already called land() and set `busy`.
+          activeRef.current = true;
+          el.classList.remove('is-exiting', 'is-landing', 'is-releasing');
+          el.classList.add('is-visible');
+        },
+        overZone(active) {
+          rootRef.current?.classList.toggle('is-over-zone', active);
+        },
+        exit() {
+          // Leaving the canvas only collapses the card; the drag is still
+          // owned, so entering another drop surface (the file explorer) can
+          // resume the same ghost via resume().
+          const el = rootRef.current;
+          if (!el || !ownedRef.current || busyRef.current || !activeRef.current) return;
           busyRef.current = true;
-          el.classList.remove('is-over-zone', 'is-exiting', 'is-landing');
-          el.classList.add('is-releasing');
+          el.classList.remove('is-over-zone');
+          el.classList.add('is-exiting');
           clearTimer();
           timerRef.current = window.setTimeout(() => {
             timerRef.current = null;
-            el.classList.remove('is-visible', 'is-releasing');
+            el.classList.remove('is-visible', 'is-exiting');
             activeRef.current = false;
             busyRef.current = false;
-          }, 220);
-          return;
-        }
-        clearTimer();
-        if (rafRef.current !== null) {
-          window.cancelAnimationFrame(rafRef.current);
-          rafRef.current = null;
-        }
-        el.classList.remove('is-visible', 'is-exiting', 'is-landing', 'is-over-zone', 'is-releasing');
-      },
-    }),
+          }, 260);
+        },
+        land() {
+          const el = rootRef.current;
+          if (!el || !ownedRef.current) return;
+          clearTimer();
+          busyRef.current = true;
+          activeRef.current = true;
+          el.classList.remove('is-over-zone', 'is-exiting', 'is-releasing');
+          el.classList.add('is-visible', 'is-landing');
+          timerRef.current = window.setTimeout(() => {
+            timerRef.current = null;
+            el.classList.remove('is-visible', 'is-landing');
+            activeRef.current = false;
+            busyRef.current = false;
+            ownedRef.current = false;
+          }, 300);
+        },
+        finish() {
+          const el = rootRef.current;
+          if (!el) return;
+          if (!ownedRef.current) {
+            clearTimer();
+            if (rafRef.current !== null) {
+              window.cancelAnimationFrame(rafRef.current);
+              rafRef.current = null;
+            }
+            resetVisual(el);
+            activeRef.current = false;
+            return;
+          }
+          // A land()/exit() animation already owns teardown — never cut it
+          // short, but end ownership so no later event can resurrect the card.
+          if (busyRef.current) {
+            ownedRef.current = false;
+            return;
+          }
+          if (activeRef.current) {
+            // Pointer released: play a fade-out so the card never just blinks
+            // away. Successful drops already called land() and set `busy`.
+            busyRef.current = true;
+            el.classList.remove('is-over-zone', 'is-exiting', 'is-landing');
+            el.classList.add('is-releasing');
+            clearTimer();
+            timerRef.current = window.setTimeout(() => {
+              timerRef.current = null;
+              el.classList.remove('is-visible', 'is-releasing');
+              activeRef.current = false;
+              busyRef.current = false;
+              ownedRef.current = false;
+            }, 220);
+            return;
+          }
+          clearTimer();
+          ownedRef.current = false;
+          resetVisual(el);
+        },
+      };
+      handleRef.current = handle;
+      activeHandle = handle;
+      return handle;
+    },
     [clearTimer, paint],
   );
 
