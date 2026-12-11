@@ -67,6 +67,7 @@ import {
   useStudyReplaceGuard,
 } from './shared';
 import { downloadSnapshot, MeshCanvas, ModeShapeCanvas, ViewPresetBar, ViewToggle } from './viewers';
+import { ProbePanel } from './ProbePanel';
 import { openFemLab, runFemLabCheck, type SimulationCheck } from './interop';
 
 // --------------------------------------------------------------------------
@@ -1205,6 +1206,7 @@ export function PostPage() {
                 <SvgPlot spec={histogram} />
               </div>
             )}
+            {fields.length > 0 && <ProbePanel mesh={study.mesh} fields={fields} />}
             {result && (
               <div className="ind-table-wrap">
                 <table className="sweep-table">
