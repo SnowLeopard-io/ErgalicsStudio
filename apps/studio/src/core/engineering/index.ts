@@ -21,6 +21,7 @@ export * from './volume';
 export * from './fieldProbe';
 export * from './probeFigures';
 export * from './frameSequence';
+export * from './frameCache';
 export * from './report';
 export * from './examples';
 export * from './export';
