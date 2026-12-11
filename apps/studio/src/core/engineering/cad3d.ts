@@ -10,6 +10,7 @@
 import * as THREE from 'three';
 import { marchingTets, type VoxelField } from '@ergalics/sci-kernels/gpu/mesh3d';
 import { probePoint } from './fieldProbe';
+import type { Streamline } from './streamlines';
 import type {
   EngineeringField,
   EngineeringGeometry,
@@ -367,6 +368,32 @@ export function volumePointsToScene(
   const points = new THREE.Points(geometry, material);
   points.name = 'volume-points';
   return points;
+}
+
+/** Upload integrated streamlines once as a GPU line geometry (no per-frame CPU). */
+export function streamlinesToScene(lines: readonly Streamline[]): THREE.LineSegments | null {
+  let maxSpeed = 0;
+  for (const line of lines) for (const speed of line.speeds) if (speed > maxSpeed) maxSpeed = speed;
+  if (!(maxSpeed > 0)) return null;
+  const positions: number[] = [];
+  const colors: number[] = [];
+  for (const line of lines) {
+    for (let i = 1; i < line.points.length; i += 1) {
+      const a = line.points[i - 1]!;
+      const b = line.points[i]!;
+      const colour = fieldColour((line.speeds[i - 1] ?? 0) / maxSpeed);
+      positions.push(a[0], a[1], a[2], b[0], b[1], b[2]);
+      colors.push(colour.r, colour.g, colour.b, colour.r, colour.g, colour.b);
+    }
+  }
+  if (positions.length === 0) return null;
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+  geometry.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
+  const material = new THREE.LineBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.9 });
+  const object = new THREE.LineSegments(geometry, material);
+  object.name = 'streamlines';
+  return object;
 }
 
 /** Axis-aligned bounding box helper framed by the CAD viewport. */

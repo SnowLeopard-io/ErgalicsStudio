@@ -1004,7 +1004,7 @@ export function PostPage() {
   const [pickedPoint, setPickedPoint] = useState<Vec3 | null>(null);
   const sendFigure = useSendFigure();
   const { outputText, outputFigure, outputPng, outputPdf } = useIndustrialOutput();
-  const fields = result?.fields ?? study?.fields ?? [];
+  const fields = useMemo(() => result?.fields ?? study?.fields ?? [], [result, study]);
   const field = fields.find((item) => item.name === fieldName) ?? fields[0] ?? null;
   const base = artifactBaseName(study);
   const histogram = useMemo(
@@ -1028,6 +1028,7 @@ export function PostPage() {
   const [showVolume, setShowVolume] = useState(false);
   const [sliceAxis, setSliceAxis] = useState<SliceAxis>('x');
   const [slicePosition, setSlicePosition] = useState(0.5);
+  const [show3dStreamlines, setShow3dStreamlines] = useState(false);
   const isoVolume = useMemo(() => {
     if (!study || !is3d || !field) return null;
     const voxel = sampleTetField(study.mesh, field, { resolution: 48 });
@@ -1039,6 +1040,12 @@ export function PostPage() {
     return { ...voxel, values: Float32Array.from(voxel.values, (v) =>
       Number.isFinite(v) ? (v - lo) / (hi - lo || 1) : v) };
   }, [study, is3d, field]);
+  const streamlines3d = useMemo(() => {
+    if (!show3dStreamlines || !study || !is3d) return [];
+    const velocity = fields.find((item) => item.name === 'velocity' && item.components >= 3);
+    if (!velocity) return [];
+    return traceStreamlines(study.mesh, velocity, { seedDensity: 6, maxSteps: 200 });
+  }, [show3dStreamlines, study, is3d, fields]);
   const figureSvg = () =>
     study ? meshToSVG(study, field, { title: `${study.name} · ${field?.name ?? ''}` }) : '';
   type Target = 'download' | 'save';
@@ -1188,6 +1195,14 @@ export function PostPage() {
               >
                 {t('industrial.layer_volume')}
               </button>
+              <button
+                type="button"
+                className={`btn btn-sm${show3dStreamlines ? ' btn-primary' : ''}`}
+                aria-pressed={show3dStreamlines}
+                onClick={() => setShow3dStreamlines((v) => !v)}
+              >
+                {t('industrial.streamlines')}
+              </button>
               {showSlice && (
                 <>
                   <select
@@ -1270,6 +1285,7 @@ export function PostPage() {
                 showVolume={showVolume}
                 sliceAxis={sliceAxis}
                 slicePosition={slicePosition}
+                streamlines={streamlines3d}
                 wireframe
                 height={430}
               />

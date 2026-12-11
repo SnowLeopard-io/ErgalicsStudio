@@ -14,8 +14,10 @@ import {
   meshToScene,
   slicePlaneToScene,
   volumePointsToScene,
+  streamlinesToScene,
   type SliceAxis,
 } from '@/core/engineering/cad3d';
+import type { Streamline } from '@/core/engineering/streamlines';
 import type { VoxelField } from '@ergalics/sci-kernels/gpu/mesh3d';
 import { disposeObjectTree, fitCameraToObject } from '@ergalics/sci-kernels/gpu/three-utils';
 import type {
@@ -54,6 +56,8 @@ export interface CadViewportProps {
   sliceAxis?: SliceAxis;
   /** Slice plane position as a 0–1 fraction of the model bounds. */
   slicePosition?: number;
+  /** Static 3-D streamlines uploaded as one GPU line geometry. */
+  streamlines?: readonly Streamline[];
   /** Called with a PNG data URL when the user asks for a snapshot. */
   onSnapshotReady?: (url: string) => void;
   snapshotRequest?: number;
@@ -97,6 +101,7 @@ export function CadViewport({
   showVolume = false,
   sliceAxis = 'x',
   slicePosition = 0.5,
+  streamlines,
   snapshotRequest = 0,
   onSnapshotReady,
   cameraState,
@@ -236,6 +241,10 @@ export function CadViewport({
       const cloud = volumePointsToScene(isoVolume, mesh.bounds as [number, number, number, number, number, number]);
       if (cloud) handle.content.add(cloud);
     }
+    if (streamlines && streamlines.length > 0) {
+      const lines = streamlinesToScene(streamlines);
+      if (lines) handle.content.add(lines);
+    }
     const box = engineeringBounds(geometry, mesh);
     const size = box.getSize(new THREE.Vector3());
     const radius = Math.max(size.x, size.y, size.z, 1) * 0.5;
@@ -258,7 +267,7 @@ export function CadViewport({
     handle.grid.visible = showGrid;
   }, [
     geometry, mesh, field, wireframe, layers, preset, showGrid, ready,
-    isoVolume, isoLevel, showMesh, showIso, showSlice, showVolume, sliceAxis, slicePosition,
+    isoVolume, isoLevel, showMesh, showIso, showSlice, showVolume, sliceAxis, slicePosition, streamlines,
   ]);
 
   // Restore the camera bound to a frame only when the parent explicitly asks,
