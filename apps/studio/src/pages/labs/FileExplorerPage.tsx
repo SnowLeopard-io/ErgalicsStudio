@@ -9,6 +9,7 @@
 // project skeleton (§3.1).
 // ==========================================================================
 
+import { Button } from '@ergalics/ui';
 import { useCallback, useEffect, useState } from 'react';
 import { useT } from '@/i18n';
 import { useProjectStore } from '@/stores/projectStore';
@@ -138,8 +139,7 @@ export default function FileExplorerPage() {
     <>
       {entries.map((e) => (
         <div key={e.path}>
-          <button
-            type="button"
+          <Button unstyled
             className={`explorer-node${selected?.path === e.path ? ' is-active' : ''}`}
             style={{ paddingLeft: `${10 + depth * 16}px` }}
             onClick={() => void selectEntry(e)}
@@ -150,7 +150,7 @@ export default function FileExplorerPage() {
             </span>
             <span className={`explorer-name${e.isDir ? ' is-dir' : ''}`}>{e.name}</span>
             {!e.isDir && <span className="explorer-size">{fmtSize(e.size)}</span>}
-          </button>
+          </Button>
           {e.isDir && expanded.has(e.path) && renderEntries(tree[e.path] ?? [], depth + 1)}
         </div>
       ))}
@@ -162,9 +162,9 @@ export default function FileExplorerPage() {
     <ToolShell toolId="files">
       <>
           <div className="explorer-toolbar">
-            <button type="button" className="btn btn-sm" disabled={loading} onClick={() => void refresh()}>
+            <Button size="sm" disabled={loading} onClick={() => void refresh()}>
               ⟳ {t('explorer.refresh')}
-            </button>
+            </Button>
           </div>
           <div className="explorer-grid">
             <nav className="explorer-tree">
@@ -184,9 +184,9 @@ export default function FileExplorerPage() {
                     <>
                       <pre className="explorer-pre">{content}</pre>
                       <div className="explorer-actions">
-                        <button type="button" className="btn btn-sm" onClick={download}>
+                        <Button size="sm" onClick={download}>
                           ⭳ {t('explorer.download')}
-                        </button>
+                        </Button>
                       </div>
                     </>
                   ) : (

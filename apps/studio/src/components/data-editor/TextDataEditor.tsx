@@ -6,6 +6,7 @@
 // same live-sync and global project-data save-back contract as TabularDataEditor.
 // ==========================================================================
 
+import { Button, Input } from '@ergalics/ui';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useLocale } from '@/i18n';
 import type { DataValidationIssue } from '@ergalics/plugin-sdk/types';
@@ -298,26 +299,25 @@ export function TextDataEditor({ session }: { session: DataEditorSession }) {
       <div className="pds-editor-toolbar">
         <div className="pds-editor-toolbar-group">
           {session.schema && (
-            <button type="button" className="btn btn-xs" onClick={handleLoadTemplate}>
+            <Button size="xs" onClick={handleLoadTemplate}>
               {zh ? '填充示例' : 'Load Template'}
-            </button>
+            </Button>
           )}
           {isJson && (
-            <button type="button" className="btn btn-xs" onClick={handleFormatJson}>
+            <Button size="xs" onClick={handleFormatJson}>
               {zh ? '格式化 JSON' : 'Format JSON'}
-            </button>
+            </Button>
           )}
         </div>
         <div className="pds-editor-toolbar-group">
-          <button
-            type="button"
-            className="btn btn-xs"
+          <Button
+            size="xs"
             onClick={() =>
               downloadText(text, session.fileName, isJson ? 'application/json' : 'text/plain')
             }
           >
             {zh ? '↓ 导出文件' : '↓ Export'}
-          </button>
+          </Button>
         </div>
       </div>
 
@@ -326,8 +326,7 @@ export function TextDataEditor({ session }: { session: DataEditorSession }) {
       <div className="pds-editor-footer">
         <div className="pds-editor-status">
           {hasErrors ? (
-            <button
-              type="button"
+            <Button unstyled
               className="pds-status-err pds-status-btn"
               onClick={() => {
                 const line = issues[0]?.row;
@@ -340,7 +339,7 @@ export function TextDataEditor({ session }: { session: DataEditorSession }) {
             >
               ⚠ {issues[0]?.message}
               {issues.length > 1 ? ` (+${issues.length - 1})` : ''}
-            </button>
+            </Button>
           ) : (
             <span className="pds-status-ok">✓ {zh ? '校验通过' : 'Valid'}</span>
           )}
@@ -349,44 +348,40 @@ export function TextDataEditor({ session }: { session: DataEditorSession }) {
         <div className="pds-editor-actions">
           {saveAsMode ? (
             <span className="pds-saveas-inline">
-              <input
+              <Input
                 type="text"
-                className="input pds-saveas-input"
+                className="pds-saveas-input"
                 aria-label="file name"
                 value={saveAsName}
                 onChange={(e) => setSaveAsName(e.target.value)}
               />
-              <button
-                type="button"
-                className="btn btn-xs btn-primary"
+              <Button
+                size="xs" variant="primary"
                 disabled={saving}
                 onClick={() => void handleSaveToProject('save-as')}
               >
                 {zh ? '确认保存' : 'Save'}
-              </button>
-              <button
-                type="button"
-                className="btn btn-xs"
+              </Button>
+              <Button
+                size="xs"
                 onClick={() => setSaveAsMode(false)}
               >
                 {zh ? '取消' : 'Cancel'}
-              </button>
+              </Button>
             </span>
           ) : (
             <>
               {canOverwrite && (
-                <button
-                  type="button"
-                  className="btn btn-sm"
+                <Button
+                  size="sm"
                   disabled={hasErrors || saving}
                   onClick={() => void handleSaveToProject('overwrite')}
                 >
                   {zh ? '覆盖原文件' : 'Overwrite File'}
-                </button>
+                </Button>
               )}
-              <button
-                type="button"
-                className="btn btn-sm"
+              <Button
+                size="sm"
                 disabled={hasErrors || saving}
                 onClick={() => {
                   setSaveAsName(session.fileName);
@@ -400,16 +395,15 @@ export function TextDataEditor({ session }: { session: DataEditorSession }) {
                   : zh
                     ? '保存到项目数据'
                     : 'Save to Project'}
-              </button>
+              </Button>
               {session.pluginId && (
-                <button
-                  type="button"
-                  className="btn btn-sm btn-primary"
+                <Button
+                  size="sm" variant="primary"
                   disabled={hasErrors}
                   onClick={() => void handleApply()}
                 >
                   {zh ? '应用到插件' : 'Apply to Plugin'}
-                </button>
+                </Button>
               )}
             </>
           )}

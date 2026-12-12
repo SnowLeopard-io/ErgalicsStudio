@@ -11,6 +11,7 @@
 //  - Save-back to global project data (Overwrite or Save As) with VFS sync
 // ==========================================================================
 
+import { Button, IconButton, Input, Select } from '@ergalics/ui';
 import {
   useCallback,
   useEffect,
@@ -502,53 +503,50 @@ export function TabularDataEditor({ session }: { session: DataEditorSession }) {
       {/* Toolbar */}
       <div className="pds-editor-toolbar">
         <div className="pds-editor-toolbar-group">
-          <button type="button" className="btn btn-xs" onClick={handleAddRow}>
+          <Button size="xs" onClick={handleAddRow}>
             {zh ? '+ 添加行' : '+ Row'}
-          </button>
+          </Button>
           {(!schema || schema.allowExtraColumns) && (
-            <button type="button" className="btn btn-xs" onClick={handleAddColumn}>
+            <Button size="xs" onClick={handleAddColumn}>
               {zh ? '+ 添加列' : '+ Col'}
-            </button>
+            </Button>
           )}
-          <button
-            type="button"
-            className="btn btn-xs"
+          <Button
+            size="xs"
             disabled={undoStack.length === 0}
             title="Ctrl+Z"
             onClick={handleUndo}
           >
             {zh ? '撤销' : 'Undo'}
-          </button>
-          <button
-            type="button"
-            className="btn btn-xs"
+          </Button>
+          <Button
+            size="xs"
             disabled={redoStack.length === 0}
             title="Ctrl+Y"
             onClick={handleRedo}
           >
             {zh ? '重做' : 'Redo'}
-          </button>
+          </Button>
           {schema && (
-            <button type="button" className="btn btn-xs" onClick={handleFillSample}>
+            <Button size="xs" onClick={handleFillSample}>
               {zh ? '填充示例' : 'Sample'}
-            </button>
+            </Button>
           )}
-          <button type="button" className="btn btn-xs" onClick={handleClear}>
+          <Button size="xs" onClick={handleClear}>
             {zh ? '清空' : 'Clear'}
-          </button>
+          </Button>
         </div>
 
         <div className="pds-editor-toolbar-group">
           <span className="pds-paste-hint">
             {zh ? '支持从 Excel/CSV 直接 Ctrl+V 块粘贴' : 'Supports Excel/CSV Ctrl+V block paste'}
           </span>
-          <button
-            type="button"
-            className="btn btn-xs"
+          <Button
+            size="xs"
             onClick={() => downloadText(serializeGrid(grid, schema), session.fileName, 'text/csv')}
           >
             {zh ? '↓ 导出 CSV' : '↓ Export CSV'}
-          </button>
+          </Button>
         </div>
       </div>
 
@@ -619,7 +617,7 @@ export function TabularDataEditor({ session }: { session: DataEditorSession }) {
                         title={cellErr}
                       >
                         {enumVals && enumVals.length > 0 ? (
-                          <select
+                          <Select unstyled
                             className="pds-cell-input"
                             value={val}
                             onFocus={() => setActiveCell({ row: rIdx, col: cIdx })}
@@ -633,9 +631,9 @@ export function TabularDataEditor({ session }: { session: DataEditorSession }) {
                                 {String(opt)}
                               </option>
                             ))}
-                          </select>
+                          </Select>
                         ) : (
-                          <input
+                          <Input unstyled
                             type="text"
                             className="pds-cell-input"
                             aria-label={`R${rIdx + 1}C${cIdx + 1}`}
@@ -650,14 +648,12 @@ export function TabularDataEditor({ session }: { session: DataEditorSession }) {
                     );
                   })}
                   <td className="pds-sheet-delcell">
-                    <button
-                      type="button"
-                      className="icon-btn"
+                    <IconButton
                       title={zh ? '删除该行' : 'Delete row'}
                       onClick={() => handleDeleteRow(rIdx)}
                     >
                       ×
-                    </button>
+                    </IconButton>
                   </td>
                 </tr>
               );
@@ -682,12 +678,12 @@ export function TabularDataEditor({ session }: { session: DataEditorSession }) {
           {hasErrors ? (
             <span className="pds-status-err">
               ⚠ {zh ? `${validation.issues.length} 处错误` : `${validation.issues.length} error(s)`}
-              <button type="button" className="btn btn-xs" onClick={() => jumpToError(-1)}>
+              <Button size="xs" onClick={() => jumpToError(-1)}>
                 ↑
-              </button>
-              <button type="button" className="btn btn-xs" onClick={() => jumpToError(1)}>
+              </Button>
+              <Button size="xs" onClick={() => jumpToError(1)}>
                 ↓
-              </button>
+              </Button>
               <span className="pds-status-err-msg">
                 {validation.issues[Math.min(errorCursor, validation.issues.length - 1)]?.message}
               </span>
@@ -702,44 +698,40 @@ export function TabularDataEditor({ session }: { session: DataEditorSession }) {
         <div className="pds-editor-actions">
           {saveAsMode ? (
             <span className="pds-saveas-inline">
-              <input
+              <Input
                 type="text"
-                className="input pds-saveas-input"
+                className="pds-saveas-input"
                 value={saveAsName}
                 placeholder="data.csv"
                 onChange={(e) => setSaveAsName(e.target.value)}
               />
-              <button
-                type="button"
-                className="btn btn-xs btn-primary"
+              <Button
+                size="xs" variant="primary"
                 disabled={saving}
                 onClick={() => void handleSaveToProject('save-as')}
               >
                 {zh ? '确认保存' : 'Save'}
-              </button>
-              <button
-                type="button"
-                className="btn btn-xs"
+              </Button>
+              <Button
+                size="xs"
                 onClick={() => setSaveAsMode(false)}
               >
                 {zh ? '取消' : 'Cancel'}
-              </button>
+              </Button>
             </span>
           ) : (
             <>
               {canOverwrite && (
-                <button
-                  type="button"
-                  className="btn btn-sm"
+                <Button
+                  size="sm"
                   disabled={hasErrors || saving}
                   onClick={() => void handleSaveToProject('overwrite')}
                 >
                   {zh ? '覆盖原文件' : 'Overwrite File'}
-                </button>
+                </Button>
               )}
-              <button
-                type="button"
-                className="btn btn-sm"
+              <Button
+                size="sm"
                 disabled={hasErrors || saving}
                 onClick={() => {
                   setSaveAsName(session.fileName);
@@ -753,16 +745,15 @@ export function TabularDataEditor({ session }: { session: DataEditorSession }) {
                   : zh
                     ? '保存到项目数据'
                     : 'Save to Project'}
-              </button>
+              </Button>
               {session.pluginId && (
-                <button
-                  type="button"
-                  className="btn btn-sm btn-primary"
+                <Button
+                  size="sm" variant="primary"
                   disabled={hasErrors}
                   onClick={() => void handleApplyToPlugin()}
                 >
                   {zh ? '应用到插件' : 'Apply to Plugin'}
-                </button>
+                </Button>
               )}
             </>
           )}

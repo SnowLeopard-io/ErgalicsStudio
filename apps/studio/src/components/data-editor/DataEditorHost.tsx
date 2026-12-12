@@ -11,6 +11,7 @@
 // Switching between docked and modal preserves all unsaved draft edits.
 // ==========================================================================
 
+import { Button, Checkbox, IconButton } from '@ergalics/ui';
 import { lazy, Suspense, useRef, type PointerEvent } from 'react';
 import { useLocale } from '@/i18n';
 import { Modal } from '@/components/Modal';
@@ -112,30 +113,26 @@ export function DataEditorDock() {
         <div className="pds-dock-controls">
           {session.pluginId && (
             <label className="pds-livesync-toggle" title={zh ? '修改单元格 300ms 后自动刷新画布' : 'Auto-refresh canvas 300ms after valid edits'}>
-              <input
-                type="checkbox"
+              <Checkbox
                 checked={session.liveSync}
                 onChange={(e) => setEditorLiveSync(e.target.checked)}
               />
               <span>{zh ? '实时联动' : 'Live Sync'}</span>
             </label>
           )}
-          <button
-            type="button"
-            className="btn btn-xs"
+          <Button
+            size="xs"
             title={zh ? '展开为大浮窗' : 'Expand to Modal'}
             onClick={() => setEditorLayout('modal')}
           >
             ⤢ {zh ? '展开浮窗' : 'Expand'}
-          </button>
-          <button
-            type="button"
-            className="icon-btn"
+          </Button>
+          <IconButton
             aria-label={zh ? '关闭编辑器' : 'Close editor'}
             onClick={closeEditor}
           >
             ×
-          </button>
+          </IconButton>
         </div>
       </div>
       <div className="pds-dock-body">
@@ -176,21 +173,19 @@ export function DataEditorModalHost() {
             {session.pluginId && (
               <>
                 <label className="pds-livesync-toggle">
-                  <input
-                    type="checkbox"
+                  <Checkbox
                     checked={session.liveSync}
                     onChange={(e) => setEditorLiveSync(e.target.checked)}
                   />
                   <span>{zh ? '实时联动' : 'Live Sync'}</span>
                 </label>
-                <button
-                  type="button"
-                  className="btn btn-xs"
+                <Button
+                  size="xs"
                   title={zh ? '停靠到画布底部边改边看' : 'Dock below canvas'}
                   onClick={() => setEditorLayout('docked')}
                 >
                   ⤡ {zh ? '停靠底部' : 'Dock Bottom'}
-                </button>
+                </Button>
               </>
             )}
           </div>

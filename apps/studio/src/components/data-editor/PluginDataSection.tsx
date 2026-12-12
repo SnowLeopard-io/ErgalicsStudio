@@ -7,6 +7,7 @@
 // Upload File, and Load Template.
 // ==========================================================================
 
+import { Button } from '@ergalics/ui';
 import { useMemo, useRef, useState } from 'react';
 import { useLocale } from '@/i18n';
 import type { Plugin } from '@ergalics/plugin-sdk';
@@ -181,8 +182,7 @@ export function PluginDataSection({ pluginId, plugin }: PluginDataSectionProps) 
 
   return (
     <section className="pds-card" aria-label={zh ? '插件数据契约' : 'Plugin data contract'}>
-      <button
-        type="button"
+      <Button unstyled
         className="pds-card-head"
         onClick={() => setCollapsed((c) => !c)}
         aria-expanded={!collapsed}
@@ -192,23 +192,22 @@ export function PluginDataSection({ pluginId, plugin }: PluginDataSectionProps) 
           <span>{titleText}</span>
         </span>
         <span className="pds-card-chevron">{collapsed ? '▸' : '▾'}</span>
-      </button>
+      </Button>
 
       {!collapsed && (
         <div className="pds-card-body">
           {schemas.length > 1 && (
             <div className="pds-slot-tabs" role="tablist">
               {schemas.map((s, idx) => (
-                <button
+                <Button unstyled
                   key={s.id}
-                  type="button"
                   role="tab"
                   aria-selected={idx === safeSlot}
                   className={`pds-slot-tab${idx === safeSlot ? ' is-active' : ''}`}
                   onClick={() => setSlotIndex(idx)}
                 >
                   {s.kind === 'tabular' ? 'CSV/表格' : s.kind.toUpperCase()}
-                </button>
+                </Button>
               ))}
             </div>
           )}
@@ -243,20 +242,18 @@ export function PluginDataSection({ pluginId, plugin }: PluginDataSectionProps) 
                   : `${stale.fileName} was updated externally`}
               </span>
               <div className="pds-stale-actions">
-                <button
-                  type="button"
-                  className="btn btn-xs btn-primary"
+                <Button
+                  size="xs" variant="primary"
                   onClick={() => void reloadStaleBinding(pluginId, activeSchema.id)}
                 >
                   {zh ? '刷新' : 'Reload'}
-                </button>
-                <button
-                  type="button"
-                  className="btn btn-xs"
+                </Button>
+                <Button
+                  size="xs"
                   onClick={() => dismissStale(pluginId, activeSchema.id)}
                 >
                   {zh ? '忽略' : 'Ignore'}
-                </button>
+                </Button>
               </div>
             </div>
           )}
@@ -321,9 +318,8 @@ export function PluginDataSection({ pluginId, plugin }: PluginDataSectionProps) 
           {/* 4 direct action buttons */}
           <div className="pds-actions">
             {canOnlineEdit && (
-              <button
-                type="button"
-                className="btn btn-sm btn-primary"
+              <Button
+                size="sm" variant="primary"
                 onClick={() =>
                   openEditor({
                     pluginId,
@@ -333,30 +329,27 @@ export function PluginDataSection({ pluginId, plugin }: PluginDataSectionProps) 
                 }
               >
                 {zh ? '✎ 在线编辑' : '✎ Edit Data'}
-              </button>
+              </Button>
             )}
-            <button
-              type="button"
-              className="btn btn-sm"
+            <Button
+              size="sm"
               onClick={() => setPickerOpen(true)}
             >
               {zh ? '▦ 项目数据' : '▦ Project Data'}
-            </button>
-            <button
-              type="button"
-              className="btn btn-sm"
+            </Button>
+            <Button
+              size="sm"
               onClick={() => fileInputRef.current?.click()}
             >
               {zh ? '↑ 上传文件' : '↑ Upload'}
-            </button>
+            </Button>
             {activeSchema && activeSchema.kind !== 'binary' && (
-              <button
-                type="button"
-                className="btn btn-sm"
+              <Button
+                size="sm"
                 onClick={() => void loadTemplateForPlugin(pluginId, activeSchema)}
               >
                 {zh ? '✦ 载入模板' : '✦ Template'}
-              </button>
+              </Button>
             )}
           </div>
         </div>
