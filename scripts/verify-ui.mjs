@@ -41,6 +41,35 @@ try {
 
   await page.screenshot({ path: shot('new-01-welcome.png') });
 
+  // Keep all figure controls reachable above the fold with a CPU fallback banner.
+  const figure = page.locator('.welcome-figure');
+  const choices = figure.locator('.figure-choice');
+  const arrows = figure.locator('.figure-arrows button');
+  const plot = figure.locator('svg[role="img"]');
+  const first = await choices.first().boundingBox();
+  const banner = await page.locator('.welcome > .banner-stack').evaluateAll(nodes => nodes[0]?.getBoundingClientRect().bottom ?? 0);
+  assert(first && first.y >= banner - 1, 'Banner covers figure controls');
+  const sources = new Set();
+  for (const [i, id] of ['terrain', 'lightcurve', 'heat', 'signal'].entries()) {
+    await choices.nth(i).click();
+    assert.equal(await figure.getAttribute('data-figure'), id);
+    assert.equal(await choices.nth(i).getAttribute('aria-pressed'), 'true');
+    assert.equal(await plot.count(), 1);
+    assert.doesNotMatch(await plot.getAttribute('aria-label'), /welcome\.|\{|NaN/);
+    sources.add(await figure.locator('figcaption p').innerText());
+  }
+  assert.equal(sources.size, 4);
+  await arrows.last().click();
+  assert.equal(await figure.getAttribute('data-figure'), 'terrain');
+  await arrows.first().click();
+  assert.equal(await figure.getAttribute('data-figure'), 'signal');
+  await choices.last().press('ArrowLeft');
+  assert.equal(await figure.getAttribute('data-figure'), 'heat');
+  assert(await choices.nth(2).evaluate(el => el === document.activeElement));
+  await page.keyboard.press('Home');
+  assert.equal(await figure.getAttribute('data-figure'), 'terrain');
+  step('welcome chart, source and keyboard navigation', true);
+
   // A WebGPU fallback banner may be visible just below the toolbar. Verify
   // that it cannot intercept the first menu row without changing the theme.
   const theme = page.locator('.welcome-topbar .menu-wrap > button').last();
