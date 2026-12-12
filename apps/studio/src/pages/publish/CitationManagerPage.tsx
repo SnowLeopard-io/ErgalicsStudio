@@ -8,6 +8,7 @@
 // and can be written back to the workspace (references.bib + CITATION.cff).
 // ==========================================================================
 
+import { Button, Input, Select, Textarea } from '@ergalics/ui';
 import { useMemo, useState } from 'react';
 import { useT } from '@/i18n';
 import { ToolShell } from '@/components/ToolShell';
@@ -208,21 +209,19 @@ export default function CitationManagerPage() {
           <div className="publish-side-head">
             <h2 className="publish-side-title">{t('publish.citation.library')} ({library.length})</h2>
           </div>
-          <input
-            className="input"
+          <Input
             placeholder={t('publish.citation.search')}
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             aria-label={t('publish.citation.search')}
           />
           <div className="publish-row">
-            <button
-              type="button"
-              className="btn btn-sm btn-primary"
+            <Button
+              size="sm" variant="primary"
               onClick={() => setPasteOpen((v) => !v)}
             >
               {t('publish.citation.import_bibtex')}
-            </button>
+            </Button>
             <label className="btn btn-sm publish-file-btn">
               {t('publish.citation.import_file')}
               <input
@@ -243,41 +242,39 @@ export default function CitationManagerPage() {
             </label>
           </div>
           <div className="publish-row">
-            <input
-              className="input publish-grow"
+            <Input
+              className="publish-grow"
               placeholder={t('publish.citation.doi_placeholder')}
               value={doi}
               onChange={(e) => setDoi(e.target.value)}
               aria-label={t('publish.citation.fetch_doi')}
             />
-            <button
-              type="button"
-              className="btn btn-sm"
+            <Button
+              size="sm"
               disabled={fetching || !doi.trim()}
               onClick={() => void handleDoi()}
             >
               {fetching ? t('publish.citation.fetching') : t('publish.citation.fetch_doi')}
-            </button>
+            </Button>
           </div>
 
           {pasteOpen && (
             <div className="publish-field">
-              <textarea
-                className="input publish-mono"
+              <Textarea
+                className="publish-mono"
                 rows={7}
                 value={pasteText}
                 placeholder={t('publish.citation.import_paste')}
                 onChange={(e) => setPasteText(e.target.value)}
                 aria-label={t('publish.citation.import_paste')}
               />
-              <button
-                type="button"
-                className="btn btn-sm btn-primary"
+              <Button
+                size="sm" variant="primary"
                 disabled={!pasteText.trim()}
                 onClick={() => importBibtex(pasteText)}
               >
                 {t('publish.citation.import_bibtex')}
-              </button>
+              </Button>
             </div>
           )}
 
@@ -287,8 +284,7 @@ export default function CitationManagerPage() {
                 key={entry.key}
                 className={`publish-list-item${entry.key === selectedKey ? ' is-active' : ''}`}
               >
-                <button
-                  type="button"
+                <Button unstyled
                   className="publish-list-select"
                   onClick={() => setSelectedKey(entry.key)}
                 >
@@ -296,16 +292,15 @@ export default function CitationManagerPage() {
                   <span className="publish-list-meta">
                     {entry.type} · {entry.fields.year ?? '—'} · {entry.key}
                   </span>
-                </button>
-                <button
-                  type="button"
+                </Button>
+                <Button unstyled
                   className="publish-delete"
                   aria-label={t('publish.citation.delete_entry')}
                   title={t('publish.citation.delete_entry')}
                   onClick={() => setDeleteTarget(entry)}
                 >
                   ×
-                </button>
+                </Button>
               </li>
             ))}
           </ul>
@@ -397,9 +392,9 @@ export default function CitationManagerPage() {
             <div className="publish-row publish-between">
               <h3 className="publish-card-title">{t('publish.citation.duplicates')}</h3>
               {duplicateGroups.length > 0 && (
-                <button type="button" className="btn btn-sm btn-primary" onClick={mergeDuplicates}>
+                <Button size="sm" variant="primary" onClick={mergeDuplicates}>
                   {t('publish.citation.merge')} ({duplicateGroups.length})
-                </button>
+                </Button>
               )}
             </div>
             {duplicateGroups.length === 0 ? (
@@ -429,8 +424,8 @@ export default function CitationManagerPage() {
               <div className="publish-field-grid">
                 <label className="publish-label">
                   {t('publish.citation.field_key')}
-                  <input
-                    className="input publish-mono"
+                  <Input
+                    className="publish-mono"
                     value={selected.key}
                     onChange={(e) => {
                       const key = e.target.value.trim();
@@ -448,8 +443,8 @@ export default function CitationManagerPage() {
                 </label>
                 <label className="publish-label">
                   type
-                  <input
-                    className="input publish-mono"
+                  <Input
+                    className="publish-mono"
                     value={selected.type}
                     onChange={(e) => patchSelected({ type: e.target.value.trim() || 'misc' })}
                   />
@@ -460,41 +455,39 @@ export default function CitationManagerPage() {
                 {Object.entries(selected.fields).map(([field, value]) => (
                   <div key={field} className="publish-field-row">
                     <span className="publish-field-name publish-mono">{field}</span>
-                    <input
-                      className="input"
+                    <Input
+                      aria-label={field}
                       value={value}
                       onChange={(e) => patchField(field, e.target.value)}
                     />
-                    <button
-                      type="button"
+                    <Button unstyled
                       className="publish-delete"
                       onClick={() => removeField(field)}
                       aria-label={`${t('publish.common.delete')} ${field}`}
                       title={`${t('publish.common.delete')} ${field}`}
                     >
                       ×
-                    </button>
+                    </Button>
                   </div>
                 ))}
               </div>
               <div className="publish-row">
-                <input
-                  className="input publish-grow publish-mono"
+                <Input
+                  className="publish-grow publish-mono"
                   placeholder="field"
                   value={newField.name}
                   onChange={(e) => setNewField({ ...newField, name: e.target.value })}
                   aria-label="field"
                 />
-                <input
-                  className="input publish-grow"
+                <Input
+                  className="publish-grow"
                   placeholder="value"
                   value={newField.value}
                   onChange={(e) => setNewField({ ...newField, value: e.target.value })}
                   aria-label="value"
                 />
-                <button
-                  type="button"
-                  className="btn btn-sm"
+                <Button
+                  size="sm"
                   disabled={!newField.name.trim()}
                   onClick={() => {
                     patchField(newField.name.trim().toLowerCase(), newField.value);
@@ -502,13 +495,12 @@ export default function CitationManagerPage() {
                   }}
                 >
                   {t('publish.citation.add_field')}
-                </button>
+                </Button>
               </div>
 
               <div className="publish-row publish-between">
                 <div className="publish-mini-title">{t('publish.citation.format_preview')}</div>
-                <select
-                  className="select"
+                <Select
                   value={style}
                   onChange={(e) => setStyle(e.target.value as typeof style)}
                   aria-label={t('publish.common.style')}
@@ -516,7 +508,7 @@ export default function CitationManagerPage() {
                   {CITATION_STYLES.map((s) => (
                     <option key={s.id} value={s.id}>{s.label}</option>
                   ))}
-                </select>
+                </Select>
               </div>
               <div className="publish-citation-list">
                 {CITATION_STYLES.map((s) => (
@@ -539,18 +531,16 @@ export default function CitationManagerPage() {
           <div className="publish-card">
             <div className="publish-row publish-between">
               <h3 className="publish-card-title">{t('publish.citation.cff')}</h3>
-              <button
-                type="button"
-                className="btn btn-sm"
+              <Button
+                size="sm"
                 onClick={() => setCffManual(null)}
               >
                 {t('publish.citation.cff_generate')}
-              </button>
+              </Button>
             </div>
             <label className="publish-label">
               {t('publish.citation.cff_title')}
-              <input
-                className="input"
+              <Input
                 value={cffTitle}
                 onChange={(e) => {
                   setCffTitle(e.target.value);
@@ -558,7 +548,7 @@ export default function CitationManagerPage() {
                 }}
               />
             </label>
-            <textarea
+            <Textarea unstyled
               className="publish-cff publish-mono"
               rows={12}
               value={cffText}

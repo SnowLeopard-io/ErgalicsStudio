@@ -8,6 +8,7 @@
 // Jupyter/PDF export and a Git workspace snapshot round out the surface.
 // ==========================================================================
 
+import { Button, Input, Select, Textarea } from '@ergalics/ui';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useT } from '@/i18n';
 import { ToolShell } from '@/components/ToolShell';
@@ -282,15 +283,14 @@ export default function CollabNotebookPage() {
         <aside className="publish-side">
           <div className="publish-side-head">
             <h2 className="publish-side-title">{t('publish.collab.notes')}</h2>
-            <button type="button" className="btn btn-sm btn-primary" onClick={createNote}>
+            <Button size="sm" variant="primary" onClick={createNote}>
               + {t('publish.collab.new')}
-            </button>
+            </Button>
           </div>
           <ul className="publish-list publish-list-scroll">
             {notes.map((n) => (
               <li key={n.id} className={`publish-list-item${n.id === note?.id ? ' is-active' : ''}`}>
-                <button
-                  type="button"
+                <Button unstyled
                   className="publish-list-select"
                   onClick={() => {
                     setActiveNote(n.id);
@@ -301,16 +301,15 @@ export default function CollabNotebookPage() {
                   <span className="publish-list-meta">
                     {n.cells.length} cells · {new Date(n.updatedAt).toLocaleString()}
                   </span>
-                </button>
-                <button
-                  type="button"
+                </Button>
+                <Button unstyled
                   className="publish-delete"
                   aria-label={t('publish.common.delete')}
                   title={t('publish.common.delete')}
                   onClick={() => setDeleteTarget(n)}
                 >
                   ×
-                </button>
+                </Button>
               </li>
             ))}
           </ul>
@@ -344,23 +343,22 @@ export default function CollabNotebookPage() {
               <div className="publish-card">
                 <label className="publish-label">
                   {t('publish.collab.title')}
-                  <input
-                    className="input"
+                  <Input
                     value={note.title}
                     onChange={(e) => persist({ ...note, title: e.target.value, updatedAt: Date.now() })}
                   />
                 </label>
                 <div className="publish-row publish-between publish-wrap">
                   <div className="publish-row">
-                    <button type="button" className="btn btn-sm" onClick={() => addCell('md')}>
+                    <Button size="sm" onClick={() => addCell('md')}>
                       {t('publish.collab.add_md')}
-                    </button>
-                    <button type="button" className="btn btn-sm" onClick={() => addCell('code')}>
+                    </Button>
+                    <Button size="sm" onClick={() => addCell('code')}>
                       {t('publish.collab.add_code')}
-                    </button>
-                    <button type="button" className="btn btn-sm" onClick={checkpoint}>
+                    </Button>
+                    <Button size="sm" onClick={checkpoint}>
                       {t('publish.collab.checkpoint')}
-                    </button>
+                    </Button>
                   </div>
                   <div className="publish-row publish-wrap">
                     <ExportArtifacts
@@ -434,27 +432,25 @@ export default function CollabNotebookPage() {
                       {index + 1} · {cell.type === 'code' ? t('publish.collab.cell_code') : t('publish.collab.cell_md')}
                     </span>
                     <div className="publish-row">
-                      <select
-                        className="select"
+                      <Select
                         value={cell.type}
                         onChange={(e) => patchCell(cell.id, { type: e.target.value as CollabCell['type'] })}
                         aria-label={t('publish.collab.cell_md')}
                       >
                         <option value="md">{t('publish.collab.cell_md')}</option>
                         <option value="code">{t('publish.collab.cell_code')}</option>
-                      </select>
-                      <button
-                        type="button"
+                      </Select>
+                      <Button unstyled
                         className="publish-delete is-always"
                         aria-label={t('publish.common.delete')}
                         title={t('publish.common.delete')}
                         onClick={() => setDeleteCell(cell)}
                       >
                         ×
-                      </button>
+                      </Button>
                     </div>
                   </div>
-                  <textarea
+                  <Textarea unstyled
                     className={`publish-cell-input${cell.type === 'code' ? ' publish-mono' : ''}`}
                     value={crdtText(cell.crdt)}
                     onChange={(e) => persist(updateCellText(note, cell.id, e.target.value))}
@@ -474,20 +470,19 @@ export default function CollabNotebookPage() {
                           <span className="publish-muted">
                             {new Date(comment.createdAt).toLocaleString()}
                           </span>
-                          <button
-                            type="button"
-                            className="btn btn-sm"
+                          <Button
+                            size="sm"
                             onClick={() => toggleComment(cell, comment.id)}
                           >
                             {comment.resolved ? t('publish.collab.resolved') : t('publish.collab.resolve')}
-                          </button>
+                          </Button>
                         </div>
                         <p>{comment.text}</p>
                       </div>
                     ))}
                     <div className="publish-row">
-                      <input
-                        className="input publish-grow"
+                      <Input
+                        className="publish-grow"
                         placeholder={t('publish.collab.comment_placeholder')}
                         value={commentDrafts[cell.id] ?? ''}
                         onChange={(e) =>
@@ -497,9 +492,9 @@ export default function CollabNotebookPage() {
                           if (e.key === 'Enter') addComment(cell);
                         }}
                       />
-                      <button type="button" className="btn btn-sm" onClick={() => addComment(cell)}>
+                      <Button size="sm" onClick={() => addComment(cell)}>
                         {t('publish.collab.add_comment')}
-                      </button>
+                      </Button>
                     </div>
                   </div>
                 </div>
@@ -513,13 +508,12 @@ export default function CollabNotebookPage() {
                   <ul className="publish-plain-list">
                     {(note.history ?? []).map((point) => (
                       <li key={point.id}>
-                        <button
-                          type="button"
+                        <Button unstyled
                           className="publish-link"
                           onClick={() => setHistoryId(point.id === historyId ? null : point.id)}
                         >
                           {new Date(point.at).toLocaleString()}
-                        </button>
+                        </Button>
                         <span className="publish-muted"> · {point.cells.length} cells</span>
                       </li>
                     ))}
