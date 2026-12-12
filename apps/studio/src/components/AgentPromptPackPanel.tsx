@@ -2,6 +2,7 @@
 // Domain prompt pack editor (v2.6 R2.2) — workspace JSON + effective layer
 // ==========================================================================
 
+import { Button, Textarea } from '@ergalics/ui';
 import { useCallback, useEffect, useState } from 'react';
 import { useT } from '@/i18n';
 import { useAppStore } from '@/stores/appStore';
@@ -77,7 +78,7 @@ export function AgentPromptPackPanel() {
       <label className="ai-field">
         <span>{t('agent.pack.editor')}</span>
         <p className="ai-policy-note">{t('agent.pack.hint')}</p>
-        <textarea
+        <Textarea unstyled
           className="ai-draft-code ai-pack-editor"
           rows={12}
           spellCheck={false}
@@ -86,9 +87,9 @@ export function AgentPromptPackPanel() {
         />
       </label>
       {error && <p className="ai-advice-text" role="alert">{error}</p>}
-      <button type="button" className="btn btn-sm btn-primary" onClick={() => void save()}>
+      <Button size="sm" variant="primary" onClick={() => void save()}>
         {t('agent.pack.save')}
-      </button>
+      </Button>
     </section>
   );
 }

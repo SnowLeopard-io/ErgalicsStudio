@@ -11,6 +11,7 @@
 // "允许哪些"，不负责"定义什么"。定义和授权分开，才不会长出第二套 schema。
 // ==========================================================================
 
+import { Button, Checkbox } from '@ergalics/ui';
 import { ensureHostToolsRegistered, toolRegistry } from '@/core/ai/tools';
 import { isMutatingTool, isReadOnlyTool } from '@/core/ai/tools/registry';
 import { useAiToolPolicyStore } from '@/stores/aiToolPolicyStore';
@@ -54,8 +55,7 @@ export function AgentCapabilityPanel() {
           return (
             <li key={tool.name} className="agent-cap-item">
               <label className="agent-cap-row">
-                <input
-                  type="checkbox"
+                <Checkbox
                   checked={!disabledTools.includes(tool.name)}
                   onChange={(e) => toggleTool(tool.name, e.target.checked)}
                 />
@@ -81,9 +81,9 @@ export function AgentCapabilityPanel() {
       </ul>
 
       <div className="agent-cap-foot">
-        <button type="button" className="btn btn-sm" onClick={enableAll} disabled={disabledTools.length === 0}>
+        <Button size="sm" onClick={enableAll} disabled={disabledTools.length === 0}>
           {t('agent.cap.enable_all')}
-        </button>
+        </Button>
       </div>
     </div>
   );

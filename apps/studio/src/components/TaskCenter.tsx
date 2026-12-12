@@ -6,6 +6,7 @@
 // Running domain tasks expose cancel; registered tasks may also offer retry.
 // ==========================================================================
 
+import { Button } from '@ergalics/ui';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useT } from '@/i18n';
 import { usePluginStore } from '@/stores/pluginStore';
@@ -122,15 +123,14 @@ export function TaskCenter() {
     <li key={task.id} className={`task-item task-${task.status}`}>
       <div className="task-item-head">
         <span className="task-item-label">{task.label}</span>
-        <button
-          type="button"
+        <Button unstyled
           className="task-item-dismiss"
           aria-label={t('common.close')}
           title={t('common.close')}
           onClick={() => removeTask(task.id)}
         >
           <CloseIcon size={11} />
-        </button>
+        </Button>
       </div>
       {task.progress !== undefined && (
         <span className="task-progress-track" aria-hidden="true">
@@ -140,37 +140,34 @@ export function TaskCenter() {
       {task.detail && <span className="task-item-detail">{task.detail}</span>}
       <div className="task-item-actions">
         {task.cancel && (
-          <button
-            type="button"
-            className="btn btn-sm"
+          <Button
+            size="sm"
             onClick={() => {
               task.cancel?.();
               removeTask(task.id);
             }}
           >
             {t('ux.tasks.cancel')}
-          </button>
+          </Button>
         )}
         {task.status === 'error' && task.retry && (
-          <button
-            type="button"
-            className="btn btn-sm btn-primary"
+          <Button
+            size="sm" variant="primary"
             onClick={() => {
               removeTask(task.id);
               task.retry?.();
             }}
           >
             {t('ux.tasks.retry')}
-          </button>
+          </Button>
         )}
         {task.status === 'error' && task.detail && (
-          <button
-            type="button"
-            className="btn btn-sm"
+          <Button
+            size="sm"
             onClick={() => void navigator.clipboard?.writeText(`${task.label}\n${task.detail ?? ''}`)}
           >
             {t('ux.tasks.copy')}
-          </button>
+          </Button>
         )}
       </div>
     </li>
@@ -178,8 +175,7 @@ export function TaskCenter() {
 
   return (
     <div className="task-center" ref={wrapRef}>
-      <button
-        type="button"
+      <Button unstyled
         className={`statusbar-btn task-chip${running > 0 ? ' is-running' : ''}`}
         aria-label={t('ux.tasks.title')}
         aria-expanded={open}
@@ -187,16 +183,16 @@ export function TaskCenter() {
       >
         {t('ux.tasks.title')}
         {running > 0 && <span className="task-chip-count">{running}</span>}
-      </button>
+      </Button>
 
       {open && (
         <div className="task-popover" role="dialog" aria-label={t('ux.tasks.title')}>
           <div className="task-popover-head">
             <span className="statusbar-popover-title">{t('ux.tasks.title')}</span>
             {finished.length > 0 && (
-              <button type="button" className="btn btn-sm" onClick={clearFinished}>
+              <Button size="sm" onClick={clearFinished}>
                 {t('ux.tasks.clear')}
-              </button>
+              </Button>
             )}
           </div>
 
@@ -219,9 +215,9 @@ export function TaskCenter() {
                   {item.detail && <span className="task-item-detail">{item.detail}</span>}
                   {item.cancel && (
                     <div className="task-item-actions">
-                      <button type="button" className="btn btn-sm" onClick={item.cancel}>
+                      <Button size="sm" onClick={item.cancel}>
                         {t('ux.tasks.cancel')}
-                      </button>
+                      </Button>
                     </div>
                   )}
                 </li>

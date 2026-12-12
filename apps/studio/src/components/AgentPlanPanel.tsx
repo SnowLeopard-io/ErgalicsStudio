@@ -2,6 +2,7 @@
 // Agent plan preview / control surface (v2.6 R1.1)
 // ==========================================================================
 
+import { Button, Input, Textarea } from '@ergalics/ui';
 import { useState } from 'react';
 import { useT } from '@/i18n';
 import { usePlanStore } from '@/stores/planStore';
@@ -50,26 +51,29 @@ function StepCard({ step, index }: { step: AgentPlanStep; index: number }) {
         <>
           {editing ? (
             <div className="ai-plan-edit">
-              <textarea className="input" rows={4} value={params} onChange={(e) => setParams(e.target.value)} />
-              <button type="button" className="btn btn-sm btn-primary" onClick={save}>{t('agent.plan.save')}</button>
+              <Textarea
+                aria-label={`${step.title} ${t('workbench.right.params')} (JSON)`}
+                rows={4}
+                value={params}
+                onChange={(e) => setParams(e.target.value)}
+              />
+              <Button size="sm" variant="primary" onClick={save}>{t('agent.plan.save')}</Button>
             </div>
           ) : (
-            <button type="button" className="btn btn-sm" onClick={() => setEditing(true)}>{t('agent.plan.edit')}</button>
+            <Button size="sm" onClick={() => setEditing(true)}>{t('agent.plan.edit')}</Button>
           )}
           <div className="ai-plan-edit">
-            <input
-              className="input"
+            <Input
               placeholder={t('agent.plan.result_placeholder')}
               value={manual}
               onChange={(e) => setManual(e.target.value)}
             />
-            <button
-              type="button"
-              className="btn btn-sm"
+            <Button
+              size="sm"
               onClick={() => { takeover(step.id, parseManual(manual)); setManual(''); }}
             >
               {t('agent.plan.takeover')}
-            </button>
+            </Button>
           </div>
         </>
       )}
@@ -108,26 +112,26 @@ export function AgentPlanPanel() {
             {t(statusKey(plan.status))} · {t('agent.plan.budget', { used: plan.usedToolCalls, max: plan.budget.maxToolCalls })}
           </div>
         </div>
-        <button type="button" className="btn btn-sm" onClick={clear}>×</button>
+        <Button size="sm" onClick={clear}>×</Button>
       </div>
 
       <div className="ai-plan-actions">
         {plan.status === 'draft' && (
-          <button type="button" className="btn btn-sm btn-primary" disabled={busy} onClick={() => void run()}>
+          <Button size="sm" variant="primary" disabled={busy} onClick={() => void run()}>
             {t('agent.plan.confirm')}
-          </button>
+          </Button>
         )}
         {plan.status === 'running' && (
-          <button type="button" className="btn btn-sm" onClick={pause}>{t('agent.plan.pause')}</button>
+          <Button size="sm" onClick={pause}>{t('agent.plan.pause')}</Button>
         )}
         {plan.status === 'paused' && (
-          <button type="button" className="btn btn-sm btn-primary" onClick={resume}>{t('agent.plan.resume')}</button>
+          <Button size="sm" variant="primary" onClick={resume}>{t('agent.plan.resume')}</Button>
         )}
         {(plan.status === 'running' || plan.status === 'paused') && (
-          <button type="button" className="btn btn-sm btn-danger" onClick={abort}>{t('agent.plan.abort')}</button>
+          <Button size="sm" variant="danger" onClick={abort}>{t('agent.plan.abort')}</Button>
         )}
         {plan.status === 'failed' && (
-          <button type="button" className="btn btn-sm" onClick={() => void run()}>{t('agent.plan.retry')}</button>
+          <Button size="sm" onClick={() => void run()}>{t('agent.plan.retry')}</Button>
         )}
       </div>
 
