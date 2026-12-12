@@ -13,6 +13,7 @@ import { useT } from '@/i18n';
 import { useAppStore } from '@/stores/appStore';
 import { useProjectStore } from '@/stores/projectStore';
 import { buildSupplement, countWorkspaceDataFiles } from '@/core/package/supplement';
+import { getSessionAuditKey } from '@/core/result/auditSignature';
 import { downloadBlob } from '@/core/download';
 import { logger } from '@ergalics/plugin-sdk';
 import { ToolShell } from '@/components/ToolShell';
@@ -67,6 +68,7 @@ export default function SupplementPage() {
         includeCode,
         includeWorkspace,
         reproLock: includeLock,
+        auditKey: getSessionAuditKey(),
         meta: {
           author: author.trim() || undefined,
           license: license.trim() || undefined,

@@ -20,6 +20,8 @@ import { seedStandardSkeleton } from '@/core/vfs/skeleton';
 import { createEmptyProject } from '@/types/project';
 import type { Project } from '@/types/project';
 import { createRunRecord } from '@ergalics/plugin-sdk/types';
+import { createResultRecord } from '@/core/result/record';
+import { createAuditSigningKey } from '@/core/result/auditSignature';
 import { MemoryBuildCache } from '@/core/build/cache';
 import { encodeDataValue } from '@/core/build/codec';
 import { cacheBundleToJson, exportCacheBundle } from '@/core/build/bundle';
@@ -260,6 +262,46 @@ describe('buildSupplement — reproducibility bundle (one packager)', () => {
     entries['manifest.json'] = strToU8(JSON.stringify(clean));
     const tampered = verifySupplementBundle(zipSync(entries, { level: 6 }));
     expect(tampered.issues).toContain('manifest digest mismatch');
+  });
+});
+
+describe('supplement audit chain', () => {
+  it('embeds a signed chain and verifies it after an independent import', async () => {
+    const project = makeProject();
+    const root = createResultRecord({ pluginId: 'stats.t', params: { n: 5 }, seed: 1 });
+    project.state.results = [
+      root,
+      createResultRecord({ pluginId: 'stats.derived', parentRecord: root }),
+    ];
+    const bytes = await buildSupplement(project, {
+      vfs: new MemoryVfs(),
+      integrity: true,
+      auditKey: createAuditSigningKey('b2'.repeat(32)),
+    });
+    const files = unzipSync(bytes);
+    expect(files['audit-chain.json']).toBeDefined();
+
+    const result = verifySupplementBundle(bytes);
+    expect(result.issues).toEqual([]);
+    expect(result.verified).toContain('audit-chain.json');
+  });
+
+  it('reports a tampered record inside an otherwise intact zip', async () => {
+    const project = makeProject();
+    project.state.results = [createResultRecord({ pluginId: 'stats.t', params: { n: 5 } })];
+    const bytes = await buildSupplement(project, {
+      vfs: new MemoryVfs(),
+      auditKey: createAuditSigningKey('c3'.repeat(32)),
+    });
+    const files = unzipSync(bytes);
+    const envelope = JSON.parse(strFromU8(files['audit-chain.json']!));
+    envelope.records[0].params.n = 999;
+    files['audit-chain.json'] = strToU8(JSON.stringify(envelope));
+
+    const result = verifySupplementBundle(zipSync(files, { level: 6 }));
+    expect(result.ok).toBe(false);
+    expect(result.issues.some((issue) => issue.includes('audit chain'))).toBe(true);
+    expect(result.issues.some((issue) => issue.includes('audit signature'))).toBe(true);
   });
 });
 

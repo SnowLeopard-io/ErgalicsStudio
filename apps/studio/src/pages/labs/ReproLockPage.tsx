@@ -32,6 +32,7 @@ import {
 import { downloadBlob } from '@/core/download';
 import { attestationToJson } from '@/core/build/provenance';
 import { buildSupplement, verifySupplementBundle } from '@/core/package/supplement';
+import { getSessionAuditKey } from '@/core/result/auditSignature';
 import { ExportArtifacts } from '@/components/ExportArtifacts';
 import { fmt } from '../research/researchUi';
 import { ToolShell } from '@/components/ToolShell';
@@ -153,6 +154,7 @@ export default function ReproLockPage() {
         includeWorkspace: false,
         reproLock: true,
         integrity: true,
+        auditKey: getSessionAuditKey(),
       });
       const safe = project.name.replace(/[^\w\u4e00-\u9fa5-]+/g, '_').slice(0, 48) || 'project';
       downloadBlob(`${safe}-repro-bundle.zip`, bytes, 'application/zip');

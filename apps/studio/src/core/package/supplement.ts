@@ -29,6 +29,13 @@ import {
 } from '@/core/repro/lock';
 import { logger } from '@ergalics/plugin-sdk';
 import { getVfs, type Vfs } from '@/core/vfs';
+import {
+  auditEnvelopeText,
+  parseAuditEnvelope,
+  signAuditChain,
+  verifyAuditEnvelope,
+  type AuditSigningKey,
+} from '@/core/result/auditSignature';
 
 export interface SupplementMeta {
   author?: string;
@@ -63,6 +70,8 @@ export interface SupplementOptions {
   reproLock?: boolean;
   /** Metadata form values (author / license / description). */
   meta?: SupplementMeta;
+  /** Seal the embedded ResultRecord audit chain. Pass `null` to opt out. */
+  auditKey?: AuditSigningKey | null;
   /** Vfs override (tests inject a MemoryVfs); defaults to the global one. */
   vfs?: Vfs;
   /** Workspace root override; defaults to the project's own workspace. */
@@ -95,6 +104,8 @@ export interface SupplementManifest {
     buildCache: string | null;
     attestation: string | null;
     project: string | null;
+    /** Signed ResultRecord chain (v2.5), when audit signing is enabled. */
+    auditChain: string | null;
   };
   /** Present when `integrity: true`: digests of every member + a manifest digest. */
   integrity?: {
@@ -186,6 +197,7 @@ export async function buildSupplement(
     buildCache: null,
     attestation: null,
     project: null,
+    auditChain: null,
   };
 
   for (const file of workspaceFiles) {
@@ -229,6 +241,13 @@ export async function buildSupplement(
     entries['project.clproj'] = strToU8(serializeProject(project));
     contents.project = 'project.clproj';
     contents.files.push('project.clproj');
+  }
+
+  if (opts.auditKey && (project.state.results?.length ?? 0) > 0) {
+    const envelope = signAuditChain(project.state.results!, opts.auditKey);
+    entries['audit-chain.json'] = strToU8(auditEnvelopeText(envelope));
+    contents.auditChain = 'audit-chain.json';
+    contents.files.push('audit-chain.json');
   }
 
   const manifest: SupplementManifest = {
@@ -354,6 +373,27 @@ export function verifySupplementBundle(bytes: Uint8Array): SupplementVerificatio
     const parsed = parseJson(manifest.contents.buildCache);
     if (parsed !== null) {
       for (const issue of verifyCacheBundle(parsed).issues) issues.push(`build cache: ${issue}`);
+    }
+  }
+  if (manifest.contents?.auditChain) {
+    const text = entries[manifest.contents.auditChain];
+    if (!text) {
+      issues.push(`missing audit chain: ${manifest.contents.auditChain}`);
+    } else {
+      const envelope = parseAuditEnvelope(strFromU8(text));
+      if (!envelope) {
+        issues.push('invalid audit chain envelope');
+      } else {
+        const audit = verifyAuditEnvelope(envelope);
+        for (const issue of audit.issues) {
+          issues.push(`audit chain: ${issue.message}`);
+        }
+        if (!audit.signature.ok) {
+          issues.push(`audit signature: ${audit.signature.reason ?? 'verification failed'}`);
+        } else {
+          verified.push(manifest.contents.auditChain);
+        }
+      }
     }
   }
   return { ok: issues.length === 0, issues, manifest, verified };
