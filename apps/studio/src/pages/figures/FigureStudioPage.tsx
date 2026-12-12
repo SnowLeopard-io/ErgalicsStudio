@@ -7,6 +7,7 @@
 // project.state.figureSheets via figureStore.
 // ==========================================================================
 
+import { Button, Checkbox, Input, Select, Textarea } from '@ergalics/ui';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useT } from '@/i18n';
 import { Modal } from '@/components/Modal';
@@ -613,8 +614,8 @@ export default function FigureStudioPage() {
   const sheetActions =
     project && sheets.length > 0 ? (
       <>
-        <select
-          className="input figures-sheet-select"
+        <Select
+          nativeArrow className="figures-sheet-select"
           value={active?.id ?? ''}
           aria-label={t('figure.sheets')}
           onChange={(e) => setActive(e.target.value)}
@@ -624,20 +625,20 @@ export default function FigureStudioPage() {
               {s.name}
             </option>
           ))}
-        </select>
-        <button type="button" className="btn btn-sm" onClick={() => createSheet()}>
+        </Select>
+        <Button size="sm" onClick={() => createSheet()}>
           + {t('figure.new_sheet')}
-        </button>
-        <button type="button" className="btn btn-sm btn-danger" onClick={handleDeleteSheet}>
+        </Button>
+        <Button size="sm" variant="danger" onClick={handleDeleteSheet}>
           {t('figure.delete_sheet')}
-        </button>
-        <button type="button" className="btn btn-sm" onClick={() => { setCheckOpen(false); setCaptionOpen(true); }}
+        </Button>
+        <Button size="sm" onClick={() => { setCheckOpen(false); setCaptionOpen(true); }}
           data-tour="figure-caption">
           {t('submit.caption_generate')}
-        </button>
-        <button type="button" className="btn btn-sm btn-primary" onClick={() => { setCaptionOpen(false); setCheckOpen(true); }}>
+        </Button>
+        <Button size="sm" variant="primary" onClick={() => { setCaptionOpen(false); setCheckOpen(true); }}>
           {t('submit.check')}
-        </button>
+        </Button>
       </>
     ) : null;
 
@@ -649,9 +650,9 @@ export default function FigureStudioPage() {
           title={t('figure.no_sheets')}
           description={t('figure.no_sheets_hint')}
           actions={
-            <button type="button" className="btn btn-primary" onClick={() => createSheet()}>
+            <Button variant="primary" onClick={() => createSheet()}>
               + {t('figure.new_sheet')}
-            </button>
+            </Button>
           }
         />
       )}
@@ -663,9 +664,8 @@ export default function FigureStudioPage() {
               <label className="figures-label" htmlFor="figure-name">
                 {t('project.name')}
               </label>
-              <input
+              <Input
                 id="figure-name"
-                className="input"
                 value={active.name}
                 onChange={(e) => updateSheet(active.id, { name: e.target.value })}
               />
@@ -675,9 +675,9 @@ export default function FigureStudioPage() {
               <label className="figures-label" htmlFor="figure-template">
                 {t('figure.template')}
               </label>
-              <select
+              <Select
                 id="figure-template"
-                className="input"
+                nativeArrow
                 value={active.templateId}
                 onChange={(e) => updateSheet(active.id, { templateId: e.target.value })}
               >
@@ -686,21 +686,20 @@ export default function FigureStudioPage() {
                     {tpl.name}
                   </option>
                 ))}
-              </select>
+              </Select>
             </div>
 
             <div className="figures-side-header">
               <h2 className="figures-subtitle">
                 {t('figure.panels')} ({active.panels.length})
               </h2>
-              <button
-                type="button"
+              <Button
                 id="figure-add-panel"
-                className="btn btn-sm btn-primary"
+                size="sm" variant="primary"
                 onClick={openAdd}
               >
                 + {t('figure.add_panel')}
-              </button>
+              </Button>
             </div>
 
             {active.panels.length === 0 && (
@@ -710,13 +709,12 @@ export default function FigureStudioPage() {
                   title={t('figure.empty')}
                   description={t('figure.empty_hint')}
                   actions={
-                    <button
-                      type="button"
-                      className="btn btn-primary btn-sm"
+                    <Button
+                      variant="primary" size="sm"
                       onClick={openAdd}
                     >
                       + {t('figure.add_panel')}
-                    </button>
+                    </Button>
                   }
                 />
               )}
@@ -754,21 +752,19 @@ export default function FigureStudioPage() {
                       </div>
                     </div>
                     <div className="figures-panel-actions">
-                      <button
-                        type="button"
-                        className="btn btn-sm"
+                      <Button
+                        size="sm"
                         onClick={() => openEdit(index)}
                       >
                         {t('figure.edit')}
-                      </button>
-                      <button
-                        type="button"
-                        className="btn btn-sm btn-danger"
+                      </Button>
+                      <Button
+                        size="sm" variant="danger"
                         aria-label={t('figure.remove_panel', { tag })}
                         onClick={() => handleRemovePanel(index)}
                       >
                         {t('common.delete')}
-                      </button>
+                      </Button>
                     </div>
                   </li>
                 );
@@ -795,9 +791,9 @@ export default function FigureStudioPage() {
               <label className="figures-label" htmlFor="figure-caption">
                 {t('figure.caption')}
               </label>
-              <textarea
+              <Textarea
                 id="figure-caption"
-                className="input figures-caption"
+                className="figures-caption"
                 rows={3}
                 placeholder={t('figure.caption_placeholder')}
                 value={active.caption}
@@ -821,8 +817,7 @@ export default function FigureStudioPage() {
                     content: () => null,
                     extra: format === 'pdf' ? (
                       <label className="figures-vector-toggle" title={t('figure.vector_pdf')}>
-                        <input
-                          type="checkbox"
+                        <Checkbox
                           checked={pdfVector}
                           onChange={(e) => setPdfVector(e.target.checked)}
                         />
@@ -856,12 +851,12 @@ export default function FigureStudioPage() {
         closeOnEscape={!sourceOpen}
         footer={
           <>
-            <button type="button" className="btn" onClick={() => setEditorOpen(false)}>
+            <Button onClick={() => setEditorOpen(false)}>
               {t('common.cancel')}
-            </button>
-            <button type="button" className="btn btn-primary" onClick={savePanel}>
+            </Button>
+            <Button variant="primary" onClick={savePanel}>
               {t('common.ok')}
-            </button>
+            </Button>
           </>
         }
       >
@@ -871,9 +866,9 @@ export default function FigureStudioPage() {
               <label className="figures-label" htmlFor="panel-kind">
                 {t('figure.panel_kind')}
               </label>
-              <select
+              <Select
                 id="panel-kind"
-                className="input"
+                nativeArrow
                 value={draft.kind}
                 onChange={(e) => setDraft({ ...draft, kind: e.target.value as PanelKind })}
               >
@@ -882,15 +877,14 @@ export default function FigureStudioPage() {
                 <option value="histogram">{t('figure.kind_histogram')}</option>
                 <option value="bar">{t('figure.kind_bar')}</option>
                 <option value="field">{t('figure.kind_field')}</option>
-              </select>
+              </Select>
             </div>
             <div className="figures-field">
               <label className="figures-label" htmlFor="panel-title">
                 {t('figure.panel_title')}
               </label>
-              <input
+              <Input
                 id="panel-title"
-                className="input"
                 value={draft.title}
                 onChange={(e) => setDraft({ ...draft, title: e.target.value })}
               />
@@ -899,9 +893,8 @@ export default function FigureStudioPage() {
               <label className="figures-label" htmlFor="panel-x">
                 {t('figure.panel_xlabel')}
               </label>
-              <input
+              <Input
                 id="panel-x"
-                className="input"
                 value={draft.xLabel}
                 onChange={(e) => setDraft({ ...draft, xLabel: e.target.value })}
               />
@@ -910,9 +903,8 @@ export default function FigureStudioPage() {
               <label className="figures-label" htmlFor="panel-y">
                 {t('figure.panel_ylabel')}
               </label>
-              <input
+              <Input
                 id="panel-y"
-                className="input"
                 value={draft.yLabel}
                 onChange={(e) => setDraft({ ...draft, yLabel: e.target.value })}
               />
@@ -921,9 +913,8 @@ export default function FigureStudioPage() {
               <label className="figures-label" htmlFor="panel-name">
                 {t('figure.panel_name')}
               </label>
-              <input
+              <Input
                 id="panel-name"
-                className="input"
                 value={draft.seriesName}
                 onChange={(e) => setDraft({ ...draft, seriesName: e.target.value })}
               />
@@ -944,11 +935,10 @@ export default function FigureStudioPage() {
               <label className="figures-label" htmlFor="panel-row">
                 {t('figure.panel_row')}
               </label>
-              <input
+              <Input
                 id="panel-row"
                 type="text"
                 inputMode="numeric"
-                className="input"
                 placeholder="0"
                 value={draft.row}
                 onChange={(e) => setDraft({ ...draft, row: e.target.value })}
@@ -958,11 +948,10 @@ export default function FigureStudioPage() {
               <label className="figures-label" htmlFor="panel-col">
                 {t('figure.panel_col')}
               </label>
-              <input
+              <Input
                 id="panel-col"
                 type="text"
                 inputMode="numeric"
-                className="input"
                 placeholder="0"
                 value={draft.col}
                 onChange={(e) => setDraft({ ...draft, col: e.target.value })}
@@ -974,9 +963,8 @@ export default function FigureStudioPage() {
             <label className="figures-label" htmlFor="panel-source">
               {t('figure.source_result')}
             </label>
-            <button
+            <Button unstyled
               id="panel-source"
-              type="button"
               className="input figures-source-trigger"
               onClick={() => setSourceOpen(true)}
             >
@@ -987,7 +975,7 @@ export default function FigureStudioPage() {
                 {draft.sourceResultId ? '∑' : '▾'}
               </span>
               <span className="figures-source-label">{draftSourceLabel}</span>
-            </button>
+            </Button>
             <span className="figures-field-hint">{t('figure.source_result_hint')}</span>
           </div>
 
@@ -995,9 +983,9 @@ export default function FigureStudioPage() {
             <label className="figures-label" htmlFor="panel-data">
               {t('figure.panel_data')}
             </label>
-            <textarea
+            <Textarea
               id="panel-data"
-              className="input figures-data"
+              className="figures-data"
               rows={7}
               placeholder={'0,1\n1,2.5\n2,4.1'}
               value={draft.dataText}

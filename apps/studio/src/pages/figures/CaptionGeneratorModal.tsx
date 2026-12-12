@@ -7,6 +7,7 @@
 // Default language follows the active UI locale; the user can override it.
 // ==========================================================================
 
+import { Button, Select, Textarea } from '@ergalics/ui';
 import { useEffect, useMemo, useState } from 'react';
 import { Modal } from '@/components/Modal';
 import { useT, useLocale } from '@/i18n';
@@ -78,15 +79,14 @@ export function CaptionGeneratorModal({
       onClose={onClose}
       footer={
         <>
-          <button type="button" className="btn" onClick={onClose}>
+          <Button onClick={onClose}>
             {t('common.cancel')}
-          </button>
-          <button type="button" className="btn" onClick={draft}>
+          </Button>
+          <Button onClick={draft}>
             {t('submit.caption_redraft')}
-          </button>
-          <button
-            type="button"
-            className="btn btn-primary"
+          </Button>
+          <Button
+            variant="primary"
             disabled={text.trim().length === 0}
             onClick={() => {
               onApply(text);
@@ -95,7 +95,7 @@ export function CaptionGeneratorModal({
             data-tour="caption-apply"
           >
             {t('submit.caption_apply')}
-          </button>
+          </Button>
         </>
       }
     >
@@ -104,24 +104,24 @@ export function CaptionGeneratorModal({
           <label className="figures-label" htmlFor="submit-caption-lang">
             {t('submit.caption_lang')}
           </label>
-          <select
+          <Select
             id="submit-caption-lang"
-            className="input"
+            nativeArrow
             value={lang}
             onChange={(e) => setLang(e.target.value as NarrativeLang)}
           >
             <option value="zh-CN">中文</option>
             <option value="en-US">English</option>
-          </select>
+          </Select>
         </div>
         {!hasStats && <p className="submit-item-fix">{t('submit.caption_no_stats')}</p>}
         <div className="figures-field">
           <label className="figures-label" htmlFor="submit-caption-preview">
             {t('submit.caption_draft')}
           </label>
-          <textarea
+          <Textarea
             id="submit-caption-preview"
-            className="input figures-caption"
+            className="figures-caption"
             rows={4}
             value={text}
             onChange={(e) => setText(e.target.value)}

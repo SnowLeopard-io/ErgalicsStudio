@@ -12,6 +12,7 @@
 // take-down flow (confirm modal → store.markTakedown, filtered from lists).
 // ==========================================================================
 
+import { Button, Checkbox, Input, Select } from '@ergalics/ui';
 import { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useT, useLocale } from '@/i18n';
@@ -275,9 +276,9 @@ export default function GalleryPage() {
         title={t('gallery.mine.empty_title')}
         description={t('gallery.mine.empty_desc')}
         actions={
-          <button type="button" className="btn btn-sm" onClick={() => navigate('/workbench')}>
+          <Button size="sm" onClick={() => navigate('/workbench')}>
             {t('figure.back')}
-          </button>
+          </Button>
         }
       />
     ) : items.length === 0 ? (
@@ -285,9 +286,9 @@ export default function GalleryPage() {
         title={t('gallery.empty.filtered_title')}
         description={t('gallery.empty.filtered_desc')}
         actions={
-          <button type="button" className="btn btn-sm" onClick={() => setFilter({})}>
+          <Button size="sm" onClick={() => setFilter({})}>
             {t('gallery.filter.reset')}
-          </button>
+          </Button>
         }
       />
     ) : null;
@@ -297,24 +298,22 @@ export default function GalleryPage() {
       <div className="gallery-body">
         {/* ---- Tabs ---- */}
         <div className="gallery-tabs" role="tablist">
-          <button
-            type="button"
+          <Button unstyled
             role="tab"
             aria-selected={tab === 'curated'}
             className={`gallery-tab ${tab === 'curated' ? 'is-active' : ''}`}
             onClick={() => setTab('curated')}
           >
             {t('gallery.tab.curated')}
-          </button>
-          <button
-            type="button"
+          </Button>
+          <Button unstyled
             role="tab"
             aria-selected={tab === 'mine'}
             className={`gallery-tab ${tab === 'mine' ? 'is-active' : ''}`}
             onClick={() => setTab('mine')}
           >
             {t('gallery.tab.mine')}
-          </button>
+          </Button>
         </div>
 
         <p className="gallery-privacy">{t('gallery.privacy_note')}</p>
@@ -324,9 +323,9 @@ export default function GalleryPage() {
           <label className="analysis-label" htmlFor="gallery-filter-subject">
             {t('gallery.filter.subject')}
           </label>
-          <select
+          <Select
             id="gallery-filter-subject"
-            className="input"
+            nativeArrow
             value={filter.subject ?? 'all'}
             onChange={(e) => set('subject', e.target.value as GalleryFilter['subject'])}
           >
@@ -336,14 +335,14 @@ export default function GalleryPage() {
                 {t(`gallery.subject.${s}`)}
               </option>
             ))}
-          </select>
+          </Select>
 
           <label className="analysis-label" htmlFor="gallery-filter-chart">
             {t('gallery.filter.chartType')}
           </label>
-          <select
+          <Select
             id="gallery-filter-chart"
-            className="input"
+            nativeArrow
             value={filter.chartType ?? 'all'}
             onChange={(e) => set('chartType', e.target.value as GalleryFilter['chartType'])}
           >
@@ -353,14 +352,14 @@ export default function GalleryPage() {
                 {t(`gallery.chart.${c}`)}
               </option>
             ))}
-          </select>
+          </Select>
 
           <label className="analysis-label" htmlFor="gallery-filter-repro">
             {t('gallery.filter.reproStatus')}
           </label>
-          <select
+          <Select
             id="gallery-filter-repro"
-            className="input"
+            nativeArrow
             value={filter.reproStatus ?? 'all'}
             onChange={(e) => set('reproStatus', e.target.value as GalleryFilter['reproStatus'])}
           >
@@ -370,10 +369,10 @@ export default function GalleryPage() {
                 {t(`gallery.repro.${r}`)}
               </option>
             ))}
-          </select>
+          </Select>
 
-          <input
-            className="input gallery-search"
+          <Input
+            className="gallery-search"
             type="search"
             aria-label={t('gallery.filter.query')}
             placeholder={t('gallery.filter.query_placeholder')}
@@ -393,16 +392,15 @@ export default function GalleryPage() {
                 })}
               </span>
               {(storageStats?.works ?? 0) > 0 && (
-                <button type="button" className="btn btn-sm" onClick={pruneNow}>
+                <Button size="sm" onClick={pruneNow}>
                   {t('gallery.mine.prune', { n: Math.min(5, storageStats?.works ?? 0) })}
-                </button>
+                </Button>
               )}
             </div>
           )}
           {tab === 'mine' && (
             <label className="gallery-show-td">
-              <input
-                type="checkbox"
+              <Checkbox
                 checked={showTakenDown}
                 onChange={(e) => setShowTakenDown(e.target.checked)}
               />
@@ -416,8 +414,7 @@ export default function GalleryPage() {
           <div className="gallery-grid">
             {items.map((item) => (
               <article key={item.id} className="gallery-card card">
-                <button
-                  type="button"
+                <Button unstyled
                   className="gallery-card-hit"
                   aria-label={pickLocale(item.title, locale)}
                   onClick={() => setDetail(item)}
@@ -436,7 +433,7 @@ export default function GalleryPage() {
                     <span className="analysis-note">{t('gallery.card.by', { name: item.author })}</span>
                     <span className="tag tag-muted">{item.license}</span>
                   </div>
-                </button>
+                </Button>
               </article>
             ))}
           </div>
@@ -485,25 +482,24 @@ export default function GalleryPage() {
             </dl>
           </div>
           <div className="gallery-detail-actions">
-            <button type="button" className="btn" onClick={() => openSnapshot(detail)}>
+            <Button onClick={() => openSnapshot(detail)}>
               {t('gallery.view_snapshot')}
-            </button>
-            <button
-              type="button"
-              className="btn btn-primary"
+            </Button>
+            <Button
+              variant="primary"
               onClick={() => void openInErgalics(detail)}
             >
               {t('gallery.open_in_ergalics')}
-            </button>
+            </Button>
             {!detail.curated && !detail.takedown && (
-              <button type="button" className="btn" onClick={() => doTakedown(detail)}>
+              <Button onClick={() => doTakedown(detail)}>
                 {t('gallery.takedown')}
-              </button>
+              </Button>
             )}
             {!detail.curated && detail.takedown && (
-              <button type="button" className="btn btn-danger" onClick={() => deleteRecord(detail)}>
+              <Button variant="danger" onClick={() => deleteRecord(detail)}>
                 {t('gallery.delete_record')}
-              </button>
+              </Button>
             )}
           </div>
         </Modal>
@@ -518,12 +514,12 @@ export default function GalleryPage() {
           width={420}
           footer={
             <>
-              <button type="button" className="btn" onClick={() => setConfirmOpen(null)}>
+              <Button onClick={() => setConfirmOpen(null)}>
                 {t('common.cancel')}
-              </button>
-              <button type="button" className="btn btn-primary" onClick={() => void openTemplateNow(confirmOpen)}>
+              </Button>
+              <Button variant="primary" onClick={() => void openTemplateNow(confirmOpen)}>
                 {t('gallery.open')}
-              </button>
+              </Button>
             </>
           }
         >
@@ -538,12 +534,12 @@ export default function GalleryPage() {
           width={420}
           footer={
             <>
-              <button type="button" className="btn" onClick={() => setConfirmTakedown(null)}>
+              <Button onClick={() => setConfirmTakedown(null)}>
                 {t('common.close')}
-              </button>
-              <button type="button" className="btn btn-danger" onClick={confirmTakedownNow}>
+              </Button>
+              <Button variant="danger" onClick={confirmTakedownNow}>
                 {t('gallery.takedown')}
-              </button>
+              </Button>
             </>
           }
         >
