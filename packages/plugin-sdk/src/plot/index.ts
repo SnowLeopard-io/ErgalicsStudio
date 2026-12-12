@@ -28,3 +28,16 @@ export {
 export { exportSVG, exportPDF, exportPNG, computeRasterSize, downloadText, downloadBytes, rasterizePNG, buildPDF } from './export';
 export { svgAspectRatio, fitSvgBox } from './pdf-svg';
 export * from './geometry';
+export {
+  boxPlotSpec,
+  densityContourPlotSpec,
+  dualAxisPlotSpec,
+  errorBarPlotSpec,
+  qqPlotSpec,
+  regressionPlotSpec,
+  violinPlotSpec,
+  type ErrorBarItem,
+  type GroupSample,
+  type StatChartOptions,
+  type XYPoint,
+} from './statistics';
