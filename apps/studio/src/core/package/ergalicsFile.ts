@@ -152,15 +152,45 @@ export function readErgalicsFile(bytes: Uint8Array): ErgReadResult {
   }
 }
 
+export interface ErgImport {
+  manifest: ErgManifest;
+  /** `project.clproj` payload — feed to `loadProjectFromText`. */
+  projectText: string;
+  /** Workspace-relative files to restore into the imported project. */
+  files: Array<{ path: string; content: string }>;
+}
+
+/** Open an archive for import. Verification is the caller's responsibility. */
+export function importErgalicsFile(bytes: Uint8Array): ErgImport {
+  const read = readErgalicsFile(bytes);
+  if (!read.manifest) throw new Error(read.issue ?? 'invalid .ergalics file');
+  const entries = unzipSync(bytes);
+  const project = entries['project.clproj'];
+  if (!project) throw new Error('archive has no project.clproj');
+  const manifest = read.manifest;
+  const files: Array<{ path: string; content: string }> = [];
+  for (const path of [...manifest.contents.data, ...manifest.contents.code, ...manifest.contents.files]) {
+    const bytesForPath = entries[path];
+    if (bytesForPath && path !== 'project.clproj') {
+      files.push({ path, content: strFromU8(bytesForPath) });
+    }
+  }
+  return { manifest, projectText: strFromU8(project), files };
+}
+
+export interface ErgVerification extends SupplementVerification {
+  manifest: ErgManifest | null;
+}
+
 /** Verify integrity, embedded audit chain, plan and the portable members. */
-export function verifyErgalicsFile(bytes: Uint8Array): SupplementVerification {
+export function verifyErgalicsFile(bytes: Uint8Array): ErgVerification {
   const read = readErgalicsFile(bytes);
   if (!read.manifest) {
     return { ok: false, issues: [read.issue ?? 'invalid .ergalics file'], manifest: null, verified: [] };
   }
   const result = verifySupplementBundle(bytes);
   const manifest = result.manifest as ErgManifest | null;
-  if (!manifest) return result;
+  if (!manifest) return { ...result, manifest: null };
   if (manifest.format !== ERGALICS_FORMAT) result.issues.push('format mismatch');
   if (!Array.isArray(manifest.plugins)) result.issues.push('missing plugin inventory');
   if (!Array.isArray(manifest.notebook)) result.issues.push('missing notebook snapshot');

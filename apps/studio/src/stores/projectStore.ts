@@ -29,6 +29,7 @@ import {
   setCurrentDataSource,
 } from '@/core/result/activeData';
 import { useSettingsStore } from './settingsStore';
+import { useReviewStore } from './reviewStore';
 import { usePluginStore } from './pluginStore';
 import { BLOCK_GRAPH_CHANGED, useBlockStore } from './blockStore';
 import { EDITOR_STATE_CHANGED, useEditorStore } from './editorStore';
@@ -734,6 +735,8 @@ export const useProjectStore = create<ProjectStore>((set, get) => ({
   save: async (opts) => {
     const { project, status } = get();
     if (!project) return;
+    // A review package is read-only by contract: no autosave, no manual save.
+    if (useReviewStore.getState().active) throw new Error('read-only review session');
     if (status === 'saving') {
       // A save is already in flight. Previously this returned immediately,
       // but the dirty-flush timer that triggered the call had already fired

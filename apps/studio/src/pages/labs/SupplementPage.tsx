@@ -19,6 +19,7 @@ import { auditReportFileName, buildAuditReport } from '@/core/result/auditReport
 import { downloadBlob } from '@/core/download';
 import { logger } from '@ergalics/plugin-sdk';
 import { ToolShell } from '@/components/ToolShell';
+import { ExchangePanel } from '@/components/ExchangePanel';
 
 const COMMON_LICENSES = ['CC-BY-4.0', 'CC-BY-SA-4.0', 'CC0-1.0', 'MIT', 'Apache-2.0'];
 
@@ -113,6 +114,7 @@ export default function SupplementPage() {
     <ToolShell toolId="supplement">
       <div className="supplement-form">
         <p className="supplement-intro">{t('supplement.intro')}</p>
+        <ExchangePanel />
 
         <div className="figures-field">
           <label className="figures-label" htmlFor="supplement-author">

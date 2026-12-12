@@ -5,6 +5,7 @@ import { lazyRetry } from '@/core/lazyRetry';
 import { ErrorBoundary } from '@/components/ErrorBoundary';
 import { BootGate } from '@/components/BootGate';
 import { BannerStack, ToastStack } from '@/components/Feedback';
+import { ReviewBanner } from '@/components/ReviewBanner';
 import { AmbienceLayer } from '@/components/ambience/AmbienceLayer';
 // import { CrossSiteSwitcher } from '@/components/CrossSiteSwitcher';
 import { TemplateTourOverlay } from '@/components/TemplateTourOverlay';
@@ -79,6 +80,7 @@ function AppShell() {
 
   return (
     <>
+      <ReviewBanner />
       <BannerStack />
       <ToastStack />
       <AmbienceLayer />
