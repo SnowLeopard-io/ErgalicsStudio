@@ -531,6 +531,141 @@ export function svdJacobi(m: Matrix): Svd {
   return { U, sigma: order.map((j) => sigma[j]!), V };
 }
 
+// ---- rank / conditioning / iterative solvers (PL4) -----------------------------------------
+
+/** Numerical rank from the SVD: count of singular values above a relative tolerance. */
+export function matrixRank(m: Matrix, tol = 1e-10): number {
+  const { sigma } = svdJacobi(m);
+  const smax = sigma[0] ?? 0;
+  if (!(smax > 0)) return 0;
+  return sigma.filter((s) => s > tol * smax).length;
+}
+
+/** Spectral condition number σmax/σmin (Infinity for a singular matrix). */
+export function conditionNumber(m: Matrix): number {
+  const { sigma } = svdJacobi(m);
+  const smax = sigma[0] ?? 0;
+  const smin = sigma[sigma.length - 1] ?? 0;
+  return smin > 0 ? smax / smin : Infinity;
+}
+
+export interface IterativeSolveResult {
+  x: number[];
+  /** Residual norm ‖Ax−b‖₂. */
+  residualNorm: number;
+  iterations: number;
+  converged: boolean;
+  /** Residual norm after each iteration (convergence history). */
+  history: number[];
+}
+
+/** Dot product of two vectors. */
+function dot(a: readonly number[], b: readonly number[]): number {
+  let s = 0;
+  for (let i = 0; i < a.length; i += 1) s += (a[i] ?? 0) * (b[i] ?? 0);
+  return s;
+}
+
+function matVec(a: Matrix, x: readonly number[]): number[] {
+  return a.map((row) => dot(row, x));
+}
+
+/**
+ * Conjugate Gradient for symmetric positive-definite A. Converges in at most
+ * n iterations in exact arithmetic; each iteration reduces the A-norm of the
+ * error, and the residual history is exposed for convergence diagnostics.
+ */
+export function solveCG(a: Matrix, b: readonly number[], opts: { tol?: number; maxIter?: number } = {}): IterativeSolveResult {
+  const n = b.length;
+  const tol = opts.tol ?? 1e-10;
+  const maxIter = opts.maxIter ?? Math.max(1, n * 3);
+  let x = new Array<number>(n).fill(0);
+  let r = b.slice();
+  let p = r.slice();
+  let rs = dot(r, r);
+  const history: number[] = [Math.sqrt(rs)];
+  let converged = history[0]! <= tol;
+  let iterations = 0;
+  for (let k = 0; k < maxIter && !converged; k += 1) {
+    const ap = matVec(a, p);
+    const pAp = dot(p, ap);
+    if (!(pAp > 0)) break; // not SPD
+    const alpha = rs / pAp;
+    x = x.map((xi, i) => xi + alpha * (p[i] ?? 0));
+    r = r.map((ri, i) => ri - alpha * (ap[i] ?? 0));
+    const rsNew = dot(r, r);
+    iterations = k + 1;
+    history.push(Math.sqrt(rsNew));
+    if (Math.sqrt(rsNew) <= tol) { converged = true; break; }
+    const beta = rsNew / rs;
+    p = r.map((ri, i) => ri + beta * (p[i] ?? 0));
+    rs = rsNew;
+  }
+  return { x, residualNorm: history[history.length - 1]!, iterations, converged, history };
+}
+
+/**
+ * GMRES(m) with modified Gram–Schmidt Arnoldi and a small least-squares
+ * solve via normal equations on the upper-Hessenberg system. Works for
+ * general (possibly nonsymmetric) square systems; restart every m iterations.
+ */
+export function solveGMRES(
+  a: Matrix,
+  b: readonly number[],
+  opts: { tol?: number; maxIter?: number; restart?: number } = {},
+): IterativeSolveResult {
+  const n = b.length;
+  const tol = opts.tol ?? 1e-10;
+  const maxIter = opts.maxIter ?? Math.max(1, n * 4);
+  const m = Math.max(1, Math.min(opts.restart ?? Math.min(n, 20), n));
+  let x = new Array<number>(n).fill(0);
+  const history: number[] = [];
+  let converged = false;
+  let iterations = 0;
+  for (let outer = 0; outer < maxIter && !converged; outer += m) {
+    let r = b.map((bi, i) => bi - matVec(a, x)[i]!);
+    const beta = Math.sqrt(dot(r, r));
+    history.push(beta);
+    if (beta <= tol) { converged = true; break; }
+    const V: number[][] = [r.map((ri) => ri / beta)];
+    const H: number[][] = Array.from({ length: m + 1 }, () => new Array<number>(m).fill(0));
+    let k = m;
+    for (let j = 0; j < m; j += 1) {
+      const w = matVec(a, V[j]!);
+      for (let i = 0; i <= j; i += 1) {
+        const hij = dot(V[i]!, w);
+        H[i]![j] = hij;
+        for (let row = 0; row < n; row += 1) w[row] = (w[row] ?? 0) - hij * (V[i]![row] ?? 0);
+      }
+      const wNorm = Math.sqrt(dot(w, w));
+      H[j + 1]![j] = wNorm;
+      if (wNorm < 1e-15) { k = j + 1; break; }
+      V.push(w.map((wi) => wi / wNorm));
+    }
+    // Solve min ‖βe₁ − H y‖ via normal equations (H is (k+1)×k).
+    const ate = Array.from({ length: k }, () => new Array<number>(k).fill(0));
+    const atg = new Array<number>(k).fill(0);
+    for (let i = 0; i < k; i += 1) {
+      atg[i] = H[0]![i]! * beta;
+      for (let j = 0; j < k; j += 1) {
+        for (let row = 0; row <= k; row += 1) ate[i]![j] = (ate[i]![j] ?? 0) + H[row]![i]! * H[row]![j]!;
+      }
+    }
+    const y = solveCG(ate, atg, { tol: 1e-12, maxIter: k * 3 }).x;
+    x = x.map((xi, i) => {
+      let s = 0;
+      for (let j = 0; j < k; j += 1) s += (V[j]![i] ?? 0) * (y[j] ?? 0);
+      return xi + s;
+    });
+    iterations += k;
+    const newRes = Math.sqrt(dot(b.map((bi, i) => bi - matVec(a, x)[i]!), b.map((bi, i) => bi - matVec(a, x)[i]!)));
+    history.push(newRes);
+    if (newRes <= tol) converged = true;
+  }
+  const residual = b.map((bi, i) => bi - matVec(a, x)[i]!);
+  return { x, residualNorm: Math.sqrt(dot(residual, residual)), iterations, converged, history };
+}
+
 // ---- orthogonal projection onto a span ---------------------------------------------------
 
 export interface SubspaceProjection {
@@ -1022,6 +1157,62 @@ export function runLinalgBenchmarks(): LinalgBenchmark[] {
     relErr: e8,
     detailZh: `最坏相对误差 ${e8.toExponential(2)}；案例：xy 平面、斜平面、直线、含冗余基`,
     detailEn: `worst rel. err ${e8.toExponential(2)}; cases: xy-plane, oblique plane, line, redundant basis`,
+  });
+
+  // (9) Condition number of a known diagonal matrix σmax/σmin.
+  const diag = [[4, 0, 0], [0, 2, 0], [0, 0, 1]];
+  const cond = conditionNumber(diag);
+  const e9 = Math.abs(cond - 4) / 4;
+  out.push({
+    id: 'condition-number',
+    labelZh: '对角矩阵条件数 σmax/σmin = 4（< 1e-9）',
+    labelEn: 'Diagonal matrix condition number σmax/σmin = 4 (< 1e-9)',
+    passed: e9 < 1e-9,
+    relErr: e9,
+    detailZh: `diag(4,2,1) → κ = ${cond.toPrecision(12)} 对照 4`,
+    detailEn: `diag(4,2,1) → κ = ${cond.toPrecision(12)} vs 4`,
+  });
+
+  // (10) Numerical rank of a rank-deficient matrix.
+  const rankDef = [[1, 2, 3], [2, 4, 6], [1, 1, 1]];
+  const rank = matrixRank(rankDef);
+  out.push({
+    id: 'numerical-rank',
+    labelZh: '秩亏矩阵的数值秩 = 2（< 1e-10 阈值）',
+    labelEn: 'Rank-deficient matrix numerical rank = 2 (tol 1e-10)',
+    passed: rank === 2,
+    relErr: rank === 2 ? 0 : 1,
+    detailZh: `[[1,2,3],[2,4,6],[1,1,1]] → rank = ${rank}（解析值 2）`,
+    detailEn: `[[1,2,3],[2,4,6],[1,1,1]] → rank = ${rank} (analytic 2)`,
+  });
+
+  // (11) CG solves a symmetric positive-definite system to tiny residual.
+  const spd = [[4, 1], [1, 3]];
+  const rhs = [1, 2];
+  const cg = solveCG(spd, rhs, { tol: 1e-12 });
+  const e11 = cg.residualNorm;
+  out.push({
+    id: 'cg-spd-solve',
+    labelZh: 'CG 求解 SPD 系统残差 ‖Ax−b‖ < 1e-10',
+    labelEn: 'CG SPD solve residual ‖Ax−b‖ < 1e-10',
+    passed: cg.converged && e11 < 1e-10,
+    relErr: e11,
+    detailZh: `x = [${cg.x.map((v) => v.toPrecision(8)).join(', ')}]，残差 = ${e11.toExponential(2)}，迭代 ${cg.iterations} 次`,
+    detailEn: `x = [${cg.x.map((v) => v.toPrecision(8)).join(', ')}], residual = ${e11.toExponential(2)}, ${cg.iterations} iters`,
+  });
+
+  // (12) GMRES on a nonsymmetric system reaches a small residual.
+  const nonsym = [[2, 1], [-1, 3]];
+  const gm = solveGMRES(nonsym, [1, 4], { tol: 1e-10 });
+  const e12 = gm.residualNorm;
+  out.push({
+    id: 'gmres-solve',
+    labelZh: 'GMRES 求解非对称系统残差 ‖Ax−b‖ < 1e-8',
+    labelEn: 'GMRES nonsymmetric solve residual ‖Ax−b‖ < 1e-8',
+    passed: gm.converged && e12 < 1e-8,
+    relErr: e12,
+    detailZh: `x = [${gm.x.map((v) => v.toPrecision(8)).join(', ')}]，残差 = ${e12.toExponential(2)}，迭代 ${gm.iterations} 次`,
+    detailEn: `x = [${gm.x.map((v) => v.toPrecision(8)).join(', ')}], residual = ${e12.toExponential(2)}, ${gm.iterations} iters`,
   });
 
   return out;

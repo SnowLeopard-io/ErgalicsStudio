@@ -7,11 +7,15 @@ import {
   eigenvaluesQR,
   eigenvector2x2,
   frobeniusNorm,
+  conditionNumber,
   identity,
   matmul,
+  matrixRank,
   projectOntoSpan,
   qrDecomposition,
   runLinalgBenchmarks,
+  solveCG,
+  solveGMRES,
   SAMPLE_MATRICES,
   selectSample,
   svdJacobi,
@@ -275,6 +279,10 @@ describe('embedded validation benchmarks', () => {
       'det-closed-form',
       'qr-reconstruction',
       'projection-analytic',
+      'condition-number',
+      'numerical-rank',
+      'cg-spd-solve',
+      'gmres-solve',
     ]);
     for (const b of bench) {
       expect(b.passed, `${b.id}: ${b.detailEn} (relErr=${b.relErr})`).toBe(true);
@@ -308,5 +316,50 @@ describe('matrix helpers', () => {
     expect(transpose([[1, 2, 3], [4, 5, 6]])).toEqual([[1, 4], [2, 5], [3, 6]]);
     const a = [[1, 2], [3, 4]] as Matrix;
     expect(matmul(a, identity(2))).toEqual(a);
+  });
+});
+
+describe('conditioning, rank and iterative solvers (PL4)', () => {
+  it('computes spectral condition number from SVD', () => {
+    expect(conditionNumber([[4, 0, 0], [0, 2, 0], [0, 0, 1]])).toBeCloseTo(4, 9);
+    expect(conditionNumber(identity(3))).toBeCloseTo(1, 9);
+    expect(conditionNumber([[1, 2], [2, 4]])).toBe(Infinity); // singular
+  });
+
+  it('recovers numerical rank including rank-deficient cases', () => {
+    expect(matrixRank(identity(3))).toBe(3);
+    expect(matrixRank([[1, 2, 3], [2, 4, 6], [1, 1, 1]])).toBe(2);
+    expect(matrixRank([[0, 0], [0, 0]])).toBe(0);
+  });
+
+  it('solves an SPD system with CG to tiny residual', () => {
+    const a = [[4, 1], [1, 3]] as Matrix;
+    const r = solveCG(a, [1, 2], { tol: 1e-12 });
+    expect(r.converged).toBe(true);
+    expect(r.residualNorm).toBeLessThan(1e-10);
+    // A x = [1,2] → x = [1/11, 7/11]
+    expect(r.x[0]).toBeCloseTo(1 / 11, 8);
+    expect(r.x[1]).toBeCloseTo(7 / 11, 8);
+    expect(r.history[0]!).toBeGreaterThanOrEqual(r.history[r.history.length - 1]!);
+  });
+
+  it('solves a nonsymmetric system with GMRES', () => {
+    const a = [[2, 1], [-1, 3]] as Matrix;
+    const r = solveGMRES(a, [1, 4], { tol: 1e-10 });
+    expect(r.converged).toBe(true);
+    expect(r.residualNorm).toBeLessThan(1e-8);
+    // x = A⁻¹[1,4]; verify via residual directly (independent of inverse).
+    const res0 = 2 * r.x[0]! + 1 * r.x[1]! - 1;
+    const res1 = -1 * r.x[0]! + 3 * r.x[1]! - 4;
+    expect(Math.hypot(res0, res1)).toBeLessThan(1e-8);
+  });
+
+  it('embeds the four new benchmarks as passing', () => {
+    const bench = runLinalgBenchmarks();
+    for (const id of ['condition-number', 'numerical-rank', 'cg-spd-solve', 'gmres-solve']) {
+      const b = bench.find((x) => x.id === id);
+      expect(b, id).toBeDefined();
+      expect(b!.passed, `${id}: ${b!.detailEn}`).toBe(true);
+    }
   });
 });
