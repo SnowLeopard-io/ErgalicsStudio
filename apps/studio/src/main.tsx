@@ -19,6 +19,7 @@ import './styles/lab-polish.css';
 import './styles/ambience.css';
 import './styles/data-editor.css';
 import './styles/scientific-controls.css';
+import './styles/research-details.css';
 
 // Wire host IoC bridges (figure store, ambience audio, pyodide status, chart
 // palette) before any plugin or plot helper runs.

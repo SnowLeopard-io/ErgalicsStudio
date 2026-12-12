@@ -1,15 +1,16 @@
-import { Button } from '@ergalics/ui';
+import { Button, IconButton } from '@ergalics/ui';
 import { useState } from 'react';
-import { useT } from '@/i18n';
+import { useLocale, useT } from '@/i18n';
+import { Modal } from '@/components/Modal';
+import { displayMetricLabel } from './metric-label';
+import { ChevronDownIcon, ClipboardIcon, DownloadIcon, RefreshIcon } from '@/components/icons';
 import { useResultStore } from '@/stores/resultStore';
+import { usePluginStore } from '@/stores/pluginStore';
 import { downloadBlob } from '@/core/download';
-import {
-  bilingualMethodDescription,
-  buildReproductionScript,
-  metricDisplayText,
-  reproduceResult,
-  type ReproductionOutcome,
-} from '@/core/result';
+import { bilingualMethodDescription } from '@/core/result/methods';
+import { buildReproductionScript } from '@/core/result/reproduceScript';
+import { metricDisplayText } from '@/core/result/format';
+import { reproduceResult, type ReproductionOutcome } from '@/core/result/reproduction';
 
 interface Props {
   resultId: string;
@@ -21,11 +22,12 @@ type CopyKind = 'method' | 'id' | 'hash';
 /** FR-3: full, two-click provenance for one computation. */
 export function ProvenanceCard({ resultId, onClose }: Props) {
   const t = useT();
+  const { locale } = useLocale();
   const record = useResultStore((s) => s.records.find((r) => r.resultId === resultId));
   const publishResult = useResultStore((s) => s.publishResult);
+  const name = usePluginStore((s) => s.registry.find((p) => p.id === record?.pluginId)?.name);
   const [outcome, setOutcome] = useState<ReproductionOutcome | null>(null);
   const [copied, setCopied] = useState<CopyKind | null>(null);
-  const [paramsOpen, setParamsOpen] = useState(false);
 
   const copyText = async (text: string, kind: CopyKind) => {
     try {
@@ -43,22 +45,12 @@ export function ProvenanceCard({ resultId, onClose }: Props) {
 
   if (!record) {
     return (
-      <div className="modal-overlay" onMouseDown={onClose}>
-        <div className="modal prov-modal" onMouseDown={(e) => e.stopPropagation()}>
-          <div className="prov-head">
-            <div className="prov-head-text">
-              <div className="prov-eyebrow">{t('prov.title')}</div>
-              <div className="prov-head-sub">{t('prov.noRecord')}</div>
-            </div>
-            <Button unstyled className="prov-close" onClick={onClose} aria-label={t('prov.close')}>
-              ×
-            </Button>
-          </div>
-          <div className="modal-footer prov-footer">
-            <Button onClick={onClose}>{t('prov.close')}</Button>
-          </div>
-        </div>
-      </div>
+      <Modal
+        open title={t('prov.title')} onClose={onClose}
+        footer={<Button onClick={onClose}>{t('prov.close')}</Button>}
+      >
+        {t('prov.noRecord')}
+      </Modal>
     );
   }
 
@@ -72,218 +64,165 @@ export function ProvenanceCard({ resultId, onClose }: Props) {
       'text/x-python;charset=utf-8',
     );
 
+  const copyButton = (value: string, kind: 'id' | 'hash', label: string) => (
+    <IconButton
+      className="prov-mini"
+      title={t('prov.copy')}
+      aria-label={`${t('prov.copy')} ${label}`}
+      onClick={() => void copyText(value, kind)}
+    >
+      {copied === kind ? t('prov.copiedShort') : <ClipboardIcon size={14} />}
+    </IconButton>
+  );
+
   return (
-    <div className="modal-overlay" onMouseDown={onClose}>
-      <div className="modal prov-modal" onMouseDown={(e) => e.stopPropagation()} role="dialog" aria-modal="true">
-        <header className="prov-head">
-          <div className="prov-head-text">
-            <div className="prov-eyebrow">{t('prov.title')}</div>
-            <div className="prov-head-title">
-              <span className="prov-plugin-id" title={record.pluginId}>{record.pluginId}</span>
-              <span className="prov-pill">v{record.pluginVersion}</span>
-              <span className="prov-pill prov-pill-backend">{record.environment.backend}</span>
-            </div>
-            <div className="prov-head-sub">{t('prov.subtitle')}</div>
-          </div>
-          <Button unstyled className="prov-close" onClick={onClose} aria-label={t('prov.close')}>
-            ×
+    <Modal
+      open className="prov-modal" title={t('prov.title')} onClose={onClose} width={928}
+      footer={
+        <>
+          <Button variant="primary" onClick={copyMethod}>
+            <ClipboardIcon size={15} />
+            {copied === 'method' ? t('prov.copied') : t('prov.copyMethod')}
           </Button>
-        </header>
-
-        <div className="modal-body prov-body">
-          <section className="prov-section">
-            <div className="prov-section-head">{t('prov.overview')}</div>
-            <div className="prov-section-body prov-rows">
-              <div className="prov-row">
-                <span className="prov-row-label">resultId</span>
-                <code className="prov-row-value prov-mono prov-ellipsis" title={record.resultId}>
-                  {record.resultId}
-                </code>
-                <Button unstyled
-                  className="prov-mini"
-                  onClick={() => void copyText(record.resultId, 'id')}
-                >
-                  {copied === 'id' ? t('prov.copiedShort') : t('prov.copy')}
-                </Button>
-              </div>
-              <div className="prov-row">
-                <span className="prov-row-label">{t('prov.createdAt')}</span>
-                <span className="prov-row-value">{new Date(record.createdAt).toLocaleString()}</span>
-              </div>
-              <div className="prov-row">
-                <span className="prov-row-label">{t('prov.seed')}</span>
-                <span className="prov-row-value prov-mono">{record.seed ?? '—'}</span>
-              </div>
-              <div className="prov-row">
-                <span className="prov-row-label">{t('prov.environment')}</span>
-                <span className="prov-row-value prov-muted-text">
-                  {record.environment.appVersion} · {record.environment.backend} · {record.environment.locale}
-                </span>
-              </div>
-            </div>
+          <Button onClick={reproduce}><RefreshIcon size={15} />{t('prov.reproduce')}</Button>
+          <Button onClick={downloadScript}><DownloadIcon size={15} />{t('prov.downloadScript')}</Button>
+          <Button variant="ghost" onClick={onClose}>{t('prov.close')}</Button>
+        </>
+      }
+    >
+      <div className="prov-head">
+        {name && name !== record.pluginId && <strong>{name}</strong>}
+        <code>{record.pluginId}</code>
+        <span>v{record.pluginVersion}</span>
+      </div>
+      <div className="prov-body">
+        <div className="prov-summary">
+          <section className="prov-record">
+            <h3>{t('prov.overview')}</h3>
+            <dl>
+              <dt>{t('prov.resultId')}</dt>
+              <dd>
+                <code>{record.resultId}</code>
+                {copyButton(record.resultId, 'id', t('prov.resultId'))}
+              </dd>
+              <dt>{t('prov.createdAt')}</dt>
+              <dd><time dateTime={record.createdAt}>{new Date(record.createdAt).toLocaleString(locale)}</time></dd>
+              <dt>{t('prov.environment')}</dt>
+              <dd>
+                <span>{record.environment.appVersion}</span>
+                <span>{record.environment.backend}</span>
+                <span>{record.environment.locale}</span>
+              </dd>
+              <dt>{t('prov.seed')}</dt>
+              <dd>{record.seed ?? t('prov.notRecorded')}</dd>
+            </dl>
+            <h3>{t('prov.input')}</h3>
+            <dl>
+              <dt>{t('prov.dataHash')}</dt>
+              <dd>
+                {record.input.dataHash ? (
+                  <>
+                    <code>{record.input.dataHash}</code>
+                    {copyButton(record.input.dataHash, 'hash', t('prov.dataHash'))}
+                  </>
+                ) : t('prov.notRecorded')}
+              </dd>
+              {record.input.sources.map((source) => (
+                <div key={`${source.name}:${source.hash}`}>
+                  <dt>{source.name}</dt>
+                  <dd><code>{source.hash}</code></dd>
+                </div>
+              ))}
+            </dl>
           </section>
-
-          <section className="prov-section">
-            <div className="prov-section-head">{t('prov.input')}</div>
-            <div className="prov-section-body">
-              <div className="prov-hash-row">
-                <span className="prov-row-label">{t('prov.dataHash')}</span>
-                <code className="prov-hash" title={record.input.dataHash}>
-                  {record.input.dataHash || '—'}
-                </code>
-                {record.input.dataHash && (
-                  <Button unstyled
-                    className="prov-mini"
-                    onClick={() => void copyText(record.input.dataHash, 'hash')}
-                  >
-                    {copied === 'hash' ? t('prov.copiedShort') : t('prov.copy')}
-                  </Button>
-                )}
-              </div>
-              {record.input.sources.length > 0 && (
-                <ul className="prov-list prov-plain">
-                  {record.input.sources.map((s) => (
-                    <li key={`${s.name}:${s.hash}`} className="prov-source">
-                      <span className="prov-source-name">{s.name}</span>
-                      <code className="prov-mono prov-muted-text">{s.hash}</code>
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </div>
-          </section>
-
-          <section className="prov-section">
-            <div className="prov-section-head">{t('prov.metrics')}</div>
-            <div className="prov-section-body">
-              <ul className="prov-list prov-plain">
-                {record.metrics.map((m) => (
-                  <li key={m.key} className={`prov-metric sev-${m.severity ?? 'info'}`}>
-                    <span className="prov-metric-dot" aria-hidden="true" />
-                    <span className="prov-metric-label">{m.label}</span>
-                    <span className="prov-metric-value prov-mono">{metricDisplayText(m)}</span>
+          <section className="prov-results">
+            <h3>{t('prov.metrics')}</h3>
+            <ul className="prov-metrics">
+              {record.metrics.map((m) => (
+                <li key={m.key} className={`prov-metric sev-${m.severity ?? 'info'}`} title={m.hint}>
+                  <span>{displayMetricLabel(record.pluginId, m.key, m.label, locale === 'zh-CN')}</span>
+                  <span className="prov-metric-value">{metricDisplayText(m)}</span>
+                </li>
+              ))}
+            </ul>
+            {warnings.length === 0 ? (
+              <p className="prov-no-warnings">{t('prov.noWarnings')}</p>
+            ) : (
+              <ul className="prov-warnings" aria-label={t('prov.warnings')}>
+                {warnings.map((m) => (
+                  <li key={m.key} className={`sev-${m.severity}`}>
+                    <strong>
+                      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round" aria-hidden="true">
+                        <path d="M12 3 1.8 21h20.4L12 3zM12 9v5m0 2v2" />
+                      </svg>
+                      {m.severity === 'error' ? t('prov.error') : t('prov.warn')} · {m.label}
+                    </strong>
+                    {m.hint && <p>{m.hint}</p>}
                   </li>
                 ))}
               </ul>
-            </div>
-          </section>
-
-          <section className={`prov-section ${warnings.length ? 'prov-section-warn' : ''}`}>
-            <div className="prov-section-head">{t('prov.warnings')}</div>
-            <div className="prov-section-body">
-              {warnings.length === 0 ? (
-                <p className="prov-muted-text prov-none">{t('prov.noWarnings')}</p>
-              ) : (
-                <ul className="prov-list prov-plain">
-                  {warnings.map((m) => (
-                    <li key={m.key} className={`prov-metric sev-${m.severity ?? 'warn'}`}>
-                      <span className="prov-metric-dot" aria-hidden="true" />
-                      <span className="prov-metric-label">
-                        {m.label}
-                        {m.hint ? <span className="prov-metric-hint"> — {m.hint}</span> : null}
-                      </span>
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </div>
-          </section>
-
-          <section className="prov-section">
-            <Button unstyled
-              className="prov-section-head prov-section-toggle"
-              onClick={() => setParamsOpen((v) => !v)}
-              aria-expanded={paramsOpen}
-            >
-              <span>{t('prov.params')}</span>
-              <span className="prov-caret">{paramsOpen ? '▾' : '▸'}</span>
-            </Button>
-            {paramsOpen && (
-              <div className="prov-section-body">
-                <pre className="prov-pre">{JSON.stringify(record.params, null, 2)}</pre>
-              </div>
             )}
           </section>
+        </div>
 
-          {(record.artifacts.length > 0 || (record.benchmarks && record.benchmarks.length > 0)) && (
-            <section className="prov-section">
-              <div className="prov-section-head">{t('prov.artifacts')}</div>
-              <div className="prov-section-body prov-rows">
-                {record.artifacts.map((a) => (
-                  <div key={`${a.kind}:${a.name}`} className="prov-row">
-                    <span className="prov-row-label prov-kind">{a.kind}</span>
-                    <span className="prov-row-value prov-ellipsis" title={a.name}>{a.name}</span>
-                    <code className="prov-mono prov-muted-text prov-ellipsis" title={a.hash}>{a.hash}</code>
-                  </div>
-                ))}
-                {record.benchmarks?.map((b) => (
-                  <div key={b.id} className="prov-row">
-                    <span className="prov-row-label">{b.id}</span>
-                    <span className="prov-row-value prov-muted-text">{b.detail}</span>
-                    <span className={`prov-badge ${b.passed ? 'prov-badge-ok' : 'prov-badge-fail'}`}>
-                      {b.passed ? 'PASS' : 'FAIL'}
-                    </span>
-                  </div>
-                ))}
-              </div>
-            </section>
-          )}
-
+        <details className="prov-section">
+          <summary>{t('prov.params')} <ChevronDownIcon size={16} /></summary>
+          <pre className="prov-pre">{JSON.stringify(record.params, null, 2)}</pre>
+        </details>
+        {(record.artifacts.length > 0 || !!record.benchmarks?.length) && (
           <section className="prov-section">
-            <div className="prov-section-head prov-section-head-row">
-              <span>{t('prov.methods')}</span>
-              <Button unstyled className="prov-mini" onClick={copyMethod}>
-                {copied === 'method' ? t('prov.copiedShort') : t('prov.copy')}
-              </Button>
-            </div>
-            <div className="prov-section-body">
-              <pre className="prov-pre prov-method">{bilingualMethodDescription(record)}</pre>
-            </div>
-          </section>
-
-          {outcome && (
-            <section className="prov-section">
-              <div className="prov-section-head">{t('prov.reproducedAs')}</div>
-              <div className="prov-section-body">
-                <p className="prov-repro-id">
-                  <code className="prov-mono">{outcome.record.resultId}</code>
-                </p>
-                <table className="prov-table">
-                  <thead>
-                    <tr><th>{t('prov.metrics')}</th><th>{t('prov.comparison')}</th><th>{t('prov.matched')}</th></tr>
-                  </thead>
-                  <tbody>
-                    {outcome.comparison.map((row) => (
-                      <tr key={row.key} className={row.matched ? '' : 'prov-row-mismatch'}>
-                        <td>{row.label}</td>
-                        <td className="prov-mono">{row.original} → {row.reproduced}</td>
-                        <td>{row.matched ? t('prov.matched') : t('prov.mismatched')}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-                {outcome.unverifiable.length > 0 && (
-                  <>
-                    <h4 className="prov-subhead">{t('prov.unverifiable')}</h4>
-                    <ul className="prov-list prov-plain prov-warn-list">
-                      {outcome.unverifiable.map((note) => <li key={note}>{note}</li>)}
-                    </ul>
-                  </>
-                )}
+            <h3>{t('prov.artifacts')}</h3>
+            {record.artifacts.map((a) => (
+              <div key={`${a.kind}:${a.name}`} className="prov-row">
+                <span>{a.kind}</span><span>{a.name}</span><code>{a.hash}</code>
               </div>
-            </section>
-          )}
-        </div>
+            ))}
+            {record.benchmarks?.map((b) => (
+              <div key={b.id} className="prov-row">
+                <span>{b.id}</span><span>{b.detail}</span>
+                <strong className={b.passed ? 'prov-pass' : 'prov-fail'}>{b.passed ? 'PASS' : 'FAIL'}</strong>
+              </div>
+            ))}
+          </section>
+        )}
 
-        <div className="modal-footer prov-footer">
-          <Button variant="primary" onClick={copyMethod}>
-            {copied === 'method' ? t('prov.copied') : t('prov.copyMethod')}
+        <details className="prov-section">
+          <summary>{t('prov.methods')} <ChevronDownIcon size={16} /></summary>
+          <pre className="prov-pre prov-method">{bilingualMethodDescription(record)}</pre>
+          <Button variant="ghost" size="sm" onClick={copyMethod}>
+            <ClipboardIcon size={14} /> {copied === 'method' ? t('prov.copiedShort') : t('prov.copy')}
           </Button>
-          <Button onClick={reproduce}>{t('prov.reproduce')}</Button>
-          <Button onClick={downloadScript}>{t('prov.downloadScript')}</Button>
-          <Button variant="ghost" onClick={onClose}>{t('prov.close')}</Button>
-        </div>
+        </details>
+
+        {outcome && (
+          <section className="prov-section" aria-live="polite">
+            <h3>{t('prov.reproducedAs')}</h3>
+            <code>{outcome.record.resultId}</code>
+            <table className="prov-table">
+              <thead>
+                <tr><th>{t('prov.metrics')}</th><th>{t('prov.comparison')}</th><th>{t('prov.matched')}</th></tr>
+              </thead>
+              <tbody>
+                {outcome.comparison.map((row) => (
+                  <tr key={row.key} className={row.matched ? '' : 'prov-fail'}>
+                    <td>{row.label}</td>
+                    <td><code>{row.original} → {row.reproduced}</code></td>
+                    <td>{row.matched ? t('prov.matched') : t('prov.mismatched')}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+            {outcome.unverifiable.length > 0 && (
+              <>
+                <h4>{t('prov.unverifiable')}</h4>
+                <ul className="prov-warn-list">
+                  {outcome.unverifiable.map((note) => <li key={note}>{note}</li>)}
+                </ul>
+              </>
+            )}
+          </section>
+        )}
       </div>
-    </div>
+    </Modal>
   );
 }
