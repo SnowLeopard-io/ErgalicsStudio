@@ -5,3 +5,4 @@ export {
 } from './fields';
 export { Dropdown, type DropdownProps, type MenuItemDef } from './menu';
 export { NumField, type NumFieldProps } from './num-field';
+export { Modal, type ModalProps } from './modal';

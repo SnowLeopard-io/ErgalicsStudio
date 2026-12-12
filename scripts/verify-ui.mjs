@@ -38,6 +38,30 @@ try {
 
   await page.screenshot({ path: shot('new-01-welcome.png') });
 
+  // A WebGPU fallback banner may be visible just below the toolbar. Verify
+  // that it cannot intercept the first menu row without changing the theme.
+  const theme = page.locator('.welcome-topbar .menu-wrap > button').last();
+  await theme.click();
+  const firstItem = page.locator('[data-menu-key="light"]');
+  await firstItem.click({ trial: true, timeout: 5000 });
+  await page.keyboard.press('Escape');
+  await firstItem.waitFor({ state: 'hidden' });
+  step('theme menu accessible', true);
+
+  const opener = page.locator('.welcome-quiet-link').first();
+  await opener.click();
+  await page.waitForSelector('.modal[role="dialog"] :focus');
+  for (const key of ['Shift+Tab', 'Tab']) {
+    await page.keyboard.press(key);
+    await page.waitForSelector('.modal[role="dialog"] :focus');
+  }
+  await page.keyboard.press('Escape');
+  await page.locator('.modal-overlay').waitFor({ state: 'detached' });
+  if (!(await opener.evaluate((el) => el === document.activeElement))) {
+    throw new Error('Template dialog did not return focus to its opener');
+  }
+  step('dialog focus and dismissal', true);
+
   await page.locator('.welcome-enter').click();
   await sleep(2000);
 
@@ -101,6 +125,7 @@ try {
 } catch (err) {
   console.error('VERIFY FAILED:', err);
   console.error('errors so far:', errors.join('\n'));
+  process.exitCode = 1;
 } finally {
   if (browser) await browser.close().catch(() => {});
   server.stop();
