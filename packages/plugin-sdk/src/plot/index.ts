@@ -5,6 +5,7 @@
 export type {
   ChartKind,
   ScaleKind,
+  BarRect,
   PlotSeries,
   PlotSpec,
   FieldData,
