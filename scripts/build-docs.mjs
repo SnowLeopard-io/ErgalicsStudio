@@ -1,10 +1,9 @@
 /**
- * Build the standalone VitePress docs site (docs/) and copy the output
- * into dist/docs/ so the welcome page's "Docs" link works from a preview.
+ * Build the embedded VitePress site and copy it into apps/studio/dist/docs/.
  *
  * Run: node scripts/build-docs.mjs
  */
-import { execSync } from 'node:child_process';
+import { execFileSync } from 'node:child_process';
 import { cpSync, existsSync, mkdirSync, rmSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -14,7 +13,7 @@ const root = join(__dirname, '..');
 const docsDir = join(root, 'apps', 'docs');
 const built = join(docsDir, '.vitepress', 'dist');
 const target = join(root, 'apps', 'studio', 'dist', 'docs');
-const pnpm = process.platform === 'win32' ? 'pnpm.cmd' : 'pnpm';
+const turbo = fileURLToPath(import.meta.resolve('turbo'));
 
 if (!existsSync(join(docsDir, 'package.json'))) {
   console.error('Docs workspace not found:', docsDir);
@@ -22,8 +21,8 @@ if (!existsSync(join(docsDir, 'package.json'))) {
 }
 
 console.log('> Building docs (vitepress)…');
-execSync(`${pnpm} run build`, {
-  cwd: docsDir,
+execFileSync(process.execPath, [turbo, 'run', 'build', '--filter=@ergalics/docs'], {
+  cwd: root,
   stdio: 'inherit',
   // Absolute base so in-app links resolve correctly. Overridable so the
   // public path matches where the docs are actually served:

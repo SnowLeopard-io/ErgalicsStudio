@@ -114,20 +114,25 @@ Ergalics Studio 在 2026 年获得两项开源赛事奖项：
 
 ## 快速开始
 
-前置要求：**Node.js ≥ 20** 与 npm。**Rust 工具链**（`wasm32-unknown-unknown` target + `wasm-bindgen-cli`）为可选——`npm run build:web` 会注入生成的 WASM stub，运行时全部计算走浏览器原生 WebGPU/CPU 路径。
+建议使用与 CI 一致的 **Node.js 22** 和 `package.json` 指定版本的 pnpm。在仓库根目录运行以下命令，Turbo 会按应用名选择工作区。`pnpm build:web` 无需安装 **Rust 工具链**（`wasm32-unknown-unknown` 目标和 `wasm-bindgen-cli`）。
 
 ```bash
-npm install         # 安装依赖
-npm run dev         # 开发运行（欢迎页先做硬件自检：WebGPU/WASM/IndexedDB）
+pnpm install
+pnpm dev           # 工作台，等同于 pnpm dev:studio
+pnpm dev:website   # 官网
+pnpm dev:docs      # 文档站
+pnpm dev:all       # 同时启动三个开发服务器
 
-npm run build       # wasm → 类型检查 → vite build → 文档
-npm run build:web   # 仅前端（生成 WASM stub，无需 Rust）
-npm run build:wasm  # 编译 Rust 核心（需要 Rust 工具链）
-
-cd docs && npm install && npm run dev   # 文档站点
+pnpm build:studio  # 单独构建工作台
+pnpm build:website # 单独构建官网
+pnpm build:docs    # 单独构建文档站
+pnpm build:all     # 分别构建三个应用
+pnpm build         # WASM → 类型检查 → 工作台 → 嵌入文档
+pnpm build:web     # 构建工作台并嵌入文档，跳过 Rust 编译
+pnpm build:wasm    # 编译 Rust 核心
 ```
 
-生产构建产物输出到 `dist/`。
+使用 `pnpm preview:studio`、`pnpm preview:website` 或 `pnpm preview:docs` 预览独立构建产物。`pnpm preview` 默认预览工作台。
 
 ---
 
@@ -1266,13 +1271,14 @@ CI 由 5 条 GitHub Actions 工作流组成：`ci`、`bench`、`deploy`、`relea
 
 三个 Web 界面统一部署到同一 GitHub Pages 站点：
 
-- **官方网站**（`website/`）位于 Pages 根——画廊、主题市场与插件市场，零安装深链。
+- **官方网站**（`apps/website/`）位于 Pages 根——画廊、主题市场与插件市场，零安装深链。
 - **工作站**（React 应用）位于 `<repo>/app/`——"在线工作站"入口，内嵌文档副本。
-- **文档**——独立 VitePress workspace 位于 [`docs/`](docs/)：
+- **文档**的独立 VitePress 工作区位于 [`apps/docs/`](apps/docs/)。
 
 ```bash
-cd docs && npm install && npm run dev    # 本地文档站点
-npm run build                            # 静态站点 → docs/.vitepress/dist
+pnpm dev:docs       # 启动本地文档站
+pnpm build:docs     # 静态站点 → apps/docs/.vitepress/dist
+pnpm preview:docs   # 预览独立构建的文档站
 ```
 
 `deploy.yml` 用 `scripts/merge-deploy.mjs` 合并三者；`npm run verify:site` 在发布前探测三个关键路径，跨站导航回归会在 CI 中报错而非静默失效。

@@ -128,23 +128,29 @@ Full winners lists are published on the official competition pages:
 
 ## Getting Started
 
-Prereqs: **Node.js ≥ 20** + npm. A **Rust toolchain** (`wasm32-unknown-unknown`
-target + `wasm-bindgen-cli`) is optional — `npm run build:web` ships a
-generated WASM stub, and at runtime all compute runs on the browser-native
-WebGPU/CPU paths.
+Use **Node.js 22** (as in CI) and the pnpm version pinned in `package.json`.
+Run the following commands from the repository root. Turbo selects the
+workspace for each app. The **Rust toolchain** (`wasm32-unknown-unknown`
+target and `wasm-bindgen-cli`) is optional for `pnpm build:web`.
 
 ```bash
-npm install         # install dependencies
-npm run dev         # dev run (welcome page hardware self-check: WebGPU/WASM/IndexedDB)
+pnpm install
+pnpm dev           # Studio (same as pnpm dev:studio)
+pnpm dev:website   # official website
+pnpm dev:docs      # docs site
+pnpm dev:all       # all three dev servers
 
-npm run build       # wasm → typecheck → vite build → docs
-npm run build:web   # frontend only (generates the WASM stub and the bundled docs copy, no Rust needed)
-npm run build:wasm  # compile the Rust core (needs the Rust toolchain)
-
-cd docs && npm install && npm run dev   # docs site
+pnpm build:studio  # Studio only
+pnpm build:website # official website only
+pnpm build:docs    # docs only
+pnpm build:all     # standalone builds of all three apps
+pnpm build         # WASM → typecheck → Studio → embed docs
+pnpm build:web     # Studio with embedded docs, no Rust step
+pnpm build:wasm    # compile the Rust core
 ```
 
-Production builds output to `dist/`.
+Use `pnpm preview:studio`, `pnpm preview:website` or `pnpm preview:docs` to
+preview a standalone build. `pnpm preview` defaults to Studio.
 
 ---
 
@@ -1501,15 +1507,16 @@ to refresh the baseline files).
 
 Three web surfaces deploy to one shared GitHub Pages site:
 
-- **Official website** (`website/`) at the Pages root — gallery, theme
+- **Official website** (`apps/website/`) at the Pages root — gallery, theme
   marketplace and plugin marketplace, with zero-install deep links.
 - **Workstation** (the React app) under `<repo>/app/` — the "open the live
   workstation" entry point, embedding its own docs copy.
-- **Docs** — a standalone VitePress workspace under [`docs/`](docs/):
+- **Docs** — a standalone VitePress workspace under [`apps/docs/`](apps/docs/).
 
 ```bash
-cd docs && npm install && npm run dev    # local docs site
-npm run build                            # static site → docs/.vitepress/dist
+pnpm dev:docs       # local docs site
+pnpm build:docs     # static site → apps/docs/.vitepress/dist
+pnpm preview:docs   # preview the standalone build
 ```
 
 `deploy.yml` merges the three via `scripts/merge-deploy.mjs`; `npm run

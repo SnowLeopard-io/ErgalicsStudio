@@ -2,14 +2,16 @@
 
 ## 前置条件
 
-- **Node.js ≥ 20** 和 npm
+- **Node.js ≥ 22** 和根目录 `package.json` 指定版本的 pnpm
 - 带有 `wasm32-unknown-unknown` 目标及 `wasm-bindgen-cli` 的 **Rust 工具链**——仅构建原生核心时需要。缺少 WASM 模块时，前端会逐级降级（并进行重试），因此可以快速完成仅前端的配置。
 
 ## 安装与运行
 
 ```bash
-npm install
-npm run dev
+pnpm install
+pnpm dev           # 工作台，等同于 pnpm dev:studio
+pnpm dev:website   # 官网
+pnpm dev:all       # 同时启动工作台、官网和文档站
 ```
 
 进入工作台之前，欢迎页会对硬件进行自检（WebGPU、WASM、IndexedDB）并显示结果。
@@ -26,33 +28,35 @@ npm run dev
 ## 构建
 
 ```bash
-npm run build          # wasm → 类型检查 → vite 构建 → 复制文档
-npm run build:web      # 仅前端
-npm run build:wasm     # 将 Rust 核心重新构建到 src/native
+pnpm build           # WASM → 类型检查 → 工作台 → 嵌入文档
+pnpm build:web       # 构建工作台并嵌入文档，跳过 Rust 编译
+pnpm build:wasm      # 将 Rust 核心重新构建到 apps/studio/src/native
+pnpm build:studio    # 单独构建工作台
+pnpm build:website   # 单独构建官网
+pnpm build:all       # 分别构建三个应用
 ```
 
-`npm run build` 总是先重新构建 WASM 核心，以确保发布到 `dist/` 的绑定为最新版本。`src/native/` 下的构建产物（`.js`、`.wasm`）被 git 忽略；只有生成的 `.d.ts` 文件受版本控制。
+`pnpm build` 会先重新构建 WASM 核心，确保 `apps/studio/dist/` 中的绑定为最新版本。Git 会忽略 `apps/studio/src/native/` 下的 `.js` 和 `.wasm` 产物，只跟踪生成的 `.d.ts` 文件。
 
 ## 测试
 
 ```bash
-npm test          # 单元测试（Vitest）
-npm run test:e2e  # 对生产预览运行 Playwright 测试套件
-npm run verify    # 类型检查 + 单元测试
+pnpm test          # 单元测试（Vitest）
+pnpm test:e2e      # 对生产预览运行 Playwright 测试套件
+pnpm verify        # 类型检查 + 单元测试
 ```
 
 ## 文档站点
 
-文档是一个独立的 VitePress 工作区：
+在仓库根目录运行以下命令管理 VitePress 文档站。
 
 ```bash
-cd docs
-npm install
-npm run dev       # 本地文档站点
-npm run build     # 静态站点 → docs/.vitepress/dist
+pnpm dev:docs       # 启动本地文档站
+pnpm build:docs     # 静态站点 → apps/docs/.vitepress/dist
+pnpm preview:docs   # 预览独立构建的文档站
 ```
 
-主构建会将文档产物复制到 `dist/docs/`，因此欢迎页的 **Docs** 链接在预览服务器上可用。站点也可以独立部署（例如部署到 GitHub Pages）。
+主构建会将文档产物复制到 `apps/studio/dist/docs/`，因此欢迎页的 **Docs** 链接在预览服务器上可用。站点也可以独立部署（例如部署到 GitHub Pages）。
 
 ## 复现示例数据
 

@@ -18,18 +18,19 @@
     <main>
       <h1>◈ Ergalics Studio — Documentation</h1>
       <p class="muted">This placeholder is served during development. The full documentation
-        site is built into <code>dist/docs/</code> for production previews.</p>
+        site is included in the full Studio build.</p>
 
       <h2>Docs site</h2>
-      <p>The documentation is a standalone <a href="https://vitepress.dev">VitePress</a>
-        workspace in <code>docs/</code>:</p>
+      <p>The documentation lives in the <a href="https://vitepress.dev">VitePress</a>
+        workspace at <code>apps/docs/</code>. Run these commands from the repository root.</p>
       <ul>
-        <li><code>cd docs && npm install && npm run dev</code> — local docs site</li>
-        <li><code>npm run build:docs</code> — build and copy into <code>dist/docs/</code></li>
+        <li><code>pnpm dev:docs</code> — start the docs server</li>
+        <li><code>pnpm build:docs</code> — build the standalone docs site</li>
+        <li><code>pnpm build:web</code> — build Studio with docs in <code>apps/studio/dist/docs/</code></li>
       </ul>
 
       <div class="hint">
-        In production builds this page is replaced by the generated
+        The <code>build</code> and <code>build:web</code> scripts replace this page with the generated
         documentation site (guide, plugin development, architecture,
         native core &amp; WebGPU, testing, roadmap).
       </div>

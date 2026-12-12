@@ -38,8 +38,8 @@ reviewed and merged.
 
 - Node.js 22 或更新版本（CI 使用 Node 22）
 - Node.js 22 or newer (the CI runs Node 22)
-- npm 10 或更新版本
-- npm 10 or newer
+- 使用根目录 `package.json` 中 `packageManager` 指定的 pnpm 版本
+- Use the pnpm version pinned in the root `package.json` under `packageManager`.
 - E2E 套件需要一款基于 Chromium 的浏览器（Playwright 驱动本机安装的
   Microsoft Edge）
 - A Chromium-based browser for the E2E suites (Playwright drives the locally
@@ -48,36 +48,32 @@ reviewed and merged.
 ### 安装 / Install
 
 ```sh
-npm install
+pnpm install
 ```
 
 ### 原生核心（Rust 编译为 WebAssembly） / Native core (Rust to WebAssembly)
 
-GPU 计算路径附带一个编译为 WebAssembly 的 Rust 核心。生成的绑定文件
-（`src/native/*.js`、`src/native/*.wasm`）是不纳入 git 的构建产物——全新
-clone 之后，首次运行 `npm run dev` / `npm run build` 前必须先构建它们：
+Studio 开发服务器会自动补齐缺失的 WASM 占位模块。需要原生核心时，在根目录运行以下命令。
 
-The GPU compute path ships a Rust core compiled to WebAssembly. The generated
-bindings (`src/native/*.js`, `src/native/*.wasm`) are git-untracked build
-artifacts — after a clean clone you must build them before the first
-`npm run dev` / `npm run build`:
+The Studio dev server generates a WASM stub if needed. To build the native
+core, run the following command from the repository root.
 
 ```sh
-npm run build:wasm
+pnpm build:wasm
 ```
 
 该构建需要安装了 `wasm32-unknown-unknown` target 的 Rust 工具链。如果本机
-没有 Rust，`npm run build:web` 会改用 stub 模块（纯 WebGPU 后端仍然可用；
+没有 Rust，`pnpm build:web` 会改用 stub 模块（纯 WebGPU 后端仍然可用；
 见 `scripts/make-wasm-stub.mjs`）。
 
 The build requires a Rust toolchain with the `wasm32-unknown-unknown` target.
-If Rust is unavailable, `npm run build:web` uses a stub module instead (the
+If Rust is unavailable, `pnpm build:web` uses a stub module instead (the
 raw WebGPU backend still works; see `scripts/make-wasm-stub.mjs`).
 
 ### 开发模式运行 / Run in development
 
 ```sh
-npm run dev
+pnpm dev
 ```
 
 打开终端打印出的 URL（默认 `http://localhost:5173`）。
@@ -87,23 +83,35 @@ Open the printed URL (default `http://localhost:5173`).
 ### 文档站点（VitePress） / Docs site (VitePress)
 
 ```sh
-npm run docs:dev
+pnpm dev:docs
 ```
 
 ---
 
 ## 可用脚本 / Available scripts
 
+从仓库根目录运行以下脚本，Turbo 会按应用名选择任务。
+Run these scripts from the repository root. Turbo selects the target workspace.
+
+| 应用 / App | 开发 / Dev | 构建 / Build | 预览 / Preview |
+| --- | --- | --- | --- |
+| Studio | `pnpm dev:studio` | `pnpm build:studio` | `pnpm preview:studio` |
+| Website | `pnpm dev:website` | `pnpm build:website` | `pnpm preview:website` |
+| Docs | `pnpm dev:docs` | `pnpm build:docs` | `pnpm preview:docs` |
+
+`pnpm dev` 和 `pnpm preview` 默认选择 Studio。`pnpm dev:all` 同时启动三个应用，`pnpm build:all` 分别构建三个应用。需要内嵌文档时，使用 `pnpm build` 或 `pnpm build:web`。
+
+`pnpm dev` and `pnpm preview` default to Studio. `pnpm dev:all` starts all three apps and `pnpm build:all` builds them separately. Use `pnpm build` or `pnpm build:web` to embed the docs in Studio.
+
 | 脚本 / Script        | 作用 / What it does |
 | --------------------- | -------------------------------------------------------------------- |
-| `npm run dev`         | 启动 Vite 开发服务器 / Start the Vite dev server |
-| `npm run build`       | 完整构建：WASM 绑定 + 类型检查 + Vite + 文档 / Full build: WASM bindings + typecheck + Vite + docs |
-| `npm run build:web`   | 仅 Web 构建（类型检查 + Vite + 文档，无 Rust 步骤）/ Web-only build (typecheck + Vite + docs, no Rust step) |
-| `npm run build:wasm`  | 重新生成 Rust/WASM 绑定 / Regenerate the Rust/WASM bindings |
-| `npm run typecheck`   | `tsc --noEmit`（strict 模式）/ `tsc --noEmit` (strict mode) |
-| `npm run test`        | 单元测试（Vitest）/ Unit tests (Vitest) |
-| `npm run test:e2e`    | 全部 E2E 套件（Playwright + Edge）/ All E2E suites (Playwright + Edge) |
-| `npm run verify`      | `typecheck` + 单元测试——开 PR 前的最低门槛 / `typecheck` + unit tests — the minimum bar before opening a PR |
+| `pnpm build`       | 完整构建（WASM 绑定 + 类型检查 + Vite + 文档）/ Full build with WASM bindings, typecheck, Vite and docs |
+| `pnpm build:web`   | 仅 Web 构建（类型检查 + Vite + 文档，无 Rust 步骤）/ Web-only build (typecheck + Vite + docs, no Rust step) |
+| `pnpm build:wasm`  | 重新生成 Rust/WASM 绑定 / Regenerate the Rust/WASM bindings |
+| `pnpm typecheck`   | `tsc --noEmit`（strict 模式）/ `tsc --noEmit` (strict mode) |
+| `pnpm test`        | 单元测试（Vitest）/ Unit tests (Vitest) |
+| `pnpm test:e2e`    | 全部 E2E 套件（Playwright + Edge）/ All E2E suites (Playwright + Edge) |
+| `pnpm verify`      | `typecheck` + 单元测试——开 PR 前的最低门槛 / `typecheck` + unit tests — the minimum bar before opening a PR |
 
 ---
 
