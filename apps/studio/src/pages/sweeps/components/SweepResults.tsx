@@ -2,6 +2,7 @@
 // Sweep Studio — results panel: response-surface chart + flat cell table
 // ==========================================================================
 
+import { Button } from '@ergalics/ui';
 import { useMemo } from 'react';
 import { renderSVG } from '@ergalics/plugin-sdk/plot';
 import type { SweepPlan, SweepResult } from '@/core/sweep/types';
@@ -35,9 +36,9 @@ export function SweepResults({ t, plan, result, onSendSurface }: SweepResultsPro
         <h2 className="figures-subtitle">
           {t('sweep.cells')} — {t(statusKey)} ({result.cells.length}/{result.total})
         </h2>
-        <button type="button" className="btn btn-sm" onClick={onSendSurface}>
+        <Button size="sm" onClick={onSendSurface}>
           {t('sweep.to_figure')}
-        </button>
+        </Button>
       </div>
       {result.lastError && (
         <p className="analysis-error">

@@ -7,6 +7,7 @@
 // back as a new project CSV file (derived-from provenance in the file name).
 // ==========================================================================
 
+import { Button, Checkbox, Input, Select } from '@ergalics/ui';
 import { useEffect, useRef, useState } from 'react';
 import { useT } from '@/i18n';
 import { EmptyState } from '@/components/EmptyState';
@@ -429,60 +430,60 @@ export default function SignalLabPage() {
               setError('');
             }}
           />
-          <select className="input" value={valueCol} onChange={(e) => { setValueCol(e.target.value); setResult(null); }}>
+          <Select nativeArrow value={valueCol} onChange={(e) => { setValueCol(e.target.value); setResult(null); }}>
             <option value="">{t('signal.value_axis')}</option>
             {numericOptions.map((c) => <option key={c} value={c}>{c}</option>)}
-          </select>
-          <select className="input" value={timeCol} onChange={(e) => { setTimeCol(e.target.value); setResult(null); }}>
+          </Select>
+          <Select nativeArrow value={timeCol} onChange={(e) => { setTimeCol(e.target.value); setResult(null); }}>
             <option value="">{t('signal.time_axis')}</option>
             {numericOptions.filter((c) => c !== valueCol).map((c) => <option key={c} value={c}>{c}</option>)}
-          </select>
-          <select className="input" value={op} onChange={(e) => { setOp(e.target.value as Op); setResult(null); setError(''); }}>
+          </Select>
+          <Select nativeArrow value={op} onChange={(e) => { setOp(e.target.value as Op); setResult(null); setError(''); }}>
             <option value="spectrum">{t('signal.op_spectrum')}</option>
             <option value="welch">{t('signal.op_welch')}</option>
             <option value="filter">{t('signal.op_filter')}</option>
             <option value="correlation">{t('signal.op_correlation')}</option>
             <option value="decompose">{t('signal.op_decompose')}</option>
-          </select>
+          </Select>
 
           {(op === 'spectrum' || op === 'welch') && (
             <>
               <label className="research-field">
                 <span className="research-field-label">{t('signal.sampling_rate')}</span>
-                <input className="input research-num" inputMode="decimal"
+                <Input className="research-num" inputMode="decimal"
                   placeholder={t('signal.sampling_rate_auto')} value={sampleRate}
                   onChange={(e) => setSampleRate(e.target.value)} />
               </label>
-              <select className="input" value={windowKind} onChange={(e) => setWindowKind(e.target.value as WindowKind)}>
+              <Select nativeArrow value={windowKind} onChange={(e) => setWindowKind(e.target.value as WindowKind)}>
                 {WINDOW_KINDS.map((w) => <option key={w} value={w}>{w}</option>)}
-              </select>
+              </Select>
             </>
           )}
           {op === 'welch' && (
-            <input className="input research-num" title={t('signal.segment')} value={segLen}
+            <Input className="research-num" title={t('signal.segment')} value={segLen}
               onChange={(e) => setSegLen(e.target.value)} />
           )}
           {op === 'filter' && (
             <>
-              <select className="input" value={filterKind} onChange={(e) => setFilterKind(e.target.value as FilterKind)}>
+              <Select nativeArrow value={filterKind} onChange={(e) => setFilterKind(e.target.value as FilterKind)}>
                 <option value="sg">{t('signal.filter_sg')}</option>
                 <option value="ma">{t('signal.filter_ma')}</option>
                 <option value="diff">{t('signal.filter_diff')}</option>
-              </select>
+              </Select>
               {filterKind === 'sg' && (
                 <>
-                  <input className="input research-num" title={t('signal.sg_window')} value={sgWindow}
+                  <Input className="research-num" title={t('signal.sg_window')} value={sgWindow}
                     onChange={(e) => setSgWindow(e.target.value)} />
-                  <input className="input research-num" title={t('signal.sg_poly')} value={sgPoly}
+                  <Input className="research-num" title={t('signal.sg_poly')} value={sgPoly}
                     onChange={(e) => setSgPoly(e.target.value)} />
                 </>
               )}
               {filterKind === 'ma' && (
                 <>
-                  <input className="input research-num" title={t('signal.ma_window')} value={maWindow}
+                  <Input className="research-num" title={t('signal.ma_window')} value={maWindow}
                     onChange={(e) => setMaWindow(e.target.value)} />
                   <label className="research-check">
-                    <input type="checkbox" checked={maCausal} onChange={(e) => setMaCausal(e.target.checked)} />
+                    <Checkbox checked={maCausal} onChange={(e) => setMaCausal(e.target.checked)} />
                     {t('signal.ma_causal')}
                   </label>
                 </>
@@ -490,15 +491,15 @@ export default function SignalLabPage() {
             </>
           )}
           {op === 'correlation' && (
-            <input className="input research-num" title={t('signal.max_lag')} placeholder={t('signal.max_lag')}
+            <Input className="research-num" title={t('signal.max_lag')} placeholder={t('signal.max_lag')}
               value={maxLag} onChange={(e) => setMaxLag(e.target.value)} />
           )}
           {op === 'decompose' && (
-            <input className="input research-num" title={t('signal.period')} value={period}
+            <Input className="research-num" title={t('signal.period')} value={period}
               onChange={(e) => setPeriod(e.target.value)} />
           )}
 
-          <button type="button" className="btn btn-primary" onClick={() => void compute()}>{t('signal.run')}</button>
+          <Button variant="primary" onClick={() => void compute()}>{t('signal.run')}</Button>
         </div>
       )}
 
@@ -513,15 +514,15 @@ export default function SignalLabPage() {
             {result.charts.map((chart) => (
               <div key={chart.key} className="research-chart-card">
                 <div className="analysis-svg" dangerouslySetInnerHTML={{ __html: renderSVG(chart.spec) }} />
-                <button type="button" className="btn btn-sm" onClick={() => sendChart(chart)}>
+                <Button size="sm" onClick={() => sendChart(chart)}>
                   {t('signal.to_figure')}
-                </button>
+                </Button>
               </div>
             ))}
           </div>
-          <button type="button" className="btn" onClick={() => void saveDerived()}>
+          <Button onClick={() => void saveDerived()}>
             {t('signal.save_column')}
-          </button>
+          </Button>
         </div>
       )}
     </ToolShell>

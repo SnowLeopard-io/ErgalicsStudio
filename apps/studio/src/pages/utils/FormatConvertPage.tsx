@@ -6,6 +6,7 @@
 // objects, arrays of arrays and column-maps. No project data involved.
 // ==========================================================================
 
+import { Button, Checkbox, Select, Textarea } from '@ergalics/ui';
 import { useMemo, useRef, useState } from 'react';
 import { useT } from '@/i18n';
 import { ToolShell } from '@/components/ToolShell';
@@ -327,8 +328,8 @@ export default function FormatConvertPage() {
             <h2 className="util-card-title">{t('fc.paste')}</h2>
             <span className="util-note">{detectedLabel} {dims}</span>
           </div>
-          <textarea
-            className="input util-mono fc-input"
+          <Textarea
+            className="util-mono fc-input"
             value={input}
             onChange={(e) => setInput(e.target.value)}
             spellCheck={false}
@@ -340,46 +341,45 @@ export default function FormatConvertPage() {
         <div className="util-card">
           <div className="util-row">
             <label className="field-label" htmlFor="fc-out">{t('fc.to')}</label>
-            <select id="fc-out" className="select" value={outFmt} onChange={(e) => setOutFmt(e.target.value as Fmt)}>
+            <Select id="fc-out" value={outFmt} onChange={(e) => setOutFmt(e.target.value as Fmt)}>
               <option value="csv">{t('fc.fmt.csv')}</option>
               <option value="tsv">{t('fc.fmt.tsv')}</option>
               <option value="json">{t('fc.fmt.json')}</option>
               <option value="md">{t('fc.fmt.md')}</option>
-            </select>
+            </Select>
             {(outFmt === 'csv' || parsed.inFmt === 'csv') && (
               <>
                 <label className="field-label" htmlFor="fc-delim">{t('fc.delimiter')}</label>
-                <select
+                <Select
                   id="fc-delim"
-                  className="select"
                   value={delimId}
                   onChange={(e) => setDelimId(e.target.value)}
                 >
                   {DELIMS.map((d) => <option key={d.id} value={d.id}>{t(d.key)}</option>)}
-                </select>
+                </Select>
               </>
             )}
             <label className="fc-check">
-              <input type="checkbox" checked={hasHeader} onChange={(e) => setHasHeader(e.target.checked)} />
+              <Checkbox checked={hasHeader} onChange={(e) => setHasHeader(e.target.checked)} />
               {t('fc.header')}
             </label>
             {outFmt === 'json' && (
               <label className="fc-check">
-                <input type="checkbox" checked={jsonNumbers} onChange={(e) => setJsonNumbers(e.target.checked)} />
+                <Checkbox checked={jsonNumbers} onChange={(e) => setJsonNumbers(e.target.checked)} />
                 {t('fc.json_numbers')}
               </label>
             )}
             <span className="util-flex1" />
-            <button type="button" className="btn btn-sm" disabled={!output} onClick={copy}>
+            <Button size="sm" disabled={!output} onClick={copy}>
               <ClipboardIcon size={13} /> {copied ? t('common.copied') : t('common.copy')}
-            </button>
-            <button type="button" className="btn btn-sm" disabled={!output} onClick={download}>
+            </Button>
+            <Button size="sm" disabled={!output} onClick={download}>
               <DownloadIcon size={13} /> {t('fc.download')}
-            </button>
+            </Button>
           </div>
 
-          <textarea
-            className="input util-mono fc-input"
+          <Textarea
+            className="util-mono fc-input"
             value={output}
             readOnly
             spellCheck={false}

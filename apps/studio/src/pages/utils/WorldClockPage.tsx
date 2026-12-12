@@ -6,6 +6,7 @@
 // the big readout with its UTC offset; the rest stay one click away.
 // ==========================================================================
 
+import { Button } from '@ergalics/ui';
 import { useEffect, useState } from 'react';
 import { useLocale, useT } from '@/i18n';
 import { ToolShell } from '@/components/ToolShell';
@@ -113,16 +114,15 @@ export default function WorldClockPage() {
           <div className="util-note">{t('wc.local')} — <span className="util-mono">{localTime}</span></div>
           <div className="util-row" role="radiogroup" aria-label={t('wc.zones')}>
             {ZONES.map((z) => (
-              <button
+              <Button unstyled
                 key={z.tz}
-                type="button"
                 role="radio"
                 aria-checked={active === z.tz}
                 className={`util-chip${active === z.tz ? ' util-chip-on' : ''}`}
                 onClick={() => setActive(z.tz)}
               >
                 {locale === 'zh-CN' ? z.zh : z.en}
-              </button>
+              </Button>
             ))}
           </div>
         </div>

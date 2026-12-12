@@ -6,6 +6,7 @@
 // of CODATA physical constants insertable as chips.
 // ==========================================================================
 
+import { Button, Input, Select } from '@ergalics/ui';
 import { useEffect, useMemo, useRef, useState, type RefObject } from 'react';
 import { useT } from '@/i18n';
 import { ToolShell } from '@/components/ToolShell';
@@ -440,19 +441,19 @@ export default function CalcPage() {
       <div className="util-page calc-page">
         <div className="calc-toolbar">
           <div className="seg" role="radiogroup" aria-label={t('cas.op')}>
-            <button type="button" role="radio" aria-checked={kernel === 'numeric'} className={`seg-btn${kernel === 'numeric' ? ' seg-btn-on' : ''}`} onClick={() => setKernel('numeric')}>{t('cas.mode.numeric')}</button>
-            <button type="button" role="radio" aria-checked={kernel === 'symbolic'} className={`seg-btn${kernel === 'symbolic' ? ' seg-btn-on' : ''}`} onClick={() => setKernel('symbolic')}>{t('cas.mode.symbolic')}</button>
+            <Button unstyled role="radio" aria-checked={kernel === 'numeric'} className={`seg-btn${kernel === 'numeric' ? ' seg-btn-on' : ''}`} onClick={() => setKernel('numeric')}>{t('cas.mode.numeric')}</Button>
+            <Button unstyled role="radio" aria-checked={kernel === 'symbolic'} className={`seg-btn${kernel === 'symbolic' ? ' seg-btn-on' : ''}`} onClick={() => setKernel('symbolic')}>{t('cas.mode.symbolic')}</Button>
           </div>
           {kernel === 'numeric' && (
             <div className="seg" role="radiogroup" aria-label="angle">
-              <button type="button" role="radio" aria-checked={mode === 'deg'} className={`seg-btn${mode === 'deg' ? ' seg-btn-on' : ''}`} onClick={() => setMode('deg')}>{t('calc.deg')}</button>
-              <button type="button" role="radio" aria-checked={mode === 'rad'} className={`seg-btn${mode === 'rad' ? ' seg-btn-on' : ''}`} onClick={() => setMode('rad')}>{t('calc.rad')}</button>
+              <Button unstyled role="radio" aria-checked={mode === 'deg'} className={`seg-btn${mode === 'deg' ? ' seg-btn-on' : ''}`} onClick={() => setMode('deg')}>{t('calc.deg')}</Button>
+              <Button unstyled role="radio" aria-checked={mode === 'rad'} className={`seg-btn${mode === 'rad' ? ' seg-btn-on' : ''}`} onClick={() => setMode('rad')}>{t('calc.rad')}</Button>
             </div>
           )}
           {history.length > 0 && (
-            <button type="button" className="btn btn-sm btn-ghost calc-clear" onClick={() => setHistory([])} title={t('calc.clear_history')}>
+            <Button size="sm" variant="ghost" className="calc-clear" onClick={() => setHistory([])} title={t('calc.clear_history')}>
               <TrashIcon size={13} /> {t('calc.clear_history')}
-            </button>
+            </Button>
           )}
         </div>
 
@@ -460,15 +461,15 @@ export default function CalcPage() {
           <section className="calc-panel">
             <div className="calc-input-row">
               {kernel === 'symbolic' && (
-                <select className="input calc-op-select" value={symOp} onChange={(e) => setSymOp(e.target.value as CasOperation)} aria-label={t('cas.op')}>
+                <Select nativeArrow className="calc-op-select" value={symOp} onChange={(e) => setSymOp(e.target.value as CasOperation)} aria-label={t('cas.op')}>
                   {(['simplify', 'expand', 'factor', 'diff', 'integrate', 'solve', 'series', 'limit'] as CasOperation[]).map((op) => (
                     <option key={op} value={op}>{t(`cas.op.${op}`)}</option>
                   ))}
-                </select>
+                </Select>
               )}
-              <input
+              <Input
                 ref={kernel === 'numeric' ? exprRef : symRef}
-                className="input util-mono calc-expression"
+                className="util-mono calc-expression"
                 type="text"
                 value={kernel === 'numeric' ? expr : symExpr}
                 placeholder={kernel === 'numeric' ? t('calc.empty') : t('cas.hint')}
@@ -481,14 +482,13 @@ export default function CalcPage() {
                 }}
                 aria-label={t('calc.formula')}
               />
-              <button
-                type="button"
-                className="btn btn-primary calc-run"
+              <Button
+                variant="primary" className="calc-run"
                 disabled={symBusy}
                 onClick={() => kernel === 'numeric' ? evaluate() : void evaluateSymbolic()}
               >
                 {symBusy ? '…' : kernel === 'numeric' ? '=' : t('cas.run')}
-              </button>
+              </Button>
             </div>
 
             {kernel === 'numeric' ? (
@@ -499,14 +499,13 @@ export default function CalcPage() {
                       <span className="calc-chip-label">{t(group.labelKey)}</span>
                       <div className="util-chiprow">
                         {group.items.map((item) => (
-                          <button
+                          <Button unstyled
                             key={item.label}
-                            type="button"
                             className="util-chip"
                             onClick={() => insertAtCaret(item.insert, expr, setExpr, exprRef)}
                           >
                             {item.label}
-                          </button>
+                          </Button>
                         ))}
                       </div>
                     </div>
@@ -519,9 +518,9 @@ export default function CalcPage() {
                 <span className="calc-chip-label">{t('calc.samples')}</span>
                 <div className="util-chiprow">
                   {SYMBOLIC_SAMPLES.map((sample) => (
-                    <button key={sample} type="button" className="util-chip" onClick={() => setSymExpr(sample)}>
+                    <Button unstyled key={sample} className="util-chip" onClick={() => setSymExpr(sample)}>
                       {sample}
-                    </button>
+                    </Button>
                   ))}
                 </div>
               </div>
@@ -531,9 +530,9 @@ export default function CalcPage() {
               <div className="calc-output-head">
                 <span className="util-card-title">{kernel === 'numeric' ? t('calc.result') : t('cas.result')}</span>
                 {copyText && (
-                  <button type="button" className="btn btn-sm btn-ghost" onClick={() => void copy()}>
+                  <Button size="sm" variant="ghost" onClick={() => void copy()}>
                     <ClipboardIcon size={13} /> {copied ? t('calc.copied') : t('calc.copy')}
-                  </button>
+                  </Button>
                 )}
               </div>
               {kernel === 'numeric' ? (
@@ -574,25 +573,25 @@ export default function CalcPage() {
 
           <aside className="calc-panel calc-side">
             <div className="seg" role="tablist">
-              <button type="button" role="tab" aria-selected={sideTab === 'history'} className={`seg-btn${sideTab === 'history' ? ' seg-btn-on' : ''}`} onClick={() => setSideTab('history')}>{t('calc.history')}</button>
-              <button type="button" role="tab" aria-selected={sideTab === 'constants'} className={`seg-btn${sideTab === 'constants' ? ' seg-btn-on' : ''}`} onClick={() => setSideTab('constants')}>{t('calc.constants')}</button>
+              <Button unstyled role="tab" aria-selected={sideTab === 'history'} className={`seg-btn${sideTab === 'history' ? ' seg-btn-on' : ''}`} onClick={() => setSideTab('history')}>{t('calc.history')}</Button>
+              <Button unstyled role="tab" aria-selected={sideTab === 'constants'} className={`seg-btn${sideTab === 'constants' ? ' seg-btn-on' : ''}`} onClick={() => setSideTab('constants')}>{t('calc.constants')}</Button>
             </div>
             {sideTab === 'history' ? (
               history.length === 0
                 ? <p className="util-note calc-empty-note">{t('calc.no_history')}</p>
                 : <div className="calc-side-scroll">
                     {history.map((h, i) => (
-                      <button key={`${i}-${h.expr}`} type="button" className="calc-side-row" onClick={() => recall(h)}>
+                      <Button unstyled key={`${i}-${h.expr}`} className="calc-side-row" onClick={() => recall(h)}>
                         <span className="util-mono calc-side-expr">{h.expr}</span>
                         <span className="util-mono calc-side-value">= {h.result}</span>
                         {h.latex && <span className="util-dim">{t('calc.latex')}</span>}
-                      </button>
+                      </Button>
                     ))}
                   </div>
             ) : (
               <>
-                <input
-                  className="input calc-search"
+                <Input
+                  className="calc-search"
                   value={constantQuery}
                   placeholder={t('calc.search_constants')}
                   aria-label={t('calc.search_constants')}
@@ -602,9 +601,8 @@ export default function CalcPage() {
                   ? <p className="util-note calc-empty-note">{t('calc.no_constants')}</p>
                   : <div className="calc-side-scroll">
                       {filteredRows.map((c) => (
-                        <button
+                        <Button unstyled
                           key={c.sym}
-                          type="button"
                           className="calc-side-row"
                           onClick={() => kernel === 'numeric'
                             ? insertAtCaret(c.sym, expr, setExpr, exprRef)
@@ -613,7 +611,7 @@ export default function CalcPage() {
                           <span className="util-mono calc-const-sym">{c.sym}</span>
                           <span className="util-mono">{c.display}</span>
                           <span className="util-mono calc-const-unit">{c.unit}</span>
-                        </button>
+                        </Button>
                       ))}
                     </div>}
               </>

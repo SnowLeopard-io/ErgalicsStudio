@@ -9,6 +9,7 @@
 //   components/*        PlanList, PlanEditor, SweepResults, HeatMap
 // ==========================================================================
 
+import { Button } from '@ergalics/ui';
 import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useT } from '@/i18n';
@@ -205,27 +206,27 @@ export default function SweepsPage() {
                       {plan.axes.map((a) => a.param).join(' × ')} · {t('sweep.metric')} {plan.metric}
                     </div>
                   </div>
-                  <button type="button" className="btn btn-sm" disabled={running} onClick={() => editPlan(plan)}>
+                  <Button size="sm" disabled={running} onClick={() => editPlan(plan)}>
                     {t('figure.edit')}
-                  </button>
+                  </Button>
                 </div>
                 {persistedResult && !storedResult && (
                   <p className="analysis-note">{t('sweep.result_stale')}</p>
                 )}
                 <div className="sweep-actions">
                   {running ? (
-                    <button type="button" className="btn btn-danger" onClick={execution.cancel}>
+                    <Button variant="danger" onClick={execution.cancel}>
                       {t('sweep.cancel_run')}
-                    </button>
+                    </Button>
                   ) : (
                     <>
-                      <button type="button" className="btn btn-primary" onClick={() => void runStored(false)}>
+                      <Button variant="primary" onClick={() => void runStored(false)}>
                         {t('sweep.run')}
-                      </button>
+                      </Button>
                       {canResume && (
-                        <button type="button" className="btn" onClick={() => void runStored(true)}>
+                        <Button onClick={() => void runStored(true)}>
                           {t('sweep.resume')}
-                        </button>
+                        </Button>
                       )}
                     </>
                   )}

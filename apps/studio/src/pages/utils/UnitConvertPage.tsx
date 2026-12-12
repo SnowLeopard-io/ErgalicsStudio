@@ -6,6 +6,7 @@
 // data involved.
 // ==========================================================================
 
+import { IconButton, Input, Select } from '@ergalics/ui';
 import { useMemo, useState } from 'react';
 import { useT } from '@/i18n';
 import { ToolShell } from '@/components/ToolShell';
@@ -166,52 +167,52 @@ export default function UnitConvertPage() {
         <div className="util-card">
           <div className="util-row">
             <label className="field-label" htmlFor="uc-cat">{t('uc.category')}</label>
-            <select
+            <Select
               id="uc-cat"
-              className="select util-grow"
+              className="util-grow"
               value={catId}
               onChange={(e) => pickCategory(e.target.value)}
             >
               {CATEGORIES.map((c) => (
                 <option key={c.id} value={c.id}>{t(`uc.cat.${c.id}`)}</option>
               ))}
-            </select>
+            </Select>
           </div>
 
           <div className="uc-io">
             <div className="uc-side">
-              <input
-                className="input util-mono"
+              <Input
+                className="util-mono"
                 type="text"
                 inputMode="decimal"
                 value={raw}
                 onChange={(e) => setRaw(e.target.value)}
                 aria-label={t('uc.value')}
               />
-              <select
-                className="select util-mono"
+              <Select
+                className="util-mono"
                 value={fromSym}
                 onChange={(e) => setFromSym(e.target.value)}
                 aria-label={t('uc.value')}
               >
                 {cat.units.map((u) => <option key={u.sym} value={u.sym}>{u.sym}</option>)}
-              </select>
+              </Select>
             </div>
-            <button type="button" className="icon-btn uc-swap" title={t('uc.swap')} aria-label={t('uc.swap')} onClick={swap}>
+            <IconButton className="uc-swap" title={t('uc.swap')} aria-label={t('uc.swap')} onClick={swap}>
               <SwapIcon size={15} />
-            </button>
+            </IconButton>
             <div className="uc-side">
               <div className={`util-readout uc-target${valid ? '' : ' util-dim'}`}>
                 {converted === null ? '—' : fmtNum(converted)}
               </div>
-              <select
-                className="select util-mono"
+              <Select
+                className="util-mono"
                 value={toSym}
                 onChange={(e) => setToSym(e.target.value)}
                 aria-label={t('uc.result')}
               >
                 {cat.units.map((u) => <option key={u.sym} value={u.sym}>{u.sym}</option>)}
-              </select>
+              </Select>
             </div>
           </div>
           {!valid && raw.trim() !== '' && <p className="util-error">{t('uc.error_value')}</p>}
