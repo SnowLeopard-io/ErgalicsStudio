@@ -17,6 +17,8 @@ import {
   actionFired,
   exportRowsCsv,
 } from '@ergalics/plugin-sdk/tools';
+import { violinPlotSpec, type GroupSample } from '@ergalics/plugin-sdk/plot';
+import { figureActionButton, figureActionFired, sendChartToFigure } from '../shared/figure';
 
 export { violinPlotManifest } from './manifest';
 import { violinPlotManifest } from './manifest';
@@ -66,6 +68,7 @@ export class ViolinPlotPlugin implements Plugin {
     if (typeof params.bandwidth === 'number') this.state.bandwidth = params.bandwidth;
     if (typeof params.showBox === 'boolean') this.state.showBox = params.showBox;
     if (typeof params.showPoints === 'boolean') this.state.showPoints = params.showPoints;
+    if (figureActionFired(params)) void this.sendFigure();
     this.draw();
   }
 
@@ -105,6 +108,7 @@ export class ViolinPlotPlugin implements Plugin {
         value: this.state.showPoints,
       },
       actionButton('exportCsv', 'Export CSV', '导出 CSV'),
+      figureActionButton(),
     ];
   }
 
@@ -130,6 +134,61 @@ export class ViolinPlotPlugin implements Plugin {
     for (const arr of groups.values()) total += arr.length;
     this.api.reportDataScale(total);
     this.draw();
+  }
+
+  private figureSpec() {
+    if (!this.state.hasData || this.groups.size === 0) return null;
+    const groups: GroupSample[] = [...this.groups].map(([name, values]) => ({ name, values }));
+    const spec = violinPlotSpec(groups, { title: 'Violin plot', yLabel: 'value' });
+    spec.legend = groups.length <= 6;
+    if (this.state.showBox) {
+      groups.forEach((group, i) => {
+        const s = summarize([...group.values]);
+        spec.series.push({
+          name: `${group.name} · IQR`, kind: 'line', color: '#fbbf24',
+          points: [
+            { x: i - 0.12, y: s.q1 }, { x: i + 0.12, y: s.q1 },
+            { x: i + 0.12, y: s.q3 }, { x: i - 0.12, y: s.q3 },
+            { x: i - 0.12, y: s.q1 },
+          ],
+        });
+        spec.series.push({
+          name: `${group.name} · median`, kind: 'line', color: '#fbbf24',
+          points: [{ x: i - 0.12, y: s.median }, { x: i + 0.12, y: s.median }],
+        });
+      });
+    }
+    if (this.state.showPoints) {
+      const total = groups.reduce((n, g) => n + g.values.length, 0);
+      const stride = Math.max(1, Math.ceil(total / 2_000));
+      let ordinal = 0;
+      const points: Array<{ x: number; y: number }> = [];
+      groups.forEach((group, i) => {
+        group.values.forEach((v, k) => {
+          if ((ordinal + k) % stride === 0) points.push({ x: i, y: v });
+        });
+        ordinal += group.values.length;
+      });
+      spec.series.push({ name: 'observations', kind: 'scatter', color: '#334155', points });
+    }
+    return spec;
+  }
+
+  private async sendFigure(): Promise<void> {
+    const spec = this.figureSpec();
+    if (!spec) {
+      this.api.notify('warning', this.api.locale === 'zh-CN' ? '请先加载分组数据。' : 'Load grouped data first.');
+      return;
+    }
+    await sendChartToFigure(
+      this.api,
+      spec,
+      { zh: '小提琴图', en: 'Violin Plot' },
+      {
+        zh: `小提琴图插件导出 ${this.groups.size} 个分组的核密度轮廓${this.state.showBox ? '、四分位箱体' : ''}${this.state.showPoints ? '与采样点' : ''}。`,
+        en: `Violin plugin export of KDE silhouettes for ${this.groups.size} groups${this.state.showBox ? ', IQR boxes' : ''}${this.state.showPoints ? ' and sampled points' : ''}.`,
+      },
+    );
   }
 
   private draw() {

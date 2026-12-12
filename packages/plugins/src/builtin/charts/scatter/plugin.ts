@@ -14,7 +14,9 @@ import type {
 import type { ValidatedDataPayload } from '@ergalics/plugin-sdk/types';
 
 import { setScienceOutputs, clearScienceOutputs, fmtMetric, type ScienceMetric } from '@ergalics/plugin-sdk/bridges';
+import type { PlotSpec, PlotSeries } from '@ergalics/plugin-sdk/plot';
 import { pearson, spearman, ols, bi, pm, fmtP, isZh } from '../../shared/chartStats';
+import { figureActionButton, figureActionFired, sendChartToFigure } from '../shared/figure';
 
 import { scatterManifest } from './manifest';
 
@@ -80,7 +82,7 @@ export class ScatterPlugin implements Plugin {
       this.state.showTrendline = params.showTrendline;
       this.draw();
     }
-
+    if (figureActionFired(params)) void this.sendFigure();
   }
 
   getParams(): ParamDefinition[] {
@@ -104,6 +106,7 @@ export class ScatterPlugin implements Plugin {
         type: 'checkbox',
         value: this.state.showTrendline,
       },
+      figureActionButton(),
     ];
   }
 
@@ -223,6 +226,61 @@ export class ScatterPlugin implements Plugin {
     }
     metrics.push({ key: 'n', label: 'n', value: String(this.rows.length), severity: 'info' });
     setScienceOutputs(this.manifest.id, metrics);
+  }
+
+  /** Vector PlotSpec for Figure Studio — data series, not a canvas snapshot. */
+  private figureSpec(): PlotSpec | null {
+    if (this.rows.length === 0) return null;
+    const step = Math.max(1, Math.ceil(this.rows.length / 20_000));
+    const points = this.rows.filter((_, i) => i % step === 0).map((r) => ({ x: r.x, y: r.y }));
+    if (points.length === 0) return null;
+    const series: PlotSeries[] = [{
+      name: this.headers?.[2] ?? 'value',
+      kind: 'scatter',
+      color: '#2dd4bf',
+      points,
+    }];
+    if (this.state.showTrendline) {
+      const fit = linearFit(this.rows);
+      if (fit) {
+        const xs = points.map((p) => p.x);
+        const minX = Math.min(...xs);
+        const maxX = Math.max(...xs);
+        series.push({
+          name: 'OLS trend',
+          kind: 'line',
+          color: '#fbbf24',
+          dash: [6, 4],
+          points: [{ x: minX, y: fit.a + fit.b * minX }, { x: maxX, y: fit.a + fit.b * maxX }],
+        });
+      }
+    }
+    return {
+      width: 336, height: 252,
+      title: 'Scatter plot',
+      xLabel: this.headers?.[0] ?? 'x',
+      yLabel: this.headers?.[1] ?? 'y',
+      grid: true,
+      legend: series.length > 1,
+      series,
+    };
+  }
+
+  private async sendFigure(): Promise<void> {
+    const spec = this.figureSpec();
+    if (!spec) {
+      this.api.notify('warning', this.api.locale === 'zh-CN' ? '请先加载散点数据。' : 'Load scatter data first.');
+      return;
+    }
+    await sendChartToFigure(
+      this.api,
+      spec,
+      { zh: '散点图', en: 'Scatter Plot' },
+      {
+        zh: `散点图插件导出 ${this.rows.length} 个数据点${this.state.showTrendline ? '与最小二乘趋势线' : ''}。`,
+        en: `Scatter plugin export of ${this.rows.length} points${this.state.showTrendline ? ' with an OLS trend line' : ''}.`,
+      },
+    );
   }
 
   /** Parse delimited numeric columns: x y [c]. Header lines and non-numeric

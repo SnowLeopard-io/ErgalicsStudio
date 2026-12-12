@@ -12,6 +12,8 @@ import type {
   PluginApi,
   ContainerCapabilities,
 } from '@ergalics/plugin-sdk';
+import type { PlotSpec } from '@ergalics/plugin-sdk/plot';
+import { figureActionButton, figureActionFired, sendChartToFigure } from '../shared/figure';
 
 export { errorbandManifest } from './manifest';
 import { errorbandManifest } from './manifest';
@@ -59,6 +61,7 @@ export class ErrorBandPlugin implements Plugin {
 
   updateParams(params: Record<string, unknown>) {
     if (typeof params.showGrid === 'boolean') this.state.showGrid = params.showGrid;
+    if (figureActionFired(params)) void this.sendFigure();
 
     this.draw();
   }
@@ -72,6 +75,7 @@ export class ErrorBandPlugin implements Plugin {
         type: 'checkbox',
         value: this.state.showGrid,
       },
+      figureActionButton(),
     ];
   }
 
@@ -95,6 +99,44 @@ export class ErrorBandPlugin implements Plugin {
     this.state.hasData = true;
     this.api.reportDataScale(rows.length);
     this.draw();
+  }
+
+  /** Vector export: the shaded band becomes two dashed boundary traces. */
+  private figureSpec(): PlotSpec | null {
+    if (this.rows.length === 0) return null;
+    const step = Math.max(1, Math.ceil(this.rows.length / 5_000));
+    const sample = this.rows.filter((_, i) => i % step === 0);
+    const series: PlotSpec['series'] = [
+      { name: 'central value', kind: 'line', color: '#2dd4bf', points: sample.map((r) => ({ x: r.x, y: r.y })) },
+      { name: 'upper bound', kind: 'line', color: '#60a5fa', dash: [4, 3], points: sample.map((r) => ({ x: r.x, y: r.hi })) },
+      { name: 'lower bound', kind: 'line', color: '#60a5fa', dash: [4, 3], points: sample.map((r) => ({ x: r.x, y: r.lo })) },
+    ];
+    return {
+      width: 336, height: 252,
+      title: 'Error band',
+      xLabel: 'x',
+      yLabel: 'value',
+      grid: this.state.showGrid,
+      legend: true,
+      series,
+    };
+  }
+
+  private async sendFigure(): Promise<void> {
+    const spec = this.figureSpec();
+    if (!spec) {
+      this.api.notify('warning', this.api.locale === 'zh-CN' ? '请先加载误差带数据。' : 'Load error-band data first.');
+      return;
+    }
+    await sendChartToFigure(
+      this.api,
+      spec,
+      { zh: '误差带图', en: 'Error Band' },
+      {
+        zh: `误差带图插件导出 ${this.rows.length} 个采样点；Figure Studio 以中心实线与上下虚线表示误差范围（不导出半透明填充）。`,
+        en: `Error-band plugin export of ${this.rows.length} samples; Figure Studio represents the band with a central solid line and dashed bounds (no translucent fill).`,
+      },
+    );
   }
 
   private draw() {

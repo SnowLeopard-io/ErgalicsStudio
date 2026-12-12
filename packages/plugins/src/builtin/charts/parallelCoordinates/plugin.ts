@@ -11,6 +11,8 @@ import type {
   PluginApi,
   ContainerCapabilities,
 } from '@ergalics/plugin-sdk';
+import type { PlotSpec } from '@ergalics/plugin-sdk/plot';
+import { figureActionButton, figureActionFired, sendChartToFigure } from '../shared/figure';
 
 export { parallelCoordinatesManifest } from './manifest';
 import { parallelCoordinatesManifest } from './manifest';
@@ -56,6 +58,7 @@ export class ParallelCoordinatesPlugin implements Plugin {
 
     if (typeof params.opacity === 'number') this.state.opacity = params.opacity;
     if (typeof params.showLabels === 'boolean') this.state.showLabels = params.showLabels;
+    if (figureActionFired(params)) void this.sendFigure();
     this.draw();
   }
 
@@ -78,6 +81,7 @@ export class ParallelCoordinatesPlugin implements Plugin {
         type: 'checkbox',
         value: this.state.showLabels,
       },
+      figureActionButton(),
     ];
   }
 
@@ -103,6 +107,71 @@ export class ParallelCoordinatesPlugin implements Plugin {
     this.state.hasData = true;
     this.api.reportDataScale(rows.length);
     this.draw();
+  }
+
+  /** Each row becomes a normalised polyline; Figure Studio's categorical
+   *  x ticks provide the parallel axes. A 200-row cap keeps SVG editable. */
+  private figureSpec(): PlotSpec | null {
+    if (this.columns.length < 2 || this.rows.length === 0) return null;
+    const n = this.columns.length;
+    const mins = new Array<number>(n).fill(Infinity);
+    const maxs = new Array<number>(n).fill(-Infinity);
+    for (const row of this.rows) {
+      for (let c = 0; c < n; c += 1) {
+        const v = row[c];
+        if (v === undefined) continue;
+        if (v < mins[c]!) mins[c] = v;
+        if (v > maxs[c]!) maxs[c] = v;
+      }
+    }
+    const spans = mins.map((mn, c) => (Number.isFinite(mn) ? maxs[c]! - mn || 1 : 1));
+    const colours = ['#2dd4bf', '#fbbf24', '#60a5fa', '#a78bfa', '#f472b6', '#34d399'];
+    const categoryColours = new Map<string, string>();
+    const step = Math.max(1, Math.ceil(this.rows.length / 200));
+    const series: PlotSpec['series'] = [];
+    this.rows.forEach((row, i) => {
+      if (i % step !== 0) return;
+      const category = this.categories[i] ?? '';
+      if (category && !categoryColours.has(category)) {
+        categoryColours.set(category, colours[categoryColours.size % colours.length]!);
+      }
+      const points = row.slice(0, n).map((v, c) => ({
+        x: c,
+        y: Number.isFinite(v) && Number.isFinite(mins[c]!) ? (v - mins[c]!) / spans[c]! : 0,
+      }));
+      series.push({
+        name: category || `row ${i + 1}`,
+        kind: 'line',
+        color: category ? categoryColours.get(category)! : '#64748b',
+        points,
+      });
+    });
+    const spec: PlotSpec = {
+      width: 336, height: 252,
+      title: 'Parallel coordinates',
+      yLabel: 'normalised value',
+      legend: categoryColours.size > 1 && categoryColours.size <= 8,
+      series,
+    };
+    spec.xTicksOverride = this.columns.map((label, i) => ({ pos: i, label: this.state.showLabels ? label : '' }));
+    return spec;
+  }
+
+  private async sendFigure(): Promise<void> {
+    const spec = this.figureSpec();
+    if (!spec) {
+      this.api.notify('warning', this.api.locale === 'zh-CN' ? '请先加载多列数据。' : 'Load multi-column data first.');
+      return;
+    }
+    await sendChartToFigure(
+      this.api,
+      spec,
+      { zh: '平行坐标图', en: 'Parallel Coordinates' },
+      {
+        zh: `平行坐标图插件导出 ${spec.series.length} 条（最多 200 条）归一化折线，各列按当前范围线性缩放。`,
+        en: `Parallel-coordinates plugin export of ${spec.series.length} normalised polylines (200-row cap), each axis scaled to its current data range.`,
+      },
+    );
   }
 
   private draw() {

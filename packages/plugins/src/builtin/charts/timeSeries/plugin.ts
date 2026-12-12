@@ -15,7 +15,9 @@ import type {
 } from '@ergalics/plugin-sdk';
 
 import { setScienceOutputs, clearScienceOutputs, fmtMetric, type ScienceMetric } from '@ergalics/plugin-sdk/bridges';
+import type { PlotSpec, PlotSeries } from '@ergalics/plugin-sdk/plot';
 import { olsTrend, mannKendall, lag1Autocorr, bi, pm, fmtP } from '../../shared/chartStats';
+import { figureActionButton, figureActionFired, sendChartToFigure } from '../shared/figure';
 
 export { timeSeriesManifest } from './manifest';
 import { timeSeriesManifest } from './manifest';
@@ -92,6 +94,7 @@ export class TimeSeriesPlugin implements Plugin {
     if (typeof params.rollWindow === 'number') {
       this.state.rollWindow = Math.max(0, Math.min(40, Math.round(params.rollWindow)));
     }
+    if (figureActionFired(params)) void this.sendFigure();
 
     this.draw();
   }
@@ -136,6 +139,7 @@ export class TimeSeriesPlugin implements Plugin {
         step: 1,
         value: this.state.rollWindow,
       },
+      figureActionButton(),
     ];
   }
 
@@ -437,6 +441,74 @@ export class TimeSeriesPlugin implements Plugin {
   private visibleSeries(): SeriesCol[] {
     if (this.state.selected === 'all') return this.state.cols;
     return this.state.cols.filter((c) => c.name === this.state.selected);
+  }
+
+  /** Vector Figure Studio panel matching the visible series and overlays. */
+  private figureSpec(): PlotSpec | null {
+    const visible = this.visibleSeries();
+    if (visible.length === 0) return null;
+    const colours = (PALETTES[this.state.palette] ?? PALETTES.multi) as string[];
+    const stepFor = (n: number) => Math.max(1, Math.ceil(n / 5_000));
+    const series: PlotSeries[] = [];
+    visible.forEach((col, s) => {
+      const colour = colours[s % colours.length] ?? '#2dd4bf';
+      let values = col.values;
+      if (this.state.normalize) {
+        let mn = Infinity;
+        let mx = -Infinity;
+        for (const v of values) {
+          if (v < mn) mn = v;
+          if (v > mx) mx = v;
+        }
+        const span = mx - mn || 1;
+        values = values.map((v) => (v - mn) / span);
+      }
+      const step = stepFor(values.length);
+      series.push({
+        name: col.name,
+        kind: 'line',
+        color: colour,
+        points: values.flatMap((v, i) => (i % step === 0 ? [{ x: i, y: v }] : [])),
+      });
+      const w = this.state.rollWindow;
+      if (w > 1) {
+        let sum = 0;
+        const rolling: Array<{ x: number; y: number }> = [];
+        values.forEach((v, i) => {
+          sum += v;
+          if (i >= w) sum -= values[i - w]!;
+          const mean = i < w - 1 ? sum / (i + 1) : sum / w;
+          if (i % step === 0) rolling.push({ x: i, y: mean });
+        });
+        series.push({ name: `${col.name} · rolling mean (${w})`, kind: 'line', color: colour, dash: [5, 3], points: rolling });
+      }
+    });
+    return {
+      width: 336, height: 252,
+      title: 'Time series',
+      xLabel: 'index',
+      yLabel: this.state.normalize ? 'normalised value' : 'value',
+      grid: this.state.grid,
+      legend: series.length > 1 && series.length <= 8,
+      series,
+    };
+  }
+
+  private async sendFigure(): Promise<void> {
+    const spec = this.figureSpec();
+    if (!spec) {
+      this.api.notify('warning', this.api.locale === 'zh-CN' ? '请先加载时间序列数据。' : 'Load time-series data first.');
+      return;
+    }
+    await sendChartToFigure(
+      this.api,
+      spec,
+      { zh: '时间序列图', en: 'Time Series' },
+      {
+        zh: `时间序列插件导出 ${spec.series.length} 条曲线${this.state.normalize ? '（已归一化）' : ''}${this.state.rollWindow > 1 ? '及移动平均' : ''}。`,
+        en: `Time-series plugin export of ${spec.series.length} traces${this.state.normalize ? ' (normalised)' : ''}${this.state.rollWindow > 1 ? ' with rolling means' : ''}.`,
+      },
+    );
   }
 
   private drawHint(g: CanvasRenderingContext2D, canvas: HTMLCanvasElement) {

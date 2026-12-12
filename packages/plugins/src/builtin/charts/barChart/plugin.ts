@@ -12,6 +12,8 @@ import type {
   PluginApi,
   ContainerCapabilities,
 } from '@ergalics/plugin-sdk';
+import type { PlotSpec } from '@ergalics/plugin-sdk/plot';
+import { figureActionButton, figureActionFired, sendChartToFigure } from '../shared/figure';
 
 export { barChartManifest } from './manifest';
 import { barChartManifest } from './manifest';
@@ -75,6 +77,7 @@ export class BarChartPlugin implements Plugin {
       this.state.order = params.order;
     }
     if (typeof params.showLabels === 'boolean') this.state.showLabels = params.showLabels;
+    if (figureActionFired(params)) void this.sendFigure();
     this.draw();
   }
 
@@ -131,6 +134,7 @@ export class BarChartPlugin implements Plugin {
         type: 'checkbox',
         value: this.state.showLabels,
       },
+      figureActionButton(),
     ];
   }
 
@@ -154,6 +158,46 @@ export class BarChartPlugin implements Plugin {
     this.state.hasData = true;
     this.api.reportDataScale(bars.length);
     this.draw();
+  }
+
+  /** Figure Studio is a vertical-bar renderer; horizontal display order is
+   *  still honoured by exporting the current ordered sequence. */
+  private figureSpec(): PlotSpec | null {
+    const bars = this.orderedBars();
+    if (bars.length === 0) return null;
+    const palette: string[] = PALETTES[this.state.palette] ?? PALETTES.ocean ?? ['#60a5fa'];
+    const spec: PlotSpec = {
+      width: 336, height: 252,
+      title: 'Bar chart',
+      yLabel: 'value',
+      grid: true,
+      legend: false,
+      series: bars.map((bar, i) => ({
+        name: bar.label,
+        kind: 'bar',
+        color: palette[i % palette.length]!,
+        bars: [{ x0: i - 0.38, x1: i + 0.38, y: bar.value }],
+      })),
+    };
+    spec.xTicksOverride = bars.map((bar, i) => ({ pos: i, label: this.state.showLabels ? bar.label : '' }));
+    return spec;
+  }
+
+  private async sendFigure(): Promise<void> {
+    const spec = this.figureSpec();
+    if (!spec) {
+      this.api.notify('warning', this.api.locale === 'zh-CN' ? '请先加载分类数据。' : 'Load categorical data first.');
+      return;
+    }
+    await sendChartToFigure(
+      this.api,
+      spec,
+      { zh: '柱状图', en: 'Bar Chart' },
+      {
+        zh: `柱状图插件导出 ${spec.series.length} 个类别，按当前${this.state.order === 'none' ? '导入' : this.state.order === 'asc' ? '升序' : '降序'}顺序排列。`,
+        en: `Bar-chart plugin export of ${spec.series.length} categories in the current ${this.state.order} order.`,
+      },
+    );
   }
 
   private draw() {

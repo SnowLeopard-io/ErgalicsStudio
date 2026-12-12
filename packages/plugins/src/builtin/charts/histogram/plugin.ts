@@ -18,9 +18,11 @@ import {
   exportRowsCsv,
 } from '@ergalics/plugin-sdk/tools';
 import { setScienceOutputs, clearScienceOutputs, fmtMetric, type ScienceMetric } from '@ergalics/plugin-sdk/bridges';
+import type { PlotSpec, PlotSeries } from '@ergalics/plugin-sdk/plot';
 import {
   meanOf, sdOf, skewnessOf, excessKurtosisOf, sturgesK, freedmanDiaconisW, silvermanBw, bi,
 } from '../../shared/chartStats';
+import { figureActionButton, figureActionFired, sendChartToFigure } from '../shared/figure';
 
 export { histogramManifest } from './manifest';
 import { histogramManifest } from './manifest';
@@ -100,6 +102,7 @@ export class HistogramPlugin implements Plugin {
     }
 
     if (actionFired(params, 'exportCsv')) this.exportCsv();
+    if (figureActionFired(params)) void this.sendFigure();
     this.draw();
     if (statsChanged) this.publishStats();
   }
@@ -157,6 +160,7 @@ export class HistogramPlugin implements Plugin {
         value: this.state.showKde,
       },
       actionButton('exportCsv', 'Export CSV', '导出 CSV'),
+      figureActionButton(),
     ];
   }
 
@@ -486,6 +490,76 @@ export class HistogramPlugin implements Plugin {
       counts[idx]! += 1;
     }
     return { min, binW: span / bins, counts, rule };
+  }
+
+  /** Vector histogram: bars in count/density units plus optional overlays. */
+  private figureSpec(): PlotSpec | null {
+    const built = this.buildBins();
+    if (!built) return null;
+    const { min, binW, counts } = built;
+    const total = this.state.values.length;
+    const color = (PALETTES[this.state.palette] ?? PALETTES.teal) as string;
+    const rawHeight = (c: number) => (this.state.density ? c / (total * binW) : c);
+    const series: PlotSeries[] = [{
+      name: this.state.density ? 'density' : 'count',
+      kind: 'histogram',
+      color,
+      bars: counts.map((c, i) => ({ x0: min + i * binW, x1: min + (i + 1) * binW, y: rawHeight(c) })),
+    }];
+    let peak = Math.max(1e-12, ...counts.map(rawHeight));
+    if (this.state.showKde) {
+      const h = silvermanBw(this.state.values);
+      if (h > 0) {
+        const span = binW * counts.length;
+        const points = [];
+        for (let s = 0; s <= 120; s += 1) {
+          const x = min + (span * s) / 120;
+          let d = 0;
+          for (const v of this.state.values) {
+            const u = (x - v) / h;
+            d += Math.exp(-0.5 * u * u);
+          }
+          d /= total * h;
+          points.push({ x, y: this.state.density ? d : d * total * binW });
+        }
+        peak = Math.max(peak, ...points.map((p) => p.y));
+        series.push({ name: 'Gaussian KDE', kind: 'line', color: '#a78bfa', points });
+      }
+    }
+    if (this.state.cumulative) {
+      let cum = 0;
+      const points = counts.map((c, i) => {
+        cum += c;
+        return { x: min + (i + 1) * binW, y: (cum / total) * peak };
+      });
+      series.push({ name: 'cumulative fraction', kind: 'line', color: '#fbbf24', points });
+    }
+    return {
+      width: 336, height: 252,
+      title: 'Histogram',
+      xLabel: 'value',
+      yLabel: this.state.density ? 'density' : 'count',
+      grid: true,
+      legend: series.length > 1,
+      series,
+    };
+  }
+
+  private async sendFigure(): Promise<void> {
+    const spec = this.figureSpec();
+    if (!spec) {
+      this.api.notify('warning', this.api.locale === 'zh-CN' ? '请先加载数值数据。' : 'Load numeric data first.');
+      return;
+    }
+    await sendChartToFigure(
+      this.api,
+      spec,
+      { zh: '直方图', en: 'Histogram' },
+      {
+        zh: `直方图插件导出 ${this.state.values.length} 个样本、${spec.series[0]?.bars?.length ?? 0} 个分箱（${this.state.density ? '密度' : '计数'}）。`,
+        en: `Histogram plugin export of ${this.state.values.length} samples in ${spec.series[0]?.bars?.length ?? 0} bins (${this.state.density ? 'density' : 'count'}).`,
+      },
+    );
   }
 
   private exportCsv() {

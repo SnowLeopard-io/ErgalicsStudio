@@ -12,6 +12,8 @@ import type {
   ComputeProgress,
   ComputeResult,
 } from '@ergalics/plugin-sdk';
+import type { PlotSpec } from '@ergalics/plugin-sdk/plot';
+import { figureActionButton, figureActionFired, sendChartToFigure } from '../shared/figure';
 
 export { heatmapManifest } from './manifest';
 import { heatmapManifest } from './manifest';
@@ -101,6 +103,7 @@ export class HeatmapPlugin implements Plugin {
   updateParams(params: Record<string, unknown>) {
     if (typeof params.palette === 'string') this.state.palette = params.palette;
     if (typeof params.gridlines === 'boolean') this.state.gridlines = params.gridlines;
+    if (figureActionFired(params)) void this.sendFigure();
 
     this.draw();
   }
@@ -120,6 +123,7 @@ export class HeatmapPlugin implements Plugin {
         ],
       },
       { key: 'gridlines', label: 'Gridlines', type: 'checkbox', value: this.state.gridlines },
+      figureActionButton(),
     ];
   }
 
@@ -183,6 +187,55 @@ export class HeatmapPlugin implements Plugin {
         max,
       },
     };
+  }
+
+  /** Export the numeric grid as a vector field panel (shared colour bar). */
+  private figureSpec(): PlotSpec | null {
+    const grid = this.state.grid;
+    if (grid.length === 0 || grid[0]!.length === 0) return null;
+    const rows = grid.length;
+    const cols = grid[0]!.length;
+    const values: number[] = [];
+    let min = Infinity;
+    let max = -Infinity;
+    for (const row of grid) {
+      for (let x = 0; x < cols; x += 1) {
+        const v = Number.isFinite(row[x]) ? row[x]! : min === Infinity ? 0 : min;
+        values.push(v);
+        if (v < min) min = v;
+        if (v > max) max = v;
+      }
+    }
+    return {
+      width: 336, height: 252,
+      title: 'Heatmap',
+      xLabel: 'column',
+      yLabel: 'row',
+      grid: this.state.gridlines,
+      series: [{
+        name: 'value', kind: 'field', color: '#2dd4bf',
+        field: { values, rows, cols, domain: [min, max] },
+      }],
+    };
+  }
+
+  private async sendFigure(): Promise<void> {
+    const spec = this.figureSpec();
+    if (!spec) {
+      this.api.notify('warning', this.api.locale === 'zh-CN' ? '请先加载二维网格数据。' : 'Load a 2-D grid first.');
+      return;
+    }
+    const cols = spec.series[0]?.field?.cols ?? 0;
+    const rows = spec.series[0]?.field?.rows ?? 0;
+    await sendChartToFigure(
+      this.api,
+      spec,
+      { zh: '热力图', en: 'Heatmap' },
+      {
+        zh: `热力图插件导出 ${rows} × ${cols} 数值网格，使用 Figure Studio 共享色标。`,
+        en: `Heatmap plugin export of a ${rows} × ${cols} numeric grid using the shared Figure Studio colour scale.`,
+      },
+    );
   }
 
   private draw() {

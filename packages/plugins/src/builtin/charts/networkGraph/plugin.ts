@@ -12,6 +12,8 @@ import type {
   PluginApi,
   ContainerCapabilities,
 } from '@ergalics/plugin-sdk';
+import type { PlotSpec } from '@ergalics/plugin-sdk/plot';
+import { figureActionButton, figureActionFired, sendChartToFigure } from '../shared/figure';
 
 export { networkGraphManifest } from './manifest';
 import { networkGraphManifest } from './manifest';
@@ -80,6 +82,7 @@ export class NetworkGraphPlugin implements Plugin {
     if (typeof params.linkDistance === 'number') this.state.linkDistance = params.linkDistance;
     if (typeof params.showLabels === 'boolean') this.state.showLabels = params.showLabels;
     if (typeof params.charge === 'number') this.state.charge = params.charge;
+    if (figureActionFired(params)) void this.sendFigure();
     this.draw();
   }
 
@@ -112,6 +115,7 @@ export class NetworkGraphPlugin implements Plugin {
         type: 'checkbox',
         value: this.state.showLabels,
       },
+      figureActionButton(),
     ];
   }
 
@@ -226,6 +230,61 @@ export class NetworkGraphPlugin implements Plugin {
       cancelAnimationFrame(this.raf);
       this.raf = 0;
     }
+  }
+
+  /** Export the *current* force layout as vector points and edge segments.
+   *  Labels are limited to the 40 highest-degree nodes; Figure Studio cannot
+   *  place text next to individual points yet. */
+  private figureSpec(): PlotSpec | null {
+    if (this.nodes.length === 0) return null;
+    const shown = [...this.nodes].sort((a, b) => b.degree - a.degree).slice(0, 200);
+    const shownIds = new Set(shown.map((n) => n.id));
+    const edges = this.edges.slice(0, 1_000);
+    const series: PlotSpec['series'] = edges
+      .filter((e) => shownIds.has(e.source) && shownIds.has(e.target))
+      .map((e, i) => ({
+        name: i === 0 ? 'edges' : `edge ${i + 1}`,
+        kind: 'line' as const,
+        color: 'rgba(148, 163, 184, 0.45)',
+        points: [
+          { x: this.nodes.find((n) => n.id === e.source)!.x, y: -this.nodes.find((n) => n.id === e.source)!.y },
+          { x: this.nodes.find((n) => n.id === e.target)!.x, y: -this.nodes.find((n) => n.id === e.target)!.y },
+        ],
+      }));
+    const labelled = this.state.showLabels ? new Set(shown.slice(0, 40).map((n) => n.id)) : new Set<string>();
+    const unnamed = shown.filter((n) => !labelled.has(n.id));
+    if (unnamed.length > 0) {
+      series.push({
+        name: 'nodes', kind: 'scatter', color: '#2dd4bf',
+        points: unnamed.map((n) => ({ x: n.x, y: -n.y })),
+      });
+    }
+    shown.filter((n) => labelled.has(n.id)).forEach((n) => {
+      series.push({ name: n.id, kind: 'scatter', color: '#fbbf24', points: [{ x: n.x, y: -n.y }] });
+    });
+    return {
+      width: 336, height: 252,
+      title: 'Network graph',
+      legend: false,
+      series,
+    };
+  }
+
+  private async sendFigure(): Promise<void> {
+    const spec = this.figureSpec();
+    if (!spec) {
+      this.api.notify('warning', this.api.locale === 'zh-CN' ? '请先加载网络数据。' : 'Load network data first.');
+      return;
+    }
+    await sendChartToFigure(
+      this.api,
+      spec,
+      { zh: '网络图', en: 'Network Graph' },
+      {
+        zh: `网络图插件导出当前力导向布局的 ${this.nodes.length} 个节点与 ${this.edges.length} 条边（最多 200 节点 / 1000 边）；节点标签仅覆盖前 40 个高度数节点。`,
+        en: `Network plugin export of the current force layout (${this.nodes.length} nodes, ${this.edges.length} edges; caps 200 nodes / 1,000 edges). Labels cover the 40 highest-degree nodes.`,
+      },
+    );
   }
 
   private draw() {

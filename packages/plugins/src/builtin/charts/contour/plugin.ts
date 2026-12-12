@@ -11,6 +11,8 @@ import type {
   PluginApi,
   ContainerCapabilities,
 } from '@ergalics/plugin-sdk';
+import type { PlotSpec } from '@ergalics/plugin-sdk/plot';
+import { figureActionButton, figureActionFired, sendChartToFigure } from '../shared/figure';
 
 export { contourManifest } from './manifest';
 import { contourManifest } from './manifest';
@@ -94,13 +96,14 @@ export class ContourPlugin implements Plugin {
       this.state.showGrid = params.showGrid;
       this.draw();
     }
-
+    if (figureActionFired(params)) void this.sendFigure();
   }
 
   getParams(): ParamDefinition[] {
     return [
       { key: 'levels', label: 'Contour Levels', labelI18n: { 'zh-CN': '等值线数量', 'en-US': 'Contour Levels' }, type: 'range', min: 2, max: 30, step: 1, value: this.state.levels },
       { key: 'showGrid', label: 'Grid Lines', labelI18n: { 'zh-CN': '网格线', 'en-US': 'Grid Lines' }, type: 'checkbox', value: this.state.showGrid },
+      figureActionButton(),
     ];
   }
 
@@ -138,6 +141,44 @@ export class ContourPlugin implements Plugin {
     this.max = max;
     this.api.reportDataScale(rows.length * (rows[0]?.length ?? 0));
     this.draw();
+  }
+
+  /** Figure Studio has no marching-squares primitive; export the scalar grid
+   *  as a field panel on the shared colour scale and record the level count
+   *  in the title/caption. Zoom/pan state is deliberately not baked in. */
+  private figureSpec(): PlotSpec | null {
+    if (!this.state.hasData || this.grid.length === 0) return null;
+    const rows = this.grid.length;
+    const cols = this.grid[0]!.length;
+    const values = this.grid.flatMap((row) => row.slice(0, cols));
+    return {
+      width: 336, height: 252,
+      title: `Scalar field · ${this.state.levels} levels`,
+      xLabel: 'x',
+      yLabel: 'y',
+      grid: this.state.showGrid,
+      series: [{
+        name: 'field', kind: 'field', color: '#2dd4bf',
+        field: { values, rows, cols, domain: [this.min, this.max] },
+      }],
+    };
+  }
+
+  private async sendFigure(): Promise<void> {
+    const spec = this.figureSpec();
+    if (!spec) {
+      this.api.notify('warning', this.api.locale === 'zh-CN' ? '请先加载标量场数据。' : 'Load a scalar field first.');
+      return;
+    }
+    await sendChartToFigure(
+      this.api,
+      spec,
+      { zh: '等值线图', en: 'Contour Plot' },
+      {
+        zh: `等值线图插件导出 ${spec.series[0]?.field?.cols ?? 0} × ${spec.series[0]?.field?.rows ?? 0} 标量网格；Figure Studio 以共享色标呈现场，${this.state.levels} 条等值线的阈值记录在标题中。`,
+        en: `Contour plugin export of a ${spec.series[0]?.field?.cols ?? 0} × ${spec.series[0]?.field?.rows ?? 0} scalar grid; Figure Studio renders the field on its shared colour scale and records the ${this.state.levels} contour levels in the title.`,
+      },
+    );
   }
 
   private draw() {

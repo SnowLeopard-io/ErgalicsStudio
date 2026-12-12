@@ -17,7 +17,9 @@ import {
   exportRowsCsv,
 } from '@ergalics/plugin-sdk/tools';
 import { setScienceOutputs, clearScienceOutputs, fmtMetric, type ScienceMetric } from '@ergalics/plugin-sdk/bridges';
+import { boxPlotSpec, type GroupSample } from '@ergalics/plugin-sdk/plot';
 import { kruskalWallis, bi, fmtP } from '../../shared/chartStats';
+import { figureActionButton, figureActionFired, sendChartToFigure } from '../shared/figure';
 
 export { boxPlotManifest } from './manifest';
 import { boxPlotManifest } from './manifest';
@@ -78,6 +80,7 @@ export class BoxPlotPlugin implements Plugin {
     if (typeof params.showMean === 'boolean') this.state.showMean = params.showMean;
 
     if (actionFired(params, 'exportCsv')) this.exportCsv();
+    if (figureActionFired(params)) void this.sendFigure();
     this.draw();
   }
 
@@ -98,6 +101,7 @@ export class BoxPlotPlugin implements Plugin {
         value: this.state.showMean,
       },
       actionButton('exportCsv', 'Export CSV', '导出 CSV'),
+      figureActionButton(),
     ];
   }
 
@@ -201,6 +205,46 @@ export class BoxPlotPlugin implements Plugin {
     });
     metrics.push({ key: 'n', label: 'n', value: String(nTotal), severity: 'info' });
     setScienceOutputs(this.manifest.id, metrics);
+  }
+
+  private figureSpec() {
+    if (!this.state.hasData || this.boxes.length === 0) return null;
+    // `values` is retained on parsed groups; when the source only supplied
+    // summaries we synthesize the five-number summary so the shared Tukey
+    // adapter can still emit a valid vector box.
+    const groups: GroupSample[] = this.boxes.map((b) => ({
+      name: b.name,
+      values: b.values?.length
+        ? b.values
+        : [b.min, b.q1, b.median, b.q3, b.max, ...b.outliers],
+    }));
+    const spec = boxPlotSpec(groups, { title: 'Box plot', yLabel: 'value' });
+    spec.legend = groups.length <= 6;
+    if (!this.state.showOutliers) spec.series = spec.series.filter((s) => !s.name.includes('outlier'));
+    if (this.state.showMean) {
+      spec.series.push({
+        name: 'mean', kind: 'scatter', color: '#fbbf24',
+        points: this.boxes.map((b, i) => ({ x: i, y: b.mean })),
+      });
+    }
+    return spec;
+  }
+
+  private async sendFigure(): Promise<void> {
+    const spec = this.figureSpec();
+    if (!spec) {
+      this.api.notify('warning', this.api.locale === 'zh-CN' ? '请先加载分组数据。' : 'Load grouped data first.');
+      return;
+    }
+    await sendChartToFigure(
+      this.api,
+      spec,
+      { zh: '箱线图', en: 'Box Plot' },
+      {
+        zh: `箱线图插件导出 ${this.boxes.length} 个分组的 Tukey 箱体、须线与${this.state.showOutliers ? '离群点' : '离群点（已隐藏）'}${this.state.showMean ? '及均值标记' : ''}。`,
+        en: `Box-plot plugin export of Tukey boxes and whiskers for ${this.boxes.length} groups${this.state.showOutliers ? ' with outliers' : ' (outliers hidden)'}${this.state.showMean ? ' and mean markers' : ''}.`,
+      },
+    );
   }
 
   private draw() {

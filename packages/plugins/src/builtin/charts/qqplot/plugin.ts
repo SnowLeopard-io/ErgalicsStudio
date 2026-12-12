@@ -17,6 +17,8 @@ import {
   actionFired,
   exportRowsCsv,
 } from '@ergalics/plugin-sdk/tools';
+import { qqPlotSpec } from '@ergalics/plugin-sdk/plot';
+import { figureActionButton, figureActionFired, sendChartToFigure } from '../shared/figure';
 
 export { qqplotManifest } from './manifest';
 import { qqplotManifest } from './manifest';
@@ -61,6 +63,7 @@ export class QQPlotPlugin implements Plugin {
     if (typeof params.showRef === 'boolean') this.state.showRef = params.showRef;
 
     if (actionFired(params, 'exportCsv')) this.exportCsv();
+    if (figureActionFired(params)) void this.sendFigure();
     this.draw();
   }
 
@@ -74,6 +77,7 @@ export class QQPlotPlugin implements Plugin {
         value: this.state.showRef,
       },
       actionButton('exportCsv', 'Export CSV', '导出 CSV'),
+      figureActionButton(),
     ];
   }
 
@@ -108,6 +112,30 @@ export class QQPlotPlugin implements Plugin {
     this.state.hasData = true;
     this.api.reportDataScale(sampled.length);
     this.draw();
+  }
+
+  private figureSpec() {
+    if (!this.state.hasData || this.quantiles.length === 0) return null;
+    const spec = qqPlotSpec(this.quantiles, { title: 'Normal Q–Q plot' });
+    if (!this.state.showRef) spec.series = spec.series.filter((s) => s.name !== 'reference');
+    return spec;
+  }
+
+  private async sendFigure(): Promise<void> {
+    const spec = this.figureSpec();
+    if (!spec) {
+      this.api.notify('warning', this.api.locale === 'zh-CN' ? '请先加载样本数据。' : 'Load a sample first.');
+      return;
+    }
+    await sendChartToFigure(
+      this.api,
+      spec,
+      { zh: 'Q–Q 图', en: 'Q–Q Plot' },
+      {
+        zh: `Q–Q 图插件导出 ${this.quantiles.length} 个标准化样本分位点${this.state.showRef ? '及正态参考线' : ''}。`,
+        en: `Q–Q plugin export of ${this.quantiles.length} standardised sample quantiles${this.state.showRef ? ' with a normal reference line' : ''}.`,
+      },
+    );
   }
 
   private draw() {

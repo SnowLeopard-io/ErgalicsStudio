@@ -11,6 +11,8 @@ import type {
   PluginApi,
   ContainerCapabilities,
 } from '@ergalics/plugin-sdk';
+import type { PlotSpec } from '@ergalics/plugin-sdk/plot';
+import { figureActionButton, figureActionFired, sendChartToFigure } from '../shared/figure';
 
 export { bubbleChartManifest } from './manifest';
 import { bubbleChartManifest } from './manifest';
@@ -68,6 +70,7 @@ export class BubbleChartPlugin implements Plugin {
     if (typeof params.maxSize === 'number') this.state.maxSize = params.maxSize;
     if (typeof params.opacity === 'number') this.state.opacity = params.opacity;
     if (params.colorBy === 'auto' || params.colorBy === 'solid') this.state.colorBy = params.colorBy;
+    if (figureActionFired(params)) void this.sendFigure();
     this.draw();
   }
 
@@ -104,6 +107,7 @@ export class BubbleChartPlugin implements Plugin {
           { value: 'solid', label: 'Solid', labelI18n: { 'zh-CN': '单色', 'en-US': 'Solid' } },
         ],
       },
+      figureActionButton(),
     ];
   }
 
@@ -139,6 +143,52 @@ export class BubbleChartPlugin implements Plugin {
     }
     this.api.reportDataScale(bubbles.length);
     this.draw();
+  }
+
+  /** Figure Studio has no sized-marker primitive: export x/y as grouped
+   *  scatter points and record bubble-size/value encoding in the caption. */
+  private figureSpec(): PlotSpec | null {
+    if (this.bubbles.length === 0) return null;
+    const step = Math.max(1, Math.ceil(this.bubbles.length / 10_000));
+    const sampled = this.bubbles.filter((_, i) => i % step === 0);
+    const groups = new Map<string, typeof sampled>();
+    sampled.forEach((b) => {
+      const key = b.group ?? 'value';
+      const bucket = groups.get(key) ?? [];
+      bucket.push(b);
+      groups.set(key, bucket);
+    });
+    const colours = ['#2dd4bf', '#fbbf24', '#60a5fa', '#a78bfa', '#f472b6', '#34d399'];
+    const spec: PlotSpec = {
+      width: 336, height: 252,
+      title: 'Bubble chart',
+      xLabel: 'x',
+      yLabel: 'y',
+      grid: true,
+      legend: groups.size > 1 && groups.size <= 8,
+      series: [...groups].map(([name, rows], i) => ({
+        name, kind: 'scatter' as const, color: colours[i % colours.length]!,
+        points: rows.map((b) => ({ x: b.x, y: b.y })),
+      })),
+    };
+    return spec;
+  }
+
+  private async sendFigure(): Promise<void> {
+    const spec = this.figureSpec();
+    if (!spec) {
+      this.api.notify('warning', this.api.locale === 'zh-CN' ? '请先加载气泡数据。' : 'Load bubble data first.');
+      return;
+    }
+    await sendChartToFigure(
+      this.api,
+      spec,
+      { zh: '气泡图', en: 'Bubble Chart' },
+      {
+        zh: `气泡图插件导出 ${this.bubbles.length} 个点的 x/y 坐标；Figure Studio 不编码气泡尺寸，第四列的数值/分组信息以图例区分。`,
+        en: `Bubble-chart plugin export of x/y coordinates for ${this.bubbles.length} points; Figure Studio does not encode bubble size, and 4th-column groups become legend series.`,
+      },
+    );
   }
 
   private draw() {

@@ -12,6 +12,8 @@ import type {
   PluginApi,
   ContainerCapabilities,
 } from '@ergalics/plugin-sdk';
+import type { PlotSpec } from '@ergalics/plugin-sdk/plot';
+import { figureActionButton, figureActionFired, sendChartToFigure } from '../shared/figure';
 
 export { treemapManifest } from './manifest';
 import { treemapManifest } from './manifest';
@@ -62,6 +64,7 @@ export class TreemapPlugin implements Plugin {
   updateParams(params: Record<string, unknown>) {
 
     if (typeof params.showLabels === 'boolean') this.state.showLabels = params.showLabels;
+    if (figureActionFired(params)) void this.sendFigure();
     this.draw();
   }
 
@@ -74,6 +77,7 @@ export class TreemapPlugin implements Plugin {
         type: 'checkbox',
         value: this.state.showLabels,
       },
+      figureActionButton(),
     ];
   }
 
@@ -98,6 +102,51 @@ export class TreemapPlugin implements Plugin {
     this.leafCount = countLeaves(root);
     this.api.reportDataScale(this.leafCount);
     this.draw();
+  }
+
+  /** Figure Studio has no rectangle-packing primitive: export leaf sizes as
+   *  a ranked bar chart and preserve the hierarchy path in tick labels. */
+  private figureSpec(): PlotSpec | null {
+    if (!this.root) return null;
+    const leaves: TNode[] = [];
+    const walk = (node: TNode) => {
+      if (node.children.length === 0) leaves.push(node);
+      else node.children.forEach(walk);
+    };
+    walk(this.root);
+    if (leaves.length === 0) return null;
+    leaves.sort((a, b) => b.size - a.size);
+    const shown = leaves.slice(0, 40);
+    const colours = ['#60a5fa', '#34d399', '#fbbf24', '#a78bfa', '#f472b6'];
+    const spec: PlotSpec = {
+      width: 336, height: 252,
+      title: 'Treemap · leaf sizes',
+      yLabel: 'size',
+      legend: false,
+      series: [{
+        name: 'leaf size', kind: 'bar', color: colours[0]!,
+        bars: shown.map((leaf, i) => ({ x0: i - 0.38, x1: i + 0.38, y: leaf.size })),
+      }],
+    };
+    spec.xTicksOverride = shown.map((leaf, i) => ({ pos: i, label: this.state.showLabels ? leaf.name.slice(0, 18) : '' }));
+    return spec;
+  }
+
+  private async sendFigure(): Promise<void> {
+    const spec = this.figureSpec();
+    if (!spec) {
+      this.api.notify('warning', this.api.locale === 'zh-CN' ? '请先加载树图数据。' : 'Load treemap data first.');
+      return;
+    }
+    await sendChartToFigure(
+      this.api,
+      spec,
+      { zh: '矩形树图', en: 'Treemap' },
+      {
+        zh: `矩形树图插件导出 ${this.leafCount} 个叶节点中最大的 ${spec.series[0]?.bars?.length ?? 0} 个尺寸；Figure Studio 以排序柱状图呈现，不保留嵌套矩形布局。`,
+        en: `Treemap plugin export of the largest ${spec.series[0]?.bars?.length ?? 0} of ${this.leafCount} leaf sizes as a ranked bar chart; nested rectangle layout is not preserved in Figure Studio.`,
+      },
+    );
   }
 
   private draw() {
