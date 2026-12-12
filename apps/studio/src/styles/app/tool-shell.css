@@ -375,77 +375,6 @@
   color: var(--color-text-primary);
 }
 
-/* ---- Welcome: CTA row + quiet secondary links ----------------------------- */
-
-.welcome-cta-row {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: var(--space-3);
-  margin-top: var(--space-3);
-  flex-wrap: wrap;
-}
-
-/* The primary action carries the most visual weight on the page. */
-.welcome-cta-row .btn-primary {
-  padding: 10px 28px;
-  font-weight: 600;
-}
-
-.welcome-cta-row .btn {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-}
-
-/* Low-weight secondary entries (open folder / browse examples) under the
-   CTA row �?clickable but visually quiet. */
-.welcome-quiet-row {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: var(--space-3);
-  font-size: var(--font-size-sm);
-}
-
-.welcome-quiet-link {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  padding: 0;
-  border: none;
-  background: none;
-  font: inherit;
-  color: var(--color-text-secondary);
-  cursor: pointer;
-  text-decoration: none;
-  text-underline-offset: 3px;
-  transition: color var(--transition-fast);
-}
-
-/* Read as links, not inert text: accent + underline on hover (and a visible
-   underline at rest is avoided so the row stays quiet). */
-.welcome-quiet-link:hover {
-  color: var(--color-accent);
-  text-decoration: underline;
-}
-
-.welcome-quiet-link:disabled {
-  color: var(--color-text-tertiary);
-  cursor: default;
-  text-decoration: none;
-}
-
-.welcome-quiet-link:focus-visible {
-  outline: 2px solid var(--color-accent);
-  outline-offset: 2px;
-  border-radius: 2px;
-}
-
-.welcome-quiet-sep {
-  color: var(--color-border-strong);
-}
-
 /* ---- FR-01: subject template browser + guided tour ----------------------- */
 
 .template-panel-desc {
@@ -692,13 +621,6 @@
   }
   .tool-content {
     padding: var(--space-3) 15px;
-  }
-  .welcome-recent,
-  .welcome-envbar {
-    width: 100%;
-  }
-  .welcome-envbar {
-    border-radius: var(--radius-md);
   }
 }
 

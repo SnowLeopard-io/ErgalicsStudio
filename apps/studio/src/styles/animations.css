@@ -260,23 +260,6 @@
   color: var(--color-error);
 }
 
-/* ---- welcome hero cascade (distilled page: title → subtitle → CTA) ------- */
-
-.welcome-title {
-  animation: fade-up 0.5s var(--ease-spring) backwards;
-  animation-delay: 0.04s;
-}
-
-.welcome-subtitle {
-  animation: fade-up 0.5s var(--ease-spring) backwards;
-  animation-delay: 0.1s;
-}
-
-.welcome-cta-row {
-  animation: fade-up 0.5s var(--ease-spring) backwards;
-  animation-delay: 0.16s;
-}
-
 /* ---- toast / banner exit states (driven from Feedback.tsx) ---- */
 
 .toast.leaving {
@@ -385,9 +368,6 @@ details > summary {
   .sidebar,
   .right-panel,
   .status-dot,
-  .welcome-title,
-  .welcome-subtitle,
-  .welcome-cta-row,
   .central-drop-hint,
   .panel-wrap-opening,
   .panel-wrap-closing,
