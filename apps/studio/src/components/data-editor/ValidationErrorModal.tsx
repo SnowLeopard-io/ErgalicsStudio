@@ -6,6 +6,7 @@
 // cells in the online editor or skip invalid rows and proceed.
 // ==========================================================================
 
+import { Button } from '@ergalics/ui';
 import { useLocale } from '@/i18n';
 import { Modal } from '@/components/Modal';
 import { useDataEditorStore } from '@/stores/dataEditorStore';
@@ -61,27 +62,25 @@ export function ValidationErrorModal() {
       width={720}
       footer={
         <div className="pds-modal-footer">
-          <button type="button" className="btn btn-sm" onClick={closeError}>
+          <Button size="sm" onClick={closeError}>
             {zh ? '关闭' : 'Close'}
-          </button>
+          </Button>
           <div className="pds-modal-footer-right">
             {request.canSkipInvalidRows && (
-              <button
-                type="button"
-                className="btn btn-sm"
+              <Button
+                size="sm"
                 onClick={() => void handleSkipBadRows()}
               >
                 {zh ? '跳过无效行继续载入' : 'Skip Invalid Rows & Load'}
-              </button>
+              </Button>
             )}
             {request.schema.kind !== 'binary' && (
-              <button
-                type="button"
-                className="btn btn-sm btn-primary"
+              <Button
+                size="sm" variant="primary"
                 onClick={() => handleOpenInEditor()}
               >
                 {zh ? '✎ 在在线编辑器中修复' : '✎ Fix in Online Editor'}
-              </button>
+              </Button>
             )}
           </div>
         </div>

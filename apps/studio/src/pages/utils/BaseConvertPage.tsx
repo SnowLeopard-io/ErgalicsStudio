@@ -6,6 +6,7 @@
 // arbitrary radix; no project data involved.
 // ==========================================================================
 
+import { Button, Input } from '@ergalics/ui';
 import { useMemo, useState } from 'react';
 import { useT } from '@/i18n';
 import { ToolShell } from '@/components/ToolShell';
@@ -87,9 +88,9 @@ export default function BaseConvertPage() {
         <div className="util-card">
           <div className="util-row">
             <label className="field-label" htmlFor="bc-input">{t('bc.input')}</label>
-            <input
+            <Input
               id="bc-input"
-              className="input util-mono util-grow"
+              className="util-mono util-grow"
               type="text"
               value={input}
               placeholder={t('bc.placeholder')}
@@ -100,16 +101,15 @@ export default function BaseConvertPage() {
             />
             <div className="seg" role="radiogroup" aria-label="base">
               {COMMON_BASES.map((b) => (
-                <button
+                <Button unstyled
                   key={b}
-                  type="button"
                   role="radio"
                   aria-checked={base === b}
                   className={`seg-btn${base === b ? ' seg-btn-on' : ''}`}
                   onClick={() => setBase(b)}
                 >
                   {b}
-                </button>
+                </Button>
               ))}
             </div>
           </div>
@@ -117,14 +117,13 @@ export default function BaseConvertPage() {
           <div className="util-row">
             <span className="util-note">{t('bc.samples')}</span>
             {BASE_SAMPLES[base] && (
-              <button
-                type="button"
+              <Button unstyled
                 className="util-chip"
                 aria-label={`${t('bc.samples')} ${BASE_SAMPLES[base]}`}
                 onClick={() => setInput(BASE_SAMPLES[base]!)}
               >
                 {BASE_SAMPLES[base]}
-              </button>
+              </Button>
             )}
           </div>
 
@@ -139,8 +138,8 @@ export default function BaseConvertPage() {
               <div className="qs-stat bc-stat-custom">
                 <span className="qs-stat-label">{t('bc.custom_base')}</span>
                 <div className="bc-custom-row">
-                  <input
-                    className="input util-mono bc-custom-base"
+                  <Input
+                    className="util-mono bc-custom-base"
                     type="number"
                     min={2}
                     max={36}

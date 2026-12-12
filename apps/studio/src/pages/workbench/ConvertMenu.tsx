@@ -13,7 +13,7 @@ import { useT } from '@/i18n';
 import { useAppStore } from '@/stores/appStore';
 import { useEditorStore } from '@/stores/editorStore';
 import { useModeConvert } from '@/stores/useModeConvert';
-import { Dropdown, type MenuItemDef } from '@/components/Dropdown';
+import { Dropdown, type MenuItemDef } from '@ergalics/ui';
 import { ChevronDownIcon, SwapIcon } from '@/components/icons';
 import type { CodeLanguage } from '@/types/editor';
 

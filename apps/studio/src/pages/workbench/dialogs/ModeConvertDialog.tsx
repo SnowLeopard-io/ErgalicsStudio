@@ -9,6 +9,7 @@
 // preview (be-switch-* classes).
 // ==========================================================================
 
+import { Button } from '@ergalics/ui';
 import { useT } from '@/i18n';
 import { useModeConvert } from '@/stores/useModeConvert';
 
@@ -29,9 +30,9 @@ export function ModeConvertDialog() {
         <div className="be-switch-preview-head">
           <span className="be-switch-preview-title">{t('mode.convert.title')}</span>
           <span className="be-switch-preview-sub">{t('mode.convert.sub', { from: fromLabel, to: toLabel })}</span>
-          <button type="button" className="be-switch-preview-close" onClick={cancel} aria-label={t('mode.convert.cancel')}>
+          <Button unstyled className="be-switch-preview-close" onClick={cancel} aria-label={t('mode.convert.cancel')}>
             ✕
-          </button>
+          </Button>
         </div>
         <div className="mode-convert-body">
           <p className="mode-convert-line">
@@ -61,12 +62,12 @@ export function ModeConvertDialog() {
         </div>
         <div className="be-switch-preview-foot">
           <span className="be-switch-preview-note">{t('mode.convert.note')}</span>
-          <button type="button" className="be-switch-btn be-switch-btn-cancel" onClick={cancel}>
+          <Button unstyled className="be-switch-btn be-switch-btn-cancel" onClick={cancel}>
             {t('mode.convert.cancel')}
-          </button>
-          <button type="button" className="be-switch-btn be-switch-btn-apply" onClick={confirm}>
+          </Button>
+          <Button unstyled className="be-switch-btn be-switch-btn-apply" onClick={confirm}>
             {t('mode.convert.apply')}
-          </button>
+          </Button>
         </div>
       </div>
     </div>

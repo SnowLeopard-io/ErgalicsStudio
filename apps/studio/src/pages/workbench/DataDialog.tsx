@@ -6,6 +6,7 @@
 // own manager (the shared data window's manage mode) and no longer live here.
 // ==========================================================================
 
+import { Button } from '@ergalics/ui';
 import { useMemo, useRef, useState } from 'react';
 import { useT, useLocale } from '@/i18n';
 import { Modal } from '@/components/Modal';
@@ -234,13 +235,12 @@ export function DataDialog({ open, onClose }: DataDialogProps) {
         </div>
       </div>
       <div className="plugin-card-actions">
-        <button
-          type="button"
-          className="btn btn-sm btn-primary"
+        <Button
+          size="sm" variant="primary"
           onClick={() => void loadExample(ex.id)}
         >
           {t('workbench.example_data.load')}
-        </button>
+        </Button>
       </div>
     </div>
   );
@@ -252,57 +252,51 @@ export function DataDialog({ open, onClose }: DataDialogProps) {
       title={t('workbench.example.title')}
       width={760}
       footer={
-        <button type="button" className="btn" onClick={onClose}>
+        <Button onClick={onClose}>
           {t('common.close')}
-        </button>
+        </Button>
       }
     >
       <div className="data-dialog">
         <div className="data-dialog-tabs">
-          <button
-            type="button"
+          <Button unstyled
             className={`data-dialog-tab${tab === 'datasets' ? ' is-active' : ''}`}
             onClick={() => setTab('datasets')}
           >
             {t('workbench.example.datasets')}
-          </button>
-          <button
-            type="button"
+          </Button>
+          <Button unstyled
             className={`data-dialog-tab${tab === 'industrial' ? ' is-active' : ''}`}
             onClick={() => setTab('industrial')}
           >
             {t('workbench.example.industrial')}
-          </button>
-          <button
-            type="button"
+          </Button>
+          <Button unstyled
             className={`data-dialog-tab${tab === 'pipeline' ? ' is-active' : ''}`}
             onClick={() => setTab('pipeline')}
           >
             {t('workbench.example.pipelines')}
-          </button>
-          <button
-            type="button"
+          </Button>
+          <Button unstyled
             className={`data-dialog-tab${tab === 'blocks' ? ' is-active' : ''}`}
             onClick={() => setTab('blocks')}
           >
             {t('workbench.example.blocks')}
-          </button>
-          <button
-            type="button"
+          </Button>
+          <Button unstyled
             className={`data-dialog-tab${tab === 'code' ? ' is-active' : ''}`}
             onClick={() => setTab('code')}
           >
             {t('workbench.example.code_samples')}
-          </button>
+          </Button>
         </div>
 
         {tab === 'datasets' ? (
           <div className="example-layout">
             <div className="example-cat-list">
               {exampleCats.map((cat) => (
-                <button
+                <Button unstyled
                   key={cat.id}
-                  type="button"
                   className={`example-cat${activeCat === cat.id ? ' is-active' : ''}`}
                   data-example-cat={cat.id}
                   onClick={() => setActiveCat(cat.id)}
@@ -311,7 +305,7 @@ export function DataDialog({ open, onClose }: DataDialogProps) {
                     {cat.nameI18n[locale] ?? cat.nameI18n['en-US']}
                   </span>
                   <span className="example-cat-count">{catMap[cat.id]?.length ?? 0}</span>
-                </button>
+                </Button>
               ))}
             </div>
             <div className="plugin-list-pane example-list-pane stagger">
@@ -340,13 +334,12 @@ export function DataDialog({ open, onClose }: DataDialogProps) {
                   </div>
                 </div>
                 <div className="plugin-card-actions">
-                  <button
-                    type="button"
-                    className="btn btn-sm btn-primary"
+                  <Button
+                    size="sm" variant="primary"
                     onClick={() => void loadIndustrialExample(example.id)}
                   >
                     {t('common.load')}
-                  </button>
+                  </Button>
                 </div>
               </div>
             ))}
@@ -363,13 +356,12 @@ export function DataDialog({ open, onClose }: DataDialogProps) {
                   </div>
                 </div>
                 <div className="plugin-card-actions">
-                  <button
-                    type="button"
-                    className="btn btn-sm btn-primary"
+                  <Button
+                    size="sm" variant="primary"
                     onClick={() => loadPipeline(sample.id)}
                   >
                     {t('common.load')}
-                  </button>
+                  </Button>
                 </div>
               </div>
             ))}
@@ -386,13 +378,12 @@ export function DataDialog({ open, onClose }: DataDialogProps) {
                   </div>
                 </div>
                 <div className="plugin-card-actions">
-                  <button
-                    type="button"
-                    className="btn btn-sm btn-primary"
+                  <Button
+                    size="sm" variant="primary"
                     onClick={() => loadBlockSample(sample.id)}
                   >
                     {t('common.load')}
-                  </button>
+                  </Button>
                 </div>
               </div>
             ))}
@@ -409,13 +400,12 @@ export function DataDialog({ open, onClose }: DataDialogProps) {
                   </div>
                 </div>
                 <div className="plugin-card-actions">
-                  <button
-                    type="button"
-                    className="btn btn-sm btn-primary"
+                  <Button
+                    size="sm" variant="primary"
                     onClick={() => loadCodeSample(sample.id)}
                   >
                     {t('common.load')}
-                  </button>
+                  </Button>
                 </div>
               </div>
             ))}

@@ -8,6 +8,7 @@
 // every modern browser is "Save as PDF" — no server-side TeX required.
 // ==========================================================================
 
+import { Button, Input, Select, Textarea } from '@ergalics/ui';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useT } from '@/i18n';
 import { ToolShell } from '@/components/ToolShell';
@@ -395,9 +396,9 @@ export default function LatexEditorPage() {
         <aside className="publish-side">
           <div className="publish-side-head">
             <h2 className="publish-side-title">{t('publish.latex.manuscripts')}</h2>
-            <button type="button" className="btn btn-sm btn-primary" data-tour="publish-new" onClick={createManuscript}>
+            <Button size="sm" variant="primary" data-tour="publish-new" onClick={createManuscript}>
               + {t('publish.latex.new')}
-            </button>
+            </Button>
           </div>
           <ul className="publish-list">
             {manuscripts.map((m) => (
@@ -405,8 +406,7 @@ export default function LatexEditorPage() {
                 key={m.id}
                 className={`publish-list-item${m.id === active?.id ? ' is-active' : ''}`}
               >
-                <button
-                  type="button"
+                <Button unstyled
                   className="publish-list-select"
                   onClick={() => setActiveManuscript(m.id)}
                 >
@@ -415,16 +415,15 @@ export default function LatexEditorPage() {
                     {getLatexTemplate(m.templateId).label} · {m.citationStyle.toUpperCase()}
                     {m.workspaceStem ? ` · manuscript/${m.workspaceStem}.tex` : ''}
                   </span>
-                </button>
-                <button
-                  type="button"
+                </Button>
+                <Button unstyled
                   className="publish-delete"
                   aria-label={t('publish.common.delete')}
                   title={t('publish.common.delete')}
                   onClick={() => setDeleteTarget(m)}
                 >
                   ×
-                </button>
+                </Button>
               </li>
             ))}
           </ul>
@@ -435,8 +434,7 @@ export default function LatexEditorPage() {
           <div className="publish-field">
             <label className="publish-label">
               {t('publish.common.name')}
-              <input
-                className="input"
+              <Input
                 value={name}
                 onChange={(e) => setName(e.target.value)}
                 disabled={!active}
@@ -444,8 +442,7 @@ export default function LatexEditorPage() {
             </label>
             <label className="publish-label">
               {t('publish.common.template')}
-              <select
-                className="select"
+              <Select
                 value={templateId}
                 onChange={(e) => changeTemplate(e.target.value as LatexTemplateId)}
                 disabled={!active}
@@ -453,13 +450,12 @@ export default function LatexEditorPage() {
                 {LATEX_TEMPLATES.map((tpl) => (
                   <option key={tpl.id} value={tpl.id}>{tpl.label}</option>
                 ))}
-              </select>
+              </Select>
             </label>
             <p className="publish-hint">{template.note}</p>
             <label className="publish-label">
               {t('publish.common.style')}
-              <select
-                className="select"
+              <Select
                 value={style}
                 onChange={(e) => setStyle(e.target.value as CitationStyle)}
                 disabled={!active}
@@ -467,16 +463,15 @@ export default function LatexEditorPage() {
                 {CITATION_STYLES.map((s) => (
                   <option key={s.id} value={s.id}>{s.label}</option>
                 ))}
-              </select>
+              </Select>
             </label>
-            <button
-              type="button"
-              className="btn btn-sm"
+            <Button
+              size="sm"
               disabled={!active}
               onClick={() => setReplaceStarter(true)}
             >
               {t('publish.latex.starter')}
-            </button>
+            </Button>
             <p className="publish-hint">
               {t('publish.latex.bib_hint', { n: String(library.length) })}
             </p>
@@ -489,18 +484,16 @@ export default function LatexEditorPage() {
           ) : (
             <>
               <div className="publish-toolbar">
-                <button
-                  type="button"
-                  className="btn btn-sm"
+                <Button
+                  size="sm"
                   onClick={() => setFigurePickerOpen(true)}
                   disabled={!active}
                   aria-label={t('publish.latex.insert_figure')}
                 >
                   + {t('publish.latex.insert_figure')}
-                </button>
-                <button
-                  type="button"
-                  className="btn btn-sm"
+                </Button>
+                <Button
+                  size="sm"
                   onClick={() => {
                     const el = textareaRef.current;
                     const selected = el ? source.slice(el.selectionStart, el.selectionEnd).trim() : '';
@@ -509,7 +502,7 @@ export default function LatexEditorPage() {
                   }}
                 >
                   ∑ {t('publish.latex.insert_equation')}
-                </button>
+                </Button>
                 <ExportArtifacts
                   artifacts={[
                     {
@@ -551,18 +544,17 @@ export default function LatexEditorPage() {
                 <div className="publish-equation-panel">
                   <div className="publish-row">
                     {EQUATION_PRESETS.map((preset) => (
-                      <button
+                      <Button
                         key={preset.id}
-                        type="button"
-                        className="btn btn-sm"
+                        size="sm"
                         onClick={() => setEquationTex(preset.tex)}
                       >
                         {preset.id}
-                      </button>
+                      </Button>
                     ))}
                   </div>
-                  <input
-                    className="input publish-mono"
+                  <Input
+                    className="publish-mono"
                     value={equationTex}
                     onChange={(e) => setEquationTex(e.target.value)}
                     placeholder={t('publish.latex.equation_hint')}
@@ -573,28 +565,28 @@ export default function LatexEditorPage() {
                     // Generated locally by KaTeX from the user's own input.
                     dangerouslySetInnerHTML={{ __html: equationPreview }}
                   />
-                  <button type="button" className="btn btn-sm btn-primary" onClick={insertEquation}>
+                  <Button size="sm" variant="primary" onClick={insertEquation}>
                     {t('publish.latex.insert_equation')}
-                  </button>
+                  </Button>
                   <div className="publish-equation-panel">
                     <div className="publish-pane-title">{t('publish.latex.cas_title')}</div>
-                    <input
-                      className="input publish-mono"
+                    <Input
+                      className="publish-mono"
                       value={casTex}
                       onChange={(e) => setCasTex(e.target.value)}
                       placeholder={t('publish.latex.cas_hint')}
                       aria-label={t('publish.latex.cas_hint')}
                     />
                     <div className="publish-row">
-                      <button type="button" className="btn btn-sm" disabled={casBusy} onClick={() => void runCas()}>
+                      <Button size="sm" disabled={casBusy} onClick={() => void runCas()}>
                         {casBusy ? t('publish.latex.cas_busy') : t('publish.latex.cas_run')}
-                      </button>
-                      <button type="button" className="btn btn-sm" disabled={!casResult?.ok} onClick={insertCasResult}>
+                      </Button>
+                      <Button size="sm" disabled={!casResult?.ok} onClick={insertCasResult}>
                         {t('publish.latex.cas_insert')}
-                      </button>
-                      <button type="button" className="btn btn-sm" disabled={!casResult} onClick={insertCasCode}>
+                      </Button>
+                      <Button size="sm" disabled={!casResult} onClick={insertCasCode}>
                         {t('publish.latex.cas_code')}
-                      </button>
+                      </Button>
                     </div>
                     {casResult?.ok && (
                       <>
@@ -602,15 +594,15 @@ export default function LatexEditorPage() {
                         <div className="publish-hint">{t('publish.latex.cas_result')}: {casResult.expression}</div>
                         <div className="publish-row">
                           <span>{t('publish.latex.cas_numeric', { name: 'x' })}</span>
-                          <input
-                            className="input publish-mono"
+                          <Input
+                            className="publish-mono"
                             value={casValue}
                             onChange={(e) => setCasValue(e.target.value)}
                             aria-label={t('publish.latex.cas_numeric', { name: 'x' })}
                           />
-                          <select className="input" value={casUnit} onChange={(e) => setCasUnit(e.target.value)} aria-label="unit">
+                          <Select nativeArrow value={casUnit} onChange={(e) => setCasUnit(e.target.value)} aria-label="unit">
                             {['', 'm', 's', 'kg', 'N', 'Pa', 'K', 'J'].map((u) => <option key={u} value={u}>{u || '—'}</option>)}
-                          </select>
+                          </Select>
                         </div>
                       </>
                     )}
@@ -624,7 +616,7 @@ export default function LatexEditorPage() {
               <div className="publish-split">
                 <div className="publish-pane">
                   <div className="publish-pane-title">{t('publish.latex.editor')}</div>
-                  <textarea
+                  <Textarea unstyled
                     ref={textareaRef}
                     className="publish-source"
                     data-tour="publish-editor"

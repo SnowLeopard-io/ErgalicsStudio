@@ -7,6 +7,7 @@
 //   keys (src/i18n/dicts/pwa.ts).
 // ==========================================================================
 
+import { Button } from '@ergalics/ui';
 import { useEffect, useState } from 'react';
 import { useT } from '@/i18n';
 import {
@@ -138,9 +139,8 @@ export function PwaPanel({ classPrefix }: PwaPanelProps) {
       ) : (
         <>
           <div className="settings-row">
-            <button
-              type="button"
-              className="btn btn-primary"
+            <Button
+              variant="primary"
               disabled={!installable}
               onClick={async () => {
                 const outcome = await requestInstall();
@@ -148,7 +148,7 @@ export function PwaPanel({ classPrefix }: PwaPanelProps) {
               }}
             >
               {t('pwa.install.button')}
-            </button>
+            </Button>
           </div>
           <div className="settings-row">
             <div className="settings-value">
@@ -182,9 +182,7 @@ export function PwaPanel({ classPrefix }: PwaPanelProps) {
       <h3 className="settings-section-title">{t('pwa.download.title')}</h3>
       <p className="settings-label">{t('pwa.download.hint')}</p>
       <div className="settings-row">
-        <button
-          type="button"
-          className="btn"
+        <Button
           onClick={() => {
             void downloadStarter()
               .then(() => setDownloaded(true))
@@ -192,7 +190,7 @@ export function PwaPanel({ classPrefix }: PwaPanelProps) {
           }}
         >
           {t('pwa.download.button')}
-        </button>
+        </Button>
         {downloaded && <span className="tag tag-success">{t('pwa.download.done')}</span>}
       </div>
 

@@ -7,6 +7,7 @@
 // expose one identical set of view actions instead of two diverging copies.
 // ==========================================================================
 
+import { Button, Checkbox } from '@ergalics/ui';
 import { useEffect, useRef, type MouseEvent } from 'react';
 import { useT } from '@/i18n';
 import type { EngineeringField, EngineeringMesh } from '@/core/engineering/types';
@@ -38,12 +39,12 @@ export function ViewToggle({
   const t = useT();
   return (
     <>
-      <button type="button" className="btn btn-sm" onClick={onToggle}>
+      <Button size="sm" onClick={onToggle}>
         {view3d ? t('industrial.cad_view') : '2D'}
-      </button>
-      <button type="button" className="btn btn-sm" onClick={onSnapshot}>
+      </Button>
+      <Button size="sm" onClick={onSnapshot}>
         {t('industrial.cad_snapshot')}
-      </button>
+      </Button>
     </>
   );
 }
@@ -64,17 +65,16 @@ export function ViewPresetBar({
   return (
     <div className="ind-toolbar analysis-row">
       {PRESETS.map((p) => (
-        <button
+        <Button
           key={p}
-          type="button"
-          className={`btn btn-sm${preset === p ? ' is-active' : ''}`}
+          size="sm" className={`${preset === p ? ' is-active' : ''}`}
           onClick={() => onPreset(p)}
         >
           {t(`industrial.cad_view_${p}`)}
-        </button>
+        </Button>
       ))}
       <label className="research-check">
-        <input type="checkbox" checked={wireframe} onChange={(e) => onWireframe(e.target.checked)} />
+        <Checkbox checked={wireframe} onChange={(e) => onWireframe(e.target.checked)} />
         {t('industrial.cad_wireframe')}
       </label>
       <span className="ind-hint">{t('industrial.cad_hint')}</span>

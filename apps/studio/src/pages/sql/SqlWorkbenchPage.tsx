@@ -6,6 +6,7 @@
 // SQL run → derived file).
 // ==========================================================================
 
+import { Button, Input, Textarea } from '@ergalics/ui';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useT } from '@/i18n';
 import { EmptyState } from '@/components/EmptyState';
@@ -342,9 +343,9 @@ export default function SqlWorkbenchPage() {
     ) : status === 'error' ? (
       <span className="sql-status-chip sql-status-error" title={statusNote}>
         {t('sql.engine_failed')}
-        <button type="button" className="btn" onClick={() => void prepareEngine()}>
+        <Button onClick={() => void prepareEngine()}>
           {t('sql.retry')}
-        </button>
+        </Button>
       </span>
     ) : null;
 
@@ -358,9 +359,9 @@ export default function SqlWorkbenchPage() {
             {statusChip}
             <h3 className="sql-side-title">{t('sql.tables')}</h3>
             {schemas.length > 6 && (
-              <input
+              <Input
                 type="search"
-                className="input sql-table-filter"
+                className="sql-table-filter"
                 placeholder={t('sql.filter_tables')}
                 value={tableFilter}
                 onChange={(e) => setTableFilter(e.target.value)}
@@ -383,14 +384,13 @@ export default function SqlWorkbenchPage() {
                   )
                   .map((schema) => (
                   <div key={schema.table} className="sql-table-item">
-                    <button
-                      type="button"
+                    <Button unstyled
                       className="sql-table-name"
                       title={t('sql.insert_hint')}
                       onClick={() => insertToken(schema.table)}
                     >
                       {schema.table}
-                    </button>
+                    </Button>
                     {rowsByTable.has(schema.table) && (
                       <span className="sql-col-type sql-rows-note">
                         {t('sql.rows_known', { rows: rowsByTable.get(schema.table) ?? 0 })}
@@ -399,15 +399,14 @@ export default function SqlWorkbenchPage() {
                     <ul className="sql-col-list">
                       {schema.columns.map((col) => (
                         <li key={col.name}>
-                          <button
-                            type="button"
+                          <Button unstyled
                             className="sql-col-name"
                             title={col.type}
                             onClick={() => insertToken(col.name)}
                           >
                             {col.name}
                             <span className="sql-col-type">{col.type}</span>
-                          </button>
+                          </Button>
                         </li>
                       ))}
                     </ul>
@@ -420,15 +419,14 @@ export default function SqlWorkbenchPage() {
                 <h3 className="sql-side-title">{t('sql.history')}</h3>
                 <div className="sql-history">
                   {history.map((h) => (
-                    <button
+                    <Button unstyled
                       key={h.ts}
-                      type="button"
                       className="sql-history-item"
                       title={h.sql}
                       onClick={() => setSql(h.sql)}
                     >
                       {h.sql.replace(/\s+/g, ' ').slice(0, 60)}
-                    </button>
+                    </Button>
                   ))}
                 </div>
               </>
@@ -436,9 +434,9 @@ export default function SqlWorkbenchPage() {
           </aside>
 
           <section className="sql-main">
-            <textarea
+            <Textarea
               ref={editorRef}
-              className="sql-editor input"
+              className="sql-editor"
               value={sql}
               spellCheck={false}
               placeholder={SAMPLE_SQL}
@@ -451,28 +449,25 @@ export default function SqlWorkbenchPage() {
               }}
             />
             <div className="sql-actions">
-              <button
-                type="button"
-                className="btn sql-run-btn"
+              <Button
+                className="sql-run-btn"
                 disabled={running || status === 'loading' || importProgress !== null}
                 onClick={() => void runQuery()}
               >
                 {t('sql.run')}
-              </button>
+              </Button>
               {running && (
-                <button type="button" className="btn" onClick={cancelQuery}>
+                <Button onClick={cancelQuery}>
                   {t('sql.cancel')}
-                </button>
+                </Button>
               )}
-              <button
-                type="button"
-                className="btn"
+              <Button
                 disabled={running || importProgress !== null}
                 title={t('sql.import_large_hint')}
                 onClick={() => void pickLargeFile()}
               >
                 {t('sql.import_large')}
-              </button>
+              </Button>
               <input
                 ref={importFileRef}
                 type="file"
@@ -528,20 +523,18 @@ export default function SqlWorkbenchPage() {
                   />
                 )}
                 <div className="sql-save-row">
-                  <input
-                    className="input sql-save-name"
+                  <Input
+                    className="sql-save-name"
                     value={saveName}
                     placeholder={t('sql.save_name')}
                     onChange={(e) => setSaveName(e.target.value)}
                   />
-                  <button
-                    type="button"
-                    className="btn"
+                  <Button
                     disabled={result.rows.length === 0 || result.rowCount > MAX_SAVE_ROWS}
                     onClick={() => void saveResult()}
                   >
                     {t('sql.save')}
-                  </button>
+                  </Button>
                 </div>
               </div>
             )}

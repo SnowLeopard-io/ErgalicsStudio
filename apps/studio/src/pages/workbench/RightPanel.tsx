@@ -1,3 +1,4 @@
+import { Button } from '@ergalics/ui';
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type AnimationEvent } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useT, useLocale } from '@/i18n';
@@ -8,6 +9,7 @@ import { useFileRouting } from './useFileRouting';
 import { getVfs } from '@/core/vfs';
 import { logger } from '@ergalics/plugin-sdk';
 import { FileInfoPanel } from './FileInfoPanel';
+import { PanelHeading } from './PanelHeading';
 import { ResultPreview } from '@/components/editor/ResultPreview';
 import { VariablePanel } from '@/components/editor/VariablePanel';
 import type { FilePreviewState } from '@/stores/appStore';
@@ -17,7 +19,7 @@ import { ParamEditor } from '@/components/blocks/ParamEditor';
 import { EmptyState } from '@/components/EmptyState';
 import { CITATION_META, citationUrl, currentAppVersion } from '@/core/citation';
 import { BUILTIN_PLUGIN_STATS } from '@ergalics/plugins/builtin-stats';
-import { ToolIcon } from '@/components/icons';
+import { ClockIcon, FileIcon, GitBranchIcon, ToolIcon } from '@/components/icons';
 import { getTool } from '@/pages/research/toolRegistry';
 import { useEngineeringStore } from '@/stores/engineeringStore';
 import { formatEngineering } from '@/core/engineering/materials';
@@ -66,12 +68,12 @@ function SuiteIntro({ toolId }: { toolId: string }) {
         </div>
       </dl>
       <div className="suite-intro-actions">
-        <button type="button" className="btn btn-sm" onClick={() => navigate(toolDef.path)}>
+        <Button size="sm" onClick={() => navigate(toolDef.path)}>
           {t('suite.open_standalone')}
-        </button>
-        <button type="button" className="btn btn-sm" onClick={() => closeTab(toolTabKey(toolId))}>
+        </Button>
+        <Button size="sm" onClick={() => closeTab(toolTabKey(toolId))}>
           {t('suite.close')}
-        </button>
+        </Button>
       </div>
     </div>
   );
@@ -133,12 +135,12 @@ function EngineeringPanel({ toolId }: { toolId: string }) {
             )}
           </section>
           <div className="rp-engineering-footer">
-            <button type="button" className="btn btn-sm" onClick={() => navigate('/studio/industrial-report')}>
+            <Button size="sm" onClick={() => navigate('/studio/industrial-report')}>
               {t('tool.industrial-report.title')}
-            </button>
-            <button type="button" className="btn btn-sm" onClick={() => closeTab(toolTabKey(toolId))}>
+            </Button>
+            <Button size="sm" onClick={() => closeTab(toolTabKey(toolId))}>
               {t('suite.close')}
-            </button>
+            </Button>
           </div>
         </>
       )}
@@ -163,17 +165,9 @@ function RightPanelWelcome() {
       <p className="rp-welcome-intro">{t('workbench.right.welcome_intro')}</p>
 
       <div className="rp-welcome-block">
-        <div className="rp-welcome-heading">{t('workbench.right.whats_new')}</div>
         <div className="rp-welcome-version-row">
-          <span className="tag tag-success">v{version}</span>
-          <a
-            className="rp-welcome-link"
-            href={citationUrl(version)}
-            target="_blank"
-            rel="noreferrer"
-          >
-            {t('workbench.right.release_notes')}
-          </a>
+          <div className="rp-welcome-heading">{t('workbench.right.whats_new')}</div>
+          <span>v{version}</span>
         </div>
         <ul className="rp-welcome-list">
           {([1, 2, 3] as const).map((i) => (
@@ -189,8 +183,11 @@ function RightPanelWelcome() {
             </li>
           ))}
         </ul>
+        <a className="rp-welcome-link" href={citationUrl(version)} target="_blank" rel="noreferrer">
+          <FileIcon size={14} /> {t('workbench.right.release_notes')}
+        </a>
         <a className="rp-welcome-link" href={CHANGELOG_URL} target="_blank" rel="noreferrer">
-          {t('workbench.right.full_changelog')} →
+          <ClockIcon size={14} /> {t('workbench.right.full_changelog')}
         </a>
       </div>
 
@@ -204,15 +201,14 @@ function RightPanelWelcome() {
             target="_blank"
             rel="noreferrer"
           >
-            GitHub
+            <GitBranchIcon size={14} /> GitHub
           </a>
           <a className="btn btn-sm" href={GITEE_REPO_URL} target="_blank" rel="noreferrer">
-            Gitee
+            <GitBranchIcon size={14} /> Gitee
           </a>
         </div>
       </div>
 
-      <p className="rp-welcome-hint">{t('workbench.right.welcome_tip')}</p>
     </div>
   );
 }
@@ -395,15 +391,14 @@ export function RightPanel() {
             <ResultPreview />
           </div>
         )}
-        <button
-          type="button"
+        <Button unstyled
           className="panel-edge-btn panel-edge-right"
           aria-label={t('ux.panel.expand_right')}
           title={t('ux.panel.expand_right')}
           onClick={toggleRightPanel}
         >
           <ChevronLeftIcon size={12} />
-        </button>
+        </Button>
       </>
     );
   }
@@ -432,19 +427,18 @@ export function RightPanel() {
         onPointerMove={resize.onPointerMove}
         onPointerUp={resize.onPointerUp}
       />
-      <button
-        type="button"
+      {surfaceActive && !flowActive && <Button unstyled
         className="panel-collapse-btn panel-collapse-left"
         aria-label={t('ux.panel.collapse_right')}
         title={t('ux.panel.collapse_right')}
         onClick={handleCollapse}
       >
         <ChevronRightIcon size={12} />
-      </button>
+      </Button>}
       <aside className="right-panel">
       {flowActive ? (
         <div className="rp-flow-params">
-          <h3 className="panel-title">{t('workbench.right.params')}</h3>
+          <PanelHeading side="right" title={t('workbench.right.params')} onCollapse={handleCollapse} />
           <ParamEditor />
         </div>
       ) : surfaceActive ? (
@@ -466,13 +460,13 @@ export function RightPanel() {
         </div>
       ) : embeddedToolId ? (
         <>
-          {/* Research and industrial suites share this panel; label it by
-              which kind of tool is actually embedded. */}
-          <h3 className="panel-title">
-            {getTool(embeddedToolId)?.rightPanel === 'engineering'
+          <PanelHeading
+            side="right"
+            title={getTool(embeddedToolId)?.rightPanel === 'engineering'
               ? t('workbench.right.industrial')
               : t('workbench.right.suite')}
-          </h3>
+            onCollapse={handleCollapse}
+          />
           {getTool(embeddedToolId)?.rightPanel === 'engineering' ? (
             <EngineeringPanel toolId={embeddedToolId} />
           ) : (
@@ -481,23 +475,22 @@ export function RightPanel() {
         </>
       ) : filePreview ? (
         <>
-          <h3 className="panel-title">{t('workbench.right.fileinfo')}</h3>
+          <PanelHeading side="right" title={t('workbench.right.fileinfo')} onCollapse={handleCollapse} />
           <FileInfoPanel preview={filePreview} />
           {openWithMatches.length > 0 && (
             <div className="rp-openwith">
               <div className="rp-openwith-head">{t('workbench.right.open_with')}</div>
               <div className="rp-openwith-list">
                 {openWithMatches.map((e) => (
-                  <button
+                  <Button unstyled
                     key={e.id}
-                    type="button"
                     className="rp-openwith-item"
                     title={e.nameI18n?.[locale] ?? e.name}
                     onClick={() => void openWithPlugin(e.id)}
                   >
                     <span className="rp-openwith-name">{e.nameI18n?.[locale] ?? e.name}</span>
                     <ChevronRightIcon size={12} />
-                  </button>
+                  </Button>
                 ))}
               </div>
             </div>
@@ -505,7 +498,7 @@ export function RightPanel() {
         </>
       ) : (
         <>
-          <h3 className="panel-title">{t('workbench.right.params')}</h3>
+          <PanelHeading side="right" title={t('workbench.right.params')} onCollapse={handleCollapse} />
           {activeId && activePlugin ? (
             <>
               <PluginDataSection pluginId={activeId} plugin={activePlugin} />

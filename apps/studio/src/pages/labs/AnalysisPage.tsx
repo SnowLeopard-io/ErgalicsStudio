@@ -1,3 +1,4 @@
+import { Button, Checkbox, Input, Select } from '@ergalics/ui';
 import { useMemo, useRef, useState } from 'react';
 import { useT } from '@/i18n';
 import { useProjectStore } from '@/stores/projectStore';
@@ -614,26 +615,25 @@ export default function AnalysisPage() {
 
   return (
     <ToolShell toolId="analysis">
-      <div className="analysis-body">
+      <div className="analysis-body analysis-workspace">
         {/* ---- Data source ---- */}
-        <div className="analysis-row">
+        <div className="analysis-row analysis-data-row">
           <label className="analysis-label">{t('analysis.data_file')}</label>
           {fileGroups.project.length === 0 && fileGroups.examples.length === 0 ? (
             <span className="analysis-note">{t('analysis.no_data')}</span>
           ) : (
             <DataFilePickField value={file} onChange={(name) => void loadFile(name)} />
           )}
+          {table && <span className="analysis-note">{t('fc.rows_cols', { rows: table.length, cols: table.columns.length })}</span>}
         </div>
         {parseError && <p className="analysis-error">{parseError}</p>}
 
         {table && (
           <>
             {/* ---- Chart builder ---- */}
-            <h4 className="share-section-title">{t('analysis.chart')}</h4>
-            <div className="analysis-row">
-              <label className="analysis-label">{t('analysis.chart_type')}</label>
-              <select
-                className="input"
+            <div className="analysis-row analysis-chart-row" role="group" aria-label={t('analysis.chart')}>
+              <Select
+                aria-label={t('analysis.chart_type')}
                 value={chartKind}
                 onChange={(e) => setChartKind(e.target.value as ChartKind)}
               >
@@ -641,54 +641,54 @@ export default function AnalysisPage() {
                 <option value="scatter">{t('analysis.kind_scatter')}</option>
                 <option value="histogram">{t('analysis.kind_histogram')}</option>
                 <option value="bar">{t('analysis.kind_bar')}</option>
-              </select>
+              </Select>
               {chartKind === 'line' || chartKind === 'scatter' ? (
                 <>
-                  <select className="input" value={xCol} onChange={(e) => setXCol(e.target.value)}>
+                  <Select aria-label={t('analysis.x_column')} value={xCol} onChange={(e) => setXCol(e.target.value)}>
                     {numericCols.map((c) => (
                       <option key={c} value={c}>
                         {t('analysis.x_column')}: {c}
                       </option>
                     ))}
-                  </select>
-                  <select className="input" value={yCol} onChange={(e) => setYCol(e.target.value)}>
+                  </Select>
+                  <Select aria-label={t('analysis.y_column')} value={yCol} onChange={(e) => setYCol(e.target.value)}>
                     {numericCols.map((c) => (
                       <option key={c} value={c}>
                         {t('analysis.y_column')}: {c}
                       </option>
                     ))}
-                  </select>
+                  </Select>
                 </>
               ) : (
-                <select className="input" value={col} onChange={(e) => setCol(e.target.value)}>
+                <Select aria-label={t('analysis.column')} value={col} onChange={(e) => setCol(e.target.value)}>
                   {numericCols.map((c) => (
                     <option key={c} value={c}>
                       {t('analysis.column')}: {c}
                     </option>
                   ))}
-                </select>
+                </Select>
               )}
-              <input
-                className="input"
+              <Input
+                aria-label={t('analysis.title_opt')}
                 placeholder={t('analysis.title_opt')}
                 value={chartTitle}
                 onChange={(e) => setChartTitle(e.target.value)}
               />
-              <button type="button" className="btn btn-primary" onClick={generateChart}>
+              <Button variant="primary" onClick={generateChart}>
                 {t('analysis.generate')}
-              </button>
+              </Button>
             </div>
 
             {preview && (
-              <div className="analysis-preview">
+              <div className="analysis-preview analysis-chart-preview">
                 <div
                   className="analysis-svg"
                   dangerouslySetInnerHTML={{ __html: preview.markup }}
                 />
                 <div className="analysis-actions">
-                  <button type="button" className="btn" onClick={sendToFigure}>
+                  <Button onClick={sendToFigure}>
                     {t('figure.send_to')}
-                  </button>
+                  </Button>
                 </div>
                 <ExportArtifacts
                   artifacts={[
@@ -716,28 +716,26 @@ export default function AnalysisPage() {
             )}
 
             {/* ---- Descriptive ---- */}
-            <h4 className="share-section-title">{t('analysis.descriptive')}</h4>
             <div className="analysis-row">
-              <label className="analysis-label">{t('analysis.column')}</label>
-              <select className="input" value={descCol} onChange={(e) => setDescCol(e.target.value)}>
+              <h4 className="share-section-title">{t('analysis.descriptive')}</h4>
+              <Select aria-label={t('analysis.column')} value={descCol} onChange={(e) => setDescCol(e.target.value)}>
                 {numericCols.map((c) => (
                   <option key={c} value={c}>
-                    {c}
+                    {t('analysis.column')}: {c}
                   </option>
                 ))}
-              </select>
-              <button type="button" className="btn" onClick={showSummary}>
+              </Select>
+              <Button onClick={showSummary}>
                 {t('analysis.compute')}
-              </button>
+              </Button>
             </div>
             {descText && <pre className="analysis-output">{descText}</pre>}
 
             {/* ---- Hypothesis test ---- */}
-            <h4 className="share-section-title">{t('analysis.test_section')}</h4>
             <div className="analysis-row">
-              <label className="analysis-label">{t('analysis.test_type')}</label>
-              <select
-                className="input"
+              <h4 className="share-section-title">{t('analysis.test_section')}</h4>
+              <Select
+                aria-label={t('analysis.test_type')}
                 value={testKind}
                 onChange={(e) => setTestKind(e.target.value as TestKind)}
               >
@@ -745,35 +743,34 @@ export default function AnalysisPage() {
                 <option value="t2">{t('analysis.t_test_two')}</option>
                 <option value="mw">{t('analysis.mann_whitney')}</option>
                 <option value="pearson">{t('analysis.pearson')}</option>
-              </select>
-              <select className="input" value={testA} onChange={(e) => setTestA(e.target.value)}>
+              </Select>
+              <Select nativeArrow value={testA} onChange={(e) => setTestA(e.target.value)}>
                 {numericCols.map((c) => (
                   <option key={c} value={c}>
                     A: {c}
                   </option>
                 ))}
-              </select>
+              </Select>
               {testKind !== 't1' && (
-                <select className="input" value={testB} onChange={(e) => setTestB(e.target.value)}>
+                <Select nativeArrow value={testB} onChange={(e) => setTestB(e.target.value)}>
                   {numericCols.map((c) => (
                     <option key={c} value={c}>
                       B: {c}
                     </option>
                   ))}
-                </select>
+                </Select>
               )}
               {testKind === 't1' && (
-                <input
-                  className="input"
+                <Input
                   style={{ maxWidth: 90 }}
                   aria-label={t('inference.mean')}
                   value={mu0}
                   onChange={(e) => setMu0(e.target.value)}
                 />
               )}
-              <button type="button" className="btn" onClick={runTest}>
+              <Button onClick={runTest}>
                 {t('analysis.run')}
-              </button>
+              </Button>
             </div>
             {testResult && (
               <>
@@ -810,8 +807,8 @@ export default function AnalysisPage() {
             <h4 className="share-section-title">{t('analysis.adv_section')}</h4>
             <div className="analysis-row">
               <label className="analysis-label">{t('analysis.adv_method')}</label>
-              <select
-                className="input"
+              <Select
+                nativeArrow
                 value={advKind}
                 onChange={(e) => {
                   setAdvKind(e.target.value as AdvKind);
@@ -821,9 +818,9 @@ export default function AnalysisPage() {
                 <option value="tukey">{t('analysis.adv_tukey')}</option>
                 <option value="dunnett">{t('analysis.adv_dunnett')}</option>
                 <option value="kruskal">{t('analysis.adv_kruskal')}</option>
-              </select>
-              <select
-                className="input"
+              </Select>
+              <Select
+                nativeArrow
                 value={advValue}
                 onChange={(e) => {
                   setAdvValue(e.target.value);
@@ -835,9 +832,9 @@ export default function AnalysisPage() {
                     {t('analysis.adv_value')}: {c}
                   </option>
                 ))}
-              </select>
-              <select
-                className="input"
+              </Select>
+              <Select
+                nativeArrow
                 value={advGroup}
                 onChange={(e) => {
                   setAdvGroup(e.target.value);
@@ -850,10 +847,9 @@ export default function AnalysisPage() {
                     {t('analysis.adv_group')}: {c}
                   </option>
                 ))}
-              </select>
+              </Select>
               {advKind === 'dunnett' && (
-                <input
-                  className="input"
+                <Input
                   placeholder={t('analysis.adv_control')}
                   value={advControl}
                   onChange={(e) => {
@@ -863,8 +859,8 @@ export default function AnalysisPage() {
                 />
               )}
               {advKind === 'kruskal' && (
-                <select
-                  className="input"
+                <Select
+                  nativeArrow
                   value={advCorrection}
                   onChange={(e) => {
                     setAdvCorrection(e.target.value as 'bonferroni' | 'bh');
@@ -873,10 +869,10 @@ export default function AnalysisPage() {
                 >
                   <option value="bonferroni">{t('analysis.adv_bonferroni')}</option>
                   <option value="bh">{t('analysis.adv_bh')}</option>
-                </select>
+                </Select>
               )}
-              <input
-                className="input research-num"
+              <Input
+                className="research-num"
                 title={t('analysis.adv_alpha')}
                 aria-label={t('analysis.adv_alpha')}
                 value={advAlpha}
@@ -885,41 +881,41 @@ export default function AnalysisPage() {
                   setAdvResult('');
                 }}
               />
-              <button type="button" className="btn" onClick={runAdvanced}>
+              <Button onClick={runAdvanced}>
                 {t('analysis.run')}
-              </button>
+              </Button>
             </div>
             {advResult && <pre className="analysis-output">{advResult}</pre>}
 
             {/* ---- Survival ---- */}
             <h4 className="share-section-title">{t('analysis.survival')}</h4>
             <div className="analysis-row">
-              <select className="input" value={survTime} onChange={(e) => setSurvTime(e.target.value)}>
+              <Select nativeArrow value={survTime} onChange={(e) => setSurvTime(e.target.value)}>
                 {numericCols.map((c) => (
                   <option key={c} value={c}>
                     {t('analysis.surv_time')}: {c}
                   </option>
                 ))}
-              </select>
-              <select className="input" value={survEvent} onChange={(e) => setSurvEvent(e.target.value)}>
+              </Select>
+              <Select nativeArrow value={survEvent} onChange={(e) => setSurvEvent(e.target.value)}>
                 <option value="">— {t('analysis.surv_event')} —</option>
                 {allCols.map((c) => (
                   <option key={c} value={c}>
                     {t('analysis.surv_event')}: {c}
                   </option>
                 ))}
-              </select>
-              <select className="input" value={survGroup} onChange={(e) => setSurvGroup(e.target.value)}>
+              </Select>
+              <Select nativeArrow value={survGroup} onChange={(e) => setSurvGroup(e.target.value)}>
                 <option value="">{t('analysis.surv_no_group')}</option>
                 {allCols.map((c) => (
                   <option key={c} value={c}>
                     {t('analysis.surv_group')}: {c}
                   </option>
                 ))}
-              </select>
-              <button type="button" className="btn" onClick={runSurvival}>
+              </Select>
+              <Button onClick={runSurvival}>
                 {t('analysis.run')}
-              </button>
+              </Button>
             </div>
             {survResult && <pre className="analysis-output">{survResult}</pre>}
             {survChart && (
@@ -929,9 +925,9 @@ export default function AnalysisPage() {
                   dangerouslySetInnerHTML={{ __html: survChart.markup }}
                 />
                 <div className="analysis-actions">
-                  <button type="button" className="btn" onClick={sendSurvivalToFigure}>
+                  <Button onClick={sendSurvivalToFigure}>
                     {t('figure.send_to')}
-                  </button>
+                  </Button>
                 </div>
               </div>
             )}
@@ -940,8 +936,8 @@ export default function AnalysisPage() {
             <h4 className="share-section-title">{t('analysis.psy_section')}</h4>
             <div className="analysis-row">
               <label className="analysis-label">{t('analysis.psy_method')}</label>
-              <select
-                className="input"
+              <Select
+                nativeArrow
                 value={psyKind}
                 onChange={(e) => {
                   setPsyKind(e.target.value as PsyKind);
@@ -951,16 +947,15 @@ export default function AnalysisPage() {
                 <option value="alpha">{t('analysis.psy_alpha')}</option>
                 <option value="kmo">{t('analysis.psy_kmo')}</option>
                 <option value="bartlett">{t('analysis.psy_bartlett')}</option>
-              </select>
-              <button type="button" className="btn" onClick={runPsychometrics}>
+              </Select>
+              <Button onClick={runPsychometrics}>
                 {t('analysis.run')}
-              </button>
+              </Button>
             </div>
             <div className="model-predictors" title={t('analysis.psy_items')}>
               {numericCols.map((c) => (
                 <label key={c} className="research-check">
-                  <input
-                    type="checkbox"
+                  <Checkbox
                     checked={itemCols.includes(c)}
                     onChange={() =>
                       setItemCols((prev) =>
@@ -979,8 +974,8 @@ export default function AnalysisPage() {
             <h4 className="share-section-title">{t('analysis.reshape_section')}</h4>
             <div className="analysis-row">
               <label className="analysis-label">{t('analysis.reshape_mode')}</label>
-              <select
-                className="input"
+              <Select
+                nativeArrow
                 value={reshKind}
                 onChange={(e) => {
                   setReshKind(e.target.value as ReshapeKind);
@@ -990,9 +985,8 @@ export default function AnalysisPage() {
               >
                 <option value="longer">{t('analysis.reshape_longer')}</option>
                 <option value="wider">{t('analysis.reshape_wider')}</option>
-              </select>
-              <input
-                className="input"
+              </Select>
+              <Input
                 placeholder={t('analysis.reshape_ids')}
                 value={reshIds}
                 onChange={(e) => {
@@ -1002,8 +996,7 @@ export default function AnalysisPage() {
               />
               {reshKind === 'longer' ? (
                 <>
-                  <input
-                    className="input"
+                  <Input
                     placeholder={t('analysis.reshape_measures')}
                     value={reshMeasures}
                     onChange={(e) => {
@@ -1011,14 +1004,12 @@ export default function AnalysisPage() {
                       setReshTable(null);
                     }}
                   />
-                  <input
-                    className="input"
+                  <Input
                     placeholder={t('analysis.reshape_names_to')}
                     value={reshNamesTo}
                     onChange={(e) => setReshNamesTo(e.target.value)}
                   />
-                  <input
-                    className="input"
+                  <Input
                     placeholder={t('analysis.reshape_values_to')}
                     value={reshValuesTo}
                     onChange={(e) => setReshValuesTo(e.target.value)}
@@ -1026,8 +1017,8 @@ export default function AnalysisPage() {
                 </>
               ) : (
                 <>
-                  <select
-                    className="input"
+                  <Select
+                    nativeArrow
                     value={reshNamesFrom}
                     onChange={(e) => {
                       setReshNamesFrom(e.target.value);
@@ -1040,9 +1031,9 @@ export default function AnalysisPage() {
                         {t('analysis.reshape_names_from')}: {c}
                       </option>
                     ))}
-                  </select>
-                  <select
-                    className="input"
+                  </Select>
+                  <Select
+                    nativeArrow
                     value={reshValuesFrom}
                     onChange={(e) => {
                       setReshValuesFrom(e.target.value);
@@ -1055,26 +1046,25 @@ export default function AnalysisPage() {
                         {t('analysis.reshape_values_from')}: {c}
                       </option>
                     ))}
-                  </select>
-                  <input
-                    className="input"
+                  </Select>
+                  <Input
                     placeholder={t('analysis.reshape_prefix')}
                     value={reshPrefix}
                     onChange={(e) => setReshPrefix(e.target.value)}
                   />
                 </>
               )}
-              <button type="button" className="btn" onClick={runReshape}>
+              <Button onClick={runReshape}>
                 {t('analysis.run')}
-              </button>
+              </Button>
             </div>
             {reshError && <p className="analysis-error">{reshError}</p>}
             {reshTable && (
               <>
                 <div className="analysis-actions">
-                  <button type="button" className="btn btn-primary" onClick={saveReshaped}>
+                  <Button variant="primary" onClick={saveReshaped}>
                     {t('labs.save_ws')}
-                  </button>
+                  </Button>
                 </div>
                 <div className="sweep-table-wrap">
                   <table className="sweep-table">

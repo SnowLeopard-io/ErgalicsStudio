@@ -1,3 +1,4 @@
+import { Button } from '@ergalics/ui';
 import { useMemo, useState } from 'react';
 import { useT } from '@/i18n';
 import { evaluateL4Card, type L4Card } from '@/core/acceptance/l4';
@@ -34,14 +35,13 @@ export default function L4Page() {
         </div>
         <div className="l4-filters">
           {(['all', 'PASS', 'FAIL'] as const).map((value) => (
-            <button
+            <Button
               key={value}
-              type="button"
-              className={`btn btn-sm${filter === value ? ' btn-primary' : ''}`}
+              size="sm" variant={filter === value ? 'primary' : 'default'}
               onClick={() => setFilter(value)}
             >
               {value}
-            </button>
+            </Button>
           ))}
         </div>
         {shown.map((card) => (

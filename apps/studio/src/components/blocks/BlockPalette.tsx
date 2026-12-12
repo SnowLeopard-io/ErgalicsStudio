@@ -5,6 +5,7 @@
 // canvas near the current viewport center.
 // ==========================================================================
 
+import { Button } from '@ergalics/ui';
 import { memo } from 'react';
 import { useLocale, useT } from '@/i18n';
 import { useGraphStore } from './graphStore';
@@ -56,16 +57,15 @@ function BlockPaletteImpl() {
           <div key={cat} className="block-palette-category">
             <div className="block-palette-cat-title">{t(CATEGORY_LABEL_KEYS[cat])}</div>
             {blocks.map((meta) => (
-              <button
+              <Button unstyled
                 key={meta.id}
-                type="button"
                 className="block-palette-item"
                 onClick={() => drop(meta.id)}
                 title={blockDescription(meta, locale)}
               >
                 <span className="block-palette-dot" style={{ background: meta.color }} />
                 <span className="block-palette-name">{blockName(meta, locale)}</span>
-              </button>
+              </Button>
             ))}
           </div>
         );

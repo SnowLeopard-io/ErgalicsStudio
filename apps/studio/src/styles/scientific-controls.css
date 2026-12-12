@@ -1,0 +1,362 @@
+/* Scientific inputs keep the schema, units and current values on screen. */
+.right-panel .pds-card {
+  margin: 0 0 var(--space-3);
+  padding-bottom: var(--space-3);
+  border: 0;
+  border-bottom: 1px solid var(--color-border);
+  border-radius: 0;
+  background: transparent;
+  overflow: visible;
+}
+
+.pds-card .pds-card-head {
+  padding: 5px 0;
+  background: transparent;
+  font-size: var(--font-size-base);
+  gap: 4px;
+}
+
+.pds-card .pds-card-head:hover {
+  color: var(--color-accent-text);
+}
+
+.pds-card-title > svg {
+  flex: none;
+  color: var(--color-accent-text);
+}
+
+.pds-card .pds-card-body {
+  padding: 4px 0 0;
+  gap: 6px;
+}
+
+.pds-card .pds-col-row {
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1.1fr);
+  background: transparent;
+  padding: 0;
+  font-size: var(--font-size-sm);
+}
+
+.pds-card .pds-col-key code,
+.pds-card .pds-col-type,
+.pds-card .pds-col-extra {
+  font-size: inherit;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.pds-card .pds-col-type,
+.pds-card .pds-col-extra {
+  color: var(--color-text-secondary);
+  font-family: inherit;
+}
+
+.pds-card .pds-col-extra {
+  text-align: right;
+  max-width: none;
+}
+
+.pds-card .pds-req {
+  color: var(--color-error);
+}
+
+.pds-card .pds-actions {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 104px), 1fr));
+}
+
+.pds-card .pds-actions .btn {
+  min-height: 30px;
+  padding: 4px;
+  font-size: var(--font-size-sm);
+  gap: 5px;
+  white-space: normal;
+}
+
+.param-panel {
+  container-type: inline-size;
+  gap: 8px;
+}
+
+.param-panel > .field {
+  margin: 0;
+  min-width: 0;
+}
+
+.param-panel .field-label {
+  color: var(--color-text-primary);
+  font-size: var(--font-size-base);
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+
+.param-panel .empty-hint {
+  margin: 0;
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-xs);
+  line-height: 1.45;
+}
+
+.param-panel .param-checkbox {
+  cursor: pointer;
+  min-height: 25px;
+}
+
+.param-panel .param-checkbox input {
+  margin: 0;
+  width: 15px;
+  height: 15px;
+  flex: none;
+}
+
+.param-panel .param-range {
+  min-width: 0;
+}
+
+.param-panel .param-range input[type='range'] {
+  appearance: none;
+  min-width: 44px;
+  width: 100%;
+  margin: 0;
+  height: 24px;
+  background: transparent;
+}
+
+.param-panel input[type='range']::-webkit-slider-runnable-track {
+  height: 3px;
+  background: linear-gradient(to right, var(--color-accent) var(--range-progress), var(--color-border-hover) var(--range-progress));
+}
+
+.param-panel input[type='range']::-webkit-slider-thumb {
+  width: 11px;
+  height: 11px;
+  margin-top: -4px;
+  border: 0;
+  box-shadow: none;
+}
+
+.param-panel input[type='range']::-moz-range-track {
+  background: var(--color-border-hover);
+  height: 3px;
+}
+
+.param-panel input[type='range']::-moz-range-progress {
+  background: var(--color-accent);
+  height: 3px;
+}
+
+.param-panel input[type='range']::-moz-range-thumb {
+  background: var(--color-accent);
+  width: 11px;
+  height: 11px;
+  border: 0;
+}
+
+.param-panel .param-value {
+  min-width: 54px;
+  padding: 3px 7px;
+  border: 1px solid var(--color-border-hover);
+  background: var(--color-canvas);
+  font-variant-numeric: tabular-nums;
+  color: var(--color-text-primary);
+}
+
+.param-panel .param-unit-input,
+.param-panel .param-unit-input input {
+  min-width: 0;
+}
+
+.param-panel .param-unit-input .param-unit-select {
+  flex: none;
+  max-width: 50%;
+}
+
+.param-panel .field[data-control='button'] .btn {
+  min-height: 32px;
+  white-space: normal;
+  padding: 5px 8px;
+}
+
+.param-panel .field[data-control='button'] .btn-primary {
+  min-height: 36px;
+}
+
+.param-panel .field[data-control='button'] svg {
+  flex: none;
+}
+
+.param-panel > .field[data-control='checkbox'] + .field[data-control='range'],
+.param-panel > .field:has([data-param-key='exportCsv']) {
+  border-top: 1px solid var(--color-border);
+  padding-top: 11px;
+  margin-top: 4px;
+}
+
+.param-panel .field[data-control='button'] :is([data-param-key^='export'], [data-param-key='sendToFigure'], [data-param-key='benchmark']):not(.btn-primary, .btn-danger) {
+  justify-content: flex-start;
+  border-color: transparent;
+  padding: 3px 0;
+  min-height: 26px;
+  font-weight: 450;
+}
+
+.param-panel .field[data-control='button'] :is([data-param-key^='export'], [data-param-key='sendToFigure'], [data-param-key='benchmark']):not(.btn-primary, .btn-danger, :hover) {
+  background: transparent;
+}
+
+/* A narrow sidebar stacks sliders, long values keep their full precision. */
+@container (min-width: 220px) {
+  .param-panel > .field[data-control='range'] {
+    display: grid;
+    grid-template-columns: minmax(0, 42%) minmax(0, 1fr);
+    align-items: center;
+    gap: 3px 7px;
+  }
+
+  .param-panel > .field[data-control='range'] .empty-hint {
+    grid-column: 1 / -1;
+  }
+}
+
+/* Recorded measurements, then the link to their provenance. The metric row
+   remains independently scrollable by wheel, touch and keyboard. */
+.science-strip-zone {
+  container-type: inline-size;
+}
+
+.science-strip-zone .science-strip {
+  padding: 0;
+  gap: 0;
+  flex-wrap: wrap;
+  overflow: visible;
+  background: var(--color-bg-secondary);
+}
+
+.science-strip-zone .science-strip-items {
+  flex: 1 0 100%;
+  order: -1;
+  align-items: stretch;
+  padding: 10px 0;
+  gap: 0;
+  background: var(--color-bg-elevated);
+  border-bottom: 1px solid var(--color-border);
+  scrollbar-width: thin;
+}
+
+.science-strip-items:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: -2px;
+}
+
+.science-strip-zone .science-strip-items::-webkit-scrollbar {
+  display: block;
+  height: 4px;
+}
+
+.science-strip .science-strip-items .science-metric {
+  flex: 1 0 auto;
+  min-width: 25%;
+  padding: 0 clamp(12px, 2cqi, 24px);
+  flex-direction: column;
+  gap: 3px;
+  font-family: var(--font-sans);
+  font-size: var(--font-size-sm);
+  font-variant-numeric: tabular-nums;
+  animation: none;
+}
+
+.science-metric + .science-metric {
+  border-left: 1px solid var(--color-border);
+}
+
+.science-strip .science-metric-label {
+  color: var(--color-text-secondary);
+}
+
+.science-strip .science-metric .science-metric-value {
+  font-size: 17px;
+  line-height: 1.35;
+  color: var(--color-text-primary);
+}
+
+.science-strip .science-metric-uncertainty,
+.science-strip .science-metric-unit {
+  font-size: 14px;
+  font-weight: 450;
+}
+
+.science-strip .science-metric.sev-warn .science-metric-value {
+  color: var(--color-warning);
+}
+
+.science-strip .science-metric.sev-error .science-metric-value {
+  color: var(--color-error);
+}
+
+.science-strip .science-strip-title {
+  margin-inline: 16px 8px;
+  font: 16px var(--font-sans);
+  animation: none;
+}
+
+.science-strip .prov-chip,
+.science-strip .strip-origin-chip,
+.science-strip .strip-verify-chip {
+  border: 0;
+  background: transparent;
+  border-radius: 0;
+  font-size: var(--font-size-sm);
+}
+
+.science-strip .prov-chip {
+  margin: 6px 0;
+  padding: 0;
+  text-decoration: underline dotted;
+  text-underline-offset: 3px;
+}
+
+.science-strip .prov-chip:hover {
+  text-decoration-style: solid;
+}
+
+.science-strip .strip-verify-chip {
+  margin-left: 12px;
+  padding: 0 12px;
+  border-left: 1px solid var(--color-border-hover);
+}
+
+.science-strip .handoff-menu {
+  margin: 3px 12px 3px auto;
+}
+
+.science-strip .handoff-menu-list {
+  position: absolute;
+  z-index: 10;
+  inset: auto 0 calc(100% + 6px) auto;
+  padding: 5px;
+  gap: 3px;
+  max-height: min(50vh, 350px);
+  overflow-y: auto;
+  border: 1px solid var(--color-border);
+  background: var(--color-bg-elevated);
+  box-shadow: var(--shadow-2);
+  border-radius: var(--radius-md);
+}
+
+@media (max-height: 800px) {
+  .right-panel .pds-card { padding-bottom: 9px; margin-bottom: 9px; }
+  .right-panel .param-panel { gap: 5px; }
+  .science-strip-zone .science-strip-items { padding: 6px 0; }
+  .science-strip .science-metric .science-metric-value { font-size: var(--font-size-md); }
+  .science-strip .science-metric-uncertainty,
+  .science-strip .science-metric-unit { font-size: 13px; }
+}
+
+@container (max-width: 690px) {
+  .science-strip .science-strip-items .science-metric { min-width: 33.33%; }
+}
+
+@container (max-width: 470px) {
+  .science-strip .science-strip-items .science-metric { min-width: 50%; }
+  .science-strip .science-strip-title { margin-inline: 8px 4px; }
+  .science-strip .strip-verify-chip { margin-left: 6px; padding: 0 6px; }
+}

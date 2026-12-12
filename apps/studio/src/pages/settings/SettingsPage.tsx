@@ -1,3 +1,4 @@
+import { Button, Checkbox, Select } from '@ergalics/ui';
 import { useEffect, useRef, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useT } from '@/i18n';
@@ -376,10 +377,10 @@ export default function SettingsPage({ embedded = false }: { embedded?: boolean 
       {!embedded && (
         <header className="settings-topbar">
           <div className="settings-topbar-left">
-            <button type="button" className="btn settings-back" onClick={() => navigate('/workbench')}>
+            <Button className="settings-back" onClick={() => navigate('/workbench')}>
               <span className="settings-back-arrow" aria-hidden="true">←</span>
               {t('settings.back_home')}
-            </button>
+            </Button>
             <span className="settings-topbar-title">{t('settings.title')}</span>
           </div>
           <div className="topbar-actions">
@@ -392,14 +393,13 @@ export default function SettingsPage({ embedded = false }: { embedded?: boolean 
       <div className="settings-layout">
         <nav className="settings-sidebar">
           {CATEGORIES.map((cat) => (
-            <button
+            <Button unstyled
               key={cat.id}
-              type="button"
               className={`settings-nav-item${active === cat.id ? ' active' : ''}`}
               onClick={() => selectCat(cat.id)}
             >
               {t(cat.labelKey)}
-            </button>
+            </Button>
           ))}
         </nav>
 
@@ -415,8 +415,8 @@ export default function SettingsPage({ embedded = false }: { embedded?: boolean 
 
                 <div className="settings-row">
                   <label className="settings-label">{t('settings.language')}</label>
-                  <select
-                    className="select settings-control"
+                  <Select
+                    className="settings-control"
                     value={locale}
                     onChange={(e) => setLocale(e.target.value as Locale)}
                   >
@@ -425,13 +425,13 @@ export default function SettingsPage({ embedded = false }: { embedded?: boolean 
                         {l.label}
                       </option>
                     ))}
-                  </select>
+                  </Select>
                 </div>
 
                 <div className="settings-row">
                   <label className="settings-label">{t('settings.auto_save')}</label>
-                  <select
-                    className="select settings-control"
+                  <Select
+                    className="settings-control"
                     value={autoSaveInterval}
                     onChange={(e) => setAutoSaveInterval(Number(e.target.value))}
                   >
@@ -439,7 +439,7 @@ export default function SettingsPage({ embedded = false }: { embedded?: boolean 
                     <option value={60000}>60s</option>
                     <option value={120000}>120s</option>
                     <option value={0}>{t('settings.auto_save_off')}</option>
-                  </select>
+                  </Select>
                 </div>
               </section>
             )}
@@ -449,15 +449,15 @@ export default function SettingsPage({ embedded = false }: { embedded?: boolean 
                 <h2 className="settings-section-title">{t('settings.theme')}</h2>
                 <div className="settings-row">
                   <label className="settings-label">{t('settings.theme_mode')}</label>
-                  <select
-                    className="select settings-control"
+                  <Select
+                    className="settings-control"
                     value={theme}
                     onChange={(e) => setTheme(e.target.value as 'light' | 'dark' | 'system')}
                   >
                     <option value="light">{t('settings.theme_light')}</option>
                     <option value="dark">{t('settings.theme_dark')}</option>
                     <option value="system">{t('settings.theme_system')}</option>
-                  </select>
+                  </Select>
                 </div>
                 <h2 className="settings-section-title">{t('editor.display_group')}</h2>
                 {([
@@ -470,9 +470,8 @@ export default function SettingsPage({ embedded = false }: { embedded?: boolean 
                     <label className="settings-label" htmlFor={`setting-${key}`}>
                       {t(labelKey) || fallback}
                     </label>
-                    <input
+                    <Checkbox
                       id={`setting-${key}`}
-                      type="checkbox"
                       checked={key === 'editorMinimap' ? editorMinimap : key === 'editorStickyScroll' ? editorStickyScroll : key === 'vimMode' ? vimMode : editorBracketColorization}
                       onChange={(e) => setEditorDisplay(key, e.target.checked)}
                     />
@@ -495,20 +494,20 @@ export default function SettingsPage({ embedded = false }: { embedded?: boolean 
 
                 <div className="settings-row">
                   <label className="settings-label">{t('settings.gpu_backend')}</label>
-                  <select
-                    className="select settings-control"
+                  <Select
+                    className="settings-control"
                     value={gpuBackend}
                     onChange={(e) => setGpuBackend(e.target.value as 'auto' | 'cpu-fallback')}
                   >
                     <option value="auto">{t('settings.gpu_auto')}</option>
                     <option value="cpu-fallback">{t('settings.gpu_cpu_fallback')}</option>
-                  </select>
+                  </Select>
                 </div>
 
                 <div className="settings-row">
                   <label className="settings-label">{t('store2.worker_pool')}</label>
-                  <select
-                    className="select settings-control"
+                  <Select
+                    className="settings-control"
                     value={workerPoolSize}
                     onChange={(e) => {
                       const v = e.target.value;
@@ -520,13 +519,13 @@ export default function SettingsPage({ embedded = false }: { embedded?: boolean 
                     <option value={2}>2</option>
                     <option value={4}>4</option>
                     <option value={8}>8</option>
-                  </select>
+                  </Select>
                 </div>
 
                 <div className="settings-row">
                   <label className="settings-label">{t('store2.chunk_rows')}</label>
-                  <select
-                    className="select settings-control"
+                  <Select
+                    className="settings-control"
                     value={chunkRows}
                     onChange={(e) => {
                       const v = e.target.value;
@@ -537,7 +536,7 @@ export default function SettingsPage({ embedded = false }: { embedded?: boolean 
                     <option value={1000}>1,000</option>
                     <option value={10000}>10,000</option>
                     <option value={50000}>50,000</option>
-                  </select>
+                  </Select>
                 </div>
 
                 <div className="settings-row">
@@ -562,9 +561,9 @@ export default function SettingsPage({ embedded = false }: { embedded?: boolean 
 
                 <div className="settings-row">
                   <label className="settings-label">{t('settings.clear_cache')}</label>
-                  <button type="button" className="btn btn-danger" onClick={() => setClearOpen(true)}>
+                  <Button variant="danger" onClick={() => setClearOpen(true)}>
                     {t('settings.clear_cache')}
-                  </button>
+                  </Button>
                 </div>
               </section>
             )}
@@ -607,30 +606,27 @@ export default function SettingsPage({ embedded = false }: { embedded?: boolean 
 
                 <div className="settings-row">
                   <label className="settings-label">{t('settings.build_cache_export')}</label>
-                  <button
-                    type="button"
-                    className="btn"
+                  <Button
                     disabled={!buildCache || buildCache.entries === 0}
                     title={t('settings.build_cache_export_hint')}
                     onClick={() => void doExportBuildCache()}
                   >
                     {t('settings.build_cache_export')}
-                  </button>
+                  </Button>
                 </div>
 
                 <div className="settings-row">
                   <label className="settings-label">{t('settings.build_cache_import')}</label>
-                  <button
-                    type="button"
-                    className="btn"
+                  <Button
                     title={t('settings.build_cache_import_hint')}
                     onClick={() => buildFileRef.current?.click()}
                   >
                     {t('settings.build_cache_import')}
-                  </button>
+                  </Button>
                   <input
                     ref={buildFileRef}
                     type="file"
+                    aria-label={t('settings.build_cache_import')}
                     accept=".json,application/json"
                     hidden
                     onChange={(e) => {
@@ -648,14 +644,13 @@ export default function SettingsPage({ embedded = false }: { embedded?: boolean 
 
                 <div className="settings-row">
                   <label className="settings-label">{t('settings.build_cache_clear')}</label>
-                  <button
-                    type="button"
-                    className="btn btn-danger"
+                  <Button
+                    variant="danger"
                     disabled={!buildCache || buildCache.entries === 0}
                     onClick={() => setBuildClearOpen(true)}
                   >
                     {t('settings.build_cache_clear')}
-                  </button>
+                  </Button>
                 </div>
               </section>
             )}
@@ -702,9 +697,9 @@ export default function SettingsPage({ embedded = false }: { embedded?: boolean 
                         done: migrateProgress.done,
                         total: migrateProgress.total,
                       })}
-                      <button type="button" className="btn" onClick={() => { stopMigrationRef.current = true; }}>
+                      <Button onClick={() => { stopMigrationRef.current = true; }}>
                         {t('store2.migrate_cancel')}
-                      </button>
+                      </Button>
                     </div>
                   </div>
                 )}
@@ -729,26 +724,23 @@ export default function SettingsPage({ embedded = false }: { embedded?: boolean 
 
                 <div className="settings-row">
                   <label className="settings-label">{t('store2.migrate')}</label>
-                  <button
-                    type="button"
-                    className="btn"
+                  <Button
                     disabled={!opfsAvailable || idbChunkBytes === 0 || migrateProgress !== null}
                     onClick={() => void doMigrate()}
                   >
                     {t('store2.migrate')}
-                  </button>
+                  </Button>
                 </div>
 
                 <div className="settings-row">
                   <label className="settings-label">{t('store2.clean_cache')}</label>
-                  <button
-                    type="button"
-                    className="btn btn-danger"
+                  <Button
+                    variant="danger"
                     disabled={idbChunkBytes + opfsBytes === 0}
                     onClick={() => setChunkClearOpen(true)}
                   >
                     {t('store2.clean_cache')}
-                  </button>
+                  </Button>
                 </div>
               </section>
             )}
@@ -821,17 +813,17 @@ export default function SettingsPage({ embedded = false }: { embedded?: boolean 
 
                 <div className="settings-row">
                   <label className="settings-label">{t('cite.bibtex_label')}</label>
-                  <button type="button" className="btn" onClick={() => void copyCitation(softwareCitationBibtex())}>
+                  <Button onClick={() => void copyCitation(softwareCitationBibtex())}>
                     {t('cite.copy_bibtex')}
-                  </button>
+                  </Button>
                 </div>
                 <pre className="citation-preview">{softwareCitationBibtex()}</pre>
 
                 <div className="settings-row">
                   <label className="settings-label">{t('cite.plain_label')}</label>
-                  <button type="button" className="btn" onClick={() => void copyCitation(softwareCitationPlain(locale))}>
+                  <Button onClick={() => void copyCitation(softwareCitationPlain(locale))}>
                     {t('cite.copy_plain')}
-                  </button>
+                  </Button>
                 </div>
                 <pre className="citation-preview">{softwareCitationPlain(locale)}</pre>
 
@@ -849,12 +841,12 @@ export default function SettingsPage({ embedded = false }: { embedded?: boolean 
         width={420}
         footer={
           <>
-            <button type="button" className="btn" onClick={() => setClearOpen(false)}>
+            <Button onClick={() => setClearOpen(false)}>
               {t('common.cancel')}
-            </button>
-            <button type="button" className="btn btn-danger" onClick={() => void doClearCache()}>
+            </Button>
+            <Button variant="danger" onClick={() => void doClearCache()}>
               {t('common.confirm')}
-            </button>
+            </Button>
           </>
         }
       >
@@ -868,12 +860,12 @@ export default function SettingsPage({ embedded = false }: { embedded?: boolean 
         width={460}
         footer={
           <>
-            <button type="button" className="btn" onClick={() => setBuildClearOpen(false)}>
+            <Button onClick={() => setBuildClearOpen(false)}>
               {t('common.cancel')}
-            </button>
-            <button type="button" className="btn btn-danger" onClick={() => void doClearBuildCache()}>
+            </Button>
+            <Button variant="danger" onClick={() => void doClearBuildCache()}>
               {t('common.confirm')}
-            </button>
+            </Button>
           </>
         }
       >
@@ -893,12 +885,12 @@ export default function SettingsPage({ embedded = false }: { embedded?: boolean 
         width={460}
         footer={
           <>
-            <button type="button" className="btn" onClick={() => setChunkClearOpen(false)}>
+            <Button onClick={() => setChunkClearOpen(false)}>
               {t('common.cancel')}
-            </button>
-            <button type="button" className="btn btn-danger" onClick={() => void doClearChunkCache()}>
+            </Button>
+            <Button variant="danger" onClick={() => void doClearChunkCache()}>
               {t('common.confirm')}
-            </button>
+            </Button>
           </>
         }
       >

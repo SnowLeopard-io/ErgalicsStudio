@@ -1,3 +1,4 @@
+import { Button } from '@ergalics/ui';
 import { useEffect, useRef, useState } from 'react';
 import { useT } from '@/i18n';
 import { useAppStore } from '@/stores/appStore';
@@ -98,13 +99,12 @@ export function BannerStack() {
           </span>
           {b.dismissible && (
             <div className="banner-actions">
-              <button
-                type="button"
-                className="btn btn-sm btn-ghost"
+              <Button
+                size="sm" variant="ghost"
                 onClick={() => removeBanner(b.id)}
               >
                 {t('common.close')}
-              </button>
+              </Button>
             </div>
           )}
         </div>
@@ -145,8 +145,7 @@ export function ToastStack() {
         >
           {n.message}
           {n.action && (
-            <button
-              type="button"
+            <Button unstyled
               className="toast-action"
               onClick={(e) => {
                 // The action must not ALSO dismiss through the container's
@@ -162,7 +161,7 @@ export function ToastStack() {
               }}
             >
               {n.action.label}
-            </button>
+            </Button>
           )}
         </div>
       ))}

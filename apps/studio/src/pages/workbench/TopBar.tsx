@@ -1,3 +1,4 @@
+import { Button, Dropdown } from '@ergalics/ui';
 import { useEffect, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useT } from '@/i18n';
@@ -10,9 +11,9 @@ import { downloadBlob } from '@/core/download';
 import { LanguageSwitcher } from '@/components/LanguageSwitcher';
 import { ThemeSwitcher } from '@/components/ThemeSwitcher';
 import { NotificationCenter } from '@/components/NotificationCenter';
-import { Dropdown } from '@/components/Dropdown';
 import { openToolEmbedded } from '@/pages/research/toolRegistry';
-import { ChevronDownIcon, GaugeIcon, MoreIcon, SparklesIcon, HelpIcon } from '@/components/icons';
+import { StudioMark } from '@/components/StudioMark';
+import { ChevronDownIcon, DatabaseIcon, FolderOpenIcon, GaugeIcon, MoreIcon, SaveIcon, ShareIcon, SparklesIcon, HelpIcon, ToolIcon } from '@/components/icons';
 import { useAiPanelStore } from '@/stores/aiPanelStore';
 import { CommandCenterTrigger } from '@/components/CommandPalette';
 import { useShortcutsStore } from '@/stores/shortcutsStore';
@@ -98,6 +99,7 @@ export function TopBar() {
           navigate('/workbench');
         }}
       >
+        <StudioMark />
         <span className="brand-name">Ergalics Studio</span>
       </a>
 
@@ -110,7 +112,8 @@ export function TopBar() {
         align="left"
         trigger={
           <span title={project ? project.name : t('project.new')}>
-            {project ? project.name : t('project.new')}
+            <FolderOpenIcon size={15} />
+            <span className="project-name-label">{project ? project.name : t('project.new')}</span>
             {dirty && <span className="project-dirty">•</span>}
             <span className="more-caret">
               <ChevronDownIcon size={12} />
@@ -189,18 +192,17 @@ export function TopBar() {
 
         {/* Zone 3a — data. */}
         <div className="topbar-cluster">
-          <button
-            type="button"
+          <Button unstyled
             className="cluster-btn"
             title={t('workbench.files.title')}
             onClick={openDialog('files')}
           >
-            {t('workbench.files.data')}
+            <DatabaseIcon size={15} /> {t('workbench.files.data')}
             {projectFileCount > 0 && <span className="cluster-badge">{projectFileCount}</span>}
-          </button>
-          <button type="button" className="cluster-btn" data-tour="examples" onClick={openDialog('data')}>
-            {t('workbench.example.title')}
-          </button>
+          </Button>
+          <Button unstyled className="cluster-btn" data-tour="examples" onClick={openDialog('data')}>
+            <ToolIcon kind="analysis" size={15} /> {t('workbench.example.title')}
+          </Button>
         </div>
 
         <span className="topbar-divider" aria-hidden="true" />
@@ -208,12 +210,12 @@ export function TopBar() {
         {/* Zone 3b — project file operations: 保存/分享直达（管理操作已并入
             左侧项目名下拉，避免功能重叠）。 */}
         <div className="topbar-cluster">
-          <button type="button" className="cluster-btn" onClick={() => void save()}>
-            {t('common.save')}
-          </button>
-          <button type="button" className="cluster-btn" onClick={openDialog('share')}>
-            {t('workbench.share')}
-          </button>
+          <Button unstyled className="cluster-btn" onClick={() => void save()}>
+            <SaveIcon size={15} /> {t('common.save')}
+          </Button>
+          <Button unstyled className="cluster-btn" onClick={openDialog('share')}>
+            <ShareIcon size={15} /> {t('workbench.share')}
+          </Button>
         </div>
 
         <span className="topbar-divider" aria-hidden="true" />
@@ -223,8 +225,7 @@ export function TopBar() {
             only while a perf warning is active. AI + the guided tour stay
             direct — the tour must be discoverable at the top right. */}
         <div className="topbar-cluster cluster-icons">
-          <button
-            type="button"
+          <Button unstyled
             className={`cluster-btn icon-only${aiOpen ? ' is-active' : ''}`}
             title={t('ai.toggle')}
             aria-label={t('ai.toggle')}
@@ -233,10 +234,9 @@ export function TopBar() {
             onClick={toggleAi}
           >
             <SparklesIcon size={15} />
-          </button>
+          </Button>
           {perfWarn && (
-            <button
-              type="button"
+            <Button unstyled
               className="cluster-btn icon-only perf-entry topbar-hide-narrow perf-warn"
               title={perfTitle}
               aria-label={perfTitle}
@@ -244,10 +244,9 @@ export function TopBar() {
             >
               <GaugeIcon size={15} />
               <span className="perf-indicator-dot" aria-hidden="true" />
-            </button>
+            </Button>
           )}
-          <button
-            type="button"
+          <Button unstyled
             className="cluster-btn icon-only"
             title={t('workbench.tour.title')}
             aria-label={t('workbench.tour.title')}
@@ -255,7 +254,7 @@ export function TopBar() {
             onClick={() => startTour('menu')}
           >
             <HelpIcon size={15} />
-          </button>
+          </Button>
           <NotificationCenter />
           <LanguageSwitcher />
           <ThemeSwitcher />

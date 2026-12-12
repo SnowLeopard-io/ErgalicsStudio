@@ -6,6 +6,7 @@
 // feels identical to choosing a project data file.
 // ==========================================================================
 
+import { Checkbox } from '@ergalics/ui';
 import { useEffect, useMemo, useState } from 'react';
 import { useT, useLocale } from '@/i18n';
 import { FilesManagerModal } from './FilesManagerModal';
@@ -114,8 +115,7 @@ export function ResultPickerModal({ open, value, onChoose, onClose }: ResultPick
             : t('figure.source_picker_latest_hint')}
         </span>
         <label className="result-picker-toggle">
-          <input
-            type="checkbox"
+          <Checkbox
             checked={showAll}
             onChange={(e) => setShowAll(e.target.checked)}
           />

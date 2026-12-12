@@ -2,6 +2,7 @@
 // Single-file exchange controls (v2.6 R3.1) — export / share / import
 // ==========================================================================
 
+import { Button } from '@ergalics/ui';
 import { useRef, useState } from 'react';
 import { useT } from '@/i18n';
 import { useAppStore } from '@/stores/appStore';
@@ -119,15 +120,15 @@ export function ExchangePanel() {
     <section className="supplement-exchange">
       <h3 className="ai-setting-title">{t('exchange.title')}</h3>
       <div className="ai-plan-actions">
-        <button type="button" className="btn btn-sm btn-primary" disabled={!project || busy} onClick={() => void exportFile()}>
+        <Button size="sm" variant="primary" disabled={!project || busy} onClick={() => void exportFile()}>
           {t('exchange.export')}
-        </button>
-        <button type="button" className="btn btn-sm" disabled={!project || busy} onClick={() => void share()}>
+        </Button>
+        <Button size="sm" disabled={!project || busy} onClick={() => void share()}>
           {t('exchange.share')}
-        </button>
-        <button type="button" className="btn btn-sm" disabled={busy} onClick={() => inputRef.current?.click()}>
+        </Button>
+        <Button size="sm" disabled={busy} onClick={() => inputRef.current?.click()}>
           {t('exchange.import')}
-        </button>
+        </Button>
         <input
           ref={inputRef}
           type="file"

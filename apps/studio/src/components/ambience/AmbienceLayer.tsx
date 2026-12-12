@@ -5,6 +5,7 @@
 // Everything is pointer-transparent except the level-up overlay, and every
 // piece auto-dismisses: the ambience layer never blocks the workbench.
 
+import { Button } from '@ergalics/ui';
 import { useEffect, useRef } from 'react';
 import { useT } from '@/i18n';
 import {
@@ -145,9 +146,9 @@ function LevelUpOverlay() {
         <p className="levelup-body">
           {t('ambience.levelup.body', { rank: t(levelUp.rankKey), level: levelUp.level })}
         </p>
-        <button type="button" className="btn btn-primary levelup-btn" onClick={dismiss}>
+        <Button variant="primary" className="levelup-btn" onClick={dismiss}>
           {t('ambience.levelup.dismiss')}
-        </button>
+        </Button>
       </div>
     </div>
   );

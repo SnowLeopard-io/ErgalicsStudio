@@ -7,6 +7,7 @@
 // the shared downloader.
 // ==========================================================================
 
+import { Button, Checkbox, Input, Textarea } from '@ergalics/ui';
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useLocale, useT } from '@/i18n';
@@ -120,9 +121,8 @@ export default function SupplementPage() {
           <label className="figures-label" htmlFor="supplement-author">
             {t('supplement.author')}
           </label>
-          <input
+          <Input
             id="supplement-author"
-            className="input"
             value={author}
             onChange={(e) => setAuthor(e.target.value)}
             placeholder="J. Doe; A. Collaborator"
@@ -133,9 +133,8 @@ export default function SupplementPage() {
           <label className="figures-label" htmlFor="supplement-license">
             {t('supplement.license')}
           </label>
-          <input
+          <Input
             id="supplement-license"
-            className="input"
             list="supplement-license-list"
             value={license}
             onChange={(e) => setLicense(e.target.value)}
@@ -152,9 +151,8 @@ export default function SupplementPage() {
           <label className="figures-label" htmlFor="supplement-description">
             {t('supplement.description')}
           </label>
-          <textarea
+          <Textarea
             id="supplement-description"
-            className="input"
             rows={3}
             value={description}
             onChange={(e) => setDescription(e.target.value)}
@@ -163,8 +161,7 @@ export default function SupplementPage() {
         </div>
 
         <label className="supplement-check">
-          <input
-            type="checkbox"
+          <Checkbox
             checked={includeData}
             onChange={(e) => setIncludeData(e.target.checked)}
           />
@@ -172,8 +169,7 @@ export default function SupplementPage() {
         </label>
 
         <label className="supplement-check">
-          <input
-            type="checkbox"
+          <Checkbox
             checked={includeCode}
             onChange={(e) => setIncludeCode(e.target.checked)}
           />
@@ -181,8 +177,7 @@ export default function SupplementPage() {
         </label>
 
         <label className="supplement-check">
-          <input
-            type="checkbox"
+          <Checkbox
             checked={includeWorkspace}
             onChange={(e) => setIncludeWorkspace(e.target.checked)}
           />
@@ -190,8 +185,7 @@ export default function SupplementPage() {
         </label>
 
         <label className="supplement-check">
-          <input
-            type="checkbox"
+          <Checkbox
             checked={includeLock}
             onChange={(e) => setIncludeLock(e.target.checked)}
           />
@@ -202,25 +196,22 @@ export default function SupplementPage() {
       </div>
 
       <div className="sweep-actions">
-        <button type="button" className="btn" onClick={() => navigate('/workbench')}>
+        <Button onClick={() => navigate('/workbench')}>
           {t('common.cancel')}
-        </button>
-        <button
-          type="button"
-          className="btn"
+        </Button>
+        <Button
           disabled={!hasProject}
           onClick={handleAuditReport}
         >
           {t('supplement.audit_report')}
-        </button>
-        <button
-          type="button"
-          className="btn btn-primary"
+        </Button>
+        <Button
+          variant="primary"
           disabled={!hasProject || busy}
           onClick={() => void handleBuild()}
         >
           {busy ? t('supplement.building') : t('supplement.build')}
-        </button>
+        </Button>
       </div>
     </ToolShell>
   );

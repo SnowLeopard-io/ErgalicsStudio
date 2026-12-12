@@ -1,3 +1,4 @@
+import { Button } from '@ergalics/ui';
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { useT } from '@/i18n';
 import { layoutDag } from '@/core/lineage/graph';
@@ -353,15 +354,15 @@ export function LineageCanvas({
         aria-label={t('lineage.zoom')}
         onPointerDown={(event) => event.stopPropagation()}
       >
-        <button type="button" onClick={() => zoomBy(1.25)} aria-label={t('lineage.zoom_in')}>
+        <Button unstyled onClick={() => zoomBy(1.25)} aria-label={t('lineage.zoom_in')}>
           +
-        </button>
-        <button type="button" onClick={() => zoomBy(0.8)} aria-label={t('lineage.zoom_out')}>
+        </Button>
+        <Button unstyled onClick={() => zoomBy(0.8)} aria-label={t('lineage.zoom_out')}>
           −
-        </button>
-        <button type="button" onClick={resetView} aria-label={t('lineage.zoom_reset')}>
+        </Button>
+        <Button unstyled onClick={resetView} aria-label={t('lineage.zoom_reset')}>
           ⟲
-        </button>
+        </Button>
       </div>
     </div>
   );

@@ -10,6 +10,7 @@
 // localStorage. Academic, low-saturation style; global i18n only.
 // ==========================================================================
 
+import { Button } from '@ergalics/ui';
 import { useEffect, useState } from 'react';
 import { useT } from '@/i18n';
 import { useAppStore } from '@/stores/appStore';
@@ -280,9 +281,9 @@ export default function SchemaPage() {
 
             <h4 className="share-section-title">
               {t('schema.contract_title')}
-              <button type="button" className="btn btn-sm" style={{ marginLeft: 'auto' }} onClick={saveContract}>
+              <Button size="sm" style={{ marginLeft: 'auto' }} onClick={saveContract}>
                 {t('schema.contract_save')}
-              </button>
+              </Button>
             </h4>
             {contract ? (
               <p className="analysis-note">

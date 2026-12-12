@@ -7,6 +7,7 @@
 // selector and task-aware auto recommendation.
 // ==========================================================================
 
+import { Button, Select, Textarea } from '@ergalics/ui';
 import { useEffect, useRef, useState } from 'react';
 import { useT } from '@/i18n';
 import { EmptyState } from '@/components/EmptyState';
@@ -100,21 +101,20 @@ function CellItem({ cell, index }: { cell: NotebookCell; index: number }) {
   return (
     <section className={`nb-cell nb-cell-${cell.type}${running ? ' nb-cell-running' : ''}`}>
       <div className="nb-cell-toolbar">
-        <button
-          type="button"
-          className="btn btn-sm"
+        <Button
+          size="sm"
           onClick={() => updateCell(cell.id, {
             type: cell.type === 'md' ? 'code' : cell.type === 'code' ? 'cas' : 'md',
           })}
           title={t('notebook.toggle_type')}
         >
           {cell.type === 'md' ? 'MD' : cell.type === 'code' ? 'PY' : 'CAS'}
-        </button>
+        </Button>
         {cell.type === 'code' && (
           <label className="nb-kernel-select" title={t('notebook.kernel')}>
             <span>{t('notebook.kernel')}</span>
-            <select
-              className="input"
+            <Select
+              nativeArrow
               value={cell.kernel ?? ''}
               onChange={(e) => updateCell(cell.id, {
                 kernel: (e.target.value || undefined) as KernelId | undefined,
@@ -126,34 +126,32 @@ function CellItem({ cell, index }: { cell: NotebookCell; index: number }) {
               {listKernelAdapters().map((id) => (
                 <option key={id} value={id}>{id}</option>
               ))}
-            </select>
+            </Select>
           </label>
         )}
-        <button type="button" className="btn btn-sm" onClick={() => moveCell(cell.id, -1)} title={t('notebook.move_up')}>
+        <Button size="sm" onClick={() => moveCell(cell.id, -1)} title={t('notebook.move_up')}>
           ↑
-        </button>
-        <button type="button" className="btn btn-sm" onClick={() => moveCell(cell.id, 1)} title={t('notebook.move_down')}>
+        </Button>
+        <Button size="sm" onClick={() => moveCell(cell.id, 1)} title={t('notebook.move_down')}>
           ↓
-        </button>
+        </Button>
         {(cell.type === 'code' || cell.type === 'cas') && (
-          <button
-            type="button"
-            className="btn btn-sm btn-primary"
+          <Button
+            size="sm" variant="primary"
             disabled={running}
             onClick={handleRun}
           >
             {running ? t('notebook.running') : t('notebook.run')}
-          </button>
+          </Button>
         )}
         {(cell.type === 'code' || cell.type === 'cas') && running && (
-          <button
-            type="button"
-            className="btn btn-sm btn-danger"
+          <Button
+            size="sm" variant="danger"
             onClick={stopRun}
             title={t('common.stop')}
           >
             {t('common.stop')}
-          </button>
+          </Button>
         )}
         {running && bootingRuntime && (
           <span className="nb-cell-meta nb-booting">{t('notebook.booting')}</span>
@@ -167,52 +165,49 @@ function CellItem({ cell, index }: { cell: NotebookCell; index: number }) {
             </span>
           )}
         </span>
-        <button
-          type="button"
-          className="btn btn-sm"
+        <Button
+          size="sm"
           onClick={() => addCell('md', cell.id)}
           title={t('notebook.add_md_below')}
         >
           +MD
-        </button>
-        <button
-          type="button"
-          className="btn btn-sm"
+        </Button>
+        <Button
+          size="sm"
           onClick={() => addCell('code', cell.id)}
           title={t('notebook.add_code_below')}
         >
           +PY
-        </button>
-        <button
-          type="button"
-          className="btn btn-sm"
+        </Button>
+        <Button
+          size="sm"
           onClick={() => addCell('cas', cell.id)}
           title={t('notebook.add_cas_below')}
         >
           +CAS
-        </button>
-        <button
-          type="button"
-          className="btn btn-sm btn-danger"
+        </Button>
+        <Button
+          size="sm" variant="danger"
           onClick={() => setConfirmDelete(true)}
           title={t('common.delete')}
         >
           <CloseIcon size={14} />
-        </button>
+        </Button>
       </div>
 
       {cell.type === 'md' ? (
         editing ? (
           <>
-            <textarea
-              className="input nb-source"
+            <Textarea
+              className="nb-source"
+              aria-label={`Markdown ${index + 1}`}
               rows={4}
               value={cell.source}
               onChange={(e) => updateCell(cell.id, { source: e.target.value })}
             />
-            <button type="button" className="btn btn-sm" onClick={() => setEditing(false)}>
+            <Button size="sm" onClick={() => setEditing(false)}>
               {t('notebook.preview')}
-            </button>
+            </Button>
           </>
         ) : (
           <div
@@ -227,8 +222,9 @@ function CellItem({ cell, index }: { cell: NotebookCell; index: number }) {
         )
       ) : (
         <>
-          <textarea
-            className="input nb-source nb-source-code"
+          <Textarea
+            className="nb-source nb-source-code"
+            aria-label={`${cell.type === 'cas' ? 'CAS' : t('workbench.mode.code')} ${index + 1}`}
             rows={Math.max(3, cell.source.split('\n').length)}
             spellCheck={false}
             value={cell.source}
@@ -263,15 +259,15 @@ export default function NotebookPage() {
       toolId="notebook"
       headerExtra={
         <>
-          <button type="button" className="btn btn-sm" onClick={() => addCell('md')}>
+          <Button size="sm" onClick={() => addCell('md')}>
             + MD
-          </button>
-          <button type="button" className="btn btn-sm" onClick={() => addCell('code')}>
+          </Button>
+          <Button size="sm" onClick={() => addCell('code')}>
             + PY
-          </button>
-          <button type="button" className="btn btn-sm" onClick={() => addCell('cas')}>
+          </Button>
+          <Button size="sm" onClick={() => addCell('cas')}>
             + CAS
-          </button>
+          </Button>
         </>
       }
     >

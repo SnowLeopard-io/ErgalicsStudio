@@ -1,3 +1,4 @@
+import { Button, Checkbox, IconButton } from '@ergalics/ui';
 import { useEffect, useState } from 'react';
 import { useT } from '@/i18n';
 import { useExperimentStore } from '@/stores/experimentStore';
@@ -135,8 +136,7 @@ export default function RunsPage() {
               {runs.map((run: RunRecord) => (
                 <tr key={run.id} className={selected.includes(run.id) ? 'row-selected' : ''}>
                   <td>
-                    <input
-                      type="checkbox"
+                    <Checkbox
                       aria-label={t('research.runs.compare')}
                       checked={selected.includes(run.id)}
                       onChange={() => toggleSelect(run.id)}
@@ -152,14 +152,12 @@ export default function RunsPage() {
                   <td>{Object.keys(run.params).length}</td>
                   <td>{Object.keys(run.metrics).length}</td>
                   <td>
-                    <button
-                      type="button"
-                      className="icon-btn"
+                    <IconButton
                       aria-label={t('research.runs.delete')}
                       onClick={() => setDeleteTarget({ kind: 'one', id: run.id })}
                     >
                       <CloseIcon size={14} />
-                    </button>
+                    </IconButton>
                   </td>
                 </tr>
               ))}
@@ -168,14 +166,13 @@ export default function RunsPage() {
         )}
 
         <div className="runs-actions">
-          <button
-            type="button"
-            className="btn btn-primary"
+          <Button
+            variant="primary"
             disabled={!a || !b}
             onClick={handleCompare}
           >
             {t('repro2.compare')}
-          </button>
+          </Button>
           <ExportArtifacts
             artifacts={[
               {
@@ -189,14 +186,12 @@ export default function RunsPage() {
               },
             ]}
           />
-          <button
-            type="button"
-            className="btn"
+          <Button
             disabled={runs.length === 0}
             onClick={() => setDeleteTarget({ kind: 'all' })}
           >
             {t('research.runs.clear')}
-          </button>
+          </Button>
           <span className="runs-hint">{t('repro2.compare_hint')}</span>
         </div>
 

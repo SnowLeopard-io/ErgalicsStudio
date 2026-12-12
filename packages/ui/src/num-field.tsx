@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
+import { Input } from './fields';
 
-interface NumFieldProps {
+export interface NumFieldProps {
   /** Current numeric value, shown whenever the field is not focused. */
   value: number;
   /** Fires for every keystroke whose text parses to a finite number. */
@@ -45,7 +46,7 @@ export function NumField({
   }, [value, editing]);
 
   return (
-    <input
+    <Input unstyled
       type="text"
       inputMode="decimal"
       autoComplete="off"

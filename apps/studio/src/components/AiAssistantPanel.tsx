@@ -20,6 +20,7 @@
 // `run_code` tool reuses that editor's own runtime.
 // ==========================================================================
 
+import { Button, Checkbox, IconButton, Input, Textarea } from '@ergalics/ui';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useT, useLocale } from '@/i18n';
 import { useEditorStore } from '@/stores/editorStore';
@@ -379,9 +380,8 @@ export function AiAssistantPanel({ runCode, onClose }: AiAssistantPanelProps) {
         </span>
         {onClose && (
           <span className="ai-panel-head-actions">
-            <button
-              type="button"
-              className="icon-btn ai-panel-close"
+            <IconButton
+              className="ai-panel-close"
               aria-label={t('ai.close')}
               title={t('ai.close')}
               onClick={onClose}
@@ -389,56 +389,52 @@ export function AiAssistantPanel({ runCode, onClose }: AiAssistantPanelProps) {
               <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" aria-hidden="true">
                 <path d="M6 6l12 12M18 6L6 18" />
               </svg>
-            </button>
+            </IconButton>
           </span>
         )}
       </div>
 
       <div className="ai-panel-tabs" role="tablist" aria-label={t('agent.title')}>
-        <button
-          type="button"
+        <Button unstyled
           role="tab"
           aria-selected={tab === 'chat'}
           className={`ai-panel-tab${tab === 'chat' ? ' is-active' : ''}`}
           onClick={() => setTab('chat')}
         >
           {t('agent.tab_chat')}
-        </button>
-        <button
-          type="button"
+        </Button>
+        <Button unstyled
           role="tab"
           aria-selected={tab === 'capabilities'}
           className={`ai-panel-tab${tab === 'capabilities' ? ' is-active' : ''}`}
           onClick={() => setTab('capabilities')}
         >
           {t('agent.tab_capabilities')}
-        </button>
-        <button
-          type="button"
+        </Button>
+        <Button unstyled
           role="tab"
           aria-selected={tab === 'plan'}
           className={`ai-panel-tab${tab === 'plan' ? ' is-active' : ''}`}
           onClick={() => setTab('plan')}
         >
           {t('agent.tab_plan')}
-        </button>
-        <button
-          type="button"
+        </Button>
+        <Button unstyled
           role="tab"
           aria-selected={tab === 'settings'}
           className={`ai-panel-tab${tab === 'settings' ? ' is-active' : ''}`}
           onClick={() => setTab('settings')}
         >
           {t('agent.tab_settings')}
-        </button>
+        </Button>
       </div>
 
       {tab === 'chat' && mode === 'online' && !agentReady && (
-        <button type="button" className="ai-chat-banner" onClick={() => setTab('settings')}>
+        <Button unstyled className="ai-chat-banner" onClick={() => setTab('settings')}>
           <span className="ai-chat-banner-dot" aria-hidden="true" />
           <span className="ai-chat-banner-text">{t('ai.settings_banner')}</span>
           <span className="ai-chat-banner-go">{t('ai.settings_open')}</span>
-        </button>
+        </Button>
       )}
 
       {tab === 'settings' && (
@@ -446,22 +442,20 @@ export function AiAssistantPanel({ runCode, onClose }: AiAssistantPanelProps) {
           <section className="ai-setting-group">
             <h3 className="ai-setting-title">{t('ai.settings_mode')}</h3>
             <div className="ai-mode-seg" role="group" aria-label={t('ai.settings_mode')}>
-              <button
-                type="button"
+              <Button unstyled
                 className={`ai-mode-seg-btn${mode === 'offline' ? ' is-active' : ''}`}
                 aria-pressed={mode === 'offline'}
                 onClick={() => selectMode('offline')}
               >
                 {t('ai.mode.offline')}
-              </button>
-              <button
-                type="button"
+              </Button>
+              <Button unstyled
                 className={`ai-mode-seg-btn${mode === 'online' ? ' is-active' : ''}`}
                 aria-pressed={mode === 'online'}
                 onClick={() => selectMode('online')}
               >
                 {t('ai.mode.online')}
-              </button>
+              </Button>
             </div>
             <p className="ai-policy-note">
               {mode === 'offline' ? t('ai.privacy_note') : t('ai.privacy_note_online')}
@@ -473,8 +467,7 @@ export function AiAssistantPanel({ runCode, onClose }: AiAssistantPanelProps) {
               <section className="ai-setting-group">
                 <h3 className="ai-setting-title">{t('ai.settings_auth')}</h3>
                 <label className="ai-policy-row">
-                  <input
-                    type="checkbox"
+                  <Checkbox
                     checked={authorized}
                     onChange={(e) => toggleAuthorize(e.target.checked)}
                   />
@@ -482,8 +475,7 @@ export function AiAssistantPanel({ runCode, onClose }: AiAssistantPanelProps) {
                 </label>
 
                 <label className="ai-policy-row">
-                  <input
-                    type="checkbox"
+                  <Checkbox
                     checked={operate}
                     onChange={(e) => toggleOperate(e.target.checked)}
                     disabled={!authorized}
@@ -507,9 +499,8 @@ export function AiAssistantPanel({ runCode, onClose }: AiAssistantPanelProps) {
                 <div className="ai-service-form">
                   <label className="ai-field">
                     <span>{t('ai.endpoint')}</span>
-                    <input
+                    <Input
                       type="url"
-                      className="input"
                       value={form.endpoint}
                       placeholder={t('ai.endpoint_placeholder')}
                       onChange={(e) => setForm((f) => ({ ...f, endpoint: e.target.value }))}
@@ -517,9 +508,8 @@ export function AiAssistantPanel({ runCode, onClose }: AiAssistantPanelProps) {
                   </label>
                   <label className="ai-field">
                     <span>{t('ai.model')}</span>
-                    <input
+                    <Input
                       type="text"
-                      className="input"
                       value={form.model}
                       placeholder={t('ai.model_placeholder')}
                       onChange={(e) => setForm((f) => ({ ...f, model: e.target.value }))}
@@ -527,9 +517,8 @@ export function AiAssistantPanel({ runCode, onClose }: AiAssistantPanelProps) {
                   </label>
                   <label className="ai-field">
                     <span>{t('ai.api_key')}</span>
-                    <input
+                    <Input
                       type="password"
-                      className="input"
                       autoComplete="off"
                       value={form.apiKey}
                       placeholder={t('ai.api_key_placeholder')}
@@ -537,8 +526,7 @@ export function AiAssistantPanel({ runCode, onClose }: AiAssistantPanelProps) {
                     />
                   </label>
                   <label className="ai-policy-row">
-                    <input
-                      type="checkbox"
+                    <Checkbox
                       checked={form.vision === true}
                       onChange={(e) => setForm((f) => ({ ...f, vision: e.target.checked }))}
                     />
@@ -546,9 +534,9 @@ export function AiAssistantPanel({ runCode, onClose }: AiAssistantPanelProps) {
                   </label>
                   <p className="ai-policy-note">{t('ai.vision_hint')}</p>
                   <p className="ai-policy-note">{t('ai.key_hint')}</p>
-                  <button type="button" className="btn btn-sm btn-primary" onClick={saveConfig}>
+                  <Button size="sm" variant="primary" onClick={saveConfig}>
                     {t('ai.save_config')}
-                  </button>
+                  </Button>
                 </div>
               </section>
             </>
@@ -597,33 +585,33 @@ export function AiAssistantPanel({ runCode, onClose }: AiAssistantPanelProps) {
       {draft !== null && (
         <div className="ai-draft">
           <div className="ai-draft-label">{t('ai.draft_label')}</div>
-          <textarea
+          <Textarea unstyled
             className="ai-draft-code"
+            aria-label={t('ai.draft_label')}
             value={draft}
             rows={10}
             spellCheck={false}
             onChange={(e) => setDraft(e.target.value)}
           />
           <div className="ai-draft-actions">
-            <button type="button" className="btn btn-sm" onClick={insertToBuffer}>
+            <Button size="sm" onClick={insertToBuffer}>
               {t('ai.insert')}
-            </button>
-            <button
-              type="button"
-              className="btn btn-sm btn-primary"
+            </Button>
+            <Button
+              size="sm" variant="primary"
               onClick={() => void runDraft()}
               disabled={!runCode || busy}
               title={runCode ? undefined : t('ai.run_disabled_hint')}
               aria-label={runCode ? undefined : t('ai.run_disabled_hint')}
             >
               {t('ai.run')}
-            </button>
-            <button type="button" className="btn btn-sm" onClick={retry} disabled={busy}>
+            </Button>
+            <Button size="sm" onClick={retry} disabled={busy}>
               {t('ai.retry')}
-            </button>
-            <button type="button" className="btn btn-sm" onClick={editDescription}>
+            </Button>
+            <Button size="sm" onClick={editDescription}>
               {t('ai.edit_desc')}
-            </button>
+            </Button>
           </div>
         </div>
       )}
@@ -636,7 +624,7 @@ export function AiAssistantPanel({ runCode, onClose }: AiAssistantPanelProps) {
       )}
 
       <div className="ai-panel-input">
-        <textarea
+        <Textarea unstyled
           ref={composerRef}
           className="ai-composer"
           rows={1}
@@ -654,14 +642,13 @@ export function AiAssistantPanel({ runCode, onClose }: AiAssistantPanelProps) {
           }}
           disabled={busy}
         />
-        <button
-          type="button"
-          className="btn btn-sm btn-primary ai-send"
+        <Button
+          size="sm" variant="primary" className="ai-send"
           onClick={() => void submit()}
           disabled={busy || !prompt.trim()}
         >
           {busy ? '…' : t('ai.send')}
-        </button>
+        </Button>
       </div>
         </>
       )}

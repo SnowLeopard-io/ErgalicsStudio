@@ -1,0 +1,308 @@
+/* ---- dropdown menus ---- */
+
+.menu-wrap {
+  position: relative;
+  display: inline-block;
+}
+
+.menu {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  min-width: 168px;
+  z-index: 1000;
+  background: var(--color-bg-elevated);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-2);
+  padding: var(--space-1);
+  animation: menu-in var(--transition-fast);
+}
+
+.menu.left {
+  right: auto;
+  left: 0;
+}
+
+@keyframes menu-in {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.menu-item {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  width: 100%;
+  padding: 8px 10px;
+  border: none;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--color-text-primary);
+  font-size: var(--font-size-sm);
+  cursor: pointer;
+  text-align: left;
+}
+
+.menu-item:hover {
+  background: var(--color-bg-hover);
+}
+
+.menu-item.active {
+  background: var(--color-accent-soft);
+  color: var(--color-accent-text);
+}
+
+.menu-item:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+/* Destructive menu action (danger: true) — red text with a red hover
+   surface; keeps the token pair from --color-error(-soft). */
+.menu-item.menu-item-danger {
+  color: var(--color-error);
+}
+
+.menu-item.menu-item-danger:hover:not(:disabled) {
+  background: var(--color-error-soft);
+  color: var(--color-error);
+}
+
+.menu-separator {
+  height: 1px;
+  background: var(--color-border);
+  margin: var(--space-1) 0;
+}
+
+/* ---- modal ---- */
+
+.modal-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 2000;
+  background: var(--color-bg-overlay);
+  backdrop-filter: blur(4px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  animation: fade-in var(--transition-base);
+}
+
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+.modal {
+  /* A caller-supplied size arrives as custom properties rather than inline
+     `min/max-width`: an inline style outranks every stylesheet rule (including
+     media queries), which is why wide dialogs used to hang off-screen on a
+     phone with their close button cut off. The viewport is now a hard cap. */
+  width: var(--modal-width, auto);
+  min-width: min(var(--modal-min-width, 420px), calc(100vw - var(--space-4) * 2));
+  max-width: min(var(--modal-max-width, 640px), calc(100vw - var(--space-4) * 2));
+  max-height: min(90dvh, calc(100dvh - 2 * var(--space-4)));
+  display: flex;
+  flex-direction: column;
+  background: var(--color-bg-elevated);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-3);
+  animation: modal-in var(--transition-base);
+}
+
+/* Modals must not overflow narrow viewports: let them shrink to fit. */
+@media (max-width: 480px) {
+  .modal {
+    min-width: 0;
+    max-width: calc(100vw - var(--space-4) * 2);
+  }
+}
+
+@keyframes modal-in {
+  from {
+    opacity: 0;
+    transform: translateY(12px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.modal-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: var(--space-4);
+  border-bottom: 1px solid var(--color-border);
+}
+
+.modal-title {
+  margin: 0;
+  font-size: var(--font-size-md);
+  font-weight: 600;
+  line-height: 1.4;
+}
+
+.modal-body {
+  padding: var(--space-4);
+  overflow-y: auto;
+  flex: 1;
+}
+
+.modal-footer {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--space-2);
+  padding: var(--space-3) var(--space-4);
+  border-top: 1px solid var(--color-border);
+}
+
+/* ---- Rich dropdown menus (research launcher) ----------------------------- */
+
+.menu-filter {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 6px;
+  margin: calc(-1 * var(--space-1)) calc(-1 * var(--space-1)) 4px;
+  /* Stay visible when the rich launcher scrolls internally. */
+  position: sticky;
+  top: calc(-1 * var(--space-1));
+  z-index: 1;
+  background: var(--color-bg-elevated);
+  border-bottom: 1px solid var(--color-border);
+  color: var(--color-text-tertiary);
+}
+
+.menu-filter-input {
+  flex: 1;
+  min-width: 0;
+  border: none !important;
+  background: transparent !important;
+  padding: 4px 2px !important;
+  font-size: var(--font-size-sm);
+  box-shadow: none !important;
+}
+
+.menu-filter-input:focus {
+  outline: none;
+}
+
+.menu-empty {
+  padding: var(--space-3) var(--space-2);
+  text-align: center;
+  font-size: var(--font-size-sm);
+  color: var(--color-text-tertiary);
+}
+
+.menu-group-label {
+  padding: 6px 10px 3px;
+  font-size: var(--font-size-sm);
+  font-weight: 600;
+  color: var(--color-text-tertiary);
+}
+
+.menu-item-rich {
+  gap: 10px;
+  padding: 7px 10px;
+}
+
+.menu-item-kbd,
+.menu-item-rich.menu-item-kbd {
+  background: var(--color-accent-soft);
+  color: var(--color-accent-text);
+}
+
+.menu-item-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  flex-shrink: 0;
+  border-radius: var(--radius-sm);
+  background: var(--color-bg-tertiary);
+  color: var(--color-accent);
+}
+
+.menu-item-text {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+  flex: 1;
+}
+
+.menu-item-label {
+  font-size: var(--font-size-sm);
+  font-weight: 500;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.menu-item-desc {
+  font-size: var(--font-size-xs);
+  color: var(--color-text-tertiary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.menu-item-badge {
+  flex-shrink: 0;
+  align-self: flex-start;
+}
+
+/* Keep the modal's exit duration in sync with Modal's unmount delay. */
+@keyframes overlay-fade-out {
+  from { opacity: 1; }
+  to { opacity: 0; }
+}
+
+@keyframes modal-out {
+  from { opacity: 1; transform: translateY(0) scale(1); }
+  to { opacity: 0; transform: translateY(8px) scale(0.98); }
+}
+
+@keyframes menu-out {
+  from { opacity: 1; transform: translateY(0); }
+  to { opacity: 0; transform: translateY(-4px); }
+}
+
+.modal-overlay.leaving {
+  animation: overlay-fade-out 0.18s ease forwards;
+  pointer-events: none;
+}
+
+.modal-overlay.leaving .modal {
+  animation: modal-out 0.18s ease forwards;
+}
+
+.menu.leaving {
+  animation: menu-out 0.15s ease forwards;
+  pointer-events: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .modal-overlay, .modal, .menu {
+    animation: none !important;
+  }
+
+  .modal-overlay.leaving, .menu.leaving {
+    opacity: 0;
+  }
+}

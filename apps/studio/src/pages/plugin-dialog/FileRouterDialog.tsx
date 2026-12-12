@@ -1,3 +1,4 @@
+import { Button, Input } from '@ergalics/ui';
 import { useEffect, useMemo, useState } from 'react';
 import { useT } from '@/i18n';
 import { Modal } from '@/components/Modal';
@@ -38,8 +39,8 @@ export function FileRouterDialog({ open, file, pluginIds, onClose, onPick }: Fil
         <p className="empty-hint">{t('io.choose_plugin_hint')}</p>
         <div className="search-input-wrap file-router-search">
           <SearchIcon size={14} className="search-input-icon" />
-          <input
-            className="input search-input"
+          <Input
+            className="search-input"
             type="search"
             value={query}
             placeholder={t('common.search')}
@@ -51,9 +52,9 @@ export function FileRouterDialog({ open, file, pluginIds, onClose, onPick }: Fil
         </div>
         <div className="file-router-options">
           {filtered.map((id) => (
-            <button key={id} type="button" className="btn btn-block" onClick={() => onPick(id)}>
+            <Button key={id} fullWidth onClick={() => onPick(id)}>
               {pluginName(id)}
-            </button>
+            </Button>
           ))}
           {filtered.length === 0 && (
             <p className="empty-hint">{t('io.choose_plugin_no_match')}</p>

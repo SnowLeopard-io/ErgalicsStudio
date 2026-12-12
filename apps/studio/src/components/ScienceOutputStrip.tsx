@@ -1,3 +1,4 @@
+import { Button } from '@ergalics/ui';
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import {
@@ -13,9 +14,10 @@ import { useResultStore } from '@/stores/resultStore';
 import { useEngineeringStore } from '@/stores/engineeringStore';
 import { useAppStore } from '@/stores/appStore';
 import { industrialStripMetrics } from '@/pages/industrial/labels';
-import { useT } from '@/i18n';
+import { useLocale, useT } from '@/i18n';
 import { appendMetricUnit } from '@/core/result/format';
 import { ProvenanceCard } from './ProvenanceCard';
+import { displayMetricLabel } from './metric-label';
 import { HandoffMenu } from './HandoffUI';
 import { useActivityStore } from '@/stores/activityStore';
 import { fingerprintState, type FingerprintState } from '@/core/workbench/timeline';
@@ -28,50 +30,13 @@ const DEEP_LINKS = [
   { tool: 'signal', titleKey: 'signal.title' },
 ] as const;
 
-/** Count-up for numeric metric values: when a fresh number arrives it grows
- *  from zero over ~650 ms (ease-out). Non-numeric values ("converged", dates,
- *  strings with no leading number) render statically. Motion-safe by nature:
- *  a CSS class gates the strip entrance, and a JS-driven 650 ms count is
- *  short enough not to bother reduced-motion users — but we skip it anyway. */
-function AnimatedMetricValue({ text }: { text: string }) {
-  const match = useMemo(() => text.match(/^\s*-?\d+(?:\.\d+)?/), [text]);
-  const target = useMemo(() => (match ? Number.parseFloat(match[0]) : null), [match]);
-  const [tween, setTween] = useState<number | null>(target);
-  const rafRef = useRef(0);
-  /** Mount-only guard: the count-up plays once per metric span lifetime
-   *  (plugin switch remounts the spans). Afterwards a data refresh updates
-   *  the number in place — re-running the tween on every publish made the
-   *  strip visibly bounce. */
-  const doneRef = useRef(target === null);
-
-  useEffect(() => {
-    if (target === null || doneRef.current) return;
-    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
-      doneRef.current = true;
-      setTween(null);
-      return;
-    }
-    const t0 = performance.now();
-    const dur = 650;
-    const tick = (now: number) => {
-      const p = Math.min(1, (now - t0) / dur);
-      const eased = 1 - Math.pow(1 - p, 3);
-      setTween(target * eased);
-      if (p < 1) {
-        rafRef.current = requestAnimationFrame(tick);
-      } else {
-        doneRef.current = true;
-        setTween(null);
-      }
-    };
-    rafRef.current = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(rafRef.current);
-  }, [target]);
-
-  if (target === null) return <>{text}</>;
-  const decimals = (match![0].split('.')[1] ?? '').length;
-  const current = tween ?? target;
-  return <>{current.toFixed(decimals)}{text.slice(match![0].length)}</>;
+// Display the recorded string verbatim. Interpolated count-ups can show
+// an invalid scientific reading while the attached uncertainty stays fixed.
+function MetricValue({ text }: { text: string }) {
+  const split = text.indexOf(' ± ');
+  return split < 0 ? <>{text}</> : (
+    <>{text.slice(0, split)}<span className="science-metric-uncertainty">{text.slice(split)}</span></>
+  );
 }
 
 /**
@@ -86,6 +51,7 @@ function AnimatedMetricValue({ text }: { text: string }) {
  */
 export function ScienceOutputStrip() {
   const t = useT();
+  const zh = useLocale().locale === 'zh-CN';
   const navigate = useNavigate();
   const { pathname } = useLocation();
   const activeId = usePluginStore((s) => s.activeId);
@@ -127,18 +93,19 @@ export function ScienceOutputStrip() {
       ? s.activities.find((a) => a.resultId === entry.resultId)?.source
       : undefined,
   );
+  const currentHash = resultRecord ? getCurrentDataHash() : undefined;
   const verifyState: FingerprintState | undefined = resultRecord
-    ? fingerprintState(resultRecord, getCurrentDataHash())
+    ? fingerprintState(resultRecord, currentHash)
     : undefined;
-  const VERIFY_KEY: Record<FingerprintState, 'timeline.verified' | 'timeline.stale' | 'timeline.unverified'> = {
-    ok: 'timeline.verified',
-    stale: 'timeline.stale',
-    unverified: 'timeline.unverified',
-  };
-  const VERIFY_MARK: Record<FingerprintState, string> = {
-    ok: '✓',
-    stale: '⚠',
-    unverified: '—',
+  // A saved hash alone cannot verify the dataset currently in view.
+  const fingerprintStatus = verifyState === 'ok' && !currentHash ? 'recorded' : verifyState;
+  const verifyLabels = {
+    ok: '✓ ' + t('timeline.verified'),
+    recorded: zh ? '已记录输入指纹' : 'Input fingerprint recorded',
+    stale: resultRecord?.benchmarks?.some((b) => !b.passed)
+      ? (zh ? '⚠ 基准检查未通过' : '⚠ Benchmark failed')
+      : '⚠ ' + t('timeline.stale'),
+    unverified: zh ? '输入指纹未记录' : 'Input fingerprint not recorded',
   };
   // The strip renders the record's numbers, not a second copy held by the
   // plugin or the bus (FR-2). The bus entry only supplies the resultId.
@@ -247,14 +214,13 @@ export function ScienceOutputStrip() {
         <div className={`science-strip-popover${actionsOpen ? ' open' : ''}`}>
           <span className="science-strip-hint">{t('science.deep_link')}</span>
           {DEEP_LINKS.map(({ tool, titleKey }) => (
-            <button
+            <Button
               key={tool}
-              type="button"
-              className="btn btn-sm"
+              size="sm"
               onClick={() => void handoff(tool)}
             >
               {t(titleKey)}
-            </button>
+            </Button>
           ))}
         </div>
       )}
@@ -265,16 +231,15 @@ export function ScienceOutputStrip() {
           if (e.pointerType !== 'mouse') setActionsOpen((v) => !v);
         }}
       >
-        <span className="science-strip-title">Σ</span>
+        {entry?.resultId && <span className="science-strip-title" aria-hidden="true">Σ</span>}
         {entry?.resultId && (
-          <button
-            type="button"
+          <Button unstyled
             className="prov-chip"
             title={`${t('prov.open')} · ${entry.resultId}`}
             onClick={() => setProvenanceOpen(true)}
           >
             {entry.resultId.slice(0, 8)}
-          </button>
+          </Button>
         )}
         {entry?.resultId && origin && (
           <span
@@ -284,12 +249,12 @@ export function ScienceOutputStrip() {
             {t(origin === 'code' ? 'science.source_code' : 'science.source_panel')}
           </span>
         )}
-        {entry?.resultId && resultRecord && verifyState && (
+        {entry?.resultId && resultRecord && fingerprintStatus && (
           <span
-            className={`strip-verify-chip is-${verifyState}`}
-            title={t(VERIFY_KEY[verifyState])}
+            className={`strip-verify-chip is-${fingerprintStatus}`}
+            title={verifyLabels[fingerprintStatus]}
           >
-            {VERIFY_MARK[verifyState]}
+            {verifyLabels[fingerprintStatus]}
           </span>
         )}
         {entry?.resultId && entry.pluginId === activeId && (
@@ -300,21 +265,26 @@ export function ScienceOutputStrip() {
             resultId={entry.resultId}
           />
         )}
-        <div className="science-strip-items" ref={itemsRef}>
-          {engMetrics.map((m, i) => (
+        <div
+          className="science-strip-items"
+          ref={itemsRef}
+          role="region"
+          aria-label={zh ? '计算结果' : 'Results'}
+          tabIndex={0}
+        >
+          {engMetrics.map((m) => (
             <span
               key={`${industrialToolId ?? 'ind'}:${m.key}`}
               className={`science-metric sev-${m.severity ?? 'info'}`}
               title={m.hint ?? m.label}
-              style={{ animationDelay: `${Math.min(i * 60, 300)}ms` }}
             >
               <span className="science-metric-label">{m.label}</span>
               <span className="science-metric-value">
-                <AnimatedMetricValue text={String(m.value)} />
+                <MetricValue text={String(m.value)} />
               </span>
             </span>
           ))}
-          {entry?.pluginId === activeId && displayMetrics.map((m, i) => {
+          {entry?.pluginId === activeId && displayMetrics.map((m) => {
             const valueText = m.display ?? String(m.value);
             // Some plugins already bake the unit into their formatted value
             // (e.g. "3.3 ms"). The append rule lives in core/result/format —
@@ -323,14 +293,13 @@ export function ScienceOutputStrip() {
             const unitSuffix = withUnit !== valueText ? m.unit : undefined;
             return (
               <span
-              key={`${activeId}:${m.key}`}
-              className={`science-metric sev-${m.severity ?? 'info'}`}
+                key={`${activeId}:${m.key}`}
+                className={`science-metric sev-${m.severity ?? 'info'}`}
                 title={m.hint ?? m.label}
-                style={{ animationDelay: `${Math.min(i * 60, 300)}ms` }}
               >
-                <span className="science-metric-label">{m.label}</span>
+                <span className="science-metric-label">{displayMetricLabel(entry.pluginId, m.key, m.label, zh)}</span>
                 <span className="science-metric-value">
-                  <AnimatedMetricValue text={valueText} />
+                  <MetricValue text={valueText} />
                   {unitSuffix ? <span className="science-metric-unit"> {unitSuffix}</span> : null}
                 </span>
               </span>

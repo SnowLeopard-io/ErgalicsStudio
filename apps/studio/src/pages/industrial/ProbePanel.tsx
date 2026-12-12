@@ -6,6 +6,7 @@
 // specific unprojection.
 // ==========================================================================
 
+import { Button, Input } from '@ergalics/ui';
 import { useEffect, useMemo, useState } from 'react';
 import { useT } from '@/i18n';
 import { probePoint, samplePackedHistory, samplePath, type ProbeSample } from '@/core/engineering/fieldProbe';
@@ -51,8 +52,8 @@ function CoordRow({
       {(['x', 'y', 'z'] as const).map((axis, i) => (
         <label key={axis} className="ind-field">
           <span>{axis.toUpperCase()}</span>
-          <input
-            className="input input-sm"
+          <Input
+            className="input-sm"
             type="text"
             inputMode="decimal"
             value={drafts[i]}
@@ -146,15 +147,15 @@ export function ProbePanel({
         <SvgPlot spec={spec} />
       </div>
       <div className="ind-toolbar analysis-row">
-        <input
-          className="input input-sm"
+        <Input
+          className="input-sm"
           value={plotName}
           placeholder={t('industrial.probe.figure_name')}
           onChange={(e) => setPlotName(e.target.value)}
         />
-        <button type="button" className="btn btn-sm" onClick={() => sendFigure(plotName || fallback, spec)}>
+        <Button size="sm" onClick={() => sendFigure(plotName || fallback, spec)}>
           {t('industrial.send_figure')}
-        </button>
+        </Button>
       </div>
     </>
   );
@@ -168,27 +169,24 @@ export function ProbePanel({
         </span>
       </header>
       <div className="ind-toolbar analysis-row">
-        <button
-          type="button"
-          className={`btn btn-sm${mode === 'point' ? ' btn-primary' : ''}`}
+        <Button
+          size="sm" variant={mode === 'point' ? 'primary' : 'default'}
           onClick={() => setMode('point')}
         >
           {t('industrial.probe.point')}
-        </button>
-        <button
-          type="button"
-          className={`btn btn-sm${mode === 'path' ? ' btn-primary' : ''}`}
+        </Button>
+        <Button
+          size="sm" variant={mode === 'path' ? 'primary' : 'default'}
           onClick={() => setMode('path')}
         >
           {t('industrial.probe.path')}
-        </button>
-        <button
-          type="button"
-          className={`btn btn-sm${mode === 'history' ? ' btn-primary' : ''}`}
+        </Button>
+        <Button
+          size="sm" variant={mode === 'history' ? 'primary' : 'default'}
           onClick={() => setMode('history')}
         >
           {t('industrial.probe.history')}
-        </button>
+        </Button>
       </div>
 
       {mode === 'point' && (
@@ -199,9 +197,9 @@ export function ProbePanel({
             onChange={(v) => { setPoint(v); setSample(null); }}
           />
           <div className="ind-toolbar analysis-row">
-            <button type="button" className="btn btn-sm btn-primary" onClick={runPoint}>
+            <Button size="sm" variant="primary" onClick={runPoint}>
               {t('industrial.probe.run')}
-            </button>
+            </Button>
             {sample && (
               <span className="ind-hint">
                 {t('industrial.probe.element')} #{sample.elementIndex}
@@ -257,9 +255,9 @@ export function ProbePanel({
           />
           {!is3d && <p className="ind-hint">{t('industrial.probe.plane_hint')}</p>}
           <div className="ind-toolbar analysis-row">
-            <button type="button" className="btn btn-sm btn-primary" onClick={runProfile}>
+            <Button size="sm" variant="primary" onClick={runProfile}>
               {t('industrial.probe.read')}
-            </button>
+            </Button>
           </div>
           {profileSpec && profileSpec.series.length > 0
             ? renderPlot(profileSpec, t('industrial.probe.profile_title'))
@@ -275,14 +273,13 @@ export function ProbePanel({
             onChange={(v) => { setPoint(v); setHistorySpec(null); }}
           />
           <div className="ind-toolbar analysis-row">
-            <button
-              type="button"
-              className="btn btn-sm btn-primary"
+            <Button
+              size="sm" variant="primary"
               disabled={!historyField}
               onClick={runHistory}
             >
               {t('industrial.probe.read')}
-            </button>
+            </Button>
           </div>
           {historySpec && historySpec.series.length > 0
             ? renderPlot(historySpec, t('industrial.probe.history_title'))

@@ -1,3 +1,4 @@
+import { Button, Checkbox, Input, Select } from '@ergalics/ui';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useT } from '@/i18n';
 import { useAppStore } from '@/stores/appStore';
@@ -72,16 +73,15 @@ function EnginePicker({
   return (
     <div className="engine-picker" role="radiogroup" aria-label={t('uncertainty.engine')}>
       {choices.map((c) => (
-        <button
+        <Button unstyled
           key={c.id}
-          type="button"
           role="radio"
           aria-checked={value === c.id}
           className={`engine-choice${value === c.id ? ' engine-choice-active' : ''}`}
           onClick={() => onChange(c.id)}
         >
           {c.label}
-        </button>
+        </Button>
       ))}
       {!gpuAvailable && <span className="analysis-note">{t('uncertainty.gpu_unavailable', { reason: 'WebGPU' })}</span>}
     </div>
@@ -464,7 +464,7 @@ export default function UncertaintyPage() {
             <DataFilePickField value={file} disabled={busy} onChange={(name) => void loadFile(name)} />
           )}
           <label className="research-check">
-            <input type="checkbox" checked={recordEnabled} onChange={(e) => setRecordEnabled(e.target.checked)} />
+            <Checkbox checked={recordEnabled} onChange={(e) => setRecordEnabled(e.target.checked)} />
             {t('uncertainty.record_run')}
           </label>
         </div>
@@ -478,24 +478,24 @@ export default function UncertaintyPage() {
             {/* ---- Bootstrap ---- */}
             <h4 className="share-section-title">{t('uncertainty.bootstrap')}</h4>
             <div className="analysis-row">
-              <select className="input" disabled={busy} value={bsCol} onChange={(e) => setBsCol(e.target.value)}>
+              <Select nativeArrow disabled={busy} value={bsCol} onChange={(e) => setBsCol(e.target.value)}>
                 {numericCols.map((c) => (
                   <option key={c} value={c}>
                     {t('analysis.column')}: {c}
                   </option>
                 ))}
-              </select>
+              </Select>
               {paired && (
-                <select className="input" disabled={busy} value={bsColX} onChange={(e) => setBsColX(e.target.value)}>
+                <Select nativeArrow disabled={busy} value={bsColX} onChange={(e) => setBsColX(e.target.value)}>
                   {numericCols.filter((c) => c !== bsCol).map((c) => (
                     <option key={c} value={c}>
                       {t('uncertainty.pair_x')}: {c}
                     </option>
                   ))}
-                </select>
+                </Select>
               )}
-              <select
-                className="input"
+              <Select
+                nativeArrow
                 disabled={busy}
                 value={bsStat}
                 onChange={(e) => setBsStat(e.target.value as StatKind)}
@@ -505,36 +505,33 @@ export default function UncertaintyPage() {
                     {t(`uncertainty.stat_${s.replace('-', '_')}`)}
                   </option>
                 ))}
-              </select>
-              <input
-                className="input"
+              </Select>
+              <Input
                 style={{ maxWidth: 100 }}
                 title={t('uncertainty.iters')}
                 value={bsIters}
                 onChange={(e) => setBsIters(e.target.value)}
               />
-              <input
-                className="input"
+              <Input
                 style={{ maxWidth: 70 }}
                 title={t('uncertainty.alpha')}
                 value={bsAlpha}
                 onChange={(e) => setBsAlpha(e.target.value)}
               />
-              <input
-                className="input"
+              <Input
                 style={{ maxWidth: 90 }}
                 placeholder={t('uncertainty.seed')}
                 value={bsSeed}
                 onChange={(e) => setBsSeed(e.target.value)}
               />
               {bsProgress ? (
-                <button type="button" className="btn btn-danger" onClick={cancelBootstrap}>
+                <Button variant="danger" onClick={cancelBootstrap}>
                   {t('uncertainty.cancel')}
-                </button>
+                </Button>
               ) : (
-                <button type="button" className="btn btn-primary" onClick={() => void runBootstrap()}>
+                <Button variant="primary" onClick={() => void runBootstrap()}>
                   {t('analysis.run')}
-                </button>
+                </Button>
               )}
             </div>
             {bsProgress && (
@@ -570,9 +567,9 @@ export default function UncertaintyPage() {
               <div className="analysis-preview">
                 <div className="analysis-svg" dangerouslySetInnerHTML={{ __html: bsChart.payload.markup }} />
                 <div className="analysis-actions">
-                  <button type="button" className="btn btn-sm" onClick={() => sendChart(bsChart)}>
+                  <Button size="sm" onClick={() => sendChart(bsChart)}>
                     {t('figure.send_to')}
-                  </button>
+                  </Button>
                   <ExportArtifacts
                     artifacts={[
                       {
@@ -592,8 +589,8 @@ export default function UncertaintyPage() {
             {/* ---- Monte-Carlo ---- */}
             <h4 className="share-section-title">{t('uncertainty.montecarlo')}</h4>
             <div className="analysis-row">
-              <select
-                className="input"
+              <Select
+                nativeArrow
                 value={dist}
                 onChange={(e) => setDist(e.target.value as DistKind)}
               >
@@ -601,56 +598,51 @@ export default function UncertaintyPage() {
                 <option value="uniform">{t('uncertainty.dist_uniform')}</option>
                 <option value="lognormal">{t('uncertainty.dist_lognormal')}</option>
                 <option value="triangular">{t('uncertainty.dist_triangular')}</option>
-              </select>
-              <input
-                className="input"
+              </Select>
+              <Input
                 style={{ maxWidth: 90 }}
                 title={dist === 'triangular' ? t('uncertainty.p_low') : t('uncertainty.p_a')}
                 value={p1}
                 onChange={(e) => setP1(e.target.value)}
               />
-              <input
-                className="input"
+              <Input
                 style={{ maxWidth: 90 }}
                 title={dist === 'triangular' ? t('uncertainty.p_mode') : t('uncertainty.p_b')}
                 value={p2}
                 onChange={(e) => setP2(e.target.value)}
               />
               {dist === 'triangular' && (
-                <input
-                  className="input"
+                <Input
                   style={{ maxWidth: 90 }}
                   title={t('uncertainty.p_high')}
                   value={p3}
                   onChange={(e) => setP3(e.target.value)}
                 />
               )}
-              <input
-                className="input"
+              <Input
                 style={{ maxWidth: 100 }}
                 title={t('uncertainty.draws')}
                 value={mcN}
                 onChange={(e) => setMcN(e.target.value)}
               />
-              <input
-                className="input"
+              <Input
                 style={{ maxWidth: 90 }}
                 placeholder={t('uncertainty.seed')}
                 value={mcSeed}
                 onChange={(e) => setMcSeed(e.target.value)}
               />
-              <button type="button" className="btn btn-primary" onClick={runMonteCarlo}>
+              <Button variant="primary" onClick={runMonteCarlo}>
                 {t('analysis.run')}
-              </button>
+              </Button>
             </div>
             {mcResult && <pre className="analysis-output">{mcResult}</pre>}
             {mcChart && (
               <div className="analysis-preview">
                 <div className="analysis-svg" dangerouslySetInnerHTML={{ __html: mcChart.payload.markup }} />
                 <div className="analysis-actions">
-                  <button type="button" className="btn btn-sm" onClick={() => sendChart(mcChart)}>
+                  <Button size="sm" onClick={() => sendChart(mcChart)}>
                     {t('figure.send_to')}
-                  </button>
+                  </Button>
                   <ExportArtifacts
                     artifacts={[
                       {
@@ -697,8 +689,8 @@ export default function UncertaintyPage() {
             {/* ---- MCMC ---- */}
             <h4 className="share-section-title">{t('uncertainty.mcmc')}</h4>
             <div className="analysis-row">
-              <select
-                className="input"
+              <Select
+                nativeArrow
                 disabled={busy}
                 value={mcmcCol}
                 onChange={(e) => setMcmcCol(e.target.value)}
@@ -708,36 +700,33 @@ export default function UncertaintyPage() {
                     {t('analysis.column')}: {c}
                   </option>
                 ))}
-              </select>
-              <input
-                className="input"
+              </Select>
+              <Input
                 style={{ maxWidth: 100 }}
                 title={t('uncertainty.iters')}
                 value={mcmcIters}
                 onChange={(e) => setMcmcIters(e.target.value)}
               />
-              <input
-                className="input"
+              <Input
                 style={{ maxWidth: 90 }}
                 title={t('uncertainty.burn_in')}
                 value={mcmcBurn}
                 onChange={(e) => setMcmcBurn(e.target.value)}
               />
-              <input
-                className="input"
+              <Input
                 style={{ maxWidth: 90 }}
                 placeholder={t('uncertainty.seed')}
                 value={mcmcSeed}
                 onChange={(e) => setMcmcSeed(e.target.value)}
               />
               {mcmcRunning || mcmcProgress ? (
-                <button type="button" className="btn btn-danger" onClick={cancelMcmc}>
+                <Button variant="danger" onClick={cancelMcmc}>
                   {t('uncertainty.cancel')}
-                </button>
+                </Button>
               ) : (
-                <button type="button" className="btn btn-primary" onClick={() => void runMcmc()}>
+                <Button variant="primary" onClick={() => void runMcmc()}>
                   {t('analysis.run')}
-                </button>
+                </Button>
               )}
             </div>
             {mcmcProgress && (
@@ -814,9 +803,9 @@ export default function UncertaintyPage() {
                   dangerouslySetInnerHTML={{ __html: mcmcChart.payload.markup }}
                 />
                 <div className="analysis-actions">
-                  <button type="button" className="btn btn-sm" onClick={() => sendChart(mcmcChart)}>
+                  <Button size="sm" onClick={() => sendChart(mcmcChart)}>
                     {t('figure.send_to')}
-                  </button>
+                  </Button>
                   <ExportArtifacts
                     artifacts={[
                       {

@@ -9,6 +9,7 @@
 // all copy comes from the global i18n dictionary.
 // ==========================================================================
 
+import { Button, Input, Select } from '@ergalics/ui';
 import { useRef, useState } from 'react';
 import { useT } from '@/i18n';
 import { useAppStore } from '@/stores/appStore';
@@ -304,21 +305,20 @@ export default function EtlPage() {
         />
 
         <div className="analysis-row">
-          <button type="button" className="btn" onClick={() => onPickFile(false)}>{t('etl.upload')}</button>
-          <button type="button" className="btn" onClick={() => setPickTarget('source')}>{t('etl.pick_project')}</button>
-          <button type="button" className="btn" onClick={() => onPickFile(true)}>{t('etl.upload_join')}</button>
-          <button type="button" className="btn" onClick={() => setPickTarget('join')}>{t('etl.pick_project_join')}</button>
-          <input
-            className="input"
+          <Button onClick={() => onPickFile(false)}>{t('etl.upload')}</Button>
+          <Button onClick={() => setPickTarget('source')}>{t('etl.pick_project')}</Button>
+          <Button onClick={() => onPickFile(true)}>{t('etl.upload_join')}</Button>
+          <Button onClick={() => setPickTarget('join')}>{t('etl.pick_project_join')}</Button>
+          <Input
             type="text"
             placeholder={t('etl.url_placeholder')}
             value={url}
             onChange={(e) => setUrl(e.target.value)}
           />
-          <button type="button" className="btn" onClick={() => void fetchUrl()}>{t('etl.fetch')}</button>
-          <button type="button" className="btn btn-primary" disabled={!source || running} onClick={run}>
+          <Button onClick={() => void fetchUrl()}>{t('etl.fetch')}</Button>
+          <Button variant="primary" disabled={!source || running} onClick={run}>
             {running ? t('etl.running') : t('etl.run')}
-          </button>
+          </Button>
         </div>
 
         {statusParts.length > 0 && (
@@ -331,8 +331,8 @@ export default function EtlPage() {
           <div className="etl-steps-panel">
             <h4 className="share-section-title">{t('etl.steps_title')}</h4>
             <div className="analysis-row">
-              <select
-                className="input"
+              <Select
+                nativeArrow
                 defaultValue="filter"
                 onChange={(e) => {
                   addStep(e.target.value as EtlStepKind);
@@ -342,7 +342,7 @@ export default function EtlPage() {
                 {STEP_KINDS.map((kind) => (
                   <option key={kind} value={kind}>{kindLabel(kind)}</option>
                 ))}
-              </select>
+              </Select>
             </div>
             {steps.length === 0 && <p className="analysis-note">{t('etl.no_steps')}</p>}
             {steps.map((step, index) => (
@@ -358,16 +358,15 @@ export default function EtlPage() {
                       ''
                     )}
                   </span>
-                  <button type="button" className="btn btn-sm" disabled={index === 0} onClick={() => moveStep(index, -1)}>↑</button>
-                  <button
-                    type="button"
-                    className="btn btn-sm"
+                  <Button size="sm" disabled={index === 0} onClick={() => moveStep(index, -1)}>↑</Button>
+                  <Button
+                    size="sm"
                     disabled={index === steps.length - 1}
                     onClick={() => moveStep(index, 1)}
                   >
                     ↓
-                  </button>
-                  <button type="button" className="btn btn-sm" onClick={() => removeStep(index)}>×</button>
+                  </Button>
+                  <Button size="sm" onClick={() => removeStep(index)}>×</Button>
                 </div>
                 <div className="etl-step-params">
                   <StepParams
@@ -488,8 +487,7 @@ function StepParams({ step, columns, t, onPatch }: StepParamsProps) {
   const datalistId = 'etl-col-options';
   const listAttr = { list: datalistId };
   const colInput = (key: 'column' | 'on' | 'index' | 'columns' | 'value', value: string) => (
-    <input
-      className="input"
+    <Input
       type="text"
       aria-label={key}
       {...listAttr}
@@ -498,8 +496,7 @@ function StepParams({ step, columns, t, onPatch }: StepParamsProps) {
     />
   );
   const text = (key: string, value: string) => (
-    <input
-      className="input"
+    <Input
       type="text"
       aria-label={key}
       value={value}
@@ -507,15 +504,14 @@ function StepParams({ step, columns, t, onPatch }: StepParamsProps) {
     />
   );
   const select = (key: string, value: string, options: readonly string[]) => (
-    <select className="input" value={value} onChange={(e) => onPatch({ [key]: e.target.value })}>
+    <Select nativeArrow value={value} onChange={(e) => onPatch({ [key]: e.target.value })}>
       {options.map((o) => (
         <option key={o} value={o}>{o}</option>
       ))}
-    </select>
+    </Select>
   );
   const csvList = (key: string, values: readonly string[]) => (
-    <input
-      className="input"
+    <Input
       type="text"
       aria-label={key}
       {...listAttr}

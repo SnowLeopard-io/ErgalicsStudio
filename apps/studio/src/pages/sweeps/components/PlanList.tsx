@@ -2,6 +2,7 @@
 // Sweep Studio — persisted plan list (left rail)
 // ==========================================================================
 
+import { Button } from '@ergalics/ui';
 import type { TFn } from '../useSweepExecution';
 import type { SweepPlan, SweepResult } from '@/core/sweep/types';
 
@@ -32,9 +33,9 @@ export function PlanList({
     <aside className="figures-side">
       <div className="figures-side-header">
         <h2 className="figures-subtitle">{t('sweep.plans')}</h2>
-        <button type="button" className="btn btn-sm btn-primary" disabled={running} onClick={onNew}>
+        <Button size="sm" variant="primary" disabled={running} onClick={onNew}>
           + {t('sweep.new_plan')}
-        </button>
+        </Button>
       </div>
       {plans.length === 0 && <div className="empty-hint">{t('sweep.no_plans')}</div>}
       <ul className="figures-panel-list">
@@ -45,8 +46,7 @@ export function PlanList({
               key={plan.id}
               className={`figures-panel-item${selectedId === plan.id ? ' figures-panel-active' : ''}`}
             >
-              <button
-                type="button"
+              <Button unstyled
                 className="figures-panel-select"
                 disabled={running}
                 onClick={() => onSelect(plan)}
@@ -56,19 +56,18 @@ export function PlanList({
                   {plan.axes.length} axes · {plan.source}
                   {result ? ` · ${result.cells.length}/${result.total}` : ''}
                 </div>
-              </button>
+              </Button>
               <div className="figures-panel-actions">
-                <button type="button" className="btn btn-sm" disabled={running} onClick={() => onEdit(plan)}>
+                <Button size="sm" disabled={running} onClick={() => onEdit(plan)}>
                   {t('figure.edit')}
-                </button>
-                <button
-                  type="button"
-                  className="btn btn-sm btn-danger"
+                </Button>
+                <Button
+                  size="sm" variant="danger"
                   disabled={running}
                   onClick={() => onDelete(plan)}
                 >
                   {t('common.delete')}
-                </button>
+                </Button>
               </div>
             </li>
           );

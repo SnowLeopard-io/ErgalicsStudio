@@ -3,6 +3,7 @@
 // Shares the top-bar `.menu` design language with every other dropdown.
 // ==========================================================================
 
+import { Button, IconButton } from '@ergalics/ui';
 import { useEffect, useRef } from 'react';
 import { useT } from '@/i18n';
 import { useAppStore } from '@/stores/appStore';
@@ -30,9 +31,7 @@ export function NotificationCenter() {
 
   return (
     <div className="bell" ref={hostRef}>
-      <button
-        type="button"
-        className="icon-btn"
+      <IconButton
         aria-label={t('notify.center')}
         title={t('notify.unread', { count: unread })}
         aria-haspopup="dialog"
@@ -44,20 +43,19 @@ export function NotificationCenter() {
         }}
       >
         <BellIcon size={16} />
-      </button>
+      </IconButton>
       {unread > 0 && <span className="bell-badge">{unread > 99 ? '99+' : unread}</span>}
       {open && (
         <div className="menu notif-menu" role="dialog" aria-label={t('notify.center')}>
           <div className="notif-head">
             <span>{t('notify.center')}</span>
-            <button
-              type="button"
+            <Button unstyled
               className="menu-item notif-clear"
               disabled={history.length === 0}
               onClick={clear}
             >
               {t('notify.clear')}
-            </button>
+            </Button>
           </div>
           <div className="notif-list">
             {history.length === 0 ? (
@@ -87,8 +85,7 @@ export function NotificationCenter() {
                   </div>
                   <div className="notif-item-msg">{n.message}</div>
                   {n.action && (
-                    <button
-                      type="button"
+                    <Button unstyled
                       className="notif-item-action"
                       onClick={(e) => {
                         e.stopPropagation();
@@ -97,7 +94,7 @@ export function NotificationCenter() {
                       }}
                     >
                       {n.action.label}
-                    </button>
+                    </Button>
                   )}
                 </div>
               ))

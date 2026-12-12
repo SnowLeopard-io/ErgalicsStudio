@@ -6,6 +6,7 @@
 // with side-by-side / inline rendering and hunk navigation.
 // ==========================================================================
 
+import { Button, IconButton, Select } from '@ergalics/ui';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type * as MonacoNS from 'monaco-editor';
 import { useT } from '@/i18n';
@@ -177,8 +178,8 @@ export function DiffFileEditor({ path }: { path: string }) {
         <span className="diff-title" title={path}>
           {name} {summary && <span className="search-file-count">{summary}</span>}
         </span>
-        <select
-          className="input input-sm"
+        <Select
+          nativeArrow className="input-sm"
           aria-label={t('diff.base')}
           value={selection.base}
           onChange={(e) => setSelection((s) => ({ ...s, base: e.target.value }))}
@@ -186,11 +187,11 @@ export function DiffFileEditor({ path }: { path: string }) {
           <option value="working">{t('diff.working_vs_head')}</option>
           <option value="staged">{t('diff.commits')} (index)</option>
           <option value="commits">{t('diff.commits')}</option>
-        </select>
+        </Select>
         {selection.base === 'commits' && (
           <>
-            <select
-              className="input input-sm"
+            <Select
+              nativeArrow className="input-sm"
               value={selection.commitA}
               onChange={(e) => setSelection((s) => ({ ...s, commitA: e.target.value }))}
             >
@@ -199,9 +200,9 @@ export function DiffFileEditor({ path }: { path: string }) {
                   {c.shortHash} {c.message.slice(0, 28)}
                 </option>
               ))}
-            </select>
-            <select
-              className="input input-sm"
+            </Select>
+            <Select
+              nativeArrow className="input-sm"
               value={selection.commitB}
               onChange={(e) => setSelection((s) => ({ ...s, commitB: e.target.value }))}
             >
@@ -211,41 +212,35 @@ export function DiffFileEditor({ path }: { path: string }) {
                   {c.shortHash} {c.message.slice(0, 28)}
                 </option>
               ))}
-            </select>
+            </Select>
           </>
         )}
         <div className="diff-seg" role="group" aria-label={t('diff.mode_side_by_side')}>
-          <button
-            type="button"
+          <Button unstyled
             aria-pressed={sideBySide}
             onClick={() => setSideBySide(true)}
           >
             {t('diff.mode_side_by_side')}
-          </button>
-          <button
-            type="button"
+          </Button>
+          <Button unstyled
             aria-pressed={!sideBySide}
             onClick={() => setSideBySide(false)}
           >
             {t('diff.mode_inline')}
-          </button>
+          </Button>
         </div>
-        <button
-          type="button"
-          className="icon-btn"
+        <IconButton
           title={t('gutter.prev_change')}
           onClick={() => revealHunk(-1)}
         >
           ↑
-        </button>
-        <button
-          type="button"
-          className="icon-btn"
+        </IconButton>
+        <IconButton
           title={t('gutter.next_change')}
           onClick={() => revealHunk(1)}
         >
           ↓
-        </button>
+        </IconButton>
       </div>
       {loading && <div className="diff-loading">{t('diff.loading')}</div>}
       {!loading && error && <div className="diff-empty">{error}</div>}

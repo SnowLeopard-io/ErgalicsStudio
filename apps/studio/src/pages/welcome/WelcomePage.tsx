@@ -1,11 +1,12 @@
+import { Button } from '@ergalics/ui';
 import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
-import { useT } from '@/i18n';
-import { useDaypart } from '@/core/ambience/vitality';
+import { useLocale, useT } from '@/i18n';
 import { DEFAULT_PROJECT_NAME } from '@/types/project';
 import { LanguageSwitcher } from '@/components/LanguageSwitcher';
 import { ThemeSwitcher } from '@/components/ThemeSwitcher';
-import { Tagline } from '@/components/Tagline';
+import { BannerStack } from '@/components/Feedback';
+import { StudioMark } from '@/components/StudioMark';
 import { currentAppVersion } from '@/core/citation';
 import { initGpu } from '@/core/gpu';
 import { wasmStatus } from '@/core/wasm';
@@ -16,6 +17,7 @@ import { useProjectStore } from '@/stores/projectStore';
 import { ConfirmDialog } from '@/components/ConfirmDialog';
 import { NamePromptDialog } from '../workbench/dialogs/NamePromptDialog';
 import { TemplatePanel } from './TemplatePanel';
+import { WelcomeFigure } from './WelcomeFigure';
 import { GALLERY_ID_TO_TEMPLATE, getTemplate, loadTemplate } from '@/core/templates';
 import { siteUrl, docsUrl } from '@/core/site-links';
 import {
@@ -24,6 +26,7 @@ import {
   FolderOpenIcon,
   CloseIcon,
   GitBranchIcon,
+  ToolIcon,
 } from '@/components/icons';
 
 const APP_VERSION = currentAppVersion();
@@ -35,9 +38,6 @@ interface HardwareState {
   storage: 'pending' | 'ok' | 'fail';
 }
 
-// Locale-aware compact timestamp for the recent-project rows.
-const formatTime = (ms: number) => new Date(ms).toLocaleString();
-
 // `#/?` search-param deep links are one-shot per page load (the params are
 // cleared the first time they are consumed). In dev, React StrictMode
 // double-invokes effects and the params-state commit can lag the remount,
@@ -47,7 +47,7 @@ let deepLinkConsumed = false;
 
 export default function WelcomePage() {
   const t = useT();
-  const daypart = useDaypart();
+  const { locale } = useLocale();
   const navigate = useNavigate();
   const gpuBackend = useSettingsStore((s) => s.gpuBackend);
   const addBanner = useAppStore((s) => s.addBanner);
@@ -273,24 +273,13 @@ export default function WelcomePage() {
       });
   };
 
-  const envStates: Array<'pending' | 'ok' | 'fail'> = [
-    hardware.webgpu,
-    hardware.wasm === 'loaded' ? 'ok' : hardware.wasm === 'failed' ? 'fail' : 'pending',
-    hardware.storage,
-  ];
-  const envHasFail = envStates.includes('fail');
+  const projectTime = new Intl.DateTimeFormat(locale, { dateStyle: 'short', timeStyle: 'short' });
 
   return (
-    <div className="welcome">
-      {/* Ambient background: three slow-drifting low-saturation glows. Pure
-          decoration — pointer-transparent, removed under reduced motion. */}
-      <div className="welcome-ambient" aria-hidden="true">
-        <span className="wa-1" />
-        <span className="wa-2" />
-        <span className="wa-3" />
-      </div>
+    <div className="welcome" lang={locale}>
       <header className="welcome-topbar">
         <Link className="brand" to="/">
+          <StudioMark size={26} />
           <span className="brand-name">Ergalics Studio</span>
           <span className="brand-version">v{APP_VERSION}</span>
         </Link>
@@ -299,139 +288,96 @@ export default function WelcomePage() {
           <ThemeSwitcher />
         </div>
       </header>
+      <BannerStack />
 
       <main className="welcome-main">
-        <section className="welcome-hero">
-          <h1 className="welcome-title">{t('welcome.title')}</h1>
-          {/* key= remounts the node so the fade-in animation replays (inside Tagline). */}
-          <Tagline className="welcome-subtitle welcome-tagline" />
-          <p className="welcome-greeting">{t(`ambience.greeting.${daypart}`)}</p>
-          <div className="welcome-cta-row">
-            <button
-              type="button"
-              className="btn btn-primary welcome-cta-primary welcome-enter"
-              onClick={() => void startNew()}
-              disabled={busy}
-            >
-              <PlusIcon size={15} /> {t('welcome.start.blank')}
-            </button>
-            <button
-              type="button"
-              className="btn"
-              onClick={() => fileInputRef.current?.click()}
-              disabled={busy}
-            >
-              <FileIcon size={14} /> {t('project.open')}
-            </button>
-            <button
-              type="button"
-              className="btn"
-              onClick={() => folderInputRef.current?.click()}
-              disabled={busy}
-            >
-              <FolderOpenIcon size={14} /> {t('project.open_folder')}
-            </button>
+        <section className="welcome-start">
+          <div className="welcome-hero">
+            <h1 className="welcome-title">{t('welcome.title')}</h1>
+            <p className="welcome-subtitle">{t('welcome.intro')}</p>
+            <div className="welcome-cta-row">
+              <Button
+                variant="primary" className="welcome-cta-primary welcome-enter"
+                onClick={() => void startNew()}
+                disabled={busy}
+              >
+                <PlusIcon size={18} /> {t('welcome.start.blank')}
+              </Button>
+              <Button
+                onClick={() => fileInputRef.current?.click()}
+                disabled={busy}
+              >
+                <FileIcon size={17} /> {t('project.open')}
+              </Button>
+              <Button
+                onClick={() => folderInputRef.current?.click()}
+                disabled={busy}
+              >
+                <FolderOpenIcon size={17} /> {t('project.open_folder')}
+              </Button>
+            </div>
+            <div className="welcome-quiet-row">
+              <Button unstyled
+                className="welcome-quiet-link"
+                onClick={() => setTemplateOpen(true)}
+                disabled={busy}
+                aria-haspopup="dialog"
+              >
+                <ToolIcon kind="gallery" size={17} /> {t('welcome.browse_templates')}
+              </Button>
+              <span className="welcome-quiet-sep" aria-hidden="true" />
+              <Button unstyled
+                className="welcome-quiet-link"
+                onClick={() => setCloneOpen(true)}
+                disabled={busy}
+                title={t('project.clone_prompt')}
+              >
+                <GitBranchIcon size={16} /> {t('project.clone')}
+              </Button>
+            </div>
           </div>
-          {/* Secondary, low-weight entries kept out of the primary CTA row:
-              these are rarer / power-user actions, styled as links so they read
-              as clickable text rather than competing with the main buttons. */}
-          <div className="welcome-quiet-row">
-            <button
-              type="button"
-              className="welcome-quiet-link"
-              onClick={() => setTemplateOpen(true)}
-              disabled={busy}
-            >
-              {t('welcome.browse_templates')}
-            </button>
-            <span className="welcome-quiet-sep" aria-hidden="true">·</span>
-            <button
-              type="button"
-              className="welcome-quiet-link"
-              onClick={() => setCloneOpen(true)}
-              disabled={busy}
-              title={t('project.clone_prompt')}
-            >
-              <GitBranchIcon size={13} /> {t('project.clone')}
-            </button>
-          </div>
+
+          {/* Recent projects: compact rows, rendered only when non-empty. */}
+          {recent.length > 0 && (
+            <section className="welcome-recent" aria-label={t('welcome.start.recent')}>
+              <h2 className="welcome-section-title">{t('welcome.start.recent')}</h2>
+              <ul className="welcome-recent-list">
+                {recent.slice(0, 5).map((p) => {
+                  const name = p.name || DEFAULT_PROJECT_NAME;
+                  const updated = new Date(p.updatedAt);
+                  return (
+                    <li key={p.id} className="welcome-recent-row">
+                      <Button unstyled
+                        className="welcome-recent-open"
+                        title={name}
+                        onClick={() => void continueProject(p.id)}
+                        disabled={busy}
+                      >
+                        <ToolIcon kind={p.domain === 'industrial' ? 'industrial' : 'analysis'} size={18} />
+                        <span>{name}</span>
+                      </Button>
+                      {Number.isFinite(updated.getTime()) && (
+                        <time className="welcome-recent-time" dateTime={updated.toISOString()}>
+                          {projectTime.format(updated)}
+                        </time>
+                      )}
+                      <Button unstyled
+                        className="welcome-recent-delete"
+                        title={t('common.delete')}
+                        aria-label={`${t('common.delete')} ${name}`}
+                        disabled={busy}
+                        onClick={() => setDeleteTarget({ id: p.id, name })}
+                      >
+                        <CloseIcon size={14} />
+                      </Button>
+                    </li>
+                  );
+                })}
+              </ul>
+            </section>
+          )}
         </section>
-
-        {/* Recent projects: compact rows, rendered only when non-empty. */}
-        {recent.length > 0 && (
-          <section className="welcome-recent" aria-label={t('welcome.start.recent')}>
-            <h2 className="welcome-section-title">{t('welcome.start.recent')}</h2>
-            <ul className="welcome-recent-list">
-              {recent.slice(0, 5).map((p) => {
-                const name = p.name || DEFAULT_PROJECT_NAME;
-                return (
-                  <li key={p.id} className="welcome-recent-row">
-                    <button
-                      type="button"
-                      className="welcome-recent-open"
-                      onClick={() => void continueProject(p.id)}
-                      disabled={busy}
-                    >
-                      {name}
-                    </button>
-                    <span className="welcome-recent-time">{formatTime(p.updatedAt)}</span>
-                    <button
-                      type="button"
-                      className="welcome-recent-delete"
-                      title={t('common.delete')}
-                      aria-label={`${t('common.delete')} ${name}`}
-                      disabled={busy}
-                      onClick={() => setDeleteTarget({ id: p.id, name })}
-                    >
-                      <CloseIcon size={11} />
-                    </button>
-                  </li>
-                );
-              })}
-            </ul>
-          </section>
-        )}
-
-        {/* Mode selection lives in the workbench topbar switcher / empty
-            state; the welcome page keeps a single entry action instead. */}
-
-        {/* Environment status: one permanent, non-collapsible strip with the
-            four checks side by side (dot + label + state colour). */}
-        <section className={`welcome-envbar${envHasFail ? ' has-fail' : ''}`} aria-label={t('welcome.hardware.title')}>
-          <EnvItem
-            label={t('welcome.hardware.webgpu')}
-            state={hardware.webgpu}
-            detail={
-              hardware.webgpu === 'ok'
-                ? t('welcome.hardware.webgpu_available')
-                : t('welcome.hardware.webgpu_unavailable')
-            }
-          />
-          <EnvItem
-            label={t('welcome.hardware.gpu')}
-            state="ok"
-            detail={hardware.gpuName || t('common.unknown')}
-            showDetail
-          />
-          <EnvItem
-            label={t('welcome.hardware.wasm')}
-            state={hardware.wasm === 'loaded' ? 'ok' : hardware.wasm === 'failed' ? 'fail' : 'pending'}
-            detail={
-              hardware.wasm === 'loaded'
-                ? t('welcome.hardware.wasm_loaded')
-                : t('welcome.hardware.wasm_failed')
-            }
-          />
-          <EnvItem
-            label={t('welcome.hardware.storage')}
-            state={hardware.storage}
-            detail={
-              hardware.storage === 'ok'
-                ? t('welcome.hardware.storage_available')
-                : t('welcome.hardware.storage_unavailable')
-            }
-          />
-        </section>
+        <WelcomeFigure />
       </main>
 
       <input
@@ -469,29 +415,48 @@ export default function WelcomePage() {
       <TemplatePanel open={templateOpen} onClose={() => setTemplateOpen(false)} />
 
       <footer className="welcome-footer">
-        <a
-          href="https://github.com/SnowLeopard-io/ErgalicsStudio"
-          target="_blank"
-          rel="noreferrer"
-        >
-          {t('welcome.footer.github')}
-        </a>
-        <a href="https://gitee.com/cnt-code/ergalics-studio" target="_blank" rel="noreferrer">
-          {t('welcome.footer.gitee')}
-        </a>
-        <a href={siteUrl()} target="_blank" rel="noreferrer">
-          {t('welcome.footer.website')}
-        </a>
-        <a href={docsUrl()} target="_blank" rel="noreferrer">
-          {t('welcome.footer.docs')}
-        </a>
-        <button
-          type="button"
-          className="welcome-footer-link"
-          onClick={() => navigate('/workbench', { state: { openPluginDialog: true } })}
-        >
-          {t('welcome.footer.market')}
-        </button>
+        <nav aria-label={t('welcome.title')}>
+          <a
+            href="https://github.com/SnowLeopard-io/ErgalicsStudio"
+            target="_blank"
+            rel="noreferrer"
+          >
+            <ToolIcon kind="notebook" size={15} /> {t('welcome.footer.github')}
+          </a>
+          <a href="https://gitee.com/cnt-code/ergalics-studio" target="_blank" rel="noreferrer">
+            <GitBranchIcon size={15} /> {t('welcome.footer.gitee')}
+          </a>
+          <a href={siteUrl()} target="_blank" rel="noreferrer">
+            {t('welcome.footer.website')}
+          </a>
+          <a href={docsUrl()} target="_blank" rel="noreferrer">
+            {t('welcome.footer.docs')}
+          </a>
+          <Button unstyled
+            className="welcome-footer-link"
+            onClick={() => navigate('/workbench', { state: { openPluginDialog: true } })}
+          >
+            {t('welcome.footer.market')}
+          </Button>
+        </nav>
+        <section className="welcome-envbar" aria-label={t('welcome.hardware.title')}>
+          <EnvItem
+            label={t('welcome.hardware.webgpu')}
+            state={hardware.webgpu}
+            detail={hardware.webgpu === 'ok' ? t('welcome.hardware.webgpu_available') : t('welcome.hardware.webgpu_unavailable')}
+            value={hardware.webgpu === 'fail' ? t('welcome.hardware.fallback') : hardware.gpuName}
+          />
+          <EnvItem
+            label={t('welcome.hardware.wasm')}
+            state={hardware.wasm === 'loaded' ? 'ok' : hardware.wasm === 'failed' ? 'fail' : 'pending'}
+            detail={hardware.wasm === 'loaded' ? t('welcome.hardware.wasm_loaded') : t('welcome.hardware.wasm_failed')}
+          />
+          <EnvItem
+            label={t('welcome.hardware.storage')}
+            state={hardware.storage}
+            detail={hardware.storage === 'ok' ? t('welcome.hardware.storage_available') : t('welcome.hardware.storage_unavailable')}
+          />
+        </section>
       </footer>
       {/* Deleting a pipeline/project is irreversible — confirm first. */}
       <NamePromptDialog
@@ -517,28 +482,27 @@ export default function WelcomePage() {
   );
 }
 
-/** One check in the environment strip: dot + label (+ GPU name detail). The
- *  full state text stays available to screen readers and as a hover tooltip
- *  so the state never relies on colour alone. */
 function EnvItem({
   label,
   state,
   detail,
-  showDetail = false,
+  value,
 }: {
   label: string;
   state: 'pending' | 'ok' | 'fail';
   detail: string;
-  showDetail?: boolean;
+  value?: string;
 }) {
-  const dot =
-    state === 'ok' ? 'status-dot-ok' : state === 'fail' ? 'status-dot-err' : 'status-dot-warn';
+  const t = useT();
+  const description = state === 'pending' ? t('welcome.hardware.pending') : detail;
   return (
-    <span className="env-item" title={detail}>
-      <span className={`status-dot ${dot}`} aria-hidden="true" />
+    <span className="env-item" data-state={state} title={description}>
+      <span className="env-glyph" aria-hidden="true">
+        {state === 'ok' ? '✓' : state === 'fail' ? '!' : '…'}
+      </span>
       <span className="env-item-label">{label}</span>
-      {showDetail && <span className="env-item-detail">{detail}</span>}
-      <span className="welcome-vh">{`${label}: ${detail}`}</span>
+      {value && <span className="env-item-detail" title={value}>{value}</span>}
+      <span className="welcome-vh">{description}</span>
     </span>
   );
 }

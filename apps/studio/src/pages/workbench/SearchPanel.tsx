@@ -11,6 +11,7 @@
 // this component only owns debounce + presentation + store glue.
 // ==========================================================================
 
+import { Button, Input } from '@ergalics/ui';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useT } from '@/i18n';
 import {
@@ -273,8 +274,7 @@ export function SearchPanel() {
     <div className="search-panel">
       <div className="search-panel-header">
         <h3 className="explorer-heading">{t('workbench.activity.search')}</h3>
-        <button
-          type="button"
+        <Button unstyled
           className="search-icon-btn"
           aria-label={t('search.refresh')}
           title={t('search.refresh')}
@@ -282,13 +282,13 @@ export function SearchPanel() {
           onClick={() => setRefreshNonce((n) => n + 1)}
         >
           <RefreshIcon size={13} />
-        </button>
+        </Button>
       </div>
 
       <div className="search-input-wrap">
         <SearchIcon size={14} className="search-input-icon" />
-        <input
-          className="input search-input"
+        <Input
+          className="search-input"
           type="search"
           value={query}
           placeholder={t('search.placeholder')}
@@ -301,22 +301,21 @@ export function SearchPanel() {
           }}
         />
         {hasQuery && (
-          <button
-            type="button"
+          <Button unstyled
             className="search-clear-btn"
             aria-label={t('search.clear')}
             title={t('search.clear')}
             onClick={() => setQuery('')}
           >
             <CloseIcon size={12} />
-          </button>
+          </Button>
         )}
       </div>
 
       {showReplace && (
         <div className="search-replace-row">
-          <input
-            className="input search-input search-replace-input"
+          <Input
+            className="search-input search-replace-input"
             type="text"
             value={replacement}
             placeholder={t('search.replace_placeholder')}
@@ -324,8 +323,7 @@ export function SearchPanel() {
             spellCheck={false}
             onChange={(e) => setReplacement(e.target.value)}
           />
-          <button
-            type="button"
+          <Button unstyled
             className={`icon-btn${preserveCase ? ' is-active' : ''}`}
             title={t('search.replace_preserve_case')}
             aria-pressed={preserveCase}
@@ -333,13 +331,12 @@ export function SearchPanel() {
             onClick={() => setPreserveCase((v) => !v)}
           >
             Aa
-          </button>
+          </Button>
         </div>
       )}
 
       <div className="search-options" role="group" aria-label={t('search.options')}>
-        <button
-          type="button"
+        <Button unstyled
           className={`search-option${showReplace ? ' is-active' : ''}`}
           aria-pressed={showReplace}
           aria-label={t('search.toggle_replace')}
@@ -347,9 +344,8 @@ export function SearchPanel() {
           onClick={() => setShowReplace((v) => !v)}
         >
           <span className="search-replace-glyph">R</span>
-        </button>
-        <button
-          type="button"
+        </Button>
+        <Button unstyled
           className={`search-option${caseSensitive ? ' is-active' : ''}`}
           aria-pressed={caseSensitive}
           aria-label={t('search.case_sensitive')}
@@ -357,9 +353,8 @@ export function SearchPanel() {
           onClick={() => setCaseSensitive((v) => !v)}
         >
           <CaseSensitiveIcon size={16} />
-        </button>
-        <button
-          type="button"
+        </Button>
+        <Button unstyled
           className={`search-option${wholeWord ? ' is-active' : ''}`}
           aria-pressed={wholeWord}
           aria-label={t('search.whole_word')}
@@ -367,9 +362,8 @@ export function SearchPanel() {
           onClick={() => setWholeWord((v) => !v)}
         >
           <WholeWordIcon size={16} />
-        </button>
-        <button
-          type="button"
+        </Button>
+        <Button unstyled
           className={`search-option${regex ? ' is-active' : ''}`}
           aria-pressed={regex}
           aria-label={t('search.regex')}
@@ -377,9 +371,8 @@ export function SearchPanel() {
           onClick={() => setRegex((v) => !v)}
         >
           <RegexIcon size={16} />
-        </button>
-        <button
-          type="button"
+        </Button>
+        <Button unstyled
           className={`search-option${showFilters ? ' is-active' : ''}`}
           aria-pressed={showFilters}
           aria-label={t('search.filters')}
@@ -387,15 +380,15 @@ export function SearchPanel() {
           onClick={() => setShowFilters((v) => !v)}
         >
           <span className="search-replace-glyph">*</span>
-        </button>
+        </Button>
       </div>
 
       {showFilters && (
         <div className="search-filters">
           <label>
             <span>{t('search.include')}</span>
-            <input
-              className="input input-sm"
+            <Input
+              className="input-sm"
               type="text"
               value={include}
               placeholder="*.py, src/**"
@@ -405,8 +398,8 @@ export function SearchPanel() {
           </label>
           <label>
             <span>{t('search.exclude')}</span>
-            <input
-              className="input input-sm"
+            <Input
+              className="input-sm"
               type="text"
               value={exclude}
               placeholder="*.log, tests/**"
@@ -419,26 +412,24 @@ export function SearchPanel() {
 
       {replaceEnabled && (
         <div className="search-replace-actions">
-          <button type="button" className="btn btn-sm" disabled={busy} onClick={previewReplace}>
+          <Button size="sm" disabled={busy} onClick={previewReplace}>
             {t('search.replace_preview')}
-          </button>
-          <button
-            type="button"
-            className="btn btn-sm btn-primary"
+          </Button>
+          <Button
+            size="sm" variant="primary"
             disabled={busy || !plan || plan.total === 0 || plan.conflicts.length > 0}
             title={t('search.replace_all_hint')}
             onClick={() => void applyAll()}
           >
             {t('search.replace_all', { count: plan?.total ?? 0 })}
-          </button>
-          <button
-            type="button"
-            className="btn btn-sm"
+          </Button>
+          <Button
+            size="sm"
             disabled={busy || undoStack.length === 0}
             onClick={() => void undo()}
           >
             {t('search.replace_undo')}
-          </button>
+          </Button>
         </div>
       )}
 
@@ -503,8 +494,7 @@ export function SearchPanel() {
                       : '';
                     return (
                       <li key={file.path} className="search-file-group">
-                        <button
-                          type="button"
+                        <Button unstyled
                           className="search-file-header"
                           aria-expanded={!isCollapsed}
                           onClick={() => toggleFile(file.path)}
@@ -522,24 +512,22 @@ export function SearchPanel() {
                           </span>
                           {dir && <span className="search-file-dir">{dir}</span>}
                           <span className="search-file-count">{file.matches.length}</span>
-                        </button>
+                        </Button>
 
                         {!isCollapsed && (
                           <ul className="search-match-list">
                             {file.matches.map((match, i) => (
                               <li key={`${match.line}:${match.column}:${i}`} className="search-match-li">
-                                <button
-                                  type="button"
+                                <Button unstyled
                                   className="search-match-row"
                                   title={t('search.open_hint')}
                                   onClick={() => openFile(file, match)}
                                 >
                                   <span className="search-line-no">{match.line}</span>
                                   <HighlightedSnippet match={match} />
-                                </button>
+                                </Button>
                                 {replaceEnabled && (
-                                  <button
-                                    type="button"
+                                  <Button unstyled
                                     className="search-match-replace"
                                     title={t('search.replace_one_hint')}
                                     disabled={busy}
@@ -549,7 +537,7 @@ export function SearchPanel() {
                                     }}
                                   >
                                     ✓
-                                  </button>
+                                  </Button>
                                 )}
                                 {pendingMatch?.path === file.path && pendingMatch.index === i && (
                                   <span className="search-match-pending">…</span>

@@ -215,12 +215,6 @@
   white-space: nowrap;
 }
 
-.btn-xs {
-  padding: 2px 7px;
-  font-size: 11px;
-  line-height: 1.4;
-}
-
 /* ---- Column Mapping & Validation Error Modals ---- */
 .pds-modal-footer {
   width: 100%;

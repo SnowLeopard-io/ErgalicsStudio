@@ -7,6 +7,7 @@
 // step, no study required. Kernels live in core/engineering/calc.ts.
 // ==========================================================================
 
+import { Button, Input, Select } from '@ergalics/ui';
 import { useEffect, useMemo, useState, type ComponentType } from 'react';
 import { useT } from '@/i18n';
 import { EmptyState } from '@/components/EmptyState';
@@ -52,8 +53,8 @@ function NumField({ label, unit, value, onChange, step = 'any' }: {
     <label className="ind-field">
       <span>{label}</span>
       <span className="ind-calc-field">
-        <input
-          className="input input-sm"
+        <Input
+          className="input-sm"
           type="number"
           step={step}
           value={text}
@@ -212,31 +213,29 @@ function ThermalSection() {
             <NumField label="k" unit="W/(m·K)" value={layer.k} onChange={(v) => setLayer(i, { k: v })} />
             <NumField label={t('industrial.calc.thermal.thickness')} unit="mm" value={layer.thicknessMm} onChange={(v) => setLayer(i, { thicknessMm: v })} />
             <NumField label={t('industrial.calc.thermal.area')} unit="cm²" value={layer.areaCm2} onChange={(v) => setLayer(i, { areaCm2: v })} />
-            <button
-              type="button"
-              className="btn btn-sm"
+            <Button
+              size="sm"
               title={t('common.delete')}
               disabled={layers.length <= 1}
               onClick={() => setLayers((ls) => ls.filter((_, j) => j !== i))}
             >
               ×
-            </button>
+            </Button>
           </div>
         ))}
       </div>
       <div className="ind-toolbar analysis-row">
-        <button
-          type="button"
-          className="btn btn-sm"
+        <Button
+          size="sm"
           onClick={() => setLayers((ls) => [...ls, { ...THERMAL_LAYER_DEFAULT }])}
         >
           {t('industrial.calc.thermal.add_layer')}
-        </button>
+        </Button>
         {study && study.materials.length > 0 && (
           <label className="ind-field">
             <span>{t('industrial.calc.thermal.from_material')}</span>
-            <select
-              className="input input-sm"
+            <Select
+              nativeArrow className="input-sm"
               value=""
               onChange={(e) => {
                 const material = study.materials.find((m) => m.name === e.target.value);
@@ -248,7 +247,7 @@ function ThermalSection() {
               {study.materials.map((m) => (
                 <option key={m.name} value={m.name}>{m.name}</option>
               ))}
-            </select>
+            </Select>
           </label>
         )}
       </div>
@@ -305,19 +304,19 @@ function BeamSection() {
       <div className="ind-toolbar analysis-row">
         <label className="ind-field">
           <span>{t('industrial.calc.beam.support')}</span>
-          <select className="input input-sm" value={input.support}
+          <Select nativeArrow className="input-sm" value={input.support}
             onChange={(e) => set({ support: e.target.value as BeamInput['support'] })}>
             <option value="cantilever">{t('industrial.calc.beam.cantilever')}</option>
             <option value="simple">{t('industrial.calc.beam.simple')}</option>
-          </select>
+          </Select>
         </label>
         <label className="ind-field">
           <span>{t('industrial.calc.beam.load')}</span>
-          <select className="input input-sm" value={input.load}
+          <Select nativeArrow className="input-sm" value={input.load}
             onChange={(e) => set({ load: e.target.value as BeamInput['load'] })}>
             <option value="point">{t('industrial.calc.beam.point')}</option>
             <option value="udl">{t('industrial.calc.beam.udl')}</option>
-          </select>
+          </Select>
         </label>
         <NumField label={t('industrial.calc.beam.span')} unit="mm" value={input.spanMm} onChange={(v) => set({ spanMm: v })} />
       </div>
@@ -327,11 +326,11 @@ function BeamSection() {
           : <NumField label={t('industrial.calc.beam.udl_load')} unit="N/mm" value={input.udlNMm} onChange={(v) => set({ udlNMm: v })} />}
         <label className="ind-field">
           <span>{t('industrial.calc.beam.section')}</span>
-          <select className="input input-sm" value={input.section}
+          <Select nativeArrow className="input-sm" value={input.section}
             onChange={(e) => set({ section: e.target.value as BeamInput['section'] })}>
             <option value="rect">{t('industrial.calc.beam.rect')}</option>
             <option value="circle">{t('industrial.calc.beam.circle')}</option>
-          </select>
+          </Select>
         </label>
         {input.section === 'rect'
           ? <NumField label={t('industrial.calc.beam.width')} unit="mm" value={input.widthMm} onChange={(v) => set({ widthMm: v })} />
@@ -343,8 +342,8 @@ function BeamSection() {
         <div className="ind-toolbar analysis-row">
           <label className="ind-field">
             <span>{t('industrial.calc.thermal.from_material')}</span>
-            <select
-              className="input input-sm"
+            <Select
+              nativeArrow className="input-sm"
               value=""
               onChange={(e) => {
                 const material = study.materials.find((m) => m.name === e.target.value);
@@ -356,7 +355,7 @@ function BeamSection() {
               {study.materials.map((m) => (
                 <option key={m.name} value={m.name}>{m.name}</option>
               ))}
-            </select>
+            </Select>
           </label>
         </div>
       )}
@@ -410,27 +409,26 @@ function FatigueSection() {
             <span className="tag">#{i + 1}</span>
             <NumField label={t('industrial.calc.fatigue.stress')} unit="MPa" value={row.stressMPa} onChange={(v) => setRow(i, { stressMPa: v })} />
             <NumField label={t('industrial.calc.fatigue.cycles')} unit="—" value={row.cycles} onChange={(v) => setRow(i, { cycles: v })} />
-            <button
-              type="button"
-              className="btn btn-sm"
+            <Button
+              size="sm"
               title={t('common.delete')}
               disabled={rows.length <= 1}
               onClick={() => setRows((rs) => rs.filter((_, j) => j !== i))}
             >
               ×
-            </button>
+            </Button>
           </div>
         ))}
       </div>
       <div className="ind-toolbar analysis-row">
-        <button type="button" className="btn btn-sm" onClick={() => setRows((rs) => [...rs, { ...FATIGUE_ROW_DEFAULT }])}>
+        <Button size="sm" onClick={() => setRows((rs) => [...rs, { ...FATIGUE_ROW_DEFAULT }])}>
           {t('industrial.calc.fatigue.add_row')}
-        </button>
+        </Button>
         {study && study.materials.length > 0 && (
           <label className="ind-field">
             <span>{t('industrial.calc.fatigue.from_material')}</span>
-            <select
-              className="input input-sm"
+            <Select
+              nativeArrow className="input-sm"
               value=""
               onChange={(e) => {
                 const material = study.materials.find((m) => m.name === e.target.value);
@@ -443,7 +441,7 @@ function FatigueSection() {
               {study.materials.map((m) => (
                 <option key={m.name} value={m.name}>{m.name}</option>
               ))}
-            </select>
+            </Select>
           </label>
         )}
       </div>
@@ -504,31 +502,30 @@ function ToleranceSection() {
             <NumField label={t('industrial.calc.tol.tol')} unit="±mm" value={item.tolMm} onChange={(v) => setItem(i, { tolMm: v })} step={0.01} />
             <label className="ind-field">
               <span>{t('industrial.calc.tol.dist')}</span>
-              <select
-                className="input input-sm"
+              <Select
+                nativeArrow className="input-sm"
                 value={item.distribution}
                 onChange={(e) => setItem(i, { distribution: e.target.value as ToleranceItem['distribution'] })}
               >
                 <option value="extreme">{t('industrial.calc.tol.extreme')}</option>
                 <option value="normal">{t('industrial.calc.tol.normal')}</option>
-              </select>
+              </Select>
             </label>
-            <button
-              type="button"
-              className="btn btn-sm"
+            <Button
+              size="sm"
               title={t('common.delete')}
               disabled={items.length <= 1}
               onClick={() => setItems((is) => is.filter((_, j) => j !== i))}
             >
               ×
-            </button>
+            </Button>
           </div>
         ))}
       </div>
       <div className="ind-toolbar analysis-row">
-        <button type="button" className="btn btn-sm" onClick={() => setItems((is) => [...is, { ...TOL_ITEM_DEFAULT }])}>
+        <Button size="sm" onClick={() => setItems((is) => [...is, { ...TOL_ITEM_DEFAULT }])}>
           {t('industrial.calc.tol.add_item')}
-        </button>
+        </Button>
       </div>
       <div className="ind-calc-results">
         <ResultRow label={t('industrial.calc.tol.gap_nominal')} value={result?.nominalMm ?? null} unit="mm" />
@@ -578,8 +575,8 @@ function SafetySection() {
         <div className="ind-toolbar analysis-row">
           <label className="ind-field">
             <span>{t('industrial.calc.safety.from_material')}</span>
-            <select
-              className="input input-sm"
+            <Select
+              nativeArrow className="input-sm"
               value=""
               onChange={(e) => {
                 const material = materials.find((m) => m.name === e.target.value);
@@ -591,7 +588,7 @@ function SafetySection() {
               {materials.map((m) => (
                 <option key={m.name} value={m.name}>{m.name}</option>
               ))}
-            </select>
+            </Select>
           </label>
         </div>
       )}
@@ -633,14 +630,13 @@ function CalculatorList({ active, onPick }: { active: string | null; onPick: (id
   return (
     <div className="ind-calc-nav">
       {CALCULATORS.map(({ id, titleKey }) => (
-        <button
+        <Button unstyled
           key={id}
-          type="button"
           className={`ind-calc-nav-item${active === id ? ' is-active' : ''}`}
           onClick={() => onPick(id)}
         >
           {t(titleKey)}
-        </button>
+        </Button>
       ))}
     </div>
   );
@@ -652,10 +648,10 @@ function CalculatorGrid({ onPick }: { onPick: (id: string) => void }) {
   return (
     <div className="ind-calc-grid">
       {CALCULATORS.map(({ id, titleKey, descKey }) => (
-        <button key={id} type="button" className="ind-calc-card" onClick={() => onPick(id)}>
+        <Button unstyled key={id} className="ind-calc-card" onClick={() => onPick(id)}>
           <span className="ind-calc-card-title">{t(titleKey)}</span>
           <span className="ind-calc-card-desc">{t(descKey)}</span>
-        </button>
+        </Button>
       ))}
     </div>
   );

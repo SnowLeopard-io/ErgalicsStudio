@@ -9,6 +9,7 @@
 // were merged into this single floating menu.
 // ==========================================================================
 
+import { Button, Input } from '@ergalics/ui';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useT } from '@/i18n';
 import { useCommandPaletteStore } from '@/stores/commandPaletteStore';
@@ -65,7 +66,7 @@ export function CommandCenterTrigger() {
     >
       {SEARCH_ICON}
       {open ? (
-        <input
+        <Input unstyled
           ref={inputRef}
           className="cc-input"
           value={query}
@@ -83,14 +84,13 @@ export function CommandCenterTrigger() {
           }}
         />
       ) : (
-        <button
-          type="button"
+        <Button unstyled
           className="cc-face"
           aria-label={t('ux.cc.open')}
           onClick={() => setOpen(true)}
         >
           <span className="cc-placeholder">{t('ux.cc.placeholder')}</span>
-        </button>
+        </Button>
       )}
       <kbd className="palette-kbd">{paletteChord.replace(/\+/g, ' ')}</kbd>
     </div>
@@ -227,9 +227,8 @@ export function CommandCenterPanel() {
             {g.items.map((cmd) => {
               const index = results.indexOf(cmd);
               return (
-                <button
+                <Button unstyled
                   key={cmd.id}
-                  type="button"
                   className={`palette-item${index === engine.active ? ' is-active' : ''}`}
                   data-active={index === engine.active}
                   {...itemExtras(cmd, index)}
@@ -247,7 +246,7 @@ export function CommandCenterPanel() {
                     </span>
                   )}
                   {cmd.hint && <span className="palette-item-hint">{cmd.hint}</span>}
-                </button>
+                </Button>
               );
             })}
           </div>

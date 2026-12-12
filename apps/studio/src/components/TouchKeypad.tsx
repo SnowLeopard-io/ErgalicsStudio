@@ -15,6 +15,7 @@
 // and fires `input`, so React controlled fields update like real typing.
 // ==========================================================================
 
+import { Button } from '@ergalics/ui';
 import { useCallback, useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
 import { createPortal } from 'react-dom';
 
@@ -409,9 +410,8 @@ export function TouchKeypad() {
         <span className="touch-keypad-grip" aria-hidden="true" />
         <div className="touch-keypad-modes" role="group" aria-label="键盘布局">
           {(['number', 'formula'] as const).map((layout) => (
-            <button
+            <Button unstyled
               key={layout}
-              type="button"
               className={`touch-keypad-mode${mode === layout ? ' is-active' : ''}`}
               aria-pressed={mode === layout}
               onPointerDown={(event) => {
@@ -421,11 +421,10 @@ export function TouchKeypad() {
               onClick={() => switchMode(layout)}
             >
               {layout === 'number' ? '数字' : '公式'}
-            </button>
+            </Button>
           ))}
         </div>
-        <button
-          type="button"
+        <Button unstyled
           className="touch-keypad-done"
           onPointerDown={(event) => {
             event.preventDefault();
@@ -434,7 +433,7 @@ export function TouchKeypad() {
           onClick={dismiss}
         >
           完成
-        </button>
+        </Button>
       </div>
       <div
         className="touch-keypad-grid"
@@ -442,9 +441,8 @@ export function TouchKeypad() {
         onPointerDown={(event) => event.preventDefault()}
       >
         {keys.map((key) => (
-          <button
+          <Button unstyled
             key={key}
-            type="button"
             className={`touch-keypad-key${
               /^[+\-−×÷^%().,√π]$/.test(key) ? ' is-op' : ''
             }${/^(sin|cos|tan|ln|x²|e)$/.test(key) ? ' is-fn' : ''}${
@@ -454,7 +452,7 @@ export function TouchKeypad() {
             onClick={() => press(key)}
           >
             {key}
-          </button>
+          </Button>
         ))}
       </div>
     </div>,

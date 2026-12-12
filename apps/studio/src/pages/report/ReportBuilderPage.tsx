@@ -7,6 +7,7 @@
 // project.state.reports via the research store.
 // ==========================================================================
 
+import { Button, Checkbox, Input, Select, Textarea } from '@ergalics/ui';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useT } from '@/i18n';
 import { ToolShell } from '@/components/ToolShell';
@@ -346,9 +347,9 @@ export default function ReportBuilderPage() {
           <aside className="figures-side report-side">
             <div className="figures-side-header">
               <h2 className="figures-subtitle">{t('report.reports')}</h2>
-              <button type="button" className="btn btn-sm btn-primary" onClick={beginNew}>
+              <Button size="sm" variant="primary" onClick={beginNew}>
                 + {t('report.new')}
-              </button>
+              </Button>
             </div>
             <ul className="figures-panel-list">
               {reports.map((r) => (
@@ -356,18 +357,17 @@ export default function ReportBuilderPage() {
                   key={r.id}
                   className={`figures-panel-item${selectedId === r.id ? ' figures-panel-active' : ''}`}
                 >
-                  <button type="button" className="figures-panel-select" onClick={() => openReport(r)}>
+                  <Button unstyled className="figures-panel-select" onClick={() => openReport(r)}>
                     <div className="figures-panel-name">{r.name || r.title}</div>
                     <div className="figures-panel-meta">{r.sections.length} sections</div>
-                  </button>
+                  </Button>
                   <div className="figures-panel-actions">
-                    <button
-                      type="button"
-                      className="btn btn-sm btn-danger"
+                    <Button
+                      size="sm" variant="danger"
                       onClick={() => deleteReport(r)}
                     >
                       {t('common.delete')}
-                    </button>
+                    </Button>
                   </div>
                 </li>
               ))}
@@ -376,26 +376,26 @@ export default function ReportBuilderPage() {
 
             <div className="report-meta">
               <label className="figures-label">{t('report.name')}
-                <input className="input" value={name} onChange={(e) => setName(e.target.value)} />
+                <Input value={name} onChange={(e) => setName(e.target.value)} />
               </label>
               <label className="figures-label">{t('report.report_title')}
-                <input className="input" value={title} onChange={(e) => setTitle(e.target.value)} />
+                <Input value={title} onChange={(e) => setTitle(e.target.value)} />
               </label>
               <label className="figures-label">{t('report.subtitle')}
-                <input className="input" value={subtitle} onChange={(e) => setSubtitle(e.target.value)} />
+                <Input value={subtitle} onChange={(e) => setSubtitle(e.target.value)} />
               </label>
               <div className="sweep-row">
                 <label className="figures-label">{t('report.theme')}
-                  <select className="input" value={theme} onChange={(e) => setTheme(e.target.value as ReportTheme)}>
+                  <Select nativeArrow value={theme} onChange={(e) => setTheme(e.target.value as ReportTheme)}>
                     <option value="light">{t('report.theme_light')}</option>
                     <option value="dark">{t('report.theme_dark')}</option>
-                  </select>
+                  </Select>
                 </label>
                 <label className="figures-label">{t('report.lang')}
-                  <select className="input" value={lang} onChange={(e) => setLang(e.target.value as ReportLang)}>
+                  <Select nativeArrow value={lang} onChange={(e) => setLang(e.target.value as ReportLang)}>
                     <option value="zh">{t('report.lang_zh')}</option>
                     <option value="en">{t('report.lang_en')}</option>
-                  </select>
+                  </Select>
                 </label>
               </div>
             </div>
@@ -411,50 +411,47 @@ export default function ReportBuilderPage() {
                     <span className="figures-panel-tag">{i + 1}</span>
                     <strong>{t(`report.section_${d.type}`)}</strong>
                     <span className="report-section-buttons">
-                      <button
-                        type="button"
-                        className="btn btn-sm"
+                      <Button
+                        size="sm"
                         aria-label={t('report.move_up')}
                         title={t('report.move_up')}
                         onClick={() => move(i, -1)}
                       >
                         ↑
-                      </button>
-                      <button
-                        type="button"
-                        className="btn btn-sm"
+                      </Button>
+                      <Button
+                        size="sm"
                         aria-label={t('report.move_down')}
                         title={t('report.move_down')}
                         onClick={() => move(i, 1)}
                       >
                         ↓
-                      </button>
-                      <button
-                        type="button"
-                        className="btn btn-sm btn-danger"
+                      </Button>
+                      <Button
+                        size="sm" variant="danger"
                         aria-label={t('report.remove_section')}
                         title={t('report.remove_section')}
                         onClick={() => removeSection(i)}
                       >
                         ×
-                      </button>
+                      </Button>
                     </span>
                   </div>
                   {(d.type === 'heading' || d.type === 'markdown') && (
                     <>
                       {d.type === 'heading' && (
-                        <select
-                          className="input"
+                        <Select
+                          nativeArrow
                           value={d.level}
                           onChange={(e) => patchDraft(i, { level: Number(e.target.value) as 1 | 2 | 3 })}
                         >
                           <option value={1}>H1</option>
                           <option value={2}>H2</option>
                           <option value={3}>H3</option>
-                        </select>
+                        </Select>
                       )}
-                      <textarea
-                        className="input"
+                      <Textarea
+                        aria-label={`${i + 1}. ${t(`report.section_${d.type}`)}`}
                         rows={d.type === 'markdown' ? 4 : 1}
                         value={d.text}
                         onChange={(e) => patchDraft(i, { text: e.target.value })}
@@ -463,11 +460,11 @@ export default function ReportBuilderPage() {
                   )}
                   {d.type === 'figure' && (
                     <div className="report-field-grid">
-                      <select className="input" value={d.sheetId} onChange={(e) => patchDraft(i, { sheetId: e.target.value })}>
+                      <Select nativeArrow value={d.sheetId} onChange={(e) => patchDraft(i, { sheetId: e.target.value })}>
                         <option value="">{t('report.figure_pick')}</option>
                         {sheets.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
-                      </select>
-                      <input className="input" placeholder={t('figure.caption')} value={d.caption}
+                      </Select>
+                      <Input placeholder={t('figure.caption')} value={d.caption}
                         onChange={(e) => patchDraft(i, { caption: e.target.value })} />
                     </div>
                   )}
@@ -478,14 +475,14 @@ export default function ReportBuilderPage() {
                         placeholderKey="report.table_file"
                         onChange={(name) => patchDraft(i, { fileId: name })}
                       />
-                      <input className="input" placeholder={t('report.table_id')} value={d.tableId}
+                      <Input placeholder={t('report.table_id')} value={d.tableId}
                         onChange={(e) => patchDraft(i, { tableId: e.target.value })} />
-                      <input className="input" placeholder={t('report.table_title')} value={d.title}
+                      <Input placeholder={t('report.table_title')} value={d.title}
                         onChange={(e) => patchDraft(i, { title: e.target.value })} />
-                      <input className="input" title={t('report.max_rows')} value={d.maxRows}
+                      <Input title={t('report.max_rows')} value={d.maxRows}
                         onChange={(e) => patchDraft(i, { maxRows: e.target.value })} />
                       <label className="research-check">
-                        <input type="checkbox" checked={d.includeFull}
+                        <Checkbox checked={d.includeFull}
                           onChange={(e) => patchDraft(i, { includeFull: e.target.checked })} />
                         {t('report.include_full')}
                       </label>
@@ -493,17 +490,17 @@ export default function ReportBuilderPage() {
                   )}
                   {d.type === 'filter' && (
                     <div className="report-field-grid">
-                      <input className="input" placeholder={t('report.filter_id')} value={d.filterId}
+                      <Input placeholder={t('report.filter_id')} value={d.filterId}
                         onChange={(e) => patchDraft(i, { filterId: e.target.value })} />
-                      <input className="input" placeholder={t('report.filter_field')} value={d.field}
+                      <Input placeholder={t('report.filter_field')} value={d.field}
                         onChange={(e) => patchDraft(i, { field: e.target.value })} />
-                      <input className="input" placeholder={t('report.filter_label')} value={d.label}
+                      <Input placeholder={t('report.filter_label')} value={d.label}
                         onChange={(e) => patchDraft(i, { label: e.target.value })} />
-                      <select className="input" value={d.kind}
+                      <Select nativeArrow value={d.kind}
                         onChange={(e) => patchDraft(i, { kind: e.target.value as 'range' | 'categorical' })}>
                         <option value="range">{t('report.filter_range')}</option>
                         <option value="categorical">{t('report.filter_categorical')}</option>
-                      </select>
+                      </Select>
                     </div>
                   )}
                   {d.type === 'runs-summary' && (
@@ -514,7 +511,7 @@ export default function ReportBuilderPage() {
             </ul>
 
             <div className="sweep-actions">
-              <button type="button" className="btn" onClick={handleSave}>{t('report.save')}</button>
+              <Button onClick={handleSave}>{t('report.save')}</Button>
               <ExportArtifacts
                 artifacts={[
                   {
@@ -551,8 +548,8 @@ function DropdownAdd({ onAdd }: { onAdd: (type: SectionType) => void }) {
   const t = useT();
   const types: SectionType[] = ['heading', 'markdown', 'figure', 'table', 'runs-summary', 'filter'];
   return (
-    <select
-      className="input btn-sm report-add-select"
+    <Select
+      nativeArrow className="btn-sm report-add-select"
       value=""
       onChange={(e) => {
         if (e.target.value) onAdd(e.target.value as SectionType);
@@ -563,6 +560,6 @@ function DropdownAdd({ onAdd }: { onAdd: (type: SectionType) => void }) {
       {types.map((ty) => (
         <option key={ty} value={ty}>{t(`report.section_${ty}`)}</option>
       ))}
-    </select>
+    </Select>
   );
 }

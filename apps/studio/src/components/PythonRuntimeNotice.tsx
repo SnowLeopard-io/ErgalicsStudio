@@ -2,6 +2,7 @@
 // waiting on is booting (solver runs, code-mode boot) and, with a retry
 // action, when that boot failed — the failure used to surface only as a
 // generic "compute failed" long after the fact.
+import { Button } from '@ergalics/ui';
 import { useT } from '@/i18n';
 import {
   dismissPythonRuntimeNotice,
@@ -35,17 +36,16 @@ export function PythonRuntimeNotice() {
           <strong>{t('python.runtime.failed')}</strong>
           <span title={error ?? undefined}>{t('python.runtime.failed_hint')}</span>
         </div>
-        <button type="button" className="btn btn-sm btn-primary" onClick={retryPythonRuntime}>
+        <Button size="sm" variant="primary" onClick={retryPythonRuntime}>
           {t('python.runtime.retry')}
-        </button>
-        <button
-          type="button"
-          className="btn btn-sm"
+        </Button>
+        <Button
+          size="sm"
           onClick={dismissPythonRuntimeNotice}
           aria-label={t('python.runtime.dismiss')}
         >
           {t('python.runtime.dismiss')}
-        </button>
+        </Button>
       </div>
     );
   }

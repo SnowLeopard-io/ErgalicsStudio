@@ -1,3 +1,4 @@
+import { IconButton } from '@ergalics/ui';
 import { useNavigate, useParams } from 'react-router-dom';
 import { useT } from '@/i18n';
 import { usePluginStore } from '@/stores/pluginStore';
@@ -17,9 +18,9 @@ export default function PluginViewPage() {
   return (
     <div className="plugin-view">
       <header className="topbar">
-        <button type="button" className="icon-btn" onClick={() => navigate('/workbench')}>
+        <IconButton onClick={() => navigate('/workbench')}>
           ←
-        </button>
+        </IconButton>
         <span className="brand-name">{entry?.name ?? pluginId ?? t('common.unknown')}</span>
         <div className="topbar-actions">
           <LanguageSwitcher />

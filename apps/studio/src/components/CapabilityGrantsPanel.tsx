@@ -2,6 +2,7 @@
 // Settings view of per-project capability grants (v2.8 R3.3).
 // ==========================================================================
 
+import { Button } from '@ergalics/ui';
 import { useState } from 'react';
 import {
   authorizationSnapshot,
@@ -25,16 +26,15 @@ export function CapabilityGrantsPanel() {
             <li key={grant.capabilityId} style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
               <code>{grant.capabilityId}</code>
               <span className="settings-label">{new Date(grant.grantedAt).toLocaleString()}</span>
-              <button
-                type="button"
-                className="btn btn-sm"
+              <Button
+                size="sm"
                 onClick={() => {
                   revokeCapability(grant.capabilityId);
                   setRevision((value) => value + 1);
                 }}
               >
                 {t('capability.auth.revoke')}
-              </button>
+              </Button>
             </li>
           ))}
         </ul>

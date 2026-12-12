@@ -31,7 +31,7 @@ export default defineConfig({
   },
   test: {
     environment: 'node',
-    include: ['tests/**/*.test.ts'],
+    include: ['tests/**/*.test.{ts,tsx}'],
     setupFiles: ['./tests/vitest.setup.ts'],
     // Heavy numerical tests (PINN training) can exceed 30 s when CI workers
     // are contended; 60 s keeps the suite deterministic under load.

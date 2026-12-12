@@ -1,3 +1,4 @@
+import { Button, Input } from '@ergalics/ui';
 import { useEffect, useRef, useState } from 'react';
 import { useT } from '@/i18n';
 import { Modal } from '@/components/Modal';
@@ -66,20 +67,19 @@ export function NamePromptDialog({
       width={420}
       footer={
         <>
-          <button type="button" className="btn" onClick={() => onClose()} disabled={pending}>
+          <Button onClick={() => onClose()} disabled={pending}>
             {t('common.cancel')}
-          </button>
-          <button type="button" className="btn btn-primary" onClick={submit} disabled={pending}>
+          </Button>
+          <Button variant="primary" onClick={submit} disabled={pending}>
             {pending && <span className="spinner" />}
             {t('common.confirm')}
-          </button>
+          </Button>
         </>
       }
     >
       <label className="field-label">{message}</label>
-      <input
+      <Input
         ref={ref}
-        className="input"
         defaultValue={initial}
         disabled={pending}
         onKeyDown={(e) => {

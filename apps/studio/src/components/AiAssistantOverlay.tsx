@@ -21,6 +21,7 @@
 // opens the assistant directly — it must never sit permanently expanded.
 // ==========================================================================
 
+import { Button } from '@ergalics/ui';
 import { useEffect, useRef, useState } from 'react';
 import { useT } from '@/i18n';
 import { useAiPanelStore } from '@/stores/aiPanelStore';
@@ -106,8 +107,7 @@ export function AiAssistantOverlay() {
       {!open && (
         <>
           <span ref={dockRef} className="ai-fab-anchor" aria-hidden="true" />
-          <button
-            type="button"
+          <Button unstyled
             className={`ai-fab${awake ? '' : ' is-puddle'}`}
             title={t('ux.ai.open')}
             aria-label={t('ux.ai.open')}
@@ -125,7 +125,7 @@ export function AiAssistantOverlay() {
             <span className="ai-fab-icon">
               <SparklesIcon size={18} />
             </span>
-          </button>
+          </Button>
         </>
       )}
     </>

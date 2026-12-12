@@ -2,6 +2,7 @@
 // section (sound / motion / rewards switches) and the "Achievements" badge
 // wall. Both render inside the standard settings-section card layout.
 
+import { Button, Checkbox, Select, Slider } from '@ergalics/ui';
 import { useEffect, useRef } from 'react';
 import { useT } from '@/i18n';
 import { downloadBlob } from '@/core/download';
@@ -37,9 +38,8 @@ export function AmbienceSettingsPanel() {
       <div className="settings-row">
         <label className="settings-label" htmlFor="ambience-sound">{t('ambience.sound')}</label>
         <div className="settings-value ambience-row-value">
-          <input
+          <Checkbox
             id="ambience-sound"
-            type="checkbox"
             className="ambience-switch"
             checked={settings.soundEnabled}
             onChange={(e) => setSoundEnabled(e.target.checked)}
@@ -51,9 +51,8 @@ export function AmbienceSettingsPanel() {
       <div className="settings-row">
         <label className="settings-label" htmlFor="ambience-ambient">{t('ambience.ambient')}</label>
         <div className="settings-value ambience-row-value">
-          <input
+          <Checkbox
             id="ambience-ambient"
-            type="checkbox"
             className="ambience-switch"
             checked={settings.ambientEnabled}
             disabled={!settings.soundEnabled}
@@ -65,9 +64,9 @@ export function AmbienceSettingsPanel() {
 
       <div className="settings-row">
         <label className="settings-label" htmlFor="ambience-track">{t('ambience.ambient_track')}</label>
-        <select
+        <Select
           id="ambience-track"
-          className="select settings-control"
+          className="settings-control"
           value={settings.ambientTrack}
           disabled={!settings.soundEnabled || !settings.ambientEnabled}
           onChange={(e) => setAmbientTrack(e.target.value)}
@@ -75,15 +74,14 @@ export function AmbienceSettingsPanel() {
           {AMBIENT_TRACK_IDS.map((id) => (
             <option key={id} value={id}>{t(`ambience.track.${id}`)}</option>
           ))}
-        </select>
+        </Select>
       </div>
 
       <div className="settings-row">
         <label className="settings-label" htmlFor="ambience-volume">{t('ambience.volume')}</label>
         <div className="settings-value ambience-row-value">
-          <input
+          <Slider
             id="ambience-volume"
-            type="range"
             min={0}
             max={100}
             value={settings.volume}
@@ -96,25 +94,24 @@ export function AmbienceSettingsPanel() {
 
       <div className="settings-row">
         <label className="settings-label" htmlFor="ambience-motion">{t('ambience.motion')}</label>
-        <select
+        <Select
           id="ambience-motion"
-          className="select settings-control"
+          className="settings-control"
           value={settings.motion}
           onChange={(e) => setMotion(e.target.value as typeof settings.motion)}
         >
           <option value="full">{t('ambience.motion_full')}</option>
           <option value="reduced">{t('ambience.motion_reduced')}</option>
           <option value="off">{t('ambience.motion_off')}</option>
-        </select>
+        </Select>
       </div>
       <p className="settings-label ambience-hint">{t('ambience.motion_desc')}</p>
 
       <div className="settings-row">
         <label className="settings-label" htmlFor="ambience-rewards">{t('ambience.rewards')}</label>
         <div className="settings-value ambience-row-value">
-          <input
+          <Checkbox
             id="ambience-rewards"
-            type="checkbox"
             className="ambience-switch"
             checked={settings.rewardsEnabled}
             onChange={(e) => setRewardsEnabled(e.target.checked)}
@@ -126,19 +123,17 @@ export function AmbienceSettingsPanel() {
       <div className="settings-row">
         <label className="settings-label">{t('ambience.export')}</label>
         <div className="settings-value ambience-row-value">
-          <button
-            type="button"
-            className="btn"
+          <Button
             onClick={() => {
               downloadBlob('ergalics-ambience-progress.json', exportProgress(), 'application/json');
               notify('success', t('ambience.export_done'));
             }}
           >
             {t('ambience.export')}
-          </button>
-          <button type="button" className="btn" onClick={() => fileRef.current?.click()}>
+          </Button>
+          <Button onClick={() => fileRef.current?.click()}>
             {t('ambience.import')}
-          </button>
+          </Button>
           <input
             ref={fileRef}
             type="file"

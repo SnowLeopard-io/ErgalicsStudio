@@ -5,6 +5,7 @@
 // install/uninstall round-trip), custom .cstheme import and the
 // chart-palette linkage note. All validation lives in core/theme-pack;
 // this component only presents and wires user intent to it.
+import { Button } from '@ergalics/ui';
 import { useEffect, useRef, useState } from 'react';
 import { useT } from '@/i18n';
 import { getLocale } from '@/i18n';
@@ -154,9 +155,9 @@ export function ThemeMarketPanel() {
             t('theme.applied_none')
           )}
           {(active || previewTheme) && (
-            <button type="button" className="btn" style={{ marginLeft: 8 }} onClick={doRemove}>
+            <Button style={{ marginLeft: 8 }} onClick={doRemove}>
               {t('theme.remove_applied')}
-            </button>
+            </Button>
           )}
         </div>
       </div>
@@ -188,12 +189,12 @@ export function ThemeMarketPanel() {
                 {theme.chartPalette && <PaletteSwatch colors={theme.chartPalette} />}
               </div>
               <div className="theme-card-actions">
-                <button type="button" className="btn" onClick={() => doPreview(theme)}>
+                <Button onClick={() => doPreview(theme)}>
                   {previewTheme?.id === theme.id ? t('theme.preview_stop') : t('theme.preview')}
-                </button>
-                <button type="button" className="btn btn-primary" onClick={() => doApply(theme)}>
+                </Button>
+                <Button variant="primary" onClick={() => doApply(theme)}>
                   {t('theme.apply')}
-                </button>
+                </Button>
               </div>
             </div>
           );
@@ -219,13 +220,12 @@ export function ThemeMarketPanel() {
                 {entry.theme.chartPalette && <PaletteSwatch colors={entry.theme.chartPalette} />}
               </div>
               <div className="theme-card-actions">
-                <button
-                  type="button"
-                  className="btn btn-primary"
+                <Button
+                  variant="primary"
                   onClick={() => doApply(entry.theme)}
                 >
                   {t('theme.apply')}
-                </button>
+                </Button>
                 <a className="btn" href={websiteThemeLink(entry.id)} target="_blank" rel="noreferrer">
                   {t('theme.view_on_website')}
                 </a>
@@ -254,16 +254,15 @@ export function ThemeMarketPanel() {
                     {theme.chartPalette && <PaletteSwatch colors={theme.chartPalette} />}
                   </div>
                   <div className="theme-card-actions">
-                    <button type="button" className="btn btn-primary" onClick={() => doApply(theme)}>
+                    <Button variant="primary" onClick={() => doApply(theme)}>
                       {t('theme.apply')}
-                    </button>
-                    <button
-                      type="button"
-                      className="btn btn-danger"
+                    </Button>
+                    <Button
+                      variant="danger"
                       onClick={() => setUninstallTarget(theme)}
                     >
                       {t('theme.uninstall')}
-                    </button>
+                    </Button>
                   </div>
                 </div>
               );
@@ -276,9 +275,9 @@ export function ThemeMarketPanel() {
       <div className="settings-row">
         <label className="settings-label">{t('theme.import')}</label>
         <div className="settings-value">
-          <button type="button" className="btn" onClick={() => fileInputRef.current?.click()}>
+          <Button onClick={() => fileInputRef.current?.click()}>
             {t('theme.import')}
-          </button>
+          </Button>
           <input
             ref={fileInputRef}
             type="file"
@@ -301,16 +300,15 @@ export function ThemeMarketPanel() {
         width={420}
         footer={
           <>
-            <button type="button" className="btn" onClick={() => setUninstallTarget(null)}>
+            <Button onClick={() => setUninstallTarget(null)}>
               {t('common.cancel')}
-            </button>
-            <button
-              type="button"
-              className="btn btn-danger"
+            </Button>
+            <Button
+              variant="danger"
               onClick={() => uninstallTarget && doUninstall(uninstallTarget)}
             >
               {t('common.confirm')}
-            </button>
+            </Button>
           </>
         }
       >

@@ -19,6 +19,7 @@
 // bridge; a Python-only REPL evaluates single expressions (§12).
 // ==========================================================================
 
+import { Button, Input } from '@ergalics/ui';
 import { useEffect, useRef, useState } from 'react';
 import { useShallow } from 'zustand/react/shallow';
 import type * as MonacoNS from 'monaco-editor';
@@ -831,8 +832,7 @@ export function CodeEditor() {
     <div className="block-editor code-editor">
       <SurfaceToolbar>
         <div className="block-editor-toolbar">
-        <button
-          type="button"
+        <Button unstyled
           className="be-run-btn"
           title={t('editor.run.hint')}
           onClick={isRunning ? stop : () => void run()}
@@ -840,17 +840,16 @@ export function CodeEditor() {
         >
           <span className="be-run-icon">{isRunning ? <StopIcon size={12} /> : <PlayIcon size={12} />}</span>
           <span>{isRunning ? t('editor.stop') : t('editor.run')}</span>
-        </button>
+        </Button>
 
         {sessionMeta.filePath && (
-          <button
-            type="button"
-            className="btn btn-sm"
+          <Button
+            size="sm"
             title={sessionMeta.filePath}
             onClick={() => void saveBoundFile()}
           >
             {t('workbench.editor.save')}
-          </button>
+          </Button>
         )}
 
         <span
@@ -908,7 +907,7 @@ export function CodeEditor() {
             {language === 'python' && (
               <div className="code-editor-repl">
                 <span className="code-editor-repl-prompt">&gt;&gt;&gt;</span>
-                <input
+                <Input unstyled
                   ref={replRef}
                   type="text"
                   value={replInput}
@@ -917,9 +916,9 @@ export function CodeEditor() {
                   placeholder={t('editor.repl.placeholder')}
                   spellCheck={false}
                 />
-                <button type="button" className="code-editor-repl-go" onClick={() => void runRepl()} title={t('editor.run')}>
+                <Button unstyled className="code-editor-repl-go" onClick={() => void runRepl()} title={t('editor.run')}>
                   <CornerDownLeftIcon size={12} />
-                </button>
+                </Button>
               </div>
             )}
             {/* CRAN package install — full R runtime only (builtin IR throws). */}
@@ -928,7 +927,7 @@ export function CodeEditor() {
                 <span className="code-editor-repl-prompt">
                   <ToolIcon kind="supplement" size={12} />
                 </span>
-                <input
+                <Input unstyled
                   type="text"
                   value={rPkgInput}
                   onChange={(e) => setRPkgInput(e.target.value)}
@@ -939,15 +938,14 @@ export function CodeEditor() {
                   spellCheck={false}
                   disabled={rInstalling}
                 />
-                <button
-                  type="button"
+                <Button unstyled
                   className="code-editor-repl-go"
                   onClick={() => void installRPackage()}
                   disabled={rInstalling || rPkgInput.trim().length === 0}
                   title={t('r.install.button')}
                 >
                   {rInstalling ? <LoaderIcon size={12} className="is-spinning" /> : <DownloadIcon size={12} />}
-                </button>
+                </Button>
               </div>
             )}
           </div>

@@ -9,6 +9,7 @@
 // low-saturation style; all copy from global i18n.
 // ==========================================================================
 
+import { Button, Input, Select } from '@ergalics/ui';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useT } from '@/i18n';
 import { useAppStore } from '@/stores/appStore';
@@ -318,9 +319,9 @@ export function SynthPage() {
         {/* --- source data --- */}
         <div className="share-section-title">{t('synth.source_title')}</div>
         <div className="analysis-row">
-          <button type="button" className="btn" onClick={() => fileRef.current?.click()}>
+          <Button onClick={() => fileRef.current?.click()}>
             {t('synth.upload')}
-          </button>
+          </Button>
           {fileGroups.project.length > 0 || fileGroups.examples.length > 0 ? (
             <DataFilePickField
               value={projectFile}
@@ -346,9 +347,8 @@ export function SynthPage() {
         <div className="analysis-row synth-params">
           <label className="synth-field">
             <span className="synth-field-label">{t('synth.n_rows')}</span>
-            <input
+            <Input
               type="number"
-              className="input"
               min={1}
               max={100000}
               value={rows}
@@ -357,17 +357,16 @@ export function SynthPage() {
           </label>
           <label className="synth-field">
             <span className="synth-field-label">{t('synth.seed')}</span>
-            <input
+            <Input
               type="number"
-              className="input"
               value={seed}
               onChange={(e) => setSeed(Math.floor(Number(e.target.value) || 0))}
             />
           </label>
           <label className="synth-field">
             <span className="synth-field-label">{t('synth.mode')}</span>
-            <select
-              className="input"
+            <Select
+              nativeArrow
               value={mode}
               onChange={(e) => setMode(e.target.value as SynthMode)}
             >
@@ -376,12 +375,12 @@ export function SynthPage() {
                   {t(`synth.mode_${m.replace('-', '_')}`)}
                 </option>
               ))}
-            </select>
+            </Select>
           </label>
           <label className="synth-field">
             <span className="synth-field-label">{t('synth.privacy')}</span>
-            <select
-              className="input"
+            <Select
+              nativeArrow
               value={privacy}
               onChange={(e) => setPrivacy(e.target.value as PrivacyMode)}
             >
@@ -390,14 +389,13 @@ export function SynthPage() {
                   {t(`synth.privacy_${p.replace('-', '_')}`)}
                 </option>
               ))}
-            </select>
+            </Select>
           </label>
           {privacy === 'dp' && (
             <label className="synth-field">
               <span className="synth-field-label">{t('synth.epsilon')}</span>
-              <input
+              <Input
                 type="number"
-                className="input"
                 min={0.01}
                 step={0.1}
                 value={epsilon}
@@ -408,18 +406,17 @@ export function SynthPage() {
           {privacy === 'k-anonymity' && (
             <label className="synth-field">
               <span className="synth-field-label">{t('synth.k_min')}</span>
-              <input
+              <Input
                 type="number"
-                className="input"
                 min={2}
                 value={k}
                 onChange={(e) => setK(Math.max(2, Math.floor(Number(e.target.value) || 2)))}
               />
             </label>
           )}
-          <button type="button" className="btn btn-primary" onClick={generate}>
+          <Button variant="primary" onClick={generate}>
             {t('synth.generate')}
-          </button>
+          </Button>
         </div>
 
         {/* --- quality report --- */}
@@ -496,14 +493,13 @@ export function SynthPage() {
             <div className="share-section-title">{t('synth.hist_title')}</div>
             <div className="analysis-row synth-hist-tabs">
               {histColumns.map((name) => (
-                <button
+                <Button
                   key={name}
-                  type="button"
-                  className={`btn ${activeColumn === name ? 'btn-primary' : ''}`}
+                  variant={activeColumn === name ? 'primary' : 'default'}
                   onClick={() => setActiveColumn(name)}
                 >
                   {name}
-                </button>
+                </Button>
               ))}
             </div>
             {activeColumn && (

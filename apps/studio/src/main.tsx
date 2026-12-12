@@ -10,6 +10,7 @@ import { initOrientationLock } from '@/core/orientation';
 import { restoreAppliedTheme } from '@/core/theme-pack/registry';
 import { registerPluginBridges } from '@/core/plugin-host/register-bridges';
 import './styles/global.css';
+import '@ergalics/ui/styles.css';
 import './styles/app.css';
 import './styles/industrial-workbench.css';
 import './styles/blocks.css';
@@ -17,6 +18,8 @@ import './styles/animations.css';
 import './styles/lab-polish.css';
 import './styles/ambience.css';
 import './styles/data-editor.css';
+import './styles/scientific-controls.css';
+import './styles/research-details.css';
 
 // Wire host IoC bridges (figure store, ambience audio, pyodide status, chart
 // palette) before any plugin or plot helper runs.

@@ -1,3 +1,4 @@
+import { Button } from '@ergalics/ui';
 import { useRef, type ReactNode } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useT } from '@/i18n';
@@ -53,32 +54,29 @@ export function EmptyProject({ compact }: { compact?: boolean }) {
       description={t('empty.project.desc')}
       actions={
         <>
-          <button
-            type="button"
-            className="btn btn-primary btn-sm"
+          <Button
+            variant="primary" size="sm"
             onClick={() => {
               void createProject('').then(() => notify('success', t('project.new')));
             }}
           >
             <PlusIcon size={14} /> {t('project.new')}
-          </button>
-          <button
-            type="button"
-            className="btn btn-sm"
+          </Button>
+          <Button
+            size="sm"
             onClick={() => fileInputRef.current?.click()}
           >
             <FolderOpenIcon size={14} /> {t('project.open')}
-          </button>
-          <button
-            type="button"
-            className="btn btn-sm"
+          </Button>
+          <Button
+            size="sm"
             onClick={() => folderInputRef.current?.click()}
           >
             <FolderOpenIcon size={14} /> {t('project.open_folder')}
-          </button>
-          <button type="button" className="btn btn-sm" onClick={() => navigate('/')}>
+          </Button>
+          <Button size="sm" onClick={() => navigate('/')}>
             {t('empty.project.back')}
-          </button>
+          </Button>
           <input
             ref={fileInputRef}
             type="file"

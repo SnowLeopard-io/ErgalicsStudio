@@ -1,0 +1,144 @@
+/* Shared design tokens. Hosts select the palette with data-theme on the document root. */
+:root {
+  /* ---- size tokens ---- */
+  --radius-sm: 5px;
+  --radius-md: 8px;
+  --radius-lg: 10px;
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 24px;
+  --space-6: 32px;
+  --space-7: 44px;
+  --space-8: 56px;
+  --font-size-xs: 11px;
+  --font-size-sm: 12px;
+  --font-size-base: 13.5px;
+  --font-size-md: 15px;
+  --font-size-lg: 19px;
+  --font-size-xl: 26px;
+  --font-size-hero: 44px;
+  /* UI prose/labels use a humanist sans stack for a modern workbench feel;
+     code, numeric readouts and instrument chrome keep the mono stack via
+     --font-mono (applied explicitly on those surfaces). */
+  --font-sans: 'Inter', 'SF Pro Text', -apple-system, BlinkMacSystemFont,
+    'Segoe UI Variable Display', 'Segoe UI', 'PingFang SC',
+    'Microsoft YaHei', system-ui, sans-serif;
+  --font-mono: 'JetBrains Mono', 'Fira Code', ui-monospace, SFMono-Regular,
+    Consolas, 'PingFang SC', 'Microsoft YaHei', monospace;
+  /* Data surfaces (console / variables): mono for code, but CJK must resolve
+     to a sans face. Windows' generic `monospace` maps to a serif (SimSun), so
+     the CJK families are listed explicitly before the generic fallback. */
+  --font-console: 'JetBrains Mono', 'Cascadia Mono', Consolas,
+    'Microsoft YaHei UI', 'Microsoft YaHei', 'PingFang SC',
+    'Noto Sans Mono CJK SC', monospace;
+  --font-family: var(--font-sans);
+  --transition-fast: 120ms ease;
+  --transition-base: 200ms cubic-bezier(0.22, 0.61, 0.36, 1);
+  --shadow-1: 0 1px 2px rgba(5, 20, 26, 0.08);
+  --shadow-2: 0 5px 16px rgba(5, 20, 26, 0.14);
+  --shadow-3: 0 18px 54px rgba(5, 20, 26, 0.22);
+  --focus-ring: 0 0 0 2px var(--color-bg-primary), 0 0 0 4px var(--color-accent);
+  /* Motion easing. `--ease-out` matches the console's calm settle;
+     `--ease-spring` adds a hair of overshoot for "pop" entrances without
+     feeling bouncy. */
+  --ease-out: cubic-bezier(0.22, 0.61, 0.36, 1);
+  --ease-spring: cubic-bezier(0.34, 1.4, 0.5, 1);
+}
+
+/* ---- dark theme (default) — graphite ---- */
+:root:not([data-theme]),
+:root[data-theme='dark'] {
+  --color-bg-primary: #10171b;
+  --color-bg-secondary: #161e23;
+  --color-bg-tertiary: #202a30;
+  --color-bg-elevated: #1a242a;
+  --color-bg-hover: #212f35;
+  --color-bg-active: #2a3c43;
+  --color-bg-overlay: rgba(4, 8, 12, 0.66);
+
+  --color-text-primary: #e6eeef;
+  --color-text-secondary: #a6b9c1;
+  --color-text-tertiary: #8ca3ae;
+  --color-text-inverse: #09201e;
+  --color-text-disabled: #647983;
+
+  --color-border: #2c3a40;
+  --color-border-hover: #43565f;
+  --color-border-strong: #627984;
+
+  --color-accent: #60c9b4;
+  --color-accent-hover: #7cdcc7;
+  --color-accent-active: #4cb6a2;
+  --color-accent-soft: rgba(96, 201, 180, 0.14);
+  --color-accent-text: #7cdcc7;
+
+  /* Badge colors are tuned separately for each theme. */
+  --cat-scientific: #22d3ee;
+  --cat-scientific-soft: rgba(34, 211, 238, 0.16);
+  --cat-fun: #f472b6;
+  --cat-fun-soft: rgba(244, 114, 182, 0.16);
+  --cat-utility: #a78bfa;
+  --cat-utility-soft: rgba(167, 139, 250, 0.16);
+
+  --color-success: #34d399;
+  --color-warning: #fbbf24;
+  --color-error: #f87171;
+  --color-success-soft: rgba(52, 211, 153, 0.14);
+  --color-warning-soft: rgba(251, 191, 36, 0.16);
+  --color-error-soft: rgba(248, 113, 113, 0.16);
+
+  --color-canvas: #0e1519;
+  --color-scrollbar: #36474f;
+  --color-glow: rgba(96, 201, 180, 0.22);
+  --glow-hover: rgba(96, 201, 180, 0.10);
+}
+
+/* ---- light theme — paper ---- */
+:root[data-theme='light'] {
+  --color-bg-primary: #f6f9f9;
+  --color-bg-secondary: #eef3f4;
+  --color-bg-tertiary: #e3ebeb;
+  --color-bg-elevated: #ffffff;
+  --color-bg-hover: #e5eded;
+  --color-bg-active: #d8e5e6;
+  --color-bg-overlay: rgba(15, 23, 42, 0.45);
+
+  --color-text-primary: #162832;
+  --color-text-secondary: #435e68;
+  --color-text-tertiary: #526b76;
+  --color-text-inverse: #ffffff;
+  --color-text-disabled: #72878e;
+
+  --color-border: #d2dfe1;
+  --color-border-hover: #abbfc4;
+  --color-border-strong: #758b94;
+
+  --color-accent: #08766b;
+  --color-accent-hover: #05665c;
+  --color-accent-active: #085d53;
+  --color-accent-soft: rgba(8, 118, 107, 0.12);
+  --color-accent-text: #08766b;
+
+  /* Darker variants of the badge hues: the dark-theme cyan/pink/violet sit
+     near 2:1 contrast on white. */
+  --cat-scientific: #0e7490;
+  --cat-scientific-soft: rgba(14, 116, 144, 0.12);
+  --cat-fun: #be185d;
+  --cat-fun-soft: rgba(190, 24, 93, 0.12);
+  --cat-utility: #6d28d9;
+  --cat-utility-soft: rgba(109, 40, 217, 0.12);
+
+  --color-success: #15803d;
+  --color-warning: #a04d0d;
+  --color-error: #c13131;
+  --color-success-soft: rgba(21, 128, 61, 0.12);
+  --color-warning-soft: rgba(180, 83, 9, 0.14);
+  --color-error-soft: rgba(220, 38, 38, 0.12);
+
+  --color-canvas: #ffffff;
+  --color-scrollbar: #bfcdcf;
+  --color-glow: rgba(8, 118, 107, 0.18);
+  --glow-hover: rgba(8, 118, 107, 0.08);
+}

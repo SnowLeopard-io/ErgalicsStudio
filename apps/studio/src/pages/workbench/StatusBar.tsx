@@ -1,3 +1,4 @@
+import { Button } from '@ergalics/ui';
 import { useEffect, useRef, useState } from 'react';
 import { useT } from '@/i18n';
 import { useAppStore } from '@/stores/appStore';
@@ -157,15 +158,14 @@ export function StatusBar() {
               <span className="statusbar-progress-bar" />
             </span>
             {canCancel ? (
-              <button type="button" className="statusbar-progress-cancel" onClick={cancelTask}>
+              <Button unstyled className="statusbar-progress-cancel" onClick={cancelTask}>
                 {t('ux.progress.cancel')}
-              </button>
+              </Button>
             ) : null}
           </div>
         )}
         <TaskCenter />
-        <button
-          type="button"
+        <Button unstyled
           className={`gpu-chip statusbar-btn${gpuActive ? ' gpu-active' : ''}`}
           title={t('ux.perf.title')}
           aria-label={t('ux.perf.title')}
@@ -177,9 +177,8 @@ export function StatusBar() {
             ? `${gpu.name} · WebGPU`
             : `CPU${cpuLabel ? ` · ${cpuLabel}` : ''}`}
           {gpuActive && perf.gpuMs > 0 ? ` · ${perf.gpuMs.toFixed(1)} ms` : ''}
-        </button>
-        <button
-          type="button"
+        </Button>
+        <Button unstyled
           className={`statusbar-btn statusbar-fps${lowFps ? ' is-warn' : ''}`}
           title={t('ux.perf.title')}
           aria-label={t('ux.perf.title')}
@@ -188,7 +187,7 @@ export function StatusBar() {
           onClick={() => setPerfOpen((v) => !v)}
         >
           {tabIdle ? t('ux.perf.idle') : `${perf.fps} FPS`}
-        </button>
+        </Button>
       </div>
       <div className="statusbar-right">
         {activePlugin ? <span>{activePlugin.name}</span> : <span>{t('workbench.right.no_plugin')}</span>}

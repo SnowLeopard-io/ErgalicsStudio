@@ -1,5 +1,5 @@
 import { LOCALES, useLocale, useT } from '@/i18n';
-import { Dropdown } from './Dropdown';
+import { Dropdown } from '@ergalics/ui';
 
 export function LanguageSwitcher() {
   const { locale, setLocale } = useLocale();

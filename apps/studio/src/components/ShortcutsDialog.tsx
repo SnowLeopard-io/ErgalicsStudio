@@ -8,6 +8,7 @@
 // harmless inside inputs.
 // ==========================================================================
 
+import { Button } from '@ergalics/ui';
 import { useEffect, useState } from 'react';
 import { useT } from '@/i18n';
 import { Modal } from './Modal';
@@ -137,22 +138,20 @@ export function ShortcutsDialog() {
           </section>
         ))}
         <div className="keybind-tools">
-          <button type="button" className="btn btn-sm" onClick={() => setEditing((v) => !v)}>
+          <Button size="sm" onClick={() => setEditing((v) => !v)}>
             {t('keybind.binding')}
-          </button>
-          <button
-            type="button"
-            className="btn btn-sm"
+          </Button>
+          <Button
+            size="sm"
             onClick={() => {
               const json = useKeybindingsStore.getState().exportBindings();
               void navigator.clipboard?.writeText(json).catch(() => undefined);
             }}
           >
             {t('keybind.export')}
-          </button>
-          <button
-            type="button"
-            className="btn btn-sm"
+          </Button>
+          <Button
+            size="sm"
             onClick={() => {
               const input = document.createElement('input');
               input.type = 'file';
@@ -172,14 +171,13 @@ export function ShortcutsDialog() {
             }}
           >
             {t('keybind.import')}
-          </button>
-          <button
-            type="button"
-            className="btn btn-sm"
+          </Button>
+          <Button
+            size="sm"
             onClick={() => useKeybindingsStore.getState().resetBindings()}
           >
             {t('keybind.reset')}
-          </button>
+          </Button>
         </div>
         {editing && (
           <div className="keybind-list">
@@ -191,13 +189,12 @@ export function ShortcutsDialog() {
                     <kbd key={k} className="keybind-kbd">{k}</kbd>
                   ))}
                 </span>
-                <button
-                  type="button"
-                  className="btn btn-sm"
+                <Button
+                  size="sm"
                   onClick={() => useKeybindingsStore.getState().requestCapture(id, action.label)}
                 >
                   {t('keybind.binding')}
-                </button>
+                </Button>
               </div>
             ))}
           </div>

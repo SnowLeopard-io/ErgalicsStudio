@@ -1,13 +1,12 @@
 // ==========================================================================
 // FR-01 — Welcome-page subject template browser
 //
-// Modal panel over the template catalog: subject filter chips + search +
-// cards (subject / difficulty / estimated minutes / tool icons). Picking a
-// card loads the template project and routes to its first concrete tool
-// step; the guided-tour overlay then appears top-right.
+// The template browser previews the catalog data without instantiating a
+// project. Choosing a template loads it and opens its first guided step.
 // ==========================================================================
 
-import { useMemo, useState } from 'react';
+import { Button, Input } from '@ergalics/ui';
+import { lazy, Suspense, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useLocale, useT } from '@/i18n';
 import { Modal } from '@/components/Modal';
@@ -21,6 +20,9 @@ import {
   type TemplateSubject,
 } from '@/core/templates';
 import { useAppStore } from '@/stores/appStore';
+import './templates.css';
+
+const TemplatePreview = lazy(() => import('./TemplatePreview'));
 
 const SUBJECTS: TemplateSubject[] = [
   'physics',
@@ -76,32 +78,31 @@ export function TemplatePanel({ open, onClose }: { open: boolean; onClose: () =>
   };
 
   return (
-    <Modal open={open} onClose={onClose} title={t('tpl.browse_title')} width={860}>
+    <Modal open={open} onClose={onClose} title={t('tpl.browse_title')} width={1220} className="template-panel">
       <p className="template-panel-desc">{t('tpl.browse_desc')}</p>
       <div className="template-panel-toolbar">
         <div className="chips template-subject-chips" role="group" aria-label={t('tpl.filter.all')}>
-          <button
-            type="button"
+          <Button unstyled
             className={`chip${subject === 'all' ? ' is-active' : ''}`}
+            aria-pressed={subject === 'all'}
             onClick={() => setSubject('all')}
           >
             {t('tpl.filter.all')}
-          </button>
+          </Button>
           {SUBJECTS.map((s) => (
-            <button
+            <Button unstyled
               key={s}
-              type="button"
               className={`chip${subject === s ? ' is-active' : ''}`}
+              aria-pressed={subject === s}
               onClick={() => setSubject(s)}
             >
               {t(`tpl.subject.${s}`)}
-            </button>
+            </Button>
           ))}
         </div>
-        <div className="menu-filter template-search">
-          <SearchIcon size={13} />
-          <input
-            className="menu-filter-input"
+        <div className="template-search">
+          <SearchIcon size={16} />
+          <Input
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder={t('tpl.search_placeholder')}
@@ -114,16 +115,19 @@ export function TemplatePanel({ open, onClose }: { open: boolean; onClose: () =>
 
       <div className="template-grid">
         {items.map((tpl) => (
-          <article key={tpl.id} className="template-card card">
+          <article key={tpl.id} className="template-card">
             <div className="template-card-tags">
-              <span className="tag tag-primary">{t(`tpl.subject.${tpl.subject}`)}</span>
-              <span className="tag tag-muted">{t(`tpl.difficulty.${tpl.difficulty}`)}</span>
+              <span>{t(`tpl.subject.${tpl.subject}`)}</span>
+              <span>{t(`tpl.difficulty.${tpl.difficulty}`)}</span>
               <span className="template-card-minutes">
                 <ClockIcon size={12} /> {t('tpl.minutes', { n: tpl.minutes })}
               </span>
             </div>
             <h3 className="template-card-title">{pickLocale(tpl.title, locale)}</h3>
-            <p className="template-card-summary">{pickLocale(tpl.summary, locale)}</p>
+            <div className="template-card-body">
+              <p className="template-card-summary">{pickLocale(tpl.summary, locale)}</p>
+              <Suspense fallback={null}><TemplatePreview id={tpl.id} /></Suspense>
+            </div>
             <div className="template-card-tools" title={t('tpl.tools')}>
               {tpl.tools.map((id) => {
                 const toolDef = getTool(id);
@@ -139,14 +143,14 @@ export function TemplatePanel({ open, onClose }: { open: boolean; onClose: () =>
               })}
             </div>
             <div className="template-card-foot">
-              <button
-                type="button"
-                className="btn btn-sm btn-primary"
+              <Button
+                size="sm"
+                aria-label={`${t('tpl.open')} · ${pickLocale(tpl.title, locale)}`}
                 onClick={() => void use(tpl)}
                 disabled={busy !== null}
               >
                 {busy === tpl.id ? t('tpl.loading') : t('tpl.open')}
-              </button>
+              </Button>
             </div>
           </article>
         ))}

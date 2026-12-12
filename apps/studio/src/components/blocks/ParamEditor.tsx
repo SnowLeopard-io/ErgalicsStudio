@@ -6,6 +6,7 @@
 // edited as comma-separated text.
 // ==========================================================================
 
+import { Checkbox, Input } from '@ergalics/ui';
 import { useEffect, useRef, useState } from 'react';
 import { useShallow } from 'zustand/react/shallow';
 import { useLocale, useT } from '@/i18n';
@@ -62,7 +63,13 @@ function useDraft(
   return { draft, setDraft, commit, lastCommit, lastKey };
 }
 
-function NumberInput({ value, onChange }: { value: number; onChange: (v: number) => void }) {
+interface ParamInputProps<T> {
+  label: string;
+  value: T;
+  onChange: (value: T) => void;
+}
+
+function NumberInput({ label, value, onChange }: ParamInputProps<number>) {
   const keyOf = (v: unknown) => (Number.isFinite(Number(v)) ? String(Number(v)) : 'NaN');
   const fmt = (v: unknown) => String(v);
   const { draft, setDraft, commit, lastCommit } = useDraft(keyOf, fmt, value);
@@ -84,10 +91,10 @@ function NumberInput({ value, onChange }: { value: number; onChange: (v: number)
   };
 
   return (
-    <input
+    <Input
       type="text"
       inputMode="decimal"
-      className="input"
+      aria-label={label}
       value={draft}
       onChange={(e) => handleChange(e.target.value)}
       onBlur={handleBlur}
@@ -95,7 +102,7 @@ function NumberInput({ value, onChange }: { value: number; onChange: (v: number)
   );
 }
 
-function ArrayInput({ value, onChange }: { value: unknown[]; onChange: (v: unknown[]) => void }) {
+function ArrayInput({ label, value, onChange }: ParamInputProps<unknown[]>) {
   const keyOf = (v: unknown) => JSON.stringify(v ?? []);
   const fmt = (v: unknown) => (v as unknown[]).map(String).join(', ');
   const { draft, setDraft, commit, lastKey } = useDraft(keyOf, fmt, value);
@@ -111,9 +118,9 @@ function ArrayInput({ value, onChange }: { value: unknown[]; onChange: (v: unkno
   };
 
   return (
-    <input
+    <Input
       type="text"
-      className="input"
+      aria-label={label}
       value={draft}
       onChange={(e) => setDraft(e.target.value)}
       onBlur={handleCommit}
@@ -124,27 +131,27 @@ function ArrayInput({ value, onChange }: { value: unknown[]; onChange: (v: unkno
   );
 }
 
-function ParamInput({ value, onChange }: { value: unknown; onChange: (v: unknown) => void }) {
+function ParamInput({ label, value, onChange }: ParamInputProps<unknown>) {
   if (typeof value === 'boolean') {
     return (
-      <input
-        type="checkbox"
+      <Checkbox
+        aria-label={label}
         checked={value}
         onChange={(e) => onChange(e.target.checked)}
       />
     );
   }
   if (typeof value === 'number') {
-    return <NumberInput value={value} onChange={(n) => onChange(n)} />;
+    return <NumberInput label={label} value={value} onChange={(n) => onChange(n)} />;
   }
   if (Array.isArray(value)) {
-    return <ArrayInput value={value} onChange={(arr) => onChange(arr)} />;
+    return <ArrayInput label={label} value={value} onChange={(arr) => onChange(arr)} />;
   }
   if (typeof value === 'string') {
     return (
-      <input
+      <Input
         type="text"
-        className="input"
+        aria-label={label}
         value={value}
         onChange={(e) => onChange(e.target.value)}
       />
@@ -204,9 +211,10 @@ export function ParamEditor() {
       {keys.length === 0 && <div className="empty-hint">{t('blocks.params.none')}</div>}
       {keys.map((key) => {
         const isFilePick = meta.id === 'source.file' && key === 'fileName';
+        const label = blockParamLabel(meta, key, locale);
         return (
           <label key={key} className="block-param-field">
-            <span className="block-param-label">{blockParamLabel(meta, key, locale)}</span>
+            <span className="block-param-label">{label}</span>
             {isFilePick ? (
               <FilePickInput
                 value={params[key]}
@@ -214,6 +222,7 @@ export function ParamEditor() {
               />
             ) : (
               <ParamInput
+                label={label}
                 value={params[key]}
                 onChange={(v) => updateParams(selected.id, { [key]: v })}
               />

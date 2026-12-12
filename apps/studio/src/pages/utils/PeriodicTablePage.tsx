@@ -6,6 +6,7 @@
 // for the selected element. Pure static dataset, no project data involved.
 // ==========================================================================
 
+import { Button, Input } from '@ergalics/ui';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useLocale, useT } from '@/i18n';
@@ -115,9 +116,8 @@ export default function PeriodicTablePage() {
     const dimmed = matches && !matches.has(e.z);
     const active = selected?.z === e.z;
     return (
-      <button
+      <Button unstyled
         key={e.z}
-        type="button"
         className={`pt-tile ${CAT_TILE_CLASS[e.cat]}${dimmed ? ' pt-dim' : ''}${active ? ' pt-active' : ''}`}
         style={{ gridRow: e.row, gridColumn: e.col }}
         onClick={(ev) => openAt(e, ev.currentTarget)}
@@ -127,7 +127,7 @@ export default function PeriodicTablePage() {
         <span className="pt-sym">{e.sym}</span>
         <span className="pt-name">{e.zh}</span>
         <span className="pt-mass">{e.mass}</span>
-      </button>
+      </Button>
     );
   };
 
@@ -136,8 +136,8 @@ export default function PeriodicTablePage() {
       <div className="util-page" ref={pageRef}>
         <div className="util-card">
           <div className="util-row">
-            <input
-              className="input util-grow"
+            <Input
+              className="util-grow"
               type="text"
               value={query}
               placeholder={t('pt.search')}
@@ -146,9 +146,9 @@ export default function PeriodicTablePage() {
               aria-label={t('pt.search')}
             />
             {selected && (
-              <button type="button" className="btn btn-sm btn-ghost" onClick={closePop}>
+              <Button size="sm" variant="ghost" onClick={closePop}>
                 {t('pt.clear')}
-              </button>
+              </Button>
             )}
           </div>
 

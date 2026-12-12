@@ -6,6 +6,7 @@
 // geometry.ts; interaction is delegated up to BlockCanvas via callbacks.
 // ==========================================================================
 
+import { Button } from '@ergalics/ui';
 import { memo } from 'react';
 import type { BlockInstance, BlockMeta } from '@/types/block';
 import type { FlowBuildStepInfo, NodeStatus } from '@/stores/blockStore';
@@ -110,8 +111,7 @@ function BlockNodeImpl(props: BlockNodeProps) {
           </span>
         )}
         {status !== 'idle' && <span className={`block-node-state is-${status}`} />}
-        <button
-          type="button"
+        <Button unstyled
           className="block-node-delete"
           title={t('common.delete')}
           onPointerDown={(e) => e.stopPropagation()}
@@ -121,7 +121,7 @@ function BlockNodeImpl(props: BlockNodeProps) {
           }}
         >
           <CloseIcon size={11} />
-        </button>
+        </Button>
       </div>
 
       {paramEntries.length > 0 && (

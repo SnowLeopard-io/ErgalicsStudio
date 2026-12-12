@@ -3,6 +3,7 @@
 // v2.8 R3.3: grants are per project and revocable from Settings.
 // ==========================================================================
 
+import { Button } from '@ergalics/ui';
 import { useMemo, useState } from 'react';
 import { capabilityRegistry } from '@/core/capabilities/registry';
 import { ensureSuiteCapabilities } from '@/core/capabilities/suites';
@@ -33,17 +34,16 @@ export function CapabilityAuthorizationBar() {
     }}>
       <strong>{t('capability.auth.title', { count: pending.length })}</strong>
       {pending.map((id) => (
-        <button
+        <Button
           key={id}
-          type="button"
-          className="btn btn-sm btn-primary"
+          size="sm" variant="primary"
           onClick={() => {
             grantCapability(id);
             setRevision((value) => value + 1);
           }}
         >
           {t('capability.auth.allow', { id })}
-        </button>
+        </Button>
       ))}
     </div>
   );

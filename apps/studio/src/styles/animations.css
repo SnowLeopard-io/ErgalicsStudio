@@ -260,23 +260,6 @@
   color: var(--color-error);
 }
 
-/* ---- welcome hero cascade (distilled page: title → subtitle → CTA) ------- */
-
-.welcome-title {
-  animation: fade-up 0.5s var(--ease-spring) backwards;
-  animation-delay: 0.04s;
-}
-
-.welcome-subtitle {
-  animation: fade-up 0.5s var(--ease-spring) backwards;
-  animation-delay: 0.1s;
-}
-
-.welcome-cta-row {
-  animation: fade-up 0.5s var(--ease-spring) backwards;
-  animation-delay: 0.16s;
-}
-
 /* ---- toast / banner exit states (driven from Feedback.tsx) ---- */
 
 .toast.leaving {
@@ -328,8 +311,7 @@
 .stagger > :nth-child(9) { animation-delay: 0.26s; }
 .stagger > :nth-child(n + 10) { animation-delay: 0.29s; }
 
-/* Dropdown menus: each row lands a beat after the shell (menu-in runs
-   120ms; the last row settles by ~300ms, inside Dropdown's 360ms re-fit). */
+/* Stagger the rows after the dropdown shell begins its entrance. */
 .menu > .menu-item:nth-child(1) { animation-delay: 0.02s; }
 .menu > .menu-item:nth-child(2) { animation-delay: 0.045s; }
 .menu > .menu-item:nth-child(3) { animation-delay: 0.07s; }
@@ -349,40 +331,6 @@
   to {
     transform: scaleX(1);
   }
-}
-
-/* ---- overlay exits (Modal / Dropdown) ----
-   Entrances live in global.css; the matching exits live here beside the other
-   leaving states. Components keep the node mounted via usePresence and flip
-   `.leaving` for one animation window, so closing mirrors opening. */
-
-@keyframes overlay-fade-out {
-  from { opacity: 1; }
-  to { opacity: 0; }
-}
-
-@keyframes modal-out {
-  from { opacity: 1; transform: translateY(0) scale(1); }
-  to { opacity: 0; transform: translateY(8px) scale(0.98); }
-}
-
-@keyframes menu-out {
-  from { opacity: 1; transform: translateY(0); }
-  to { opacity: 0; transform: translateY(-4px); }
-}
-
-.modal-overlay.leaving {
-  animation: overlay-fade-out 0.18s ease forwards;
-  pointer-events: none;
-}
-
-.modal-overlay.leaving .modal {
-  animation: modal-out 0.18s ease forwards;
-}
-
-.menu.leaving {
-  animation: menu-out 0.15s ease forwards;
-  pointer-events: none;
 }
 
 /* ---- collapsible details ----
@@ -420,9 +368,6 @@ details > summary {
   .sidebar,
   .right-panel,
   .status-dot,
-  .welcome-title,
-  .welcome-subtitle,
-  .welcome-cta-row,
   .central-drop-hint,
   .panel-wrap-opening,
   .panel-wrap-closing,
@@ -436,10 +381,7 @@ details > summary {
   }
 
   .toast.leaving,
-  .banner.leaving,
-  .modal-overlay.leaving,
-  .modal-overlay.leaving .modal,
-  .menu.leaving {
+  .banner.leaving {
     animation: none !important;
     opacity: 0;
   }

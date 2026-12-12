@@ -7,6 +7,7 @@
 // string the rest of the app parses.
 // ==========================================================================
 
+import { Button } from '@ergalics/ui';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useT } from '@/i18n';
 
@@ -85,8 +86,7 @@ export function DatePicker({ value, onChange, placeholder }: DatePickerProps) {
 
   return (
     <div className="datepicker" ref={rootRef}>
-      <button
-        type="button"
+      <Button unstyled
         className={`datepicker-trigger${value ? '' : ' is-empty'}`}
         aria-haspopup="dialog"
         aria-expanded={open}
@@ -97,17 +97,17 @@ export function DatePicker({ value, onChange, placeholder }: DatePickerProps) {
           <path d="M2 6.6h12M5.4 1.8v2.6M10.6 1.8v2.6" />
         </svg>
         <span>{value || placeholder}</span>
-      </button>
+      </Button>
       {open && (
         <div className="datepicker-pop" role="dialog" aria-label={placeholder}>
           <header className="datepicker-head">
-            <button type="button" onClick={() => shiftMonth(-1)} aria-label={t('datepicker.prev')}>
+            <Button unstyled onClick={() => shiftMonth(-1)} aria-label={t('datepicker.prev')}>
               ‹
-            </button>
+            </Button>
             <span>{t('datepicker.month', { year: cursor.year, month: cursor.month + 1 })}</span>
-            <button type="button" onClick={() => shiftMonth(1)} aria-label={t('datepicker.next')}>
+            <Button unstyled onClick={() => shiftMonth(1)} aria-label={t('datepicker.next')}>
               ›
-            </button>
+            </Button>
           </header>
           <div className="datepicker-grid">
             {weekdays.map((label, index) => (
@@ -117,9 +117,8 @@ export function DatePicker({ value, onChange, placeholder }: DatePickerProps) {
             ))}
             {cells.map((cell, index) =>
               cell ? (
-                <button
+                <Button unstyled
                   key={cell.value}
-                  type="button"
                   className={`datepicker-day${cell.value === value ? ' is-selected' : ''}${
                     cell.value === todayValue ? ' is-today' : ''
                   }`}
@@ -129,31 +128,29 @@ export function DatePicker({ value, onChange, placeholder }: DatePickerProps) {
                   }}
                 >
                   {cell.day}
-                </button>
+                </Button>
               ) : (
                 <span key={`blank-${index}`} />
               ),
             )}
           </div>
           <footer className="datepicker-foot">
-            <button
-              type="button"
+            <Button unstyled
               onClick={() => {
                 onChange('');
                 setOpen(false);
               }}
             >
               {t('datepicker.clear')}
-            </button>
-            <button
-              type="button"
+            </Button>
+            <Button unstyled
               onClick={() => {
                 onChange(todayValue);
                 setOpen(false);
               }}
             >
               {t('datepicker.today')}
-            </button>
+            </Button>
           </footer>
         </div>
       )}

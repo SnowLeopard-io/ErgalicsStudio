@@ -7,6 +7,7 @@
 // Upload File, and Load Template.
 // ==========================================================================
 
+import { Button } from '@ergalics/ui';
 import { useMemo, useRef, useState } from 'react';
 import { useLocale } from '@/i18n';
 import type { Plugin } from '@ergalics/plugin-sdk';
@@ -27,6 +28,7 @@ import { useDataEditorStore } from '@/stores/dataEditorStore';
 import { useProjectStore } from '@/stores/projectStore';
 import { useAppStore } from '@/stores/appStore';
 import { DataFilePickerModal } from '@/components/DataFilePickerModal';
+import { ChevronDownIcon, ChevronRightIcon, DatabaseIcon, DownloadIcon, LayersIcon, TableIcon, ToolIcon } from '@/components/icons';
 
 function formatTypeBadge(col: TabularColumnDescriptor, zh: boolean): string {
   switch (col.displayType) {
@@ -175,40 +177,43 @@ export function PluginDataSection({ pluginId, plugin }: PluginDataSectionProps) 
       ? '数据输入'
       : 'Data Input';
 
-  const descText = activeSchema
-    ? activeSchema.descriptionI18n?.[locale] ?? activeSchema.description
-    : undefined;
+  // The shared XY editor validates table shape, not the sample size
+  // required by the transit detector. Keep both requirements visible.
+  const transit = pluginId === 'example.astro-transit' && activeSchema?.kind === 'tabular';
+  const descText = transit
+    ? zh
+      ? '拟合至少需要 20 行有效数据。x 为时间（天），y 为流量，err 为测量误差。'
+      : 'Fitting requires 20 or more valid rows. Use x for time (days), y for flux and err for measurement error.'
+    : activeSchema?.descriptionI18n?.[locale] ?? activeSchema?.description;
 
   return (
     <section className="pds-card" aria-label={zh ? '插件数据契约' : 'Plugin data contract'}>
-      <button
-        type="button"
+      <Button unstyled
         className="pds-card-head"
         onClick={() => setCollapsed((c) => !c)}
         aria-expanded={!collapsed}
       >
         <span className="pds-card-title">
-          <span className="pds-card-dot" aria-hidden="true" />
+          <TableIcon size={16} />
           <span>{titleText}</span>
         </span>
-        <span className="pds-card-chevron">{collapsed ? '▸' : '▾'}</span>
-      </button>
+        {collapsed ? <ChevronRightIcon size={14} /> : <ChevronDownIcon size={14} />}
+      </Button>
 
       {!collapsed && (
         <div className="pds-card-body">
           {schemas.length > 1 && (
             <div className="pds-slot-tabs" role="tablist">
               {schemas.map((s, idx) => (
-                <button
+                <Button unstyled
                   key={s.id}
-                  type="button"
                   role="tab"
                   aria-selected={idx === safeSlot}
                   className={`pds-slot-tab${idx === safeSlot ? ' is-active' : ''}`}
                   onClick={() => setSlotIndex(idx)}
                 >
                   {s.kind === 'tabular' ? 'CSV/表格' : s.kind.toUpperCase()}
-                </button>
+                </Button>
               ))}
             </div>
           )}
@@ -243,20 +248,18 @@ export function PluginDataSection({ pluginId, plugin }: PluginDataSectionProps) 
                   : `${stale.fileName} was updated externally`}
               </span>
               <div className="pds-stale-actions">
-                <button
-                  type="button"
-                  className="btn btn-xs btn-primary"
+                <Button
+                  size="xs" variant="primary"
                   onClick={() => void reloadStaleBinding(pluginId, activeSchema.id)}
                 >
                   {zh ? '刷新' : 'Reload'}
-                </button>
-                <button
-                  type="button"
-                  className="btn btn-xs"
+                </Button>
+                <Button
+                  size="xs"
                   onClick={() => dismissStale(pluginId, activeSchema.id)}
                 >
                   {zh ? '忽略' : 'Ignore'}
-                </button>
+                </Button>
               </div>
             </div>
           )}
@@ -265,7 +268,7 @@ export function PluginDataSection({ pluginId, plugin }: PluginDataSectionProps) 
 
           {/* Structured schema preview */}
           {activeSchema?.kind === 'tabular' && (
-            <TabularContractList schema={activeSchema} locale={locale} zh={zh} />
+            <TabularContractList schema={activeSchema} locale={locale} zh={zh} tableOnly={transit} />
           )}
 
           {activeSchema?.kind === 'json' && (
@@ -321,9 +324,8 @@ export function PluginDataSection({ pluginId, plugin }: PluginDataSectionProps) 
           {/* 4 direct action buttons */}
           <div className="pds-actions">
             {canOnlineEdit && (
-              <button
-                type="button"
-                className="btn btn-sm btn-primary"
+              <Button
+                size="sm"
                 onClick={() =>
                   openEditor({
                     pluginId,
@@ -332,31 +334,28 @@ export function PluginDataSection({ pluginId, plugin }: PluginDataSectionProps) 
                   })
                 }
               >
-                {zh ? '✎ 在线编辑' : '✎ Edit Data'}
-              </button>
+                <ToolIcon kind="notebook" size={14} />{zh ? '在线编辑' : 'Edit Data'}
+              </Button>
             )}
-            <button
-              type="button"
-              className="btn btn-sm"
+            <Button
+              size="sm"
               onClick={() => setPickerOpen(true)}
             >
-              {zh ? '▦ 项目数据' : '▦ Project Data'}
-            </button>
-            <button
-              type="button"
-              className="btn btn-sm"
+              <DatabaseIcon size={14} />{zh ? '项目数据' : 'Project Data'}
+            </Button>
+            <Button
+              size="sm"
               onClick={() => fileInputRef.current?.click()}
             >
-              {zh ? '↑ 上传文件' : '↑ Upload'}
-            </button>
+              <DownloadIcon size={14} style={{ transform: 'rotate(180deg)' }} />{zh ? '上传文件' : 'Upload'}
+            </Button>
             {activeSchema && activeSchema.kind !== 'binary' && (
-              <button
-                type="button"
-                className="btn btn-sm"
+              <Button
+                size="sm"
                 onClick={() => void loadTemplateForPlugin(pluginId, activeSchema)}
               >
-                {zh ? '✦ 载入模板' : '✦ Template'}
-              </button>
+                <LayersIcon size={14} />{zh ? '载入模板' : 'Template'}
+              </Button>
             )}
           </div>
         </div>
@@ -388,15 +387,18 @@ function TabularContractList({
   schema,
   locale,
   zh,
+  tableOnly,
 }: {
   schema: TabularDataSchema;
   locale: string;
   zh: boolean;
+  tableOnly: boolean;
 }) {
   const cols = useMemo(() => extractTabularColumns(schema), [schema]);
   const notes: string[] = [];
   if (schema.minRows !== undefined) {
-    notes.push(zh ? `至少 ${schema.minRows} 行` : `≥ ${schema.minRows} rows`);
+    const scope = tableOnly ? (zh ? '表格校验' : 'Table check ') : '';
+    notes.push(scope + (zh ? `至少 ${schema.minRows} 行` : `≥ ${schema.minRows} rows`));
   }
   if (schema.allowExtraColumns) {
     notes.push(zh ? '允许附加列' : 'extra cols allowed');

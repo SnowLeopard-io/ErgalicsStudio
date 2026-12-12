@@ -12,6 +12,7 @@
 // 惰性函数提供——PDF / ZIP 等需要在点击时才生成的产物无需提前算好。
 // ==========================================================================
 
+import { Button } from '@ergalics/ui';
 import { useState, type ReactNode } from 'react';
 import { useT } from '@/i18n';
 import { useAppStore } from '@/stores/appStore';
@@ -162,9 +163,8 @@ export function ExportArtifacts({ artifacts, className }: Props) {
               {a.extra}
             </header>
             <div className="export-card-actions">
-              <button
-                type="button"
-                className="btn btn-sm"
+              <Button
+                size="sm"
                 data-tour={a.dataTour}
                 disabled={downloadDisabled}
                 title={downloadDisabled ? t('export.none') : undefined}
@@ -172,10 +172,9 @@ export function ExportArtifacts({ artifacts, className }: Props) {
                 onClick={() => void run(a, 'download')}
               >
                 {t('export.channel.download')}
-              </button>
-              <button
-                type="button"
-                className="btn btn-sm btn-primary"
+              </Button>
+              <Button
+                size="sm" variant="primary"
                 data-tour={a.dataTour}
                 disabled={workspaceDisabled}
                 title={workspaceDisabled && !project ? t('labs.no_project') : undefined}
@@ -183,7 +182,7 @@ export function ExportArtifacts({ artifacts, className }: Props) {
                 onClick={() => void run(a, 'workspace')}
               >
                 {t('export.channel.workspace')}
-              </button>
+              </Button>
             </div>
           </article>
         );

@@ -18,6 +18,7 @@
 // pointer-events:none; only the tooltip card captures clicks, so the real UI
 // under the spotlight stays fully interactive.
 
+import { Button } from '@ergalics/ui';
 import { useCallback, useEffect, useState, type CSSProperties } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useT } from '@/i18n';
@@ -506,66 +507,64 @@ export function TourGuide() {
   const renderActions = () => {
     if (isMenu) {
       return (
-        <button type="button" className="btn btn-sm" onClick={() => finish()}>
+        <Button size="sm" onClick={() => finish()}>
           {t('tour.skip')}
-        </button>
+        </Button>
       );
     }
     if (isDebutIntro) {
       return (
         <>
-          <button
-            type="button"
-            className="btn btn-sm btn-primary"
+          <Button
+            size="sm" variant="primary"
             onClick={() => void launchDebut()}
             disabled={launching}
           >
             {launching ? t('tour.debut_loading') : t('tour.debut_start')}
-          </button>
-          <button type="button" className="btn btn-sm" onClick={() => finish()}>
+          </Button>
+          <Button size="sm" onClick={() => finish()}>
             {t('tour.skip')}
-          </button>
+          </Button>
         </>
       );
     }
     if (def.mode === 'intro') {
       return (
-        <button type="button" className="btn btn-sm" onClick={() => finish()}>
+        <Button size="sm" onClick={() => finish()}>
           {t('tour.skip')}
-        </button>
+        </Button>
       );
     }
     if (def.mode === 'done') {
       return (
         <>
-          <button type="button" className="btn btn-sm" onClick={() => start('menu')}>
+          <Button size="sm" onClick={() => start('menu')}>
             {t('tour.menu_back')}
-          </button>
-          <button
-            type="button"
-            className="btn btn-sm btn-primary"
+          </Button>
+          <Button
+            size="sm" variant="primary"
             onClick={() => finish(true)}
           >
             {t('tour.finish')}
-          </button>
+          </Button>
         </>
       );
     }
     if (def.mode === 'click' || def.mode === 'change') {
       return (
-        <button type="button" className="btn btn-sm" onClick={() => finish()}>
+        <Button size="sm" onClick={() => finish()}>
           {t('tour.skip')}
-        </button>
+        </Button>
       );
     }
     return (
       <>
-        <button type="button" className="btn btn-sm btn-primary" onClick={next}>
+        <Button size="sm" variant="primary" onClick={next}>
           {t('tour.next')}
-        </button>
-        <button type="button" className="btn btn-sm" onClick={() => finish()}>
+        </Button>
+        <Button size="sm" onClick={() => finish()}>
           {t('tour.skip')}
-        </button>
+        </Button>
       </>
     );
   };
@@ -602,13 +601,12 @@ export function TourGuide() {
         {isMenu && (
           <>
             <div className="tour-menu-grid">
-              <button type="button" className="tour-menu-card" onClick={() => startUi()}>
+              <Button unstyled className="tour-menu-card" onClick={() => startUi()}>
                 <span className="tour-menu-badge">{t('tour.menu_ui_badge')}</span>
                 <span className="tour-menu-name">{t('tour.menu_ui_title')}</span>
                 <span className="tour-menu-desc">{t('tour.menu_ui_desc')}</span>
-              </button>
-              <button
-                type="button"
+              </Button>
+              <Button unstyled
                 className="tour-menu-card"
                 onClick={() => start('debut')}
                 disabled={launching}
@@ -616,17 +614,16 @@ export function TourGuide() {
                 <span className="tour-menu-badge">{t('tour.menu_workflow_badge')}</span>
                 <span className="tour-menu-name">{t('tour.menu_workflow_title')}</span>
                 <span className="tour-menu-desc">{t('tour.menu_workflow_desc')}</span>
-              </button>
+              </Button>
             </div>
             <div className="tour-menu-more">{t('tour.menu_more')}</div>
             <div className="tour-menu-grid is-more">
-              <button type="button" className="tour-menu-card" onClick={startAnalysis}>
+              <Button unstyled className="tour-menu-card" onClick={startAnalysis}>
                 <span className="tour-menu-badge">{t('tour.menu_analysis_badge')}</span>
                 <span className="tour-menu-name">{t('tour.menu_analysis_title')}</span>
                 <span className="tour-menu-desc">{t('tour.menu_analysis_desc')}</span>
-              </button>
-              <button
-                type="button"
+              </Button>
+              <Button unstyled
                 className="tour-menu-card"
                 onClick={() => void startPublish()}
                 disabled={launching}
@@ -636,12 +633,12 @@ export function TourGuide() {
                   {launching ? t('tour.debut_loading') : t('tour.menu_publish_title')}
                 </span>
                 <span className="tour-menu-desc">{t('tour.menu_publish_desc')}</span>
-              </button>
-              <button type="button" className="tour-menu-card" onClick={startLauncher}>
+              </Button>
+              <Button unstyled className="tour-menu-card" onClick={startLauncher}>
                 <span className="tour-menu-badge">{t('tour.menu_launcher_badge')}</span>
                 <span className="tour-menu-name">{t('tour.menu_launcher_title')}</span>
                 <span className="tour-menu-desc">{t('tour.menu_launcher_desc')}</span>
-              </button>
+              </Button>
             </div>
           </>
         )}

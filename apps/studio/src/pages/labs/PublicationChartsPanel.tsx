@@ -4,6 +4,7 @@
 // to Figure Studio or exported as SVG/PDF.
 // ==========================================================================
 
+import { Button, Select, Textarea } from '@ergalics/ui';
 import { useMemo, useState } from 'react';
 import { useT } from '@/i18n';
 import { buildPDF, downloadBytes, renderSVG } from '@ergalics/plugin-sdk/plot';
@@ -127,19 +128,21 @@ export function PublicationChartsPanel() {
 
   return (
     <section className="analysis-section">
-      <h4 className="share-section-title">{t('analysis.pubcharts.title')}</h4>
+      <h4 className="share-section-title">
+        {t('analysis.pubcharts.title')}
+        {text === SAMPLE && <span className="analysis-note">{t('analysis.pubcharts.exampleLabel')}</span>}
+      </h4>
       <div className="analysis-actions">
         <label className="research-field">
           <span>{t('analysis.pubcharts.chart')}</span>
-          <select className="input input-sm" value={type} onChange={(e) => setType(e.target.value as ChartType)}>
+          <Select nativeArrow className="input-sm" value={type} onChange={(e) => setType(e.target.value as ChartType)}>
             {(['box', 'violin', 'qq', 'error', 'regression', 'density', 'dual'] as const).map((kind) => (
               <option key={kind} value={kind}>{t(`analysis.pubcharts.${kind}`)}</option>
             ))}
-          </select>
+          </Select>
         </label>
       </div>
-      <textarea
-        className="input"
+      <Textarea
         rows={5}
         aria-label={t('analysis.pubcharts.input')}
         value={text}
@@ -149,31 +152,28 @@ export function PublicationChartsPanel() {
         <>
           <div className="chart-preview" dangerouslySetInnerHTML={{ __html: markup }} />
           <div className="analysis-actions">
-            <button type="button" className="btn btn-sm btn-primary" onClick={() => sendSpecToFigure(t('analysis.pubcharts.title'), spec!)}>
+            <Button size="sm" variant="primary" onClick={() => sendSpecToFigure(t('analysis.pubcharts.title'), spec!)}>
               {t('analysis.pubcharts.send')}
-            </button>
-            <button
-              type="button"
-              className="btn btn-sm"
+            </Button>
+            <Button
+              size="sm"
               onClick={() => downloadBytes(new TextEncoder().encode(markup), `${name}.svg`, 'image/svg+xml')}
             >
               {t('analysis.pubcharts.svg')}
-            </button>
-            <button
-              type="button"
-              className="btn btn-sm"
+            </Button>
+            <Button
+              size="sm"
               onClick={() => void buildPDF(markup).then((bytes) => downloadBytes(bytes, `${name}.pdf`, 'application/pdf'))}
             >
               {t('analysis.pubcharts.pdf')}
-            </button>
-            <button
-              type="button"
-              className="btn btn-sm"
+            </Button>
+            <Button
+              size="sm"
               disabled={animating}
               onClick={() => void exportCurveGrowth()}
             >
               {t('analysis.pubcharts.animate')}
-            </button>
+            </Button>
           </div>
         </>
       )}

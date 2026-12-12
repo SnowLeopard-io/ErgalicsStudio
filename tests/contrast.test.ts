@@ -1,10 +1,10 @@
 // ==========================================================================
 // FR-18 — Colour-contrast self-test (WCAG 2.1 relative luminance).
 //
-// Parses the design tokens out of src/styles/global.css (both themes) and
+// Parses the design tokens out of @ergalics/ui (both themes) and
 // asserts the key text/background pairs meet AA: ≥ 4.5:1 for normal text,
 // ≥ 3:1 for large text and UI borders. Failures are fixed by adjusting the
-// token values in global.css (the one allowed theme edit under FR-18).
+// token values in tokens.css.
 // ==========================================================================
 
 import { describe, it, expect } from 'vitest';
@@ -13,12 +13,12 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const ROOT = join(fileURLToPath(new URL('.', import.meta.url)), '..');
-const GLOBAL_CSS = readFileSync(join(ROOT, 'apps', 'studio', 'src', 'styles', 'global.css'), 'utf8');
+const GLOBAL_CSS = readFileSync(join(ROOT, 'packages', 'ui', 'src', 'tokens.css'), 'utf8');
 
 function themeVars(theme: 'dark' | 'light'): Record<string, string> {
   const marker = `:root[data-theme='${theme}']`;
   const start = GLOBAL_CSS.indexOf(marker);
-  expect(start, `missing ${marker} block in global.css`).toBeGreaterThanOrEqual(0);
+  expect(start, `missing ${marker} block in tokens.css`).toBeGreaterThanOrEqual(0);
   const open = GLOBAL_CSS.indexOf('{', start);
   const close = GLOBAL_CSS.indexOf('}', open);
   const block = GLOBAL_CSS.slice(open + 1, close);

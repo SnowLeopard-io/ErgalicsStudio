@@ -2,6 +2,7 @@
 // Read-only review banner + annotations (v2.6 R3.2)
 // ==========================================================================
 
+import { Button, Input, Select } from '@ergalics/ui';
 import { useState } from 'react';
 import { useT } from '@/i18n';
 import { downloadBlob } from '@/core/download';
@@ -30,15 +31,14 @@ export function ReviewBanner() {
         <strong>{t('review.banner')}</strong>
         <span>{manifest?.project.name}</span>
         <span className="review-badge">{t('review.chain_ok')}</span>
-        <button
-          type="button"
-          className="btn btn-sm"
+        <Button
+          size="sm"
           disabled={(manifest?.replay.length ?? 0) === 0}
           onClick={() => void replaySnapshot(manifest?.replay ?? [], createHostReplayExecutor()).then(setReport)}
         >
           {t('review.replay')}
-        </button>
-        <button type="button" className="btn btn-sm" onClick={close}>{t('review.close')}</button>
+        </Button>
+        <Button size="sm" onClick={close}>{t('review.close')}</Button>
       </div>
       {report && (
         <p className="ai-plan-meta" role="status">
@@ -51,29 +51,26 @@ export function ReviewBanner() {
           <div key={note.id} className="review-note">
             <span className="ai-plan-kind">{note.target.kind}: {note.target.id}</span>
             <span>{note.text}</span>
-            <button type="button" className="btn btn-sm" onClick={() => remove(note.id)}>×</button>
+            <Button size="sm" onClick={() => remove(note.id)}>×</Button>
           </div>
         ))}
         <div className="review-note-form">
-          <select value={kind} onChange={(e) => setKind(e.target.value as 'cell' | 'figure')}>
+          <Select unstyled value={kind} onChange={(e) => setKind(e.target.value as 'cell' | 'figure')}>
             <option value="cell">cell</option>
             <option value="figure">figure</option>
-          </select>
-          <input
-            className="input"
+          </Select>
+          <Input
             placeholder={t('review.target')}
             value={target}
             onChange={(e) => setTarget(e.target.value)}
           />
-          <input
-            className="input"
+          <Input
             placeholder={t('review.text')}
             value={text}
             onChange={(e) => setText(e.target.value)}
           />
-          <button
-            type="button"
-            className="btn btn-sm btn-primary"
+          <Button
+            size="sm" variant="primary"
             onClick={() => {
               if (!text.trim()) return;
               add({
@@ -87,10 +84,9 @@ export function ReviewBanner() {
             }}
           >
             {t('review.add')}
-          </button>
-          <button
-            type="button"
-            className="btn btn-sm"
+          </Button>
+          <Button
+            size="sm"
             onClick={() => downloadBlob(
               'annotations.json',
               `${JSON.stringify({ projectId: manifest?.project.id, annotations }, null, 2)}\n`,
@@ -98,7 +94,7 @@ export function ReviewBanner() {
             )}
           >
             {t('review.export')}
-          </button>
+          </Button>
         </div>
       </div>
     </div>

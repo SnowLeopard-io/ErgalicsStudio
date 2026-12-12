@@ -8,10 +8,10 @@
 // The rounding core lives in src/core/units/sigfig.ts — pure and unit-tested.
 // ==========================================================================
 
+import { Button, Input, NumField } from '@ergalics/ui';
 import { useMemo, useState } from 'react';
 import { useT } from '@/i18n';
 import { ToolShell } from '@/components/ToolShell';
-import { NumField } from '@/components/NumField';
 import { roundToDecimals, roundToSigFigs, type RoundResult } from '@/core/units/sigfig';
 
 export default function SigFigPage() {
@@ -33,9 +33,9 @@ export default function SigFigPage() {
         <div className="util-card">
           <div className="util-row">
             <label className="field-label" htmlFor="sf-input">{t('sf.input')}</label>
-            <input
+            <Input
               id="sf-input"
-              className="input util-mono util-grow"
+              className="util-mono util-grow"
               type="text"
               inputMode="decimal"
               value={raw}
@@ -47,24 +47,22 @@ export default function SigFigPage() {
 
           <div className="util-row">
             <div className="seg" role="radiogroup" aria-label={t('sf.rounded')}>
-              <button
-                type="button"
+              <Button unstyled
                 role="radio"
                 aria-checked={mode === 'sf'}
                 className={`seg-btn${mode === 'sf' ? ' seg-btn-on' : ''}`}
                 onClick={() => setMode('sf')}
               >
                 {t('sf.mode.sf')}
-              </button>
-              <button
-                type="button"
+              </Button>
+              <Button unstyled
                 role="radio"
                 aria-checked={mode === 'dec'}
                 className={`seg-btn${mode === 'dec' ? ' seg-btn-on' : ''}`}
                 onClick={() => setMode('dec')}
               >
                 {t('sf.mode.dec')}
-              </button>
+              </Button>
             </div>
             <label className="field-label" htmlFor="sf-n">{mode === 'sf' ? t('sf.digits') : t('sf.decimals')}</label>
             <NumField

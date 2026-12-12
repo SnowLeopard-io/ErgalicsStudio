@@ -1,0 +1,32 @@
+/* Base UI positions and tracks this layer, including when the viewport shrinks.
+   Other Studio menus still use the original absolute .menu positioning. */
+.ui-menu-positioner {
+  z-index: 1000;
+}
+
+.ui-menu-positioner .menu {
+  position: relative;
+  inset: auto;
+  min-width: min(168px, var(--available-width));
+  max-width: var(--available-width);
+  max-height: var(--available-height);
+  overflow: auto;
+  overflow-wrap: anywhere;
+}
+
+.ui-menu-positioner .menu-item[data-highlighted]:not(.active, .menu-item-kbd, [data-disabled]) {
+  background: var(--color-bg-hover);
+}
+
+.ui-menu-positioner .menu-item.menu-item-danger[data-highlighted]:not([data-disabled]) {
+  background: var(--color-error-soft);
+}
+
+.ui-menu-positioner .menu-item[data-disabled] {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.ui-menu-positioner .menu-item[data-disabled]:not(.active):hover {
+  background: transparent;
+}

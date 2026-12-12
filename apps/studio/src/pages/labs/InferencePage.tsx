@@ -9,6 +9,7 @@
 // and the experiment record through the typed event bus.
 // ==========================================================================
 
+import { Button, Select, Textarea } from '@ergalics/ui';
 import { useMemo, useRef, useState } from 'react';
 import { useT, useLocale } from '@/i18n';
 import { ToolShell } from '@/components/ToolShell';
@@ -212,8 +213,8 @@ export default function InferencePage() {
         {/* ---- Model picker ---- */}
         <h4 className="share-section-title">{t('infer.model')}</h4>
         <div className="analysis-row">
-          <select
-            className="input"
+          <Select
+            nativeArrow
             value={externalModel ? '' : modelId}
             onChange={(e) => {
               setExternalModel(null);
@@ -227,10 +228,10 @@ export default function InferencePage() {
                 {locale === 'zh-CN' ? m.name : m.nameEn} · {m.sizeMb} MB
               </option>
             ))}
-          </select>
-          <button type="button" className="btn" onClick={() => modelInputRef.current?.click()}>
+          </Select>
+          <Button onClick={() => modelInputRef.current?.click()}>
             {t('infer.upload')}
-          </button>
+          </Button>
           <input
             ref={modelInputRef}
             type="file"
@@ -263,8 +264,8 @@ export default function InferencePage() {
         <h4 className="share-section-title">{t('infer.input')}</h4>
         {inputType === 'text' ? (
           <>
-            <textarea
-              className="input infer-textarea"
+            <Textarea
+              className="infer-textarea"
               rows={4}
               value={text}
               onChange={(e) => setText(e.target.value)}
@@ -284,24 +285,25 @@ export default function InferencePage() {
         ) : (
           <>
             <p className="analysis-note">{t('infer.image_hint', { w: activeModel?.kind === 'image' || activeModel?.kind === 'image-proto' ? activeModel.width : 8, h: activeModel?.kind === 'image' || activeModel?.kind === 'image-proto' ? activeModel.height : 8 })}</p>
-            <textarea
-              className="input infer-textarea"
+            <Textarea
+              className="infer-textarea"
+              aria-label={`${t('infer.input')} (CSV)`}
               rows={8}
               value={imageCsv}
               onChange={(e) => setImageCsv(e.target.value)}
               spellCheck={false}
             />
-            <button type="button" className="btn btn-sm" onClick={() => setImageCsv(SAMPLE_DIGIT_CSV)}>
+            <Button size="sm" onClick={() => setImageCsv(SAMPLE_DIGIT_CSV)}>
               {t('infer.sample_digit')}
-            </button>
+            </Button>
           </>
         )}
 
         {/* ---- Run ---- */}
         <div className="analysis-row">
-          <button type="button" className="btn btn-primary" onClick={() => void run()} disabled={running || !activeModel}>
+          <Button variant="primary" onClick={() => void run()} disabled={running || !activeModel}>
             {running ? t('infer.running') : t('infer.run')}
-          </button>
+          </Button>
           {running && (
             <div className="infer-progress" role="progressbar" aria-valuenow={Math.round(progress * 100)}>
               <div className="infer-progress-bar" style={{ width: `${Math.round(progress * 100)}%` }} />
@@ -338,9 +340,9 @@ export default function InferencePage() {
             </table>
             {project ? (
               <div className="analysis-row">
-                <button type="button" className="btn" onClick={() => void saveResult()}>
+                <Button onClick={() => void saveResult()}>
                   {t('infer.save')}
-                </button>
+                </Button>
                 {savedNote && <span className="analysis-note">{savedNote}</span>}
               </div>
             ) : (

@@ -7,6 +7,7 @@
 // that suite is the deep-analysis surface, this page stays the quick one.
 // ==========================================================================
 
+import { Button, Textarea } from '@ergalics/ui';
 import { useMemo, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useT } from '@/i18n';
@@ -132,8 +133,8 @@ export default function QuickStatsPage() {
               <span className="util-note">{t('qs.parsed', { count: values.length })}</span>
             )}
           </div>
-          <textarea
-            className="input util-mono qs-input"
+          <Textarea
+            className="util-mono qs-input"
             value={raw}
             placeholder={t('qs.placeholder')}
             spellCheck={false}
@@ -158,14 +159,13 @@ export default function QuickStatsPage() {
               <div className="qs-histogram" dangerouslySetInnerHTML={{ __html: histogram }} />
             )}
             <div className="util-row">
-              <button
-                type="button"
-                className="btn btn-primary"
+              <Button
+                variant="primary"
                 onClick={handoff}
                 title={t('qs.handoff_hint')}
               >
                 {t('qs.handoff')} →
-              </button>
+              </Button>
               <span className="util-note">{t('qs.handoff_hint')}</span>
             </div>
           </div>

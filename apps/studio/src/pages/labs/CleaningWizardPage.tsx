@@ -11,6 +11,7 @@
 // All cleaning logic lives in @/core/cleaning; this file only orchestrates.
 // ==========================================================================
 
+import { Button, Input, Select, Textarea } from '@ergalics/ui';
 import { useCallback, useEffect, useMemo, useState } from 'react';import { useT } from '@/i18n';
 import { ToolShell } from '@/components/ToolShell';
 import { useProjectStore } from '@/stores/projectStore';
@@ -230,9 +231,8 @@ export default function CleaningWizardPage() {
                 <h4 className="share-section-title">{t('clean.steps')}</h4>
                 <div className="clean-stepper">
                   {steps.map((s, i) => (
-                    <button
+                    <Button unstyled
                       key={s.id}
-                      type="button"
                       className={`clean-step-dot ${i === current ? 'is-active' : ''} ${i < current ? 'is-done' : ''}`}
                       onClick={() => {
                         setCurrent(i);
@@ -241,10 +241,9 @@ export default function CleaningWizardPage() {
                       title={t(`clean.step.${s.kind}`)}
                     >
                       {i + 1}
-                    </button>
+                    </Button>
                   ))}
-                  <button
-                    type="button"
+                  <Button unstyled
                     className={`clean-step-dot ${current >= steps.length ? 'is-active' : ''}`}
                     onClick={() => {
                       setCurrent(steps.length);
@@ -253,7 +252,7 @@ export default function CleaningWizardPage() {
                     title={t('clean.done')}
                   >
                     ✓
-                  </button>
+                  </Button>
                 </div>
                 {warnings.length > 0 && (
                   <p className="analysis-error">
@@ -282,9 +281,9 @@ export default function CleaningWizardPage() {
                     {steps.map((s, i) => (
                       <li key={s.id} className={i === current ? 'is-current' : undefined}>
                         <span>{t('clean.step_n', { n: i + 1 })} · {t(`clean.step.${s.kind}`)}</span>
-                        <button type="button" className="btn btn-sm" onClick={() => undoStep(i)}>
+                        <Button size="sm" onClick={() => undoStep(i)}>
                           {t('clean.undo_step')}
-                        </button>
+                        </Button>
                       </li>
                     ))}
                   </ul>
@@ -307,21 +306,19 @@ export default function CleaningWizardPage() {
 
                 {/* ---- nav ---- */}
                 <div className="analysis-row">
-                  <button type="button" className="btn" disabled={current === 0} onClick={() => setCurrent((c) => Math.max(0, c - 1))}>
+                  <Button disabled={current === 0} onClick={() => setCurrent((c) => Math.max(0, c - 1))}>
                     {t('clean.prev')}
-                  </button>
-                  <button
-                    type="button"
-                    className="btn"
+                  </Button>
+                  <Button
                     disabled={current >= steps.length}
                     onClick={() => setCurrent((c) => Math.min(steps.length, c + 1))}
                   >
                     {t('clean.next')}
-                  </button>
+                  </Button>
                   {current >= steps.length && steps.length > 0 && script === null && (
-                    <button type="button" className="btn btn-primary" onClick={finish}>
+                    <Button variant="primary" onClick={finish}>
                       {t('clean.done')}
-                    </button>
+                    </Button>
                   )}
                 </div>
 
@@ -335,20 +332,21 @@ export default function CleaningWizardPage() {
                       </p>
                     )}
                     <p className="analysis-note">{t('clean.script_hint')}</p>
-                    <textarea
-                      className="input clean-script"
+                    <Textarea
+                      className="clean-script"
+                      aria-label={t('clean.script')}
                       rows={16}
                       spellCheck={false}
                       value={script}
                       onChange={(e) => setScript(e.target.value)}
                     />
                     <div className="analysis-row">
-                      <button type="button" className="btn btn-primary" onClick={saveSession}>
+                      <Button variant="primary" onClick={saveSession}>
                         {t('clean.save_session')}
-                      </button>
-                      <button type="button" className="btn" onClick={() => void saveOutput()}>
+                      </Button>
+                      <Button onClick={() => void saveOutput()}>
                         {t('clean.save_output')}
-                      </button>
+                      </Button>
                     </div>
                   </div>
                 )}
@@ -453,45 +451,44 @@ function AddStepForm({ columns, onAdd }: { columns: string[]; onAdd: (s: Cleanin
   return (
     <div className="clean-add">
       <div className="analysis-row">
-        <select className="input" value={kind} onChange={(e) => setKind(e.target.value as NewKind)}>
+        <Select nativeArrow value={kind} onChange={(e) => setKind(e.target.value as NewKind)}>
           <option value="convert">{t('clean.step.convert')}</option>
           <option value="missing">{t('clean.step.missing')}</option>
           <option value="outlier">{t('clean.step.outlier')}</option>
           <option value="dedupe">{t('clean.step.dedupe')}</option>
           <option value="rename">{t('clean.step.rename')}</option>
-        </select>
+        </Select>
 
         {needsColumn && (
-          <select className="input" value={column} onChange={(e) => setColumn(e.target.value)}>
+          <Select nativeArrow value={column} onChange={(e) => setColumn(e.target.value)}>
             {columns.map((c) => (
               <option key={c} value={c}>{c}</option>
             ))}
-          </select>
+          </Select>
         )}
         {kind === 'convert' && (
-          <select className="input" value={target} onChange={(e) => setTarget(e.target.value as typeof target)}>
+          <Select nativeArrow value={target} onChange={(e) => setTarget(e.target.value as typeof target)}>
             <option value="number">{t('clean.convert.number')}</option>
             <option value="string">{t('clean.convert.string')}</option>
             <option value="boolean">{t('clean.convert.boolean')}</option>
-          </select>
+          </Select>
         )}
         {kind === 'missing' && (
-          <select className="input" value={strategy} onChange={(e) => setStrategy(e.target.value as typeof strategy)}>
+          <Select nativeArrow value={strategy} onChange={(e) => setStrategy(e.target.value as typeof strategy)}>
             <option value="drop">{t('clean.missing.drop')}</option>
             <option value="mean">{t('clean.missing.mean')}</option>
             <option value="median">{t('clean.missing.median')}</option>
             <option value="zero">{t('clean.missing.zero')}</option>
             <option value="ffill">{t('clean.missing.ffill')}</option>
-          </select>
+          </Select>
         )}
         {kind === 'outlier' && (
           <>
-            <select className="input" value={method} onChange={(e) => setMethod(e.target.value as typeof method)}>
+            <Select nativeArrow value={method} onChange={(e) => setMethod(e.target.value as typeof method)}>
               <option value="iqr">{t('clean.outlier.iqr')}</option>
               <option value="zscore">{t('clean.outlier.zscore')}</option>
-            </select>
-            <input
-              className="input"
+            </Select>
+            <Input
               style={{ maxWidth: 100 }}
               type="text"
               inputMode="decimal"
@@ -503,17 +500,17 @@ function AddStepForm({ columns, onAdd }: { columns: string[]; onAdd: (s: Cleanin
         )}
         {kind === 'rename' && (
           <>
-            <select className="input" value={from} onChange={(e) => setFrom(e.target.value)}>
+            <Select nativeArrow value={from} onChange={(e) => setFrom(e.target.value)}>
               {columns.map((c) => (
                 <option key={c} value={c}>{c}</option>
               ))}
-            </select>
-            <input className="input" style={{ maxWidth: 160 }} value={to} placeholder={t('clean.rename.to')} onChange={(e) => setTo(e.target.value)} />
+            </Select>
+            <Input style={{ maxWidth: 160 }} value={to} placeholder={t('clean.rename.to')} onChange={(e) => setTo(e.target.value)} />
           </>
         )}
         {kind === 'dedupe' && (
-          <select
-            className="input"
+          <Select
+            nativeArrow
             multiple
             size={Math.min(4, Math.max(1, columns.length))}
             value={keys}
@@ -522,11 +519,11 @@ function AddStepForm({ columns, onAdd }: { columns: string[]; onAdd: (s: Cleanin
             {columns.map((c) => (
               <option key={c} value={c}>{c}</option>
             ))}
-          </select>
+          </Select>
         )}
-        <button type="button" className="btn btn-primary" disabled={!valid} onClick={apply}>
+        <Button variant="primary" disabled={!valid} onClick={apply}>
           {t('clean.apply')}
-        </button>
+        </Button>
       </div>
       {kind === 'dedupe' && <p className="analysis-note">{t('clean.dedupe.keys')}</p>}
     </div>

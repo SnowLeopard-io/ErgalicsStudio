@@ -7,6 +7,7 @@
 // render this exact component, so their layout never drifts apart.
 // ==========================================================================
 
+import { Button, Input } from '@ergalics/ui';
 import { useState, type ReactNode } from 'react';
 import { useT } from '@/i18n';
 
@@ -107,9 +108,9 @@ function PickerColumn({
         <span className="data-file-picker-count">{items.length}</span>
       </div>
       {column.items.length > FILTER_THRESHOLD && (
-        <input
+        <Input
           type="search"
-          className="input data-file-picker-filter"
+          className="data-file-picker-filter"
           placeholder={t('files.filter_placeholder')}
           value={filter}
           onChange={(e) => setFilter(e.target.value)}
@@ -155,9 +156,8 @@ function PickerColumn({
             );
           }
           return (
-            <button
+            <Button unstyled
               key={item.id}
-              type="button"
               role="option"
               aria-selected={current}
               className={className}
@@ -166,7 +166,7 @@ function PickerColumn({
               onClick={() => onChoose(item, column)}
             >
               {body}
-            </button>
+            </Button>
           );
         })}
         {items.length === 0 && <div className="empty-hint">{column.empty}</div>}

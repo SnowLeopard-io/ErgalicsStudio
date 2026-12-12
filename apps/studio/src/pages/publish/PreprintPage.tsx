@@ -9,6 +9,7 @@
 // browser Git adapter.
 // ==========================================================================
 
+import { Button, Input, Select } from '@ergalics/ui';
 import { useEffect, useMemo, useState } from 'react';
 import { useT } from '@/i18n';
 import { ToolShell } from '@/components/ToolShell';
@@ -243,8 +244,7 @@ export default function PreprintPage() {
             <div className="publish-row publish-between publish-wrap">
               <h3 className="publish-card-title">{t('publish.preprint.manuscript')}</h3>
               {manuscripts.length > 0 && (
-                <select
-                  className="select"
+                <Select
                   value={active?.id ?? ''}
                   onChange={(e) => {
                     const next = manuscripts.find((m) => m.id === e.target.value);
@@ -255,7 +255,7 @@ export default function PreprintPage() {
                   {manuscripts.map((m) => (
                     <option key={m.id} value={m.id}>{m.name}</option>
                   ))}
-                </select>
+                </Select>
               )}
             </div>
             {!active ? (
@@ -265,16 +265,14 @@ export default function PreprintPage() {
                 <div className="publish-field-grid">
                   <label className="publish-label">
                     {t('publish.preprint.categories')}
-                    <input
-                      className="input"
+                    <Input
                       value={categories}
                       onChange={(e) => setCategories(e.target.value)}
                     />
                   </label>
                   <label className="publish-label">
                     {t('publish.preprint.doi')}
-                    <input
-                      className="input"
+                    <Input
                       value={doi}
                       onChange={(e) => setDoi(e.target.value)}
                     />
@@ -282,8 +280,7 @@ export default function PreprintPage() {
                 </div>
                 <label className="publish-label">
                   {t('publish.preprint.comments')}
-                  <input
-                    className="input"
+                  <Input
                     value={comments}
                     onChange={(e) => setComments(e.target.value)}
                   />
@@ -333,15 +330,15 @@ export default function PreprintPage() {
               <p className="publish-hint">{t('publish.preprint.badge_desc')}</p>
               <div className="publish-mini-title">{t('publish.preprint.reproduce_link')}</div>
               <div className="publish-row">
-                <input
-                  className="input publish-mono publish-grow"
+                <Input
+                  className="publish-mono publish-grow"
                   readOnly
                   value={reproduceUrl}
                   aria-label={t('publish.preprint.reproduce_link')}
                 />
-                <button type="button" className="btn btn-sm" onClick={() => void copyLink()}>
+                <Button size="sm" onClick={() => void copyLink()}>
                   {t('publish.preprint.copy_link')}
-                </button>
+                </Button>
               </div>
             </div>
 
@@ -356,22 +353,20 @@ export default function PreprintPage() {
                 ))}
               </ul>
               <div className="publish-row">
-                <button
-                  type="button"
-                  className="btn btn-sm btn-primary"
+                <Button
+                  size="sm" variant="primary"
                   disabled={!pkg}
                   onClick={downloadZip}
                 >
                   {t('publish.preprint.download')}
-                </button>
-                <button
-                  type="button"
-                  className="btn btn-sm"
+                </Button>
+                <Button
+                  size="sm"
                   disabled={!pkg || saving}
                   onClick={() => void saveSnapshot()}
                 >
                   {t('publish.preprint.save_snapshot')}
-                </button>
+                </Button>
               </div>
             </div>
           </div>
@@ -392,23 +387,21 @@ export default function PreprintPage() {
                       </div>
                     </div>
                     <div className="publish-row">
-                      <button
-                        type="button"
-                        className="btn btn-sm"
+                      <Button
+                        size="sm"
                         disabled={!record.reproduceUrl}
                         onClick={() => {
                           if (record.reproduceUrl) void copyText(record.reproduceUrl);
                         }}
                       >
                         {t('publish.preprint.copy_link')}
-                      </button>
-                      <button
-                        type="button"
-                        className="btn btn-sm btn-danger"
+                      </Button>
+                      <Button
+                        size="sm" variant="danger"
                         onClick={() => setDeleteTarget(record)}
                       >
                         {t('publish.common.delete')}
-                      </button>
+                      </Button>
                     </div>
                   </li>
                 ))}

@@ -6,6 +6,7 @@
 // audit-chain fingerprint state. Clicking an artifact opens it in the editor.
 // ==========================================================================
 
+import { Button } from '@ergalics/ui';
 import { useMemo } from 'react';
 import { useT } from '@/i18n';
 import { useResultStore, getCurrentDataHash } from '@/stores/resultStore';
@@ -57,9 +58,8 @@ export function TimelinePanel() {
           {entry.artifacts.length > 0 && (
             <div className="timeline-artifacts">
               {entry.artifacts.map((name) => (
-                <button
+                <Button unstyled
                   key={name}
-                  type="button"
                   className="timeline-chip"
                   title={t('timeline.open_artifact')}
                   onClick={() => {
@@ -68,7 +68,7 @@ export function TimelinePanel() {
                   }}
                 >
                   {name}
-                </button>
+                </Button>
               ))}
             </div>
           )}

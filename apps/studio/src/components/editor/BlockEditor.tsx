@@ -6,6 +6,7 @@
 // `studio.plot(...)` outputs through the existing plugin bridge.
 // ==========================================================================
 
+import { Button } from '@ergalics/ui';
 import { useEffect, useRef, useState } from 'react';
 import * as Blockly from 'blockly/core';
 import type * as BlocklyNS from 'blockly/core';
@@ -308,27 +309,27 @@ export function BlockEditor() {
     <div className="block-editor">
       <SurfaceToolbar>
         <div className="block-editor-toolbar">
-        <button type="button" className="be-run-btn" onClick={() => void run()} disabled={isRunning}>
+        <Button unstyled className="be-run-btn" onClick={() => void run()} disabled={isRunning}>
           <span className="be-run-icon">
             {isRunning ? <LoaderIcon size={12} className="is-spinning" /> : <PlayIcon size={12} />}
           </span>
           <span>{isRunning ? t('editor.status.running') : t('editor.run')}</span>
-        </button>
+        </Button>
 
         <div className="block-editor-toggle">
-          <button type="button" className={`btn btn-sm${codeView === 'python' ? ' btn-toggle-on' : ''}`} onClick={() => toggleCode('python')}>
+          <Button size="sm" active={codeView === 'python'} onClick={() => toggleCode('python')}>
             Python
-          </button>
-          <button type="button" className={`btn btn-sm${codeView === 'js' ? ' btn-toggle-on' : ''}`} onClick={() => toggleCode('js')}>
+          </Button>
+          <Button size="sm" active={codeView === 'js'} onClick={() => toggleCode('js')}>
             JS
-          </button>
+          </Button>
         </div>
 
         {boundPath && (
-          <button type="button" className="btn btn-sm" onClick={() => void saveBoundFile()}>
+          <Button size="sm" onClick={() => void saveBoundFile()}>
             <DownloadIcon size={12} />
             <span>{t('workbench.editor.save')}</span>
-          </button>
+          </Button>
         )}
 
         <div className="be-toolbar-spacer" />
@@ -350,7 +351,7 @@ export function BlockEditor() {
             <div className="block-editor-code">
               <div className="block-editor-code-head">
                 <span className="be-code-lang">{codeView === 'js' ? 'JavaScript' : 'Python'}</span>
-                <button type="button" className="be-code-refresh" onClick={refreshCode}>{t('common.refresh')}</button>
+                <Button unstyled className="be-code-refresh" onClick={refreshCode}>{t('common.refresh')}</Button>
               </div>
               <pre>{code}</pre>
             </div>

@@ -1,10 +1,8 @@
 // ==========================================================================
 // FR-18 — Accessibility self-test (static scan, pure Node, no DOM env).
 //
-// The project's Vitest environment is `node` (no jsdom/happy-dom in
-// devDependencies and no new deps allowed), so this suite scans the JSX
-// source text with heuristics instead of rendering:
-//   1. Every interactive element (<button>/<input>/<select>/<a>) must carry
+// This suite scans Studio's JSX call sites with heuristics instead of rendering:
+//   1. Native controls and their @ergalics/ui counterparts must carry
 //      an accessible name: aria-label / aria-labelledby / title, visible
 //      text, or an i18n label ({t('…')}), or an id paired with a <label>
 //      htmlFor in the same file.
@@ -38,8 +36,8 @@ function walk(dir: string, pattern: RegExp): string[] {
 
 /**
  * Extract every `<tagName ...>` opening tag (with its JSX children body) from
- * source text. Tracks brace/paren/bracket depth and string literals so `>`
- * inside expressions does not terminate the tag.
+ * source text. Ignore comments and quoted text inside JSX expressions so
+ * `>` or an apostrophe in a handler comment cannot swallow a control.
  */
 function extractElements(src: string, tagName: string): { tag: string; body: string; index: number }[] {
   const results: { tag: string; body: string; index: number }[] = [];
@@ -55,6 +53,18 @@ function extractElements(src: string, tagName: string): { tag: string; body: str
       if (quote) {
         if (c === '\\') i++;
         else if (c === quote) quote = '';
+        continue;
+      }
+      if (depth > 0 && c === '/' && src[i + 1] === '/') {
+        const nextLine = src.indexOf('\n', i + 2);
+        if (nextLine < 0) break;
+        i = nextLine;
+        continue;
+      }
+      if (depth > 0 && c === '/' && src[i + 1] === '*') {
+        const close = src.indexOf('*/', i + 2);
+        if (close < 0) break;
+        i = close + 1;
         continue;
       }
       if (c === '"' || c === "'" || c === '`') { quote = c; continue; }
@@ -141,7 +151,8 @@ function visibleText(body: string): string {
  * left inside braces is treated as a text-producing expression.
  */
 function rendersTextExpression(body: string): boolean {
-  for (const m of body.matchAll(/\{([^{}]+)\}/g)) {
+  // Properties on an icon (for example size={iconSize}) aren't button text.
+  for (const m of stripTagLike(body).matchAll(/\{([^{}]+)\}/g)) {
     const expr = (m[1] ?? '').trim();
     if (!expr) continue;
     if (/^</.test(expr)) continue; // pure element render
@@ -151,6 +162,19 @@ function rendersTextExpression(body: string): boolean {
   }
   return false;
 }
+
+// Check each use of a control in Studio. A shared implementation forwarding
+// {...props} can't establish whether its callers supply an accessible name.
+const CONTROL_KINDS = {
+  a: 'a',
+  button: 'button', Button: 'button', IconButton: 'button',
+  input: 'input', Input: 'input', Checkbox: 'input', Radio: 'input', Slider: 'input',
+  textarea: 'textarea', Textarea: 'textarea',
+  select: 'select', Select: 'select',
+  NumField: 'number',
+} as const;
+type ControlKind = (typeof CONTROL_KINDS)[keyof typeof CONTROL_KINDS];
+const CONTROL_START = new RegExp(`<(?:${Object.keys(CONTROL_KINDS).join('|')})(?=[\\s/>])`);
 
 /**
  * Row pattern used across the app (`field`, `settings-row`, `analysis-row`):
@@ -163,8 +187,7 @@ function hasLabelSiblingBefore(src: string, elementIndex: number): boolean {
   // Any other interactive control in between breaks the pairing.
   const lastLabel = window.lastIndexOf('<label');
   if (lastLabel < 0) return false;
-  const afterLabel = window.slice(lastLabel);
-  return !/<(button|input|select|a)(?=[\s/>])/.test(afterLabel.replace(/^<label[\s\S]*?<\/label>/, ''));
+  return !CONTROL_START.test(window.slice(lastLabel));
 }
 
 function hasAccessibleName(
@@ -172,28 +195,31 @@ function hasAccessibleName(
   body: string,
   src: string,
   elementIndex: number,
-  kind: 'button' | 'a' | 'input' | 'select',
+  kind: ControlKind,
 ): boolean {
-  if (/aria-label\s*=/.test(tag)) return true;
-  if (/aria-labelledby\s*=/.test(tag)) return true;
-  if (/\btitle\s*=/.test(tag)) return true;
+  if (/\s(?:aria-label|aria-labelledby|title)\s*=/.test(tag)) return true;
+  // Studio's NumField forwards ariaLabel. The local industrial calculator
+  // component with the same name wraps its input in a visible label.
+  if (kind === 'number' && /\s(?:ariaLabel|label)\s*=/.test(tag)) return true;
   // Hidden file-input triggers (display:none, clicked programmatically from a
   // labelled <button>): the visible button carries the accessible name, so the
   // input itself is exempt by the standard upload-button pattern.
   if (kind === 'input' && /type="file"/.test(tag) && /display:\s*'none'/.test(tag)) return true;
-  // Label-wrapper pattern: the file renders controls through a component
-  // inside a <label> element (e.g. ParamEditor's block-param-field rows), so
-  // the association exists at runtime but is invisible to a per-tag scan.
-  if ((kind === 'input' || kind === 'select') && /<label[^>]*>[\s\S]*?<[A-Z]\w*[\s\S]*?<\/label>/.test(src)) {
-    return true;
-  }
   if (hasLabelSiblingBefore(src, elementIndex)) return true;
   const idMatch = tag.match(/\bid\s*=\s*(?:"([^"]+)"|\{["'`]([^"'`]+)["'`]\})/);
   if (idMatch && src.includes(`htmlFor="${idMatch[1] ?? idMatch[2]}"`)) return true;
   if (kind === 'select' && /<option/.test(body)) return true; // option text labels
-  if (kind === 'input' && /placeholder\s*=/.test(tag)) return true; // weak but conventional
+  if ((kind === 'input' || kind === 'textarea') && /\splaceholder\s*=/.test(tag)) return true;
   if (visibleText(body).length > 0) return true;
   return rendersTextExpression(body);
+}
+
+function scanInteractive(src: string) {
+  return Object.entries(CONTROL_KINDS).flatMap(([name, kind]) =>
+    extractElements(src, name).map(({ tag, body, index }) => ({
+      name, tag, index, named: hasAccessibleName(tag, body, src, index, kind),
+    })),
+  );
 }
 
 // ---------------------------------------------------------------------------
@@ -213,7 +239,12 @@ const TSX_FILES = [
   ...walk(join(ROOT, 'apps', 'studio', 'src', 'pages'), /\.tsx$/),
 ];
 
-const CSS_FILES = walk(join(ROOT, 'apps', 'studio', 'src', 'styles'), /\.css$/);
+const STUDIO_STYLES = join(ROOT, 'apps', 'studio', 'src', 'styles');
+const UI_STYLES = join(ROOT, 'packages', 'ui', 'src');
+const CSS_FILES = [
+  ...walk(STUDIO_STYLES, /\.css$/),
+  ...walk(UI_STYLES, /\.css$/),
+];
 
 function whitelisted(relPath: string): boolean {
   return WHITELIST.some((w) => relPath.includes(w.file));
@@ -222,6 +253,37 @@ function whitelisted(relPath: string): boolean {
 describe('FR-18 a11y static scan', () => {
   it('scans a meaningful corpus of component/page files', () => {
     expect(TSX_FILES.length).toBeGreaterThan(20);
+  });
+
+  it.each([
+    'a', 'button', 'input', 'textarea', 'select',
+    'Button', 'IconButton', 'Input', 'Textarea', 'Select', 'Checkbox', 'Radio', 'Slider', 'NumField',
+  ])('checks named and unnamed <%s> call sites', (tag) => {
+    const prop = tag === 'NumField' ? 'ariaLabel' : 'aria-label';
+    const controls = scanInteractive(`<${tag} ${prop}={t('label')} /><${tag} />`);
+    expect(controls.map((c) => c.named)).toEqual([true, false]);
+  });
+
+  it('keeps labels local across native controls, wrappers and icon-only buttons', () => {
+    const controls = scanInteractive(`
+      <label>First <Input /></label><input />
+      <label>Second <input /></label><Textarea />
+      <Button onClick={() => run()}>{t('run')}</Button>
+      <IconButton><CloseIcon size={iconSize} /></IconButton>
+      <Select><option value="a">A</option></Select>
+    `).sort((a, b) => a.index - b.index);
+    expect(controls.map((c) => c.named)).toEqual([true, false, true, false, true, false, true]);
+  });
+
+  it('still scans JSX with comments inside handlers', () => {
+    const controls = scanInteractive(`
+      <Button onClick={(e) => {
+        // Avoid the parent's handler.
+        e.stopPropagation();
+      }} />
+      <Input onChange={() => { /* Leave the field's draft alone. */ }} />
+    `);
+    expect(controls.map((c) => c.named)).toEqual([false, false]);
   });
 
   it('interactive elements carry accessible names (≥95% pass rate)', () => {
@@ -234,21 +296,13 @@ describe('FR-18 a11y static scan', () => {
       const rel = relative(ROOT, file).replaceAll('\\', '/');
       if (whitelisted(rel)) continue;
 
-      const specs: { tag: string }[] = [
-        { tag: 'button' },
-        { tag: 'a' },
-        { tag: 'input' },
-        { tag: 'select' },
-      ];
-      for (const { tag: name } of specs) {
-        for (const el of extractElements(src, name)) {
-          checked++;
-          if (hasAccessibleName(el.tag, el.body, src, el.index, name as 'button' | 'a' | 'input' | 'select')) {
-            passed++;
-          } else {
-            const line = src.slice(0, el.index).split('\n').length;
-            failures.push(`${rel}:${line} <${name}> ${el.tag.slice(0, 90).replace(/\s+/g, ' ')}`);
-          }
+      for (const { name, tag, index, named } of scanInteractive(src)) {
+        checked++;
+        if (named) {
+          passed++;
+        } else {
+          const line = src.slice(0, index).split('\n').length;
+          failures.push(`${rel}:${line} <${name}> ${tag.slice(0, 90).replace(/\s+/g, ' ')}`);
         }
       }
     }
@@ -285,10 +339,10 @@ describe('FR-18 a11y static scan', () => {
   });
 
   it('outline:none always has a replacement focus style', () => {
-    const globalFocusFallback = CSS_FILES.some((f) => {
-      const src = readFileSync(f, 'utf8');
-      return /:focus-visible\s*\{[^}]*box-shadow/.test(src);
-    });
+    const globalStyles = readFileSync(join(STUDIO_STYLES, 'global.css'), 'utf8');
+    const tokens = readFileSync(join(UI_STYLES, 'tokens.css'), 'utf8');
+    expect(tokens).toMatch(/--focus-ring\s*:\s*[^;]+var\(--color-accent\)/);
+    const globalFocusFallback = /^:focus-visible\s*\{[^}]*box-shadow\s*:\s*var\(--focus-ring\)/m.test(globalStyles);
     const failures: string[] = [];
     for (const file of CSS_FILES) {
       const rel = relative(ROOT, file).replaceAll('\\', '/');
@@ -303,7 +357,7 @@ describe('FR-18 a11y static scan', () => {
         const hasReplacement =
           /box-shadow\s*:/.test(decls) ||
           /border(-color|-width|-style)?\s*:/.test(decls) ||
-          /outline\s*:\s*(?!none|0)/.test(decls);
+          /outline\s*:(?!\s*(?:none|0)\b)/.test(decls);
         if (!hasReplacement && !globalFocusFallback) {
           failures.push(`${rel} rule "${selector.trim().slice(0, 60)}" removes outline without replacement`);
         }

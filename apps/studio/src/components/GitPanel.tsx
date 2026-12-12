@@ -1,3 +1,4 @@
+import { Button, IconButton, Input } from '@ergalics/ui';
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useT } from '@/i18n';
@@ -280,9 +281,8 @@ export function GitPanel({ alwaysOpen = false }: { alwaysOpen?: boolean }) {
         <>
           <div className="git-panel-no-repo">
             <p className="git-panel-hint">{t('git.no_repo')}</p>
-            <button
-              type="button"
-              className="btn btn-sm"
+            <Button
+              size="sm"
               disabled={busy}
               onClick={async () => {
                 setBusy(true);
@@ -297,7 +297,7 @@ export function GitPanel({ alwaysOpen = false }: { alwaysOpen?: boolean }) {
               }}
             >
               {t('git.init_repo')}
-            </button>
+            </Button>
           </div>
           <details className="git-advanced">
             <summary title={t('git.advanced_summary')}>
@@ -307,7 +307,7 @@ export function GitPanel({ alwaysOpen = false }: { alwaysOpen?: boolean }) {
               {t('git.advanced_summary')}
             </summary>
             <div className="git-clone-row">
-              <input
+              <Input unstyled
                 className="git-clone-input"
                 type="text"
                 value={cloneUrl}
@@ -317,19 +317,18 @@ export function GitPanel({ alwaysOpen = false }: { alwaysOpen?: boolean }) {
                   if (e.key === 'Enter' && !e.nativeEvent.isComposing) void clone();
                 }}
               />
-              <button
-                type="button"
-                className="btn btn-sm"
+              <Button
+                size="sm"
                 disabled={busy || !cloneUrl.trim()}
                 onClick={() => void clone()}
                 title={t('git.clone')}
               >
                 {t('git.clone')}
-              </button>
+              </Button>
             </div>
             {cloneStatus && <p className="git-panel-hint git-clone-progress">{cloneStatus}</p>}
             <div className="git-clone-row git-proxy-row">
-              <input
+              <Input unstyled
                 className="git-clone-input"
                 type="text"
                 value={proxy}
@@ -352,7 +351,7 @@ export function GitPanel({ alwaysOpen = false }: { alwaysOpen?: boolean }) {
           {/* VSCode source-control layout: message box + primary commit
               action live ABOVE the change tree. Enter or Ctrl+Enter commits;
               the kbd chip on the button advertises the shortcut. */}
-          <input
+          <Input unstyled
             className="git-commit-input"
             type="text"
             value={message}
@@ -362,9 +361,8 @@ export function GitPanel({ alwaysOpen = false }: { alwaysOpen?: boolean }) {
               if (e.key === 'Enter' && !e.nativeEvent.isComposing) void commit();
             }}
           />
-          <button
-            type="button"
-            className="btn btn-primary git-commit-btn"
+          <Button
+            variant="primary" className="git-commit-btn"
             disabled={busy || pending === 0}
             onClick={() => void commit()}
             title={t('git.commit_hint')}
@@ -374,7 +372,7 @@ export function GitPanel({ alwaysOpen = false }: { alwaysOpen?: boolean }) {
             <span className="git-commit-kbd" aria-hidden="true">
               Ctrl+Enter
             </span>
-          </button>
+          </Button>
 
           {/* Staged group first (VSCode order): green letters, − unstages. */}
           {splitRows.stagedRows.length > 0 && (
@@ -389,24 +387,22 @@ export function GitPanel({ alwaysOpen = false }: { alwaysOpen?: boolean }) {
                 {splitRows.stagedRows.map((row) => (
                   <li key={row.path} className="git-change-item" title={row.path}>
                     <span className="git-change-letter git-st-staged">{row.letter}</span>
-                    <button
-                      type="button"
+                    <Button unstyled
                       className="git-change-file git-change-open-diff"
                       title={t('diff.open')}
                       onClick={() => openDiff(row.path, { staged: true })}
                     >
                       <span className="git-change-name">{row.name}</span>
                       {row.dir && <span className="git-change-dir">{row.dir}</span>}
-                    </button>
-                    <button
-                      type="button"
-                      className="icon-btn git-change-stage"
+                    </Button>
+                    <IconButton
+                      className="git-change-stage"
                       title={t('git.unstage_file')}
                       disabled={busy}
                       onClick={() => void unstageOne(row.path)}
                     >
                       −
-                    </button>
+                    </IconButton>
                   </li>
                 ))}
               </ul>
@@ -417,8 +413,7 @@ export function GitPanel({ alwaysOpen = false }: { alwaysOpen?: boolean }) {
               file rows with status letter, dim directory and a hover ＋
               that stages just that file. */}
           <div className="git-changes-header">
-            <button
-              type="button"
+            <Button unstyled
               className="git-changes-toggle"
               onClick={() => setChangesOpen((v) => !v)}
             >
@@ -432,10 +427,8 @@ export function GitPanel({ alwaysOpen = false }: { alwaysOpen?: boolean }) {
               {splitRows.worktreeRows.length > 0 && (
                 <b className="git-pending-dot">{splitRows.worktreeRows.length}</b>
               )}
-            </button>
-            <button
-              type="button"
-              className="icon-btn"
+            </Button>
+            <IconButton
               title={t('git.refresh')}
               onClick={() => {
                 void useProjectStore.getState().refreshGitStatus();
@@ -443,7 +436,7 @@ export function GitPanel({ alwaysOpen = false }: { alwaysOpen?: boolean }) {
               }}
             >
               ⟳
-            </button>
+            </IconButton>
           </div>
           {changesOpen &&
             (pending === 0 ? (
@@ -453,24 +446,22 @@ export function GitPanel({ alwaysOpen = false }: { alwaysOpen?: boolean }) {
                 {splitRows.worktreeRows.map((row) => (
                   <li key={row.path} className="git-change-item" title={row.path}>
                     <span className={`git-change-letter git-st-${row.kind}`}>{row.letter}</span>
-                    <button
-                      type="button"
+                    <Button unstyled
                       className="git-change-file git-change-open-diff"
                       title={t('diff.open')}
                       onClick={() => openDiff(row.path, { staged: row.kind === 'staged' })}
                     >
                       <span className="git-change-name">{row.name}</span>
                       {row.dir && <span className="git-change-dir">{row.dir}</span>}
-                    </button>
-                    <button
-                      type="button"
-                      className="icon-btn git-change-stage"
+                    </Button>
+                    <IconButton
+                      className="git-change-stage"
                       title={t('git.stage_file')}
                       disabled={busy || row.kind === 'staged'}
                       onClick={() => void stageOne(row.path)}
                     >
                       ＋
-                    </button>
+                    </IconButton>
                   </li>
                 ))}
               </ul>
@@ -482,37 +473,31 @@ export function GitPanel({ alwaysOpen = false }: { alwaysOpen?: boolean }) {
               {dirtyText && <span className="git-ahead-behind">{dirtyText}</span>}
             </span>
             <span className="git-remote-row">
-              <button
-                type="button"
-                className="icon-btn"
+              <IconButton
                 title={t('git.pull')}
                 disabled={busy}
                 onClick={() => void remoteOp('pull')}
               >
                 ⇥
-              </button>
-              <button
-                type="button"
-                className="icon-btn"
+              </IconButton>
+              <IconButton
                 title={t('git.push')}
                 disabled={busy}
                 onClick={() => void remoteOp('push')}
               >
                 ⇤
-              </button>
-              <button
-                type="button"
-                className="icon-btn"
+              </IconButton>
+              <IconButton
                 title={t('git.fetch')}
                 disabled={busy}
                 onClick={() => void remoteOp('fetch')}
               >
                 ⇣
-              </button>
+              </IconButton>
             </span>
           </div>
           <div className="git-branch-row">
-            <input
+            <Input unstyled
               className="git-branch-input"
               type="text"
               value={newBranch}
@@ -522,15 +507,14 @@ export function GitPanel({ alwaysOpen = false }: { alwaysOpen?: boolean }) {
                 if (e.key === 'Enter' && !e.nativeEvent.isComposing) void createBranch();
               }}
             />
-            <button
-              type="button"
-              className="btn btn-sm"
+            <Button
+              size="sm"
               disabled={busy || !newBranch.trim()}
               onClick={() => void createBranch()}
               title={t('git.new_branch')}
             >
               ＋
-            </button>
+            </Button>
           </div>
           {gitCommits.length > 0 && (
             <ul className="git-log">
@@ -538,9 +522,7 @@ export function GitPanel({ alwaysOpen = false }: { alwaysOpen?: boolean }) {
                 <li key={c.hash} className="git-log-item" title={c.message}>
                   <span className="git-log-hash">{c.shortHash}</span>
                   <span className="git-log-msg">{c.message.split('\n')[0]}</span>
-                  <button
-                    type="button"
-                    className="icon-btn"
+                  <IconButton
                     title={t('diff.open')}
                     onClick={() =>
                       openDiff(
@@ -550,7 +532,7 @@ export function GitPanel({ alwaysOpen = false }: { alwaysOpen?: boolean }) {
                     }
                   >
                     ⇄
-                  </button>
+                  </IconButton>
                 </li>
               ))}
             </ul>
@@ -567,7 +549,7 @@ export function GitPanel({ alwaysOpen = false }: { alwaysOpen?: boolean }) {
               {t('git.proxy_summary')}
             </summary>
             <div className="git-clone-row git-proxy-row">
-              <input
+              <Input unstyled
                 className="git-clone-input"
                 type="text"
                 value={proxy}
@@ -582,14 +564,13 @@ export function GitPanel({ alwaysOpen = false }: { alwaysOpen?: boolean }) {
                 }}
               />
             </div>
-            <button
-              type="button"
-              className="btn btn-sm btn-ghost"
+            <Button
+              size="sm" variant="ghost"
               onClick={() => navigate('/settings')}
               title={t('git.auth_hint')}
             >
               {t('git.identity_settings')}
-            </button>
+            </Button>
           </details>
           </>
         )}

@@ -2,6 +2,7 @@
 // Sweep Studio — plan editor with inline field validation
 // ==========================================================================
 
+import { Button, Input, Select, Textarea } from '@ergalics/ui';
 import type { ChangeEvent } from 'react';
 import type { TFn } from '../useSweepExecution';
 import type { AxisDraft, DraftIssue, PlanDraft } from '../draft';
@@ -68,8 +69,7 @@ export function PlanEditor({
     <div className="sweep-editor">
       <div className="figures-field">
         <label className="figures-label">{t('sweep.name')}</label>
-        <input
-          className="input"
+        <Input
           value={draft.name}
           onChange={(e: ChangeEvent<HTMLInputElement>) => patch({ name: e.target.value })}
         />
@@ -77,24 +77,23 @@ export function PlanEditor({
       </div>
       <div className="sweep-row">
         <label className="figures-label">{t('sweep.source')}
-          <select
-            className="input"
+          <Select
+            nativeArrow
             value={draft.source}
             onChange={(e) => patch({ source: e.target.value as SweepSource })}
           >
             {SOURCES.map((s) => <option key={s} value={s}>{s}</option>)}
-          </select>
+          </Select>
         </label>
         <label className="figures-label">{t('sweep.source_ref')}
-          <input
-            className="input"
+          <Input
             value={draft.sourceRef}
             onChange={(e) => patch({ sourceRef: e.target.value })}
           />
         </label>
         <label className="figures-label">{t('sweep.repeats')}
-          <input
-            className="input research-num"
+          <Input
+            className="research-num"
             type="text"
             inputMode="numeric"
             value={draft.repeats}
@@ -106,16 +105,14 @@ export function PlanEditor({
       {fieldError('repeats')}
       <div className="sweep-row">
         <label className="figures-label">{t('sweep.metric')}
-          <input
-            className="input"
+          <Input
             value={draft.metric}
             {...invalidProps('metric')}
             onChange={(e) => patch({ metric: e.target.value })}
           />
         </label>
         <label className="figures-label">{t('sweep.expression')}
-          <input
-            className="input"
+          <Input
             value={draft.expression}
             {...invalidProps('expression')}
             onChange={(e) => patch({ expression: e.target.value })}
@@ -128,8 +125,7 @@ export function PlanEditor({
 
       <div className="figures-field">
         <label className="figures-label">{t('sweep.base_params')}</label>
-        <textarea
-          className="input"
+        <Textarea
           rows={2}
           value={draft.baseParams}
           {...invalidProps('baseParams')}
@@ -140,14 +136,13 @@ export function PlanEditor({
 
       <div className="figures-side-header">
         <h2 className="figures-subtitle">{t('sweep.axes')}</h2>
-        <button
-          type="button"
-          className="btn btn-sm"
+        <Button
+          size="sm"
           disabled={draft.axes.length >= MAX_AXES}
           onClick={() => patch({ axes: [...draft.axes, { ...EMPTY_AXIS }] })}
         >
           + {t('sweep.add_axis')}
-        </button>
+        </Button>
       </div>
       {axesIssue && (
         <p className="sweep-field-error" role="alert">
@@ -156,40 +151,39 @@ export function PlanEditor({
       )}
       {draft.axes.map((axis, i) => (
         <div key={i} className="sweep-axis">
-          <input
-            className="input"
+          <Input
             placeholder={t('sweep.axis_param')}
             value={axis.param}
             {...invalidProps(`axes.${i}.param`)}
             onChange={(e) => patchAxis(i, { param: e.target.value })}
           />
-          <select
-            className="input"
+          <Select
+            nativeArrow
             value={axis.mode}
             onChange={(e) => patchAxis(i, { mode: e.target.value as AxisDraft['mode'] })}
           >
             <option value="grid">{t('sweep.mode_grid')}</option>
             <option value="list">{t('sweep.mode_list')}</option>
             <option value="lhs">{t('sweep.mode_lhs')}</option>
-          </select>
+          </Select>
           {axis.mode === 'grid' && (
             <>
-              <input
-                className="input research-num"
+              <Input
+                className="research-num"
                 title={t('sweep.grid_from')}
                 value={axis.from}
                 {...invalidProps(`axes.${i}.from`)}
                 onChange={(e) => patchAxis(i, { from: e.target.value })}
               />
-              <input
-                className="input research-num"
+              <Input
+                className="research-num"
                 title={t('sweep.grid_to')}
                 value={axis.to}
                 {...invalidProps(`axes.${i}.to`)}
                 onChange={(e) => patchAxis(i, { to: e.target.value })}
               />
-              <input
-                className="input research-num"
+              <Input
+                className="research-num"
                 title={t('sweep.grid_steps')}
                 value={axis.steps}
                 {...invalidProps(`axes.${i}.steps`)}
@@ -198,8 +192,8 @@ export function PlanEditor({
             </>
           )}
           {axis.mode === 'list' && (
-            <input
-              className="input sweep-list-input"
+            <Input
+              className="sweep-list-input"
               title={t('sweep.list_values')}
               value={axis.list}
               {...invalidProps(`axes.${i}.list`)}
@@ -208,15 +202,15 @@ export function PlanEditor({
           )}
           {axis.mode === 'lhs' && (
             <>
-              <input
-                className="input research-num"
+              <Input
+                className="research-num"
                 title={t('sweep.lhs_n')}
                 value={axis.n}
                 {...invalidProps(`axes.${i}.n`)}
                 onChange={(e) => patchAxis(i, { n: e.target.value })}
               />
-              <input
-                className="input research-num"
+              <Input
+                className="research-num"
                 title={t('sweep.lhs_seed')}
                 value={axis.seed}
                 {...invalidProps(`axes.${i}.seed`)}
@@ -224,14 +218,13 @@ export function PlanEditor({
               />
             </>
           )}
-          <button
-            type="button"
-            className="btn btn-sm btn-danger"
+          <Button
+            size="sm" variant="danger"
             aria-label={t('sweep.remove_axis')}
             onClick={() => patch({ axes: draft.axes.filter((_, j) => j !== i) })}
           >
             ×
-          </button>
+          </Button>
           {fieldError(`axes.${i}.param`) ||
             fieldError(`axes.${i}.from`) ||
             fieldError(`axes.${i}.to`) ||
@@ -244,22 +237,22 @@ export function PlanEditor({
 
       <div className="sweep-actions">
         <span className="figures-panel-meta">{t('sweep.cell_count', { count: previewCount })}</span>
-        <button type="button" className="btn" onClick={onSave}>
+        <Button onClick={onSave}>
           {t('sweep.save_plan')}
-        </button>
+        </Button>
         {running ? (
-          <button type="button" className="btn btn-danger" onClick={onCancel}>
+          <Button variant="danger" onClick={onCancel}>
             {t('sweep.cancel_run')}
-          </button>
+          </Button>
         ) : (
           <>
-            <button type="button" className="btn btn-primary" disabled={previewCount === 0} onClick={onRun}>
+            <Button variant="primary" disabled={previewCount === 0} onClick={onRun}>
               {t('sweep.run')}
-            </button>
+            </Button>
             {canResume && (
-              <button type="button" className="btn" onClick={onResume}>
+              <Button onClick={onResume}>
                 {t('sweep.resume')}
-              </button>
+              </Button>
             )}
           </>
         )}

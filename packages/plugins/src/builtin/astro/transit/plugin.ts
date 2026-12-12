@@ -12,7 +12,6 @@ import type { ContainerCapabilities, ParamDefinition, Plugin, PluginApi } from '
 import {
   actionButton,
   actionFired,
-  drawEmptyCanvas,
   exportRowsCsv,
   notify,
 } from '@ergalics/plugin-sdk/tools';
@@ -20,14 +19,13 @@ import { clearScienceOutputs, fmtMetric, setScienceOutputs, type ScienceMetric }
 import { pushPanelsToFigure, type Bilingual } from '@ergalics/plugin-sdk/bridges';
 import { astroTransitManifest } from './manifest';
 import { transitFigurePanels } from './figure';
+import { drawTransitChart, TRANSIT_R2_WARNING } from './plot';
 import {
   TRANSIT_BENCHMARK,
-  binFolded,
   detectPeriod,
   fitTransit,
   ingressDuration,
   parseTransitData,
-  phaseFold,
   runTransitBenchmark,
   synthesizeTransitData,
   trapezoidFlux,
@@ -56,6 +54,8 @@ export class AstroTransitPlugin implements Plugin {
   private data: TransitPoint[] | null = null;
   private detection: PeriodDetection | null = null;
   private fit: TransitFitResult | null = null;
+  private synthetic = false;
+  private themeObserver?: MutationObserver;
 
   private state: State = {
     pMin: 0.5,
@@ -77,15 +77,28 @@ export class AstroTransitPlugin implements Plugin {
   }
 
   async destroy() {
+    this.themeObserver?.disconnect();
     clearScienceOutputs(this.manifest.id);
     this.ctx = null;
   }
 
   async activate(context: { container: ContainerCapabilities }) {
     this.ctx = context.container;
+    // Canvas pixels do not inherit a changed CSS palette. Only the active
+    // plugin may redraw into the host's shared canvas.
+    const root = context.container.canvas2d?.ownerDocument?.documentElement;
+    if (root) {
+      this.themeObserver?.disconnect();
+      this.themeObserver = new MutationObserver(() => {
+        if (this.api.isActive?.() !== false) this.draw();
+      });
+      this.themeObserver.observe(root, { attributes: true, attributeFilter: ['data-theme', 'data-cs-theme'] });
+    }
   }
 
-  async deactivate() {}
+  async deactivate() {
+    this.themeObserver?.disconnect();
+  }
 
   render(container: ContainerCapabilities) {
     this.ctx = container;
@@ -124,7 +137,7 @@ export class AstroTransitPlugin implements Plugin {
         max: 3000,
         step: 100,
         value: s.gridSteps,
-        hint: this.zh ? '简化 BLS 粗搜网格密度（随后两级细化）' : 'coarse BLS grid density (two refinement passes follow)',
+        hint: this.zh ? '简化 BLS 粗搜网格密度（随后两级细化）' : 'Coarse BLS grid, refined twice',
       },
       {
         key: 'autoFit',
@@ -136,7 +149,7 @@ export class AstroTransitPlugin implements Plugin {
       {
         key: 'deltaMax',
         label: 'δ upper bound',
-        labelI18n: { 'zh-CN': '深度 δ 上界', 'en-US': 'Depth δ upper bound' },
+        labelI18n: { 'zh-CN': '深度 δ 上界', 'en-US': 'Max depth δ' },
         type: 'range',
         min: 0.02,
         max: 0.5,
@@ -145,8 +158,8 @@ export class AstroTransitPlugin implements Plugin {
       },
       {
         key: 't14Max',
-        label: 'T14 upper bound (d)',
-        labelI18n: { 'zh-CN': 'T14 上界 (d)', 'en-US': 'T14 upper bound (d)' },
+        label: 'Max T14 (d)',
+        labelI18n: { 'zh-CN': 'T14 上界 (d)', 'en-US': 'Max T14 (d)' },
         type: 'range',
         min: 0.05,
         max: 2,
@@ -227,6 +240,7 @@ export class AstroTransitPlugin implements Plugin {
       return;
     }
     this.data = pts;
+    this.synthetic = false;
     this.detection = null;
     this.fit = null;
     clearScienceOutputs(this.manifest.id);
@@ -283,6 +297,7 @@ export class AstroTransitPlugin implements Plugin {
   }
 
   private loadDemo() {
+    this.synthetic = true;
     this.data = synthesizeTransitData(
       {
         P: 4.2,
@@ -305,13 +320,13 @@ export class AstroTransitPlugin implements Plugin {
     const fit = this.fit;
     const det = this.detection;
     if (!det) return;
-    const provenance = this.zh
-      ? this.data && this.fit
-        ? '数据来源：用户数据集（LM 拟合 + 协方差 1σ）'
-        : '数据来源：用户数据集（仅箱型检测）'
-      : this.data && this.fit
-        ? 'source: user dataset (LM fit + covariance 1σ)'
-        : 'source: user dataset (box detection only)';
+    const source = this.synthetic
+      ? (this.zh ? '合成光变演示' : 'synthetic light-curve demo')
+      : (this.zh ? '导入数据' : 'imported data');
+    const method = fit
+      ? (this.zh ? 'LM 拟合 + 协方差 1σ' : 'LM fit + covariance 1σ')
+      : (this.zh ? '仅箱型检测' : 'box detection only');
+    const provenance = `${source} (${method})`;
     const metrics: ScienceMetric[] = [];
     if (fit) {
       const p = fit.params;
@@ -358,7 +373,13 @@ export class AstroTransitPlugin implements Plugin {
             ? `入/出射时长 τ=${fmtMetric(ingressDuration(p))} d（梯形恒等式 T23=T14−2τ）`
             : `ingress/egress duration τ=${fmtMetric(ingressDuration(p))} d (trapezoid identity T23=T14−2τ)`,
         },
-        { key: 'r2', label: 'R²', value: fmtMetric(fit.r2), severity: fit.r2 >= 0.8 ? 'ok' : 'warn', hint: provenance },
+        {
+          key: 'r2', label: 'R²', value: fmtMetric(fit.r2),
+          severity: fit.r2 >= TRANSIT_R2_WARNING ? 'ok' : 'warn',
+          hint: fit.r2 >= TRANSIT_R2_WARNING ? provenance : this.zh
+            ? `R² 未达到插件提示阈值 ${TRANSIT_R2_WARNING}，请结合残差和测量误差检查拟合。`
+            : `R² does not meet the plugin threshold of ${TRANSIT_R2_WARNING}. Check residuals and measurement errors.`,
+        },
       );
     } else {
       metrics.push(
@@ -500,231 +521,18 @@ export class AstroTransitPlugin implements Plugin {
     );
   }
 
-  // ---- drawing ---------------------------------------------------------------
-
   private draw() {
     const canvas = this.ctx?.canvas2d;
     if (!canvas) return;
-    canvas.width = canvas.clientWidth || 760;
-    canvas.height = canvas.clientHeight || 420;
-    const g = canvas.getContext('2d');
-    if (!g) return;
-    if (!this.data || this.data.length < 2) {
-      clearScienceOutputs(this.manifest.id);
-      drawEmptyCanvas(this.api, canvas, {
-        title: 'No light curve loaded',
-        titleZh: '尚未载入光变数据',
-        hint: 'Load a time,flux[,err] dataset (CSV/TSV/TXT) or press "Demo · synthetic curve".',
-        hintZh: '载入 time,flux[,err] 数据（CSV/TSV/TXT），或点击「演示 · 合成光变」。',
-      });
-      return;
-    }
-    g.fillStyle = getComputedStyle(canvas).backgroundColor || '#0a0e13';
-    g.fillRect(0, 0, canvas.width, canvas.height);
-    const zh = this.zh;
-    const bottomSplit = this.state.showFolded ? 0.58 : 1.0;
-    const topPanel = { x0: 56, x1: canvas.width - 16, y0: 34, y1: Math.max(120, canvas.height * bottomSplit - 30) };
-    this.drawLightCurve(g, canvas, topPanel, zh);
-    if (this.state.showFolded) {
-      const botPanel = { x0: 56, x1: canvas.width - 16, y0: topPanel.y1 + 26, y1: canvas.height - 48 };
-      this.drawFolded(g, canvas, botPanel, zh);
-    }
-    this.drawFooter(g, canvas, zh);
-  }
-
-  private drawLightCurve(
-    g: CanvasRenderingContext2D,
-    canvas: HTMLCanvasElement,
-    panel: { x0: number; x1: number; y0: number; y1: number },
-    zh: boolean,
-  ) {
-    const data = this.data!;
-    const ts = data.map((d) => d.t);
-    const fs = data.map((d) => d.f);
-    const tMin = Math.min(...ts);
-    let tMax = Math.max(...ts);
-    if (!(tMax > tMin)) tMax = tMin + 1;
-    let fMin = Math.min(...fs);
-    let fMax = Math.max(...fs);
-    const pad = (fMax - fMin) * 0.08 || 0.01;
-    fMin -= pad;
-    fMax += pad;
-    const px = (t: number) => panel.x0 + ((panel.x1 - panel.x0) * (t - tMin)) / (tMax - tMin);
-    const py = (f: number) => panel.y1 - ((panel.y1 - panel.y0) * (f - fMin)) / (fMax - fMin);
-
-    g.textAlign = 'center';
-    g.fillStyle = 'rgba(230,238,248,0.95)';
-    g.font = `13px ${zh ? "'Microsoft YaHei'" : 'Consolas'}, monospace`;
-    g.fillText(zh ? '凌星光变 · 原始数据与梯形模型' : 'Transit light curve · data + trapezoid model', canvas.width / 2, 20);
-    g.strokeStyle = 'rgba(255,255,255,0.12)';
-    g.strokeRect(panel.x0, panel.y0, panel.x1 - panel.x0, panel.y1 - panel.y0);
-
-    // horizontal gridlines + flux ticks
-    g.font = '10px Consolas, monospace';
-    for (let i = 0; i <= 4; i += 1) {
-      const fv = fMin + ((fMax - fMin) * i) / 4;
-      const sy = py(fv);
-      g.strokeStyle = 'rgba(255,255,255,0.05)';
-      g.beginPath();
-      g.moveTo(panel.x0, sy);
-      g.lineTo(panel.x1, sy);
-      g.stroke();
-      g.textAlign = 'right';
-      g.fillStyle = 'rgba(170,182,200,0.9)';
-      g.fillText(fv.toFixed(fMax - fMin < 0.05 ? 4 : 2), panel.x0 - 5, sy + 3);
-    }
-    for (let i = 0; i <= 5; i += 1) {
-      const tv = tMin + ((tMax - tMin) * i) / 5;
-      g.textAlign = 'center';
-      g.fillStyle = 'rgba(170,182,200,0.9)';
-      g.fillText(tv.toFixed(1), px(tv), panel.y1 + 12);
-    }
-
-    // data points
-    g.fillStyle = 'rgba(120,200,255,0.75)';
-    for (const d of data) {
-      g.beginPath();
-      g.arc(px(d.t), py(d.f), 1.6, 0, Math.PI * 2);
-      g.fill();
-    }
-
-    // fitted model overlay
-    if (this.fit) {
-      g.strokeStyle = 'rgba(255,150,110,0.95)';
-      g.lineWidth = 1.4;
-      g.beginPath();
-      const steps = 900;
-      for (let i = 0; i <= steps; i += 1) {
-        const t = tMin + ((tMax - tMin) * i) / steps;
-        const f = trapezoidFlux(t, this.fit.params);
-        if (i === 0) g.moveTo(px(t), py(f));
-        else g.lineTo(px(t), py(f));
-      }
-      g.stroke();
-      g.lineWidth = 1;
-    } else if (this.detection) {
-      // detected box only: draw vertical markers at detection epoch and period spacing
-      g.strokeStyle = 'rgba(255,220,120,0.6)';
-      const P = this.detection.period;
-      for (let k = Math.floor(tMin / P) - 1; k * P + this.detection.epoch <= tMax + P; k += 1) {
-        const tc = this.detection.epoch + k * P;
-        if (tc < tMin || tc > tMax) continue;
-        g.beginPath();
-        g.moveTo(px(tc), panel.y0);
-        g.lineTo(px(tc), panel.y1);
-        g.stroke();
-      }
-    }
-
-    g.textAlign = 'right';
-    g.fillStyle = 'rgba(200,214,232,0.95)';
-    g.fillText('flux', panel.x0 - 8, panel.y0 - 6);
-    g.textAlign = 'left';
-    g.fillStyle = 'rgba(180,195,214,0.9)';
-    g.fillText(zh ? '时间 (d)' : 'time (d)', panel.x1 - 52, panel.y1 + 24);
-  }
-
-  private drawFolded(
-    g: CanvasRenderingContext2D,
-    _canvas: HTMLCanvasElement,
-    panel: { x0: number; x1: number; y0: number; y1: number },
-    zh: boolean,
-  ) {
-    const P = this.fit?.params.P ?? this.detection?.period;
-    const T0 = this.fit?.params.T0 ?? this.detection?.epoch;
-    if (!P || !T0) return;
-    const folded = phaseFold(this.data!, P, T0);
-    const fluxes = folded.map((p) => p.f);
-    let fMin = Math.min(...fluxes);
-    let fMax = Math.max(...fluxes);
-    const pad = (fMax - fMin) * 0.1 || 0.01;
-    fMin -= pad;
-    fMax += pad;
-    const px = (phase: number) => panel.x0 + ((panel.x1 - panel.x0) * (phase + 0.5)) / 1;
-    const py = (f: number) => panel.y1 - ((panel.y1 - panel.y0) * (f - fMin)) / (fMax - fMin);
-
-    g.textAlign = 'center';
-    g.fillStyle = 'rgba(230,238,248,0.95)';
-    g.font = `12px ${zh ? "'Microsoft YaHei'" : 'Consolas'}, monospace`;
-    g.fillText(
-      zh ? `相位折叠（P=${fmtMetric(P)} d）` : `Phase-folded (P=${fmtMetric(P)} d)`,
-      (panel.x0 + panel.x1) / 2,
-      panel.y0 - 8,
-    );
-    g.strokeStyle = 'rgba(255,255,255,0.12)';
-    g.strokeRect(panel.x0, panel.y0, panel.x1 - panel.x0, panel.y1 - panel.y0);
-
-    // phase ticks
-    g.font = '10px Consolas, monospace';
-    for (const ph of [-0.5, -0.25, 0, 0.25, 0.5]) {
-      g.textAlign = 'center';
-      g.fillStyle = 'rgba(170,182,200,0.9)';
-      g.fillText(ph.toFixed(2), px(ph), panel.y1 + 12);
-      if (ph !== -0.5 && ph !== 0.5) {
-        g.strokeStyle = 'rgba(255,255,255,0.05)';
-        g.beginPath();
-        g.moveTo(px(ph), panel.y0);
-        g.lineTo(px(ph), panel.y1);
-        g.stroke();
-      }
-    }
-
-    // points
-    g.fillStyle = 'rgba(120,200,255,0.7)';
-    for (const p of folded) {
-      g.beginPath();
-      g.arc(px(p.phase), py(p.f), 1.6, 0, Math.PI * 2);
-      g.fill();
-    }
-
-    // binned means
-    const bins = binFolded(folded, 30).filter((b) => b.n > 0);
-    g.fillStyle = 'rgba(255,235,150,0.95)';
-    for (const b of bins) {
-      g.beginPath();
-      g.arc(px(b.phase), py(b.mean), 2.6, 0, Math.PI * 2);
-      g.fill();
-    }
-
-    // model over phase
-    if (this.fit) {
-      g.strokeStyle = 'rgba(255,150,110,0.95)';
-      g.lineWidth = 1.4;
-      g.beginPath();
-      for (let i = 0; i <= 300; i += 1) {
-        const phase = -0.5 + i / 300;
-        // sample the model at a fixed reference epoch (periodicity makes any epoch equivalent)
-        const f = trapezoidFlux(T0 + phase * P, this.fit.params);
-        if (i === 0) g.moveTo(px(phase), py(f));
-        else g.lineTo(px(phase), py(f));
-      }
-      g.stroke();
-      g.lineWidth = 1;
-    }
-    g.textAlign = 'right';
-    g.fillStyle = 'rgba(200,214,232,0.95)';
-    g.fillText('flux', panel.x0 - 8, panel.y0 - 4);
-  }
-
-  private drawFooter(g: CanvasRenderingContext2D, canvas: HTMLCanvasElement, zh: boolean) {
-    g.textAlign = 'left';
-    g.font = `11px ${zh ? "'Microsoft YaHei'" : 'Consolas'}, monospace`;
-    const fit = this.fit;
-    const det = this.detection;
-    g.fillStyle = 'rgba(170,182,200,0.95)';
-    const l1 = fit
-      ? `${zh ? '拟合' : 'Fit'}: P=${fmtMetric(fit.params.P)}±${fmtMetric(fit.sigma.P)} d  T0=${fmtMetric(fit.params.T0)}±${fmtMetric(fit.sigma.T0)} d  δ=${fmtMetric(fit.params.delta)}±${fmtMetric(fit.sigma.delta)}  Rp/Rs=${fmtMetric(Math.sqrt(fit.params.delta))}`
-      : det
-        ? `${zh ? '检测' : 'Detected'}: P=${fmtMetric(det.period)} d  δ(box)=${fmtMetric(det.depth)}  score=${fmtMetric(det.score)}σ`
-        : zh
-          ? '点击「检测周期并拟合」开始分析'
-          : 'Press "Detect & Fit" to analyse';
-    g.fillText(l1, 54, canvas.height - 28);
-    if (fit) {
-      g.fillStyle = 'rgba(200,210,225,0.95)';
-      const l2 = `${zh ? '时长' : 'Durations'}: T14=${fmtMetric(fit.params.T14)} d  T23=${fmtMetric(fit.params.T23)} d  τ=${fmtMetric(ingressDuration(fit.params))} d  ·  R²=${fmtMetric(fit.r2)}  RMSE=${fmtMetric(fit.rmse)}  χ²/dof=${fmtMetric(fit.chi2 / Math.max(1, fit.dof))}`;
-      g.fillText(l2, 54, canvas.height - 12);
-    }
+    if (!this.data || this.data.length < 2) clearScienceOutputs(this.manifest.id);
+    drawTransitChart(canvas, {
+      data: this.data,
+      detection: this.detection,
+      fit: this.fit,
+      showFolded: this.state.showFolded,
+      zh: this.zh,
+      synthetic: this.synthetic,
+    });
   }
 }
 

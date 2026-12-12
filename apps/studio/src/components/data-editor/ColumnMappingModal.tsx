@@ -7,6 +7,7 @@
 // live Zod feedback, or switch straight to the online table editor.
 // ==========================================================================
 
+import { Button, Select } from '@ergalics/ui';
 import { useEffect, useMemo, useState } from 'react';
 import { useLocale } from '@/i18n';
 import { Modal } from '@/components/Modal';
@@ -91,21 +92,20 @@ export function ColumnMappingModal() {
       width={720}
       footer={
         <div className="pds-modal-footer">
-          <button type="button" className="btn btn-sm" onClick={handleOpenEditor}>
+          <Button size="sm" onClick={handleOpenEditor}>
             {zh ? '✎ 改用在线表格录入' : '✎ Use Online Editor'}
-          </button>
+          </Button>
           <div className="pds-modal-footer-right">
-            <button type="button" className="btn btn-sm" onClick={closeMapping}>
+            <Button size="sm" onClick={closeMapping}>
               {zh ? '取消' : 'Cancel'}
-            </button>
-            <button
-              type="button"
-              className="btn btn-sm btn-primary"
+            </Button>
+            <Button
+              size="sm" variant="primary"
               disabled={missingRequired.length > 0 || submitting}
               onClick={() => void handleConfirm()}
             >
               {zh ? '确认映射并载入' : 'Confirm & Load'}
-            </button>
+            </Button>
           </div>
         </div>
       }
@@ -137,8 +137,7 @@ export function ColumnMappingModal() {
                 <span className="pds-mapping-arrow" aria-hidden="true">
                   ←
                 </span>
-                <select
-                  className="select"
+                <Select
                   aria-label={label}
                   value={selected}
                   onChange={(e) => {
@@ -166,7 +165,7 @@ export function ColumnMappingModal() {
                       {src.samples.length ? `: ${src.samples.slice(0, 2).join(', ')}` : ''})
                     </option>
                   ))}
-                </select>
+                </Select>
               </div>
             );
           })}

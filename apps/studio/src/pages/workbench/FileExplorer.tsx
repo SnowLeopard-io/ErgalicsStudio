@@ -13,6 +13,7 @@
 // 点击文件 → 中央画布区按类型预览（appStore.filePreview，B 需求）。
 // ==========================================================================
 
+import { Button, IconButton, Input } from '@ergalics/ui';
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useT } from '@/i18n';
 import { useAppStore, fileTabKey, editorTabKey } from '@/stores/appStore';
@@ -105,9 +106,9 @@ function InlineInput({
   const [value, setValue] = useState(initial);
   return (
     <li className="explorer-inline" style={{ paddingLeft: 6 + depth * 14 }}>
-      <input
+      <Input
         autoFocus
-        className="input explorer-inline-input"
+        className="explorer-inline-input"
         value={value}
         placeholder={placeholder}
         spellCheck={false}
@@ -1053,52 +1054,43 @@ export function FileExplorer() {
               {t('workbench.explorer.workspace')}
             </h4>
             <div className="explorer-actions">
-              <button
-                type="button"
-                className="icon-btn"
+              <IconButton
                 title={t('workbench.explorer.new_file')}
                 aria-label={t('workbench.explorer.new_file')}
                 onClick={() => beginCreate(pasteTargetDir(), 'file')}
               >
                 <FilePlusIcon size={14} />
-              </button>
-              <button
-                type="button"
-                className="icon-btn"
+              </IconButton>
+              <IconButton
                 title={t('workbench.explorer.new_folder')}
                 aria-label={t('workbench.explorer.new_folder')}
                 onClick={() => beginCreate(pasteTargetDir(), 'dir')}
               >
                 <FolderPlusIcon size={14} />
-              </button>
-              <button
-                type="button"
+              </IconButton>
+              <Button unstyled
                 className={`icon-btn${clipboard ? ' has-clipboard' : ''}`}
                 title={t('workbench.explorer.paste')}
                 aria-label={t('workbench.explorer.paste')}
                 onClick={() => void paste(pasteTargetDir())}
               >
                 <ClipboardIcon size={14} />
-              </button>
-              <button
-                type="button"
-                className="icon-btn"
+              </Button>
+              <IconButton
                 title={t('workbench.explorer.export_supplement')}
                 aria-label={t('workbench.explorer.export_supplement')}
                 onClick={() => setEmbeddedTool('supplement')}
               >
                 <DownloadIcon size={14} />
-              </button>
-              <button
-                type="button"
-                className="icon-btn"
+              </IconButton>
+              <IconButton
                 title={t('explorer.refresh')}
                 aria-label={t('explorer.refresh')}
                 disabled={loading}
                 onClick={() => void refresh()}
               >
                 <RefreshIcon size={14} />
-              </button>
+              </IconButton>
             </div>
           </header>
           {clipboard && (
@@ -1148,15 +1140,14 @@ export function FileExplorer() {
                 if (!item) return null;
                 if ('separator' in item) return <div key={item.key} className="explorer-context-sep" />;
                 return (
-                  <button
+                  <Button unstyled
                     key={item.key}
-                    type="button"
                     className="explorer-context-item"
                     disabled={item.disabled}
                     onClick={item.onClick}
                   >
                     {item.label}
-                  </button>
+                  </Button>
                 );
               })}
             </div>
@@ -1173,9 +1164,8 @@ export function FileExplorer() {
         <div className="external-prompt">
           <p>{(pendingImport?.conflicts ?? []).join(', ')}</p>
           <div className="keybind-tools">
-            <button
-              type="button"
-              className="btn btn-sm btn-primary"
+            <Button
+              size="sm" variant="primary"
               onClick={() => {
                 if (!pendingImport) return;
                 void importExternalFiles(pendingImport.files, pendingImport.targetDir, 'overwrite');
@@ -1183,10 +1173,9 @@ export function FileExplorer() {
               }}
             >
               {t('drop.overwrite')}
-            </button>
-            <button
-              type="button"
-              className="btn btn-sm"
+            </Button>
+            <Button
+              size="sm"
               onClick={() => {
                 if (!pendingImport) return;
                 void importExternalFiles(pendingImport.files, pendingImport.targetDir, 'rename');
@@ -1194,10 +1183,9 @@ export function FileExplorer() {
               }}
             >
               {t('drop.rename')}
-            </button>
-            <button
-              type="button"
-              className="btn btn-sm"
+            </Button>
+            <Button
+              size="sm"
               onClick={() => {
                 if (!pendingImport) return;
                 void importExternalFiles(pendingImport.files, pendingImport.targetDir, 'skip');
@@ -1205,7 +1193,7 @@ export function FileExplorer() {
               }}
             >
               {t('drop.skip')}
-            </button>
+            </Button>
           </div>
         </div>
       </Modal>

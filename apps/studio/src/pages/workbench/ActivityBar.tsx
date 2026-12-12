@@ -7,6 +7,7 @@
 // 底部固定全局设置入口（原顶部栏的设置图标移到这里）。
 // ==========================================================================
 
+import { Button } from '@ergalics/ui';
 import { useEffect, useState } from 'react';
 import { useT } from '@/i18n';
 import { useAppStore, type SidebarView } from '@/stores/appStore';
@@ -58,9 +59,8 @@ export function ActivityBar() {
         {items.map(({ view, label, Icon }) => {
           const active = sidebarOpen && sidebarView === view;
           return (
-            <button
+            <Button unstyled
               key={view}
-              type="button"
               className={`activity-item${active ? ' is-active' : ''}`}
               data-activity={view}
               aria-label={label}
@@ -69,7 +69,7 @@ export function ActivityBar() {
               onClick={() => setSidebarView(view)}
             >
               <Icon size={20} />
-            </button>
+            </Button>
           );
         })}
       </div>
@@ -77,8 +77,7 @@ export function ActivityBar() {
       {/* 终端呼出：固定在设置入口上方；开合状态点亮图标。 */}
       <div className="activity-bar-footer">
         {/* 触控设备上原生键盘不好呼出：这一入口把浮动键盘叫出来。 */}
-        <button
-          type="button"
+        <Button unstyled
           className={`activity-item${keypadPinned ? ' is-active' : ''}`}
           aria-label={t('workbench.activity.keypad')}
           title={t('workbench.activity.keypad')}
@@ -86,9 +85,8 @@ export function ActivityBar() {
           onClick={toggleTouchKeypad}
         >
           <KeyboardIcon size={20} />
-        </button>
-        <button
-          type="button"
+        </Button>
+        <Button unstyled
           className={`activity-item${terminalOpen ? ' is-active' : ''}`}
           aria-label={t('terminal.title')}
           title={`${t('terminal.title')} (Ctrl+\`)`}
@@ -96,16 +94,15 @@ export function ActivityBar() {
           onClick={toggleTerminal}
         >
           <TerminalIcon size={20} />
-        </button>
-        <button
-          type="button"
+        </Button>
+        <Button unstyled
           className="activity-item"
           aria-label={t('workbench.tools.settings')}
           title={t('workbench.tools.settings')}
           onClick={() => openSettingsTab()}
         >
           <SettingsIcon size={20} />
-        </button>
+        </Button>
       </div>
     </nav>
   );

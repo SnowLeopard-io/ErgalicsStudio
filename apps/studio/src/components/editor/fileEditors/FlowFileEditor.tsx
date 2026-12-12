@@ -9,6 +9,7 @@
 // the buffer — only instance/connection mutations do (compared by refs).
 // ==========================================================================
 
+import { Button } from '@ergalics/ui';
 import { useCallback, useEffect, useMemo, useRef } from 'react';
 import { useT } from '@/i18n';
 import { useAppStore, editorTabKey } from '@/stores/appStore';
@@ -178,9 +179,9 @@ export function FlowFileEditor({ path }: { path: string }) {
       <div ref={rootRef} className="central-file-editor central-file-editor-flow">
         <div className="central-file-editor-toolbar">
           <SaveButton dirty={state.dirty} onSave={save} />
-          <button type="button" className="btn btn-sm" onClick={openInFlowMode} title={t('workbench.editor.open_in_mode_flow')}>
+          <Button size="sm" onClick={openInFlowMode} title={t('workbench.editor.open_in_mode_flow')}>
             {t('workbench.editor.open_in_mode')}
-          </button>
+          </Button>
         </div>
         <div className="central-file-editor-body">
           <div className="block-workbench">

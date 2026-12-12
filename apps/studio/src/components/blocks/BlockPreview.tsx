@@ -10,6 +10,7 @@
 // A chip switcher lets the user pick which node's output to inspect.
 // ==========================================================================
 
+import { Button } from '@ergalics/ui';
 import { useEffect, useRef, useState } from 'react';
 import { useLocale, useT } from '@/i18n';
 import { setHostContainers, usePluginStore, rerenderActivePlugin } from '@/stores/pluginStore';
@@ -218,9 +219,8 @@ export function BlockPreview() {
       {outputIds.length > 1 && (
         <div className="block-preview-chips">
           {outputIds.map((id) => (
-            <button
+            <Button unstyled
               key={id}
-              type="button"
               className={`block-preview-chip${id === targetId ? ' is-active' : ''}`}
               onClick={() => {
                 manualPick.current = true;
@@ -228,7 +228,7 @@ export function BlockPreview() {
               }}
             >
               {nodeName(id)}
-            </button>
+            </Button>
           ))}
         </div>
       )}
@@ -237,17 +237,16 @@ export function BlockPreview() {
           <div className="block-preview-svg">
             <div ref={svgHostRef} className="block-preview-svg-canvas" />
             <div className="block-preview-svg-actions">
-              <button type="button" onClick={() => exportSVG(svgPayload.markup, 'plot.svg')}>
+              <Button unstyled onClick={() => exportSVG(svgPayload.markup, 'plot.svg')}>
                 {t('blocks.preview.export_svg')}
-              </button>
-              <button
-                type="button"
+              </Button>
+              <Button unstyled
                 onClick={() => {
                   exportPDF(svgPayload.markup, 'plot.pdf').catch((e) => console.error(e));
                 }}
               >
                 {t('blocks.preview.export_pdf')}
-              </button>
+              </Button>
             </div>
           </div>
         )}

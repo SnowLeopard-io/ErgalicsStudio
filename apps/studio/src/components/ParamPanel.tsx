@@ -1,5 +1,6 @@
+import { Button, Checkbox, Input, NumField, Select, Slider } from '@ergalics/ui';
 import { useEffect, useRef, useState } from 'react';
-import { NumField } from '@/components/NumField';
+import { ClipboardIcon, DownloadIcon, PlayIcon, ToolIcon } from './icons';
 import {
   isParamVisible,
   type ParamDefinition,
@@ -49,8 +50,10 @@ export function ParamPanel({ params, api, onChange }: ParamPanelProps) {
   }
 
   const field = (def: ParamDefinition, key: string) => (
-    <div className={`field ${def.inline ? 'field-inline' : ''}`} key={key}>
-      <label className="field-label">{label(def)}</label>
+    <div className={`field ${def.inline ? 'field-inline' : ''}`} key={key} data-control={def.type}>
+      {def.type !== 'button' && def.type !== 'checkbox' && (
+        <span className="field-label">{label(def)}</span>
+      )}
       <Control def={def} api={api} onChange={onChange} />
       {def.hint && <span className="empty-hint">{def.hint}</span>}
     </div>
@@ -132,11 +135,12 @@ function RangeControl({
     setLocal(null);
   }, [def.value, def.min, def.max, def.step]);
   const value = local ?? Number(def.value);
+  const fraction = def.max > def.min ? Math.min(1, Math.max(0, (value - def.min) / (def.max - def.min))) : 0;
   const label = def.labelI18n?.[api.locale] ?? def.label;
   return (
     <div className="param-range">
-      <input
-        type="range"
+      <Slider
+        style={{ '--range-progress': `${fraction * 100}%` } as React.CSSProperties}
         aria-label={label}
         min={def.min}
         max={def.max}
@@ -193,8 +197,8 @@ function NumberControl({
         ariaLabel={label}
         onChange={(n) => { setDisplay(n); emit(toDeclared(n, unit, declared)); }}
       />
-      <select
-        className="input param-unit-select"
+      <Select
+        nativeArrow className="param-unit-select"
         value={unit}
         aria-label={`${label} unit`}
         onChange={(e) => {
@@ -204,7 +208,7 @@ function NumberControl({
         }}
       >
         {candidates.map((name) => <option key={name} value={name}>{name}</option>)}
-      </select>
+      </Select>
     </span>
   );
 }
@@ -230,8 +234,7 @@ function Control({
       return <RangeControl def={def} api={api} onChange={onChange} />;
     case 'select':
       return (
-        <select
-          className="select"
+        <Select
           aria-label={label(def)}
           value={def.value}
           onChange={(e) => emit(e.target.value)}
@@ -241,25 +244,24 @@ function Control({
               {o.labelI18n?.[api.locale] ?? o.label}
             </option>
           ))}
-        </select>
+        </Select>
       );
     case 'number':
       return <NumberControl def={def} api={api} onChange={onChange} />;
     case 'checkbox':
       return (
         <label className="param-checkbox">
-          <input
-            type="checkbox"
+          <Checkbox
+            aria-label={label(def)}
             checked={def.value}
             onChange={(e) => emit(e.target.checked)}
           />
-          <span>{def.value ? t('common.yes') : t('common.no')}</span>
+          <span className="field-label">{label(def)}</span>
         </label>
       );
     case 'text':
       return (
-        <input
-          className="input"
+        <Input
           type="text"
           aria-label={label(def)}
           placeholder={def.placeholder}
@@ -270,16 +272,15 @@ function Control({
     case 'file':
       return (
         <div className="param-file">
-          <input
-            className="input"
+          <Input
             type="text"
             readOnly
+            aria-label={label(def)}
             value={file ?? ''}
             placeholder={t('plugin.load')}
           />
-          <button
-            type="button"
-            className="btn btn-sm"
+          <Button
+            size="sm"
             onClick={async () => {
               const f = await api.openFile(def.accept);
               if (f) {
@@ -289,32 +290,38 @@ function Control({
             }}
           >
             {t('common.load')}
-          </button>
+          </Button>
         </div>
       );
     case 'button':
       return (
-        <button
-          type="button"
+        <Button
           data-param-key={def.key}
-          className={`btn ${def.variant === 'danger' ? 'btn-danger' : def.variant === 'primary' ? 'btn-primary' : ''}`}
+          variant={def.variant === 'danger' || def.variant === 'primary' ? def.variant : 'default'}
           onClick={() => emit({ action: def.action ?? def.key })}
         >
+          {def.key === 'detect' && <PlayIcon size={14} />}
+          {def.key === 'demo' && <ToolIcon kind="analysis" size={14} />}
+          {def.key === 'benchmark' && <ClipboardIcon size={14} />}
+          {def.key.startsWith('export') && <DownloadIcon size={14} />}
+          {def.key === 'sendToFigure' && <ToolIcon kind="figures" size={14} />}
           {label(def)}
-        </button>
+        </Button>
       );
     case 'toggle':
       return (
-        <button
-          type="button"
+        <Button
           data-param-key={def.key}
-          className={`btn btn-block ${def.value ? 'btn-toggle-on' : 'btn-primary'}`}
+          fullWidth
+          active={Boolean(def.value)}
+          aria-pressed={Boolean(def.value)}
+          variant={def.value ? 'default' : 'primary'}
           onClick={() => emit(!def.value)}
         >
           {def.value
             ? def.onLabelI18n?.[api.locale] ?? def.onLabel ?? t('common.stop')
             : def.offLabelI18n?.[api.locale] ?? def.offLabel ?? t('common.start')}
-        </button>
+        </Button>
       );
     default:
       return null;

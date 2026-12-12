@@ -1,3 +1,4 @@
+import { Button } from '@ergalics/ui';
 import { Modal } from './Modal';
 import { useT } from '@/i18n';
 
@@ -43,19 +44,18 @@ export function ConfirmDialog({
       width={width}
       footer={
         <>
-          <button type="button" className="btn" onClick={onClose}>
+          <Button onClick={onClose}>
             {cancelLabel ?? t('common.cancel')}
-          </button>
-          <button
-            type="button"
-            className={`btn ${danger ? 'btn-danger' : 'btn-primary'}`}
+          </Button>
+          <Button
+            variant={danger ? 'danger' : 'primary'}
             onClick={() => {
               onConfirm();
               onClose();
             }}
           >
             {confirmLabel ?? t('common.confirm')}
-          </button>
+          </Button>
         </>
       }
     >

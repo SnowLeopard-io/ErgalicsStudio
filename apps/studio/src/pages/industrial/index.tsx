@@ -7,6 +7,7 @@
 // solver. These are UI shells over the pure engineering core.
 // ==========================================================================
 
+import { Button, Input, Select, Slider } from '@ergalics/ui';
 import { useMemo, useRef, useState } from 'react';
 import { useT } from '@/i18n';
 import { EmptyState } from '@/components/EmptyState';
@@ -108,12 +109,12 @@ export function GeometryPage() {
               <div className="ind-toolbar analysis-row">
                 <label className="ind-field">
                   <span>{t('industrial.layer')}</span>
-                  <select className="input input-sm" value={selected} onChange={(e) => setSelected(e.target.value)}>
+                  <Select nativeArrow className="input-sm" value={selected} onChange={(e) => setSelected(e.target.value)}>
                     <option value="all">{t('industrial.all_layers')}</option>
                     {geometry.layers.map((layer) => (
                       <option key={layer} value={layer}>{layer}</option>
                     ))}
-                  </select>
+                  </Select>
                 </label>
                 <span className="ind-hint">
                   {t('industrial.entities', { n: geometry.entities.length })} ·{' '}
@@ -335,23 +336,22 @@ export function MaterialsPage() {
         <PageHead toolId="material-library" title={t('industrial.materials')} />
         <IndustrialActions toolId="material-library">
           <div className="ind-toolbar analysis-row ind-add-row">
-            <select className="input input-sm" value={template} onChange={(e) => setTemplate(e.target.value)}>
+            <Select nativeArrow className="input-sm" value={template} onChange={(e) => setTemplate(e.target.value)}>
               {MATERIAL_LIBRARY.map((item) => (
                 <option key={item.id} value={item.id}>
                   {item.nameI18n[(locale.startsWith('zh') ? 'zh' : 'en') as 'zh' | 'en'] ?? item.name}
                 </option>
               ))}
-            </select>
-            <button
-              type="button"
-              className="btn btn-sm btn-primary"
+            </Select>
+            <Button
+              size="sm" variant="primary"
               // Store actions silently no-op without a study — make that
               // visible instead of leaving a button that does nothing.
               disabled={!study}
               onClick={() => addMaterial(template)}
             >
               {t('industrial.material_add')}
-            </button>
+            </Button>
           </div>
         </IndustrialActions>
         {!study ? (
@@ -369,15 +369,15 @@ export function MaterialsPage() {
                 <section key={material.name} className="ind-card">
                   <header className="ind-card-head">
                     <strong>{material.name}</strong>
-                    <button type="button" className="btn btn-sm" aria-label={t('common.delete')} onClick={() => removeMaterial(material.name)}>×</button>
+                    <Button size="sm" aria-label={t('common.delete')} onClick={() => removeMaterial(material.name)}>×</Button>
                   </header>
                   <div className="ind-hint">{materialSummary(material)}</div>
                   <div className="ind-prop-grid">
                     {Object.entries(MATERIAL_PROPERTY_META).map(([key, meta]) => (
                       <label key={key} className="ind-field">
                         <span>{meta.symbol} <small>{meta.unit}</small></span>
-                        <input
-                          className="input input-sm"
+                        <Input
+                          className="input-sm"
                           type="number"
                           step="any"
                           value={Number(material.properties[key] ?? 0)}
@@ -396,15 +396,15 @@ export function MaterialsPage() {
                   {tags.map((tag) => (
                     <label key={tag} className="ind-field">
                       <span>{t('industrial.tag_n', { n: tag })}</span>
-                      <select
-                        className="input input-sm"
+                      <Select
+                        nativeArrow className="input-sm"
                         value={study.materialAssignment?.[String(tag)] ?? study.materials[0]?.name ?? ''}
                         onChange={(e) => assignTag(tag, e.target.value)}
                       >
                         {study.materials.map((material) => (
                           <option key={material.name} value={material.name}>{material.name}</option>
                         ))}
-                      </select>
+                      </Select>
                     </label>
                   ))}
                 </div>
@@ -443,10 +443,10 @@ export function CasesPage() {
         <PageHead toolId="load-cases" title={t('industrial.cases')} />
         <IndustrialActions toolId="load-cases">
           <div className="ind-toolbar analysis-row">
-            <select className="input input-sm" value={kind} onChange={(e) => setKind(e.target.value as EngineeringStepKind)}>
+            <Select nativeArrow className="input-sm" value={kind} onChange={(e) => setKind(e.target.value as EngineeringStepKind)}>
               {STEP_KINDS.map((item) => <option key={item} value={item}>{stepKindLabel(t, item)}</option>)}
-            </select>
-            <button type="button" className="btn btn-sm btn-primary" disabled={!study} onClick={() => addStep(kind)}>{t('industrial.step_add')}</button>
+            </Select>
+            <Button size="sm" variant="primary" disabled={!study} onClick={() => addStep(kind)}>{t('industrial.step_add')}</Button>
           </div>
         </IndustrialActions>
         {!study || !studyCase ? (
@@ -457,43 +457,43 @@ export function CasesPage() {
               {studyCase.steps.map((step) => (
                 <section key={step.id} className={`ind-card${activeStepId === step.id ? ' is-active' : ''}`}>
                   <header className="ind-card-head">
-                    <button type="button" className="ind-link" onClick={() => selectStep(step.id)}>{step.name}</button>
+                    <Button unstyled className="ind-link" onClick={() => selectStep(step.id)}>{step.name}</Button>
                     <span className="tag">{stepKindLabel(t, step.kind)}</span>
-                    <button type="button" className="btn btn-sm" aria-label={t('common.delete')} onClick={() => removeStep(step.id)}>×</button>
+                    <Button size="sm" aria-label={t('common.delete')} onClick={() => removeStep(step.id)}>×</Button>
                   </header>
                   <div className="ind-prop-grid">
                     <label className="ind-field">
                       <span>{t('industrial.tolerance')}</span>
-                      <input className="input input-sm" type="number" step="any" value={step.solver.tolerance}
+                      <Input className="input-sm" type="number" step="any" value={step.solver.tolerance}
                         onChange={(e) => updateStep(step.id, { solver: { ...step.solver, tolerance: Number(e.target.value) } })} />
                     </label>
                     <label className="ind-field">
                       <span>{t('industrial.max_iterations')}</span>
-                      <input className="input input-sm" type="number" value={step.solver.maxIterations}
+                      <Input className="input-sm" type="number" value={step.solver.maxIterations}
                         onChange={(e) => updateStep(step.id, { solver: { ...step.solver, maxIterations: Number(e.target.value) } })} />
                     </label>
                     <label className="ind-field">
                       <span>{t('industrial.plane_state')}</span>
-                      <select className="input input-sm" value={step.solver.planeState ?? 'plane-stress'}
+                      <Select nativeArrow className="input-sm" value={step.solver.planeState ?? 'plane-stress'}
                         onChange={(e) => updateStep(step.id, { solver: { ...step.solver, planeState: e.target.value as 'plane-stress' | 'plane-strain' } })}>
                         <option value="plane-stress">{t('industrial.plane_stress')}</option>
                         <option value="plane-strain">{t('industrial.plane_strain')}</option>
-                      </select>
+                      </Select>
                     </label>
                     {step.kind === 'modal' && (
                       <label className="ind-field"><span>{t('industrial.mode_count')}</span>
-                        <input className="input input-sm" type="number" min={1} max={20} value={step.solver.modeCount ?? 6}
+                        <Input className="input-sm" type="number" min={1} max={20} value={step.solver.modeCount ?? 6}
                           onChange={(e) => updateStep(step.id, { solver: { ...step.solver, modeCount: Math.max(1, Math.min(20, Math.floor(Number(e.target.value) || 6))) } })} />
                       </label>
                     )}
                     {step.kind === 'transient-heat' && (
                       <>
                         <label className="ind-field"><span>{t('industrial.dt')}</span>
-                          <input className="input input-sm" type="number" step="any" value={step.solver.dt ?? 0.01}
+                          <Input className="input-sm" type="number" step="any" value={step.solver.dt ?? 0.01}
                             onChange={(e) => updateStep(step.id, { solver: { ...step.solver, dt: Number(e.target.value) } })} />
                         </label>
                         <label className="ind-field"><span>{t('industrial.steps')}</span>
-                          <input className="input input-sm" type="number" value={step.solver.timeSteps ?? 20}
+                          <Input className="input-sm" type="number" value={step.solver.timeSteps ?? 20}
                             onChange={(e) => updateStep(step.id, { solver: { ...step.solver, timeSteps: Number(e.target.value) } })} />
                         </label>
                       </>
@@ -548,30 +548,29 @@ function BoundaryEditor() {
     <section className="ind-card">
       <header className="ind-card-head"><strong>{t('industrial.boundary')}</strong></header>
       <div className="ind-toolbar analysis-row">
-        <select className="input input-sm" value={kind} onChange={(e) => setKind(e.target.value as BoundaryKind)}>
+        <Select nativeArrow className="input-sm" value={kind} onChange={(e) => setKind(e.target.value as BoundaryKind)}>
           {kinds.map((item) => <option key={item} value={item}>{boundaryKindLabel(t, item)}</option>)}
-        </select>
-        <select className="input input-sm" value={dimension} onChange={(e) => setDimension(Number(e.target.value))}>
+        </Select>
+        <Select nativeArrow className="input-sm" value={dimension} onChange={(e) => setDimension(Number(e.target.value))}>
           {[0, 1, 2, 3].map((d) => <option key={d} value={d}>{t('industrial.dim_n', { n: d })}</option>)}
-        </select>
-        <select className="input input-sm" value={tag} onChange={(e) => setTag(Number(e.target.value))}>
+        </Select>
+        <Select nativeArrow className="input-sm" value={tag} onChange={(e) => setTag(Number(e.target.value))}>
           <option value={0}>{t('industrial.tag_value', { n: 0 })}</option>
           {groups.filter((g) => g.dimension === dimension).map((g) => (
             <option key={g.tag} value={g.tag}>{g.name} ({g.tag})</option>
           ))}
-        </select>
-        <input className="input input-sm" type="number" step="any" value={c0} placeholder={hints[0]} onChange={(e) => setC0(Number(e.target.value))} title={t('industrial.component_n', { n: 0 })} />
-        <input className="input input-sm" type="number" step="any" value={c1} placeholder={hints[1]} onChange={(e) => setC1(Number(e.target.value))} title={t('industrial.component_n', { n: 1 })} />
-        <button
-          type="button"
-          className="btn btn-sm btn-primary"
+        </Select>
+        <Input className="input-sm" type="number" step="any" value={c0} placeholder={hints[0]} onChange={(e) => setC0(Number(e.target.value))} title={t('industrial.component_n', { n: 0 })} />
+        <Input className="input-sm" type="number" step="any" value={c1} placeholder={hints[1]} onChange={(e) => setC1(Number(e.target.value))} title={t('industrial.component_n', { n: 1 })} />
+        <Button
+          size="sm" variant="primary"
           disabled={!study}
           onClick={() => add({
           name: `${kind} ${study.boundaryConditions.length + 1}`,
           kind,
           target: { dimension, tag },
           components: { 0: c0, 1: c1 },
-        })}>{t('industrial.add')}</button>
+        })}>{t('industrial.add')}</Button>
       </div>
       <div className="ind-table-wrap">
         <table className="sweep-table">
@@ -579,16 +578,18 @@ function BoundaryEditor() {
           <tbody>
             {study.boundaryConditions.map((bc, index) => (
               <tr key={index}>
-                <td><input className="input input-sm" value={bc.name} onChange={(e) => update(index, { name: e.target.value })} /></td>
+                <td><Input className="input-sm" aria-label={`${t('industrial.name')} ${index + 1}`} value={bc.name} onChange={(e) => update(index, { name: e.target.value })} /></td>
                 <td>{boundaryKindLabel(t, bc.kind)}</td>
                 <td>{bc.target.dimension}:{bc.target.tag}</td>
                 <td>
-                  <input className="input input-sm" type="number" step="any" value={bc.components[0] ?? 0}
+                  <Input className="input-sm" type="number" step="any" value={bc.components[0] ?? 0}
+                    aria-label={`${bc.name} ${t('industrial.component_n', { n: 0 })}`}
                     onChange={(e) => update(index, { components: { ...bc.components, 0: Number(e.target.value) } })} />
-                  <input className="input input-sm" type="number" step="any" value={bc.components[1] ?? 0}
+                  <Input className="input-sm" type="number" step="any" value={bc.components[1] ?? 0}
+                    aria-label={`${bc.name} ${t('industrial.component_n', { n: 1 })}`}
                     onChange={(e) => update(index, { components: { ...bc.components, 1: Number(e.target.value) } })} />
                 </td>
-                <td><button type="button" className="btn btn-sm" aria-label={t('common.delete')} onClick={() => remove(index)}>×</button></td>
+                <td><Button size="sm" aria-label={t('common.delete')} onClick={() => remove(index)}>×</Button></td>
               </tr>
             ))}
           </tbody>
@@ -614,14 +615,14 @@ function DesignSpaceEditor({
     <section className="ind-card">
       <header className="ind-card-head"><strong>{t('industrial.design_space')}</strong></header>
       <div className="ind-toolbar analysis-row">
-        <input className="input input-sm" value={name} onChange={(e) => setName(e.target.value)} placeholder={t('industrial.parameter_path')} />
-        <input className="input input-sm" type="number" step="any" value={min} onChange={(e) => setMin(Number(e.target.value))} />
-        <input className="input input-sm" type="number" step="any" value={max} onChange={(e) => setMax(Number(e.target.value))} />
-        <input className="input input-sm" type="number" value={levels} onChange={(e) => setLevels(Number(e.target.value))} />
-        <button type="button" className="btn btn-sm btn-primary" onClick={() => onChange({
+        <Input className="input-sm" value={name} onChange={(e) => setName(e.target.value)} placeholder={t('industrial.parameter_path')} />
+        <Input className="input-sm" type="number" step="any" aria-label={t('industrial.min')} value={min} onChange={(e) => setMin(Number(e.target.value))} />
+        <Input className="input-sm" type="number" step="any" aria-label={t('industrial.max')} value={max} onChange={(e) => setMax(Number(e.target.value))} />
+        <Input className="input-sm" type="number" aria-label={t('industrial.levels')} value={levels} onChange={(e) => setLevels(Number(e.target.value))} />
+        <Button size="sm" variant="primary" onClick={() => onChange({
           ...design,
           parameters: [...design.parameters, { name, min, max, levels }],
-        })}>{t('industrial.add_parameter')}</button>
+        })}>{t('industrial.add_parameter')}</Button>
       </div>
       {design.parameters.length === 0 ? (
         <div className="ind-hint">{t('industrial.no_parameters')}</div>
@@ -633,10 +634,10 @@ function DesignSpaceEditor({
               {design.parameters.map((parameter, index) => (
                 <tr key={`${parameter.name}-${index}`}>
                   <td>{parameter.name}</td><td>{parameter.min}</td><td>{parameter.max}</td><td>{parameter.levels}</td>
-                  <td><button type="button" className="btn btn-sm" aria-label={t('common.delete')} onClick={() => onChange({
+                  <td><Button size="sm" aria-label={t('common.delete')} onClick={() => onChange({
                     ...design,
                     parameters: design.parameters.filter((_, i) => i !== index),
-                  })}>×</button></td>
+                  })}>×</Button></td>
                 </tr>
               ))}
             </tbody>
@@ -821,21 +822,20 @@ export function SolvePage() {
         <PageHead toolId="fea-solver" title={t('industrial.solver')} />
         <IndustrialActions toolId="fea-solver">
           <div className="ind-toolbar analysis-row">
-            <select className="input input-sm" value={activeStepId ?? ''} onChange={(e) => selectStep(e.target.value)}>
+            <Select nativeArrow className="input-sm" value={activeStepId ?? ''} onChange={(e) => selectStep(e.target.value)}>
               {steps.map((step) => <option key={step.id} value={step.id}>{step.name} ({stepKindLabel(t, step.kind)})</option>)}
-            </select>
-            <button
-              type="button"
-              className="btn btn-sm btn-primary"
+            </Select>
+            <Button
+              size="sm" variant="primary"
               disabled={solving || !activeStep}
               onClick={() => void solve()}
             >
               {solving ? <span className="spinner" /> : t('industrial.solve')}
-            </button>
+            </Button>
             {solving && (
-              <button type="button" className="btn btn-sm" onClick={cancelSolve}>
+              <Button size="sm" onClick={cancelSolve}>
                 {t('industrial.solve_cancel')}
-              </button>
+              </Button>
             )}
             {solving && solveProgress && (
               <span className="ind-hint mono">
@@ -858,15 +858,15 @@ export function SolvePage() {
           <div className="ind-export-group">
             <span className="ind-export-label">{t('industrial.checks_group')}</span>
             <div className="ind-export-row">
-              <button type="button" className="btn btn-sm" onClick={() => runBenchmark()}>
+              <Button size="sm" onClick={() => runBenchmark()}>
                 {t('industrial.benchmark')}
-              </button>
-              <button type="button" className="btn btn-sm" disabled={simBusy || !study} onClick={() => void checkWithSimulation()}>
+              </Button>
+              <Button size="sm" disabled={simBusy || !study} onClick={() => void checkWithSimulation()}>
                 {simBusy ? <span className="spinner" /> : t('industrial.sim_plugin_run')}
-              </button>
-              <button type="button" className="btn btn-sm" onClick={clearBuildCache}>
+              </Button>
+              <Button size="sm" onClick={clearBuildCache}>
                 {t('industrial.clear_build_cache')}
-              </button>
+              </Button>
             </div>
           </div>
           <ExportGroups
@@ -905,8 +905,7 @@ export function SolvePage() {
                     <strong>{item.label}</strong>
                     <span>{item.detail}</span>
                     {item.severity === 'warn' && (
-                      <button
-                        type="button"
+                      <Button unstyled
                         className="ind-check-fix"
                         onClick={() => useAppStore.getState().setEmbeddedTool(
                           item.key === 'material' ? 'material-library'
@@ -916,7 +915,7 @@ export function SolvePage() {
                         )}
                       >
                         {t('industrial.check_fix')}
-                      </button>
+                      </Button>
                     )}
                   </li>
                 ))}
@@ -936,9 +935,9 @@ export function SolvePage() {
               <div className="ind-card">
                 <header className="ind-card-head">
                   <strong>{t('industrial.sim_plugin_title')}</strong>
-                  <button type="button" className="btn btn-sm" onClick={() => void openFemLab()}>
+                  <Button size="sm" onClick={() => void openFemLab()}>
                     <ToolIcon kind="solver" size={13} /> {t('industrial.sim_plugin_open')}
-                  </button>
+                  </Button>
                 </header>
                 {simCheck.ok ? (
                   <div className="ind-metrics">
@@ -1090,9 +1089,8 @@ export function PostPage() {
             {/* Sending figures to the figure pipeline is not a file export —
                 it stays an action, outside the download/save groups. */}
             {histogram && (
-              <button
-                type="button"
-                className="btn btn-sm"
+              <Button
+                size="sm"
                 title={t('industrial.send_figure_hint')}
                 onClick={() => sendFigure(
                   `${study?.name ?? 'Study'} · ${t('industrial.field_distribution')}`,
@@ -1101,7 +1099,7 @@ export function PostPage() {
                 )}
               >
                 {t('industrial.send_figure')}
-              </button>
+              </Button>
             )}
           </div>
           <ExportGroups
@@ -1150,9 +1148,8 @@ export function PostPage() {
             <div className="ind-toolbar analysis-row">
               <label className="ind-field">
                 <span>{t('industrial.iso_level')}</span>
-                <input
-                  className="input input-sm"
-                  type="range" min={0} max={1} step={0.01}
+                <Slider
+                  className="input input-sm" min={0} max={1} step={0.01}
                   value={isoLevel}
                   onChange={(e) => setIsoLevel(Number(e.target.value))}
                 />
@@ -1163,50 +1160,45 @@ export function PostPage() {
           )}
           {is3d && (
             <div className="ind-toolbar analysis-row">
-              <button
-                type="button"
-                className={`btn btn-sm${showMesh ? ' btn-primary' : ''}`}
+              <Button
+                size="sm" variant={showMesh ? 'primary' : 'default'}
                 aria-pressed={showMesh}
                 onClick={() => setShowMesh((v) => !v)}
               >
                 {t('industrial.layer_mesh')}
-              </button>
-              <button
-                type="button"
-                className={`btn btn-sm${showIso ? ' btn-primary' : ''}`}
+              </Button>
+              <Button
+                size="sm" variant={showIso ? 'primary' : 'default'}
                 aria-pressed={showIso}
                 onClick={() => setShowIso((v) => !v)}
               >
                 {t('industrial.layer_iso')}
-              </button>
-              <button
-                type="button"
-                className={`btn btn-sm${showSlice ? ' btn-primary' : ''}`}
+              </Button>
+              <Button
+                size="sm" variant={showSlice ? 'primary' : 'default'}
                 aria-pressed={showSlice}
                 onClick={() => setShowSlice((v) => !v)}
               >
                 {t('industrial.layer_slice')}
-              </button>
-              <button
-                type="button"
-                className={`btn btn-sm${showVolume ? ' btn-primary' : ''}`}
+              </Button>
+              <Button
+                size="sm" variant={showVolume ? 'primary' : 'default'}
                 aria-pressed={showVolume}
                 onClick={() => setShowVolume((v) => !v)}
               >
                 {t('industrial.layer_volume')}
-              </button>
-              <button
-                type="button"
-                className={`btn btn-sm${show3dStreamlines ? ' btn-primary' : ''}`}
+              </Button>
+              <Button
+                size="sm" variant={show3dStreamlines ? 'primary' : 'default'}
                 aria-pressed={show3dStreamlines}
                 onClick={() => setShow3dStreamlines((v) => !v)}
               >
                 {t('industrial.streamlines')}
-              </button>
+              </Button>
               {showSlice && (
                 <>
-                  <select
-                    className="input input-sm"
+                  <Select
+                    nativeArrow className="input-sm"
                     aria-label={t('industrial.slice_axis')}
                     value={sliceAxis}
                     onChange={(e) => setSliceAxis(e.target.value as SliceAxis)}
@@ -1214,12 +1206,11 @@ export function PostPage() {
                     {(['x', 'y', 'z'] as const).map((axis) => (
                       <option key={axis} value={axis}>{axis.toUpperCase()}</option>
                     ))}
-                  </select>
+                  </Select>
                   <label className="ind-field">
                     <span>{t('industrial.slice_position')}</span>
-                    <input
-                      className="input input-sm"
-                      type="range" min={0} max={1} step={0.01}
+                    <Slider
+                      className="input input-sm" min={0} max={1} step={0.01}
                       value={slicePosition}
                       onChange={(e) => setSlicePosition(Number(e.target.value))}
                     />
@@ -1237,14 +1228,13 @@ export function PostPage() {
             {isModalShape && field ? (
               <>
                 <div className="ind-toolbar analysis-row">
-                  <button type="button" className="btn btn-sm btn-primary" onClick={() => setPlaying((p) => !p)}>
+                  <Button size="sm" variant="primary" onClick={() => setPlaying((p) => !p)}>
                     {playing ? t('industrial.anim.pause') : t('industrial.anim.play')}
-                  </button>
+                  </Button>
                   <label className="ind-field">
                     <span>{t('industrial.anim.amplitude')}</span>
-                    <input
-                      className="input input-sm"
-                      type="range" min={0.1} max={5} step={0.1}
+                    <Slider
+                      className="input input-sm" min={0.1} max={5} step={0.1}
                       value={amplitude}
                       onChange={(e) => setAmplitude(Number(e.target.value))}
                     />
@@ -1252,9 +1242,8 @@ export function PostPage() {
                   </label>
                   <label className="ind-field">
                     <span>{t('industrial.anim.speed')}</span>
-                    <input
-                      className="input input-sm"
-                      type="range" min={0.05} max={2} step={0.05}
+                    <Slider
+                      className="input input-sm" min={0.05} max={2} step={0.05}
                       value={speed}
                       onChange={(e) => setSpeed(Number(e.target.value))}
                     />
@@ -1436,8 +1425,8 @@ function ScanParameterEditor({
         <span className="ind-hint">{t('industrial.scan_setup_steps')}</span>
       </header>
       <div className="ind-toolbar analysis-row">
-        <input
-          className="input input-sm"
+        <Input
+          className="input-sm"
           value={path}
           list="scan-param-suggestions"
           placeholder={t('industrial.parameter_path')}
@@ -1446,41 +1435,41 @@ function ScanParameterEditor({
         <datalist id="scan-param-suggestions">
           {suggestions.map((item) => <option key={item.path} value={item.path} />)}
         </datalist>
-        <input
-          className="input input-sm"
+        <Input
+          className="input-sm"
           type="number"
           step="any"
           title={t('industrial.min')}
           value={min}
           onChange={(e) => setMin(Number(e.target.value))}
         />
-        <input
-          className="input input-sm"
+        <Input
+          className="input-sm"
           type="number"
           step="any"
           title={t('industrial.max')}
           value={max}
           onChange={(e) => setMax(Number(e.target.value))}
         />
-        <input
-          className="input input-sm"
+        <Input
+          className="input-sm"
           type="number"
           min={2}
           title={t('industrial.levels')}
           value={levels}
           onChange={(e) => setLevels(Number(e.target.value))}
         />
-        <button type="button" className="btn btn-sm btn-primary" disabled={!path.trim()} onClick={add}>
+        <Button size="sm" variant="primary" disabled={!path.trim()} onClick={add}>
           {t('industrial.add_parameter')}
-        </button>
+        </Button>
       </div>
       {suggestions.length > 0 && (
         <div className="ind-toolbar analysis-row">
           <span className="ind-hint">{t('industrial.scan_suggestions')}</span>
           {suggestions.map((item) => (
-            <button key={item.path} type="button" className="btn btn-sm" onClick={() => pick(item)}>
+            <Button key={item.path} size="sm" onClick={() => pick(item)}>
               {item.path}
-            </button>
+            </Button>
           ))}
         </div>
       )}
@@ -1506,9 +1495,8 @@ function ScanParameterEditor({
                   <td>{parameter.max}</td>
                   <td>{parameter.levels}</td>
                   <td>
-                    <button
-                      type="button"
-                      className="btn btn-sm"
+                    <Button
+                      size="sm"
                       aria-label={t('common.delete')}
                       onClick={() => onChange({
                         ...design,
@@ -1516,7 +1504,7 @@ function ScanParameterEditor({
                       })}
                     >
                       ×
-                    </button>
+                    </Button>
                   </td>
                 </tr>
               ))}
@@ -1559,20 +1547,19 @@ export function DesignScanPage() {
         <IndustrialActions toolId="design-scan">
           {design && (
             <div className="ind-toolbar analysis-row">
-              <button type="button" className="btn btn-sm btn-primary" disabled={busy || design.parameters.length === 0}
+              <Button size="sm" variant="primary" disabled={busy || design.parameters.length === 0}
                 onClick={async () => { setBusy(true); try { await runScan(); } finally { setBusy(false); } }}>
                 {busy ? <span className="spinner" /> : t('industrial.run_scan')}
-              </button>
+              </Button>
               <span className="ind-hint">{t('industrial.scan_summary', { p: design.parameters.length, n: scan.length })}</span>
               {spec && (
-                <button
-                  type="button"
-                  className="btn btn-sm"
+                <Button
+                  size="sm"
                   title={t('industrial.send_figure_hint')}
                   onClick={() => sendFigure(`${study?.name ?? 'Study'} · ${metricLabel(t, activeMetric)}`, spec, t('industrial.design_scan'))}
                 >
                   {t('industrial.send_figure')}
-                </button>
+                </Button>
               )}
             </div>
           )}
@@ -1580,9 +1567,9 @@ export function DesignScanPage() {
             <div className="ind-toolbar analysis-row">
               <label className="ind-field">
                 <span>{t('industrial.metric')}</span>
-                <select className="input input-sm" value={activeMetric} onChange={(e) => setMetric(e.target.value)}>
+                <Select nativeArrow className="input-sm" value={activeMetric} onChange={(e) => setMetric(e.target.value)}>
                   {keys.map((key) => <option key={key} value={key}>{metricLabel(t, key)}</option>)}
-                </select>
+                </Select>
               </label>
             </div>
           )}
@@ -1739,13 +1726,13 @@ export function FluidPage() {
         <PageHead toolId="quick-fluid" title={t('industrial.fluid')} />
         <IndustrialActions toolId="quick-fluid">
           <div className="ind-toolbar analysis-row">
-            <button type="button" className="btn btn-sm" onClick={makeChannel}>{t('industrial.generate_channel')}</button>
-            <button type="button" className="btn btn-sm btn-primary" disabled={solving || !study || !isFlow} onClick={() => void solve()}>{t('industrial.solve_flow')}</button>
+            <Button size="sm" onClick={makeChannel}>{t('industrial.generate_channel')}</Button>
+            <Button size="sm" variant="primary" disabled={solving || !study || !isFlow} onClick={() => void solve()}>{t('industrial.solve_flow')}</Button>
             {isFlow && (
               <label className="ind-field">
                 <span>{t('industrial.inlet_speed')}</span>
-                <input
-                  className="input input-sm ind-num"
+                <Input
+                  className="input-sm ind-num"
                   type="number"
                   min={0}
                   step="0.1"
@@ -1757,18 +1744,17 @@ export function FluidPage() {
             <FieldPicker fields={fields} value={field?.name ?? ''} onChange={setFieldName} />
             {isFlow && (
               <>
-                <button
-                  type="button"
-                  className={`btn btn-sm${showStreamlines ? ' btn-primary' : ''}`}
+                <Button
+                  size="sm" variant={showStreamlines ? 'primary' : 'default'}
                   aria-pressed={showStreamlines}
                   onClick={() => setShowStreamlines((value) => !value)}
                 >
                   {t('industrial.streamlines')}
-                </button>
+                </Button>
                 <label className="ind-field">
                   <span>{t('industrial.streamline_density')}</span>
-                  <input
-                    className="input input-sm ind-num"
+                  <Input
+                    className="input-sm ind-num"
                     type="number"
                     min={2}
                     max={40}
@@ -1777,9 +1763,9 @@ export function FluidPage() {
                   />
                 </label>
                 {manualSeeds.length > 0 && (
-                  <button type="button" className="btn btn-sm" onClick={() => setManualSeeds([])}>
+                  <Button size="sm" onClick={() => setManualSeeds([])}>
                     {t('industrial.streamline_clear_seeds')}
-                  </button>
+                  </Button>
                 )}
               </>
             )}
@@ -1794,9 +1780,9 @@ export function FluidPage() {
               description={t('industrial.potential_flow_desc')}
             />
             <div className="ind-toolbar analysis-row ind-empty-actions">
-              <button type="button" className="btn btn-sm btn-primary" onClick={makeChannel}>
+              <Button size="sm" variant="primary" onClick={makeChannel}>
                 {t('industrial.generate_channel')}
-              </button>
+              </Button>
             </div>
           </div>
         ) : (
@@ -1861,15 +1847,14 @@ export function FingerprintPage() {
         <PageHead toolId="repro-fingerprint" title={t('industrial.fingerprint')} />
         <IndustrialActions toolId="repro-fingerprint">
           <div className="ind-toolbar analysis-row">
-            <button type="button" className="btn btn-sm" disabled={!fingerprint} onClick={() => void copy()}>{t('industrial.copy')}</button>
-            <button
-              type="button"
-              className="btn btn-sm btn-primary"
+            <Button size="sm" disabled={!fingerprint} onClick={() => void copy()}>{t('industrial.copy')}</Button>
+            <Button
+              size="sm" variant="primary"
               disabled={!study}
               onClick={() => void saveStudyJson()}
             >
               {t('industrial.save_study')}
-            </button>
+            </Button>
             <span className="ind-hint">{t('industrial.project')} {project?.name ?? '—'} · {t('industrial.lock_v3')}</span>
           </div>
         </IndustrialActions>
@@ -2002,8 +1987,7 @@ export function IndustrialReportPage() {
                 paper can never be squeezed or hidden by a narrow dock. */}
             <div className="ind-paper-toolbar">
               <span className="ind-hint">{t('industrial.report_zoom')}</span>
-              <input
-                type="range"
+              <Slider
                 className="ind-zoom"
                 min={50}
                 max={150}
@@ -2013,9 +1997,9 @@ export function IndustrialReportPage() {
                 onChange={(event) => setZoom(Number(event.target.value))}
               />
               <span className="ind-hint mono">{zoom}%</span>
-              <button type="button" className="btn btn-sm" onClick={fitWidth}>
+              <Button size="sm" onClick={fitWidth}>
                 {t('industrial.report_fit')}
-              </button>
+              </Button>
             </div>
             <div className="ind-paper-shell" ref={shellRef}>
               <div

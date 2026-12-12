@@ -9,6 +9,7 @@
 // The parser itself lives in src/core/chem/molar.ts — pure and unit-tested.
 // ==========================================================================
 
+import { Button, Input } from '@ergalics/ui';
 import { useMemo, useState } from 'react';
 import { useT } from '@/i18n';
 import { ToolShell } from '@/components/ToolShell';
@@ -40,9 +41,9 @@ export default function MolarMassPage() {
         <div className="util-card">
           <div className="util-row">
             <label className="field-label" htmlFor="mm-input">{t('mm.formula')}</label>
-            <input
+            <Input
               id="mm-input"
-              className="input util-mono util-grow"
+              className="util-mono util-grow"
               type="text"
               value={formula}
               placeholder={t('mm.placeholder')}
@@ -50,17 +51,17 @@ export default function MolarMassPage() {
               onChange={(e) => setFormula(e.target.value)}
               onKeyDown={(e) => { if (e.key === 'Enter' && !e.nativeEvent.isComposing) setAttempt(formula); }}
             />
-            <button type="button" className="btn btn-primary" onClick={() => setAttempt(formula)}>
+            <Button variant="primary" onClick={() => setAttempt(formula)}>
               =
-            </button>
+            </Button>
           </div>
 
           <div className="util-row">
             <span className="util-note">{t('mm.samples')}</span>
             {SAMPLES.map((s) => (
-              <button key={s} type="button" className="util-chip" onClick={() => { setFormula(s); setAttempt(s); }}>
+              <Button unstyled key={s} className="util-chip" onClick={() => { setFormula(s); setAttempt(s); }}>
                 {s}
-              </button>
+              </Button>
             ))}
           </div>
 

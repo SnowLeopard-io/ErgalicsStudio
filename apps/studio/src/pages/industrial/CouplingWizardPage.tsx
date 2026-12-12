@@ -8,6 +8,7 @@
 // The graph validation and execution live in core/engineering/coupling.
 // ==========================================================================
 
+import { Button, Input } from '@ergalics/ui';
 import { useMemo, useState } from 'react';
 import { useT } from '@/i18n';
 import { Page, PageHead, NoStudy } from './shared';
@@ -158,9 +159,8 @@ export function CouplingWizardPage() {
             </span>
             <div className="ind-eng-preset-grid" role="radiogroup" aria-label={t('industrial.v2.wizard.preset')}>
               {CHAIN_PRESETS.map((preset) => (
-                <button
+                <Button unstyled
                   key={preset.id}
-                  type="button"
                   role="radio"
                   aria-checked={presetId === preset.id}
                   className={`ind-eng-preset${presetId === preset.id ? ' is-active' : ''}`}
@@ -171,7 +171,7 @@ export function CouplingWizardPage() {
                   {preset.steps.length > 0 && (
                     <span className="ind-eng-preset-path">{preset.steps.join(' → ')}</span>
                   )}
-                </button>
+                </Button>
               ))}
             </div>
 
@@ -191,9 +191,9 @@ export function CouplingWizardPage() {
             </div>
 
             <div className="ind-eng-actions">
-              <button type="button" className="btn btn-sm btn-primary" onClick={() => setWizardStep(2)}>
+              <Button size="sm" variant="primary" onClick={() => setWizardStep(2)}>
                 {t('industrial.v2.next')}
-              </button>
+              </Button>
             </div>
           </section>
         )}
@@ -211,8 +211,8 @@ export function CouplingWizardPage() {
             <div className="ind-eng-row">
               <label className="ind-eng-field">
                 <span>{t('industrial.v2.wizard.load_factor')}</span>
-                <input
-                  className="input input-sm"
+                <Input
+                  className="input-sm"
                   type="number"
                   step="any"
                   value={loadFactor}
@@ -253,12 +253,12 @@ export function CouplingWizardPage() {
             </div>
 
             <div className="ind-eng-actions">
-              <button type="button" className="btn btn-sm" onClick={() => setWizardStep(1)}>
+              <Button size="sm" onClick={() => setWizardStep(1)}>
                 {t('industrial.v2.back')}
-              </button>
-              <button type="button" className="btn btn-sm btn-primary" onClick={runChain} disabled={!validation.ok}>
+              </Button>
+              <Button size="sm" variant="primary" onClick={runChain} disabled={!validation.ok}>
                 {t('industrial.v2.run')}
-              </button>
+              </Button>
             </div>
             {error && <div className="callout error"><strong>{t('industrial.v2.wizard.error')}:</strong> {error}</div>}
           </section>
@@ -273,9 +273,9 @@ export function CouplingWizardPage() {
                   <h3>{t('industrial.v2.wizard.results.title')}</h3>
                   <p className="ind-eng-section-desc">{t('industrial.v2.wizard.results.desc')}</p>
                 </div>
-                <button type="button" className="btn btn-sm" onClick={restart}>
+                <Button size="sm" onClick={restart}>
                   {t('industrial.v2.restart')}
-                </button>
+                </Button>
               </div>
 
               {chain ? (

@@ -9,6 +9,7 @@
 // runs through registered source runners with tolerance assertions.
 // ==========================================================================
 
+import { Button, Checkbox } from '@ergalics/ui';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useT } from '@/i18n';
 import { EmptyState } from '@/components/EmptyState';
@@ -237,8 +238,7 @@ export default function ReproLockPage() {
               {t('reprolock.runs')} ({selected.size}/{successful.length})
             </h4>
             <label className="research-check">
-              <input
-                type="checkbox"
+              <Checkbox
                 checked={selected.size === successful.length && successful.length > 0}
                 onChange={(e) =>
                   setSelected(new Set(e.target.checked ? successful.map((r) => r.id) : []))
@@ -253,7 +253,7 @@ export default function ReproLockPage() {
             )}
             {successful.map((r) => (
               <label key={r.id} className="research-check repro-run-row">
-                <input type="checkbox" checked={selected.has(r.id)} onChange={() => toggle(r.id)} />
+                <Checkbox checked={selected.has(r.id)} onChange={() => toggle(r.id)} />
                 <code>{r.id.slice(0, 8)}</code>
                 <span>{r.source}</span>
                 {r.seed !== null && <span>seed {r.seed >>> 0}</span>}
@@ -264,9 +264,9 @@ export default function ReproLockPage() {
         </div>
 
         <div className="sweep-actions">
-          <button type="button" className="btn btn-primary" disabled={selected.size === 0} onClick={handleBuild}>
+          <Button variant="primary" disabled={selected.size === 0} onClick={handleBuild}>
             {t('reprolock.build')}
-          </button>
+          </Button>
           <ExportArtifacts
             artifacts={[
               {
@@ -280,15 +280,13 @@ export default function ReproLockPage() {
               },
             ]}
           />
-          <button
-            type="button"
-            className="btn"
+          <Button
             disabled={selected.size === 0 || busy}
             title={t('repro2.bundle_export_hint')}
             onClick={() => void handleBundle()}
           >
             {t('repro2.bundle_export')}
-          </button>
+          </Button>
           <label className="btn" title={t('repro2.bundle_verify_hint')}>
             {t('repro2.bundle_verify')}
             <input
@@ -315,14 +313,12 @@ export default function ReproLockPage() {
               }}
             />
           </label>
-          <button
-            type="button"
-            className="btn"
+          <Button
             disabled={!lock || busy}
             onClick={() => void handleReproduce()}
           >
             {busy && progress ? `${t('reprolock.reproducing')} ${progress.done}/${progress.total}` : t('reprolock.reproduce')}
-          </button>
+          </Button>
         </div>
 
         {verify && (

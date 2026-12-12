@@ -3,6 +3,7 @@
 // SVG export and keyboard roaming.
 // ==========================================================================
 
+import { Button, Slider } from '@ergalics/ui';
 import { useMemo, useRef, useState } from 'react';
 import { LineageCanvas } from './LineageCanvas';
 import { DatePicker } from './DatePicker';
@@ -90,18 +91,16 @@ export function ResultLineagePanel() {
         <strong>{t('lineage.result_flow')}</strong>
         <span>
           {selected && (
-            <button
-              type="button"
-              className="btn btn-sm lineage-back"
+            <Button
+              size="sm" className="lineage-back"
               onClick={() => setSelected(null)}
             >
               {t('lineage.back')}
-            </button>
+            </Button>
           )}
           <label>
             {t('lineage.depth')}
-            <input
-              type="range"
+            <Slider
               min={1}
               max={5}
               value={depth}
@@ -116,9 +115,9 @@ export function ResultLineagePanel() {
               placeholder={t('lineage.since_placeholder')}
             />
           </label>
-          <button type="button" className="btn btn-sm" onClick={replay} disabled={!selected}>
+          <Button size="sm" onClick={replay} disabled={!selected}>
             {t('lineage.replay')}
-          </button>
+          </Button>
         </span>
       </header>
       <div ref={canvasRef} className="lineage-panel-scroll" tabIndex={0} onKeyDown={onKeyDown}>
