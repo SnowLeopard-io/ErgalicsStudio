@@ -2,10 +2,11 @@
 // Tests for the chart-plugin enhancements (chartsB set):
 //   - export architecture: plugin-level PNG snapshot export was REMOVED from
 //     every plugin — the canvas-level unified export menu (CentralArea) owns
-//     PNG now. Among chart plugins, CSV export survives only on the
-//     computed-stat violin plot; the passthrough charts (bar, bubble,
-//     network, parallel coordinates, polar, sankey, treemap) declare no
-//     export buttons at all.
+//     PNG now. Among chart plugins, CSV export survives on the computed-stat
+//     violin plot and on the research-grade bar chart (research spec 001: the
+//     CSV must agree row by row with the plotted bars); the passthrough charts
+//     (bubble, network, parallel coordinates, polar, sankey, treemap) declare
+//     no export buttons at all.
 //   - bar chart gains a Sort select; violin gains Show Points jitter
 //
 // Node environment: no real canvas — a recording canvas whose 2-D context
@@ -116,9 +117,9 @@ async function startWith(plugin: Plugin, api: PluginApi, file: File, canvas?: HT
 
 // ---- cases ------------------------------------------------------------------
 //
-// violin is a computed-stat plugin and keeps its exportCsv button; every
-// other chart here is a passthrough renderer with no plugin-level export
-// buttons — the CentralArea canvas menu owns exports for these.
+// violin and the bar chart keep their exportCsv button; every other chart
+// here is a passthrough renderer with no plugin-level export buttons — the
+// CentralArea canvas menu owns exports for these.
 
 interface PassthroughCaseDef {
   id: string;
@@ -126,7 +127,6 @@ interface PassthroughCaseDef {
 }
 
 const PASSTHROUGH_CASES: PassthroughCaseDef[] = [
-  { id: 'bar', make: () => new BarChartPlugin() },
   { id: 'bubble', make: () => new BubbleChartPlugin() },
   { id: 'network', make: () => new NetworkGraphPlugin() },
   { id: 'parallel', make: () => new ParallelCoordinatesPlugin() },
@@ -202,6 +202,54 @@ describe.each(PASSTHROUGH_CASES)('$id export buttons', (c) => {
     expect(() => plugin.updateParams!({ exportCsv: true })).not.toThrow();
     expect(() => plugin.updateParams!({ exportPng: true })).not.toThrow();
     expect(exportFile).not.toHaveBeenCalled();
+  });
+});
+
+// ---- bar chart CSV export (research-grade plugin) ---------------------------
+//
+// Research spec 001 requires a CSV that agrees row by row with the plotted
+// bars, so the bar chart left the passthrough group above. PNG export still
+// belongs to the canvas-level menu.
+
+describe('bar chart CSV export (research-grade plugin)', () => {
+  it('declares exactly an exportCsv button and no PNG export', async () => {
+    const { api } = fakeApi();
+    const plugin = new BarChartPlugin();
+    await plugin.init(api);
+    const defs = await Promise.resolve(plugin.getParams());
+    const csv = buttonDef(defs, 'exportCsv');
+    expect(csv.type).toBe('button');
+    if (csv.type !== 'button') throw new Error('exportCsv is not a button');
+    expect(csv.action).toBe('exportCsv');
+    expect(csv.labelI18n?.['en-US']).toBeTruthy();
+    expect(csv.labelI18n?.['zh-CN']).toBeTruthy();
+    expect(defs.filter((d) => d.key.startsWith('export')).map((d) => d.key)).toEqual(['exportCsv']);
+  });
+
+  it('exports one row per plotted bar, in display order', async () => {
+    const { api, exportFile } = fakeApi();
+    const plugin = new BarChartPlugin();
+    await startWith(plugin, api, BAR_SAMPLE());
+    plugin.updateParams!({ exportCsv: true });
+    expect(exportFile).toHaveBeenCalledTimes(1);
+    expect(exportFile.mock.calls[0]![0]).toMatch(/^bar-chart.*\.csv$/);
+    const lines = (await csvText(exportFile)).split('\r\n');
+    // A single row per bar carries no dispersion estimate: the interval stays empty.
+    expect(lines).toEqual([
+      'label,series,value,errorLow,errorHigh,n,aggregation,errorType,alpha',
+      'x,value,3,,,1,mean,ci,0.05',
+      'y,value,1,,,1,mean,ci,0.05',
+      'z,value,2,,,1,mean,ci,0.05',
+    ]);
+  });
+
+  it('refuses CSV export (no exportFile call) before data is loaded', async () => {
+    const { api, exportFile, notify } = fakeApi();
+    const plugin = new BarChartPlugin();
+    await plugin.init(api);
+    plugin.updateParams!({ exportCsv: true });
+    expect(exportFile).not.toHaveBeenCalled();
+    expect(notify).toHaveBeenCalledWith('warning', expect.any(String));
   });
 });
 

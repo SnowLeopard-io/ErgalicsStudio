@@ -10,6 +10,10 @@ All notable changes to Ergalics Studio are documented here. The format follows [
 
 ## [Unreleased]
 
+- 柱状图科研化（需求清单 001）：多系列表格与重复行按标签聚合（求和 / 均值 / 中位数），重复行给出 SD / SE / 置信区间误差棒（中位数区间用固定种子的自助法）；相对参照分类的 Welch t 检验经 Holm 校正后以星号标注；系列可并排或堆叠，原始数据行可叠加在柱上以便逐行对账；科学输出条发布每根柱的 value / low / high / n、模型设置、p 值与源数据指纹，CSV 导出与图面逐行一致；`PlotSpec` 的柱新增可选基线 `y0`，堆叠柱可在 Figure Studio 中如实还原
+
+- Research-grade bar chart (spec 001): multi-series tables and repeated rows are aggregated per label (sum / mean / median), replicates give SD / SE / confidence-interval whiskers (seeded bootstrap for medians), Welch t-tests against the reference category are Holm-adjusted and drawn as significance stars, series can be grouped or stacked with the source rows overlaid for row-by-row reconciliation; the science strip publishes value / low / high / n per bar, the model settings, p-values and the data fingerprint, the CSV matches the plotted bars row by row, and `PlotSpec` bars gain an optional `y0` baseline so stacked bars survive the Figure Studio vector export
+
 - v2.5 统一内核协议：Python、R、WASM、GPU 与 Julia 运行时共用 KernelAdapter 协议与 Jupyter 风格消息信封；Notebook 单元、代码编辑器、终端与 Agent 工具统一经适配器执行；逐单元内核选择器按任务推荐运行时，Arrow 表与平台量值可直接跨内核传递；浏览器内 Julia 不可用时降级为外部 runner
 
 - v2.5 unified kernel protocol: Python, R, WASM, GPU and Julia runtimes share a KernelAdapter protocol with Jupyter-style message envelopes; notebook cells, the code editor, terminal and agent tools execute through adapters; a per-cell selector recommends runtimes and Arrow tables / Quantity values cross kernels without manual export; Julia falls back to an external runner where browser WASM is not viable
