@@ -9,11 +9,12 @@
 
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { useT } from '@/i18n';
+import { useLocale, useT } from '@/i18n';
 import { useAppStore } from '@/stores/appStore';
 import { useProjectStore } from '@/stores/projectStore';
 import { buildSupplement, countWorkspaceDataFiles } from '@/core/package/supplement';
 import { getSessionAuditKey } from '@/core/result/auditSignature';
+import { auditReportFileName, buildAuditReport } from '@/core/result/auditReport';
 import { downloadBlob } from '@/core/download';
 import { logger } from '@ergalics/plugin-sdk';
 import { ToolShell } from '@/components/ToolShell';
@@ -22,6 +23,7 @@ const COMMON_LICENSES = ['CC-BY-4.0', 'CC-BY-SA-4.0', 'CC0-1.0', 'MIT', 'Apache-
 
 export default function SupplementPage() {
   const t = useT();
+  const { locale } = useLocale();
   const notify = useAppStore((s) => s.notify);
   const navigate = useNavigate();
   const project = useProjectStore((s) => s.project);
@@ -58,6 +60,23 @@ export default function SupplementPage() {
       cancelled = true;
     };
   }, [project, fileOpsVersion]);
+
+  const handleAuditReport = () => {
+    if (!project) return;
+    const records = project.state.results ?? [];
+    if (records.length === 0) {
+      notify('info', t('supplement.audit_report_empty'));
+      return;
+    }
+    const html = buildAuditReport(records, {
+      projectName: project.name,
+      locale,
+      sign: true,
+      signingKey: getSessionAuditKey(),
+    });
+    downloadBlob(auditReportFileName(project.name), html, 'text/html;charset=utf-8');
+    notify('success', t('supplement.audit_report_done'));
+  };
 
   const handleBuild = async () => {
     if (!project || busy) return;
@@ -180,6 +199,14 @@ export default function SupplementPage() {
       <div className="sweep-actions">
         <button type="button" className="btn" onClick={() => navigate('/workbench')}>
           {t('common.cancel')}
+        </button>
+        <button
+          type="button"
+          className="btn"
+          disabled={!hasProject}
+          onClick={handleAuditReport}
+        >
+          {t('supplement.audit_report')}
         </button>
         <button
           type="button"
