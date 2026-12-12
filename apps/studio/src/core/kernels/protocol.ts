@@ -172,6 +172,10 @@ export interface KernelAdapter {
   version(): string;
   execute(request: KernelExecuteRequest): Promise<KernelExecution>;
   subscribe(listener: KernelListener): () => void;
+  /** REPL/eval helpers exposed by interpreters that support them. */
+  repl?(code: string): Promise<{ ok: boolean; text: string; error?: string }>;
+  install?(pkg: string): Promise<void>;
+  readonly isFullRuntime?: boolean;
 }
 
 let sequence = 0;

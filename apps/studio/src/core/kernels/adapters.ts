@@ -225,6 +225,11 @@ export class PythonAdapter extends BaseKernelAdapter {
     this.runtime?.interrupt();
   }
 
+  async repl(code: string): Promise<{ ok: boolean; text: string; error?: string }> {
+    if (!this.runtime) await this.start();
+    return this.runtime!.repl(code);
+  }
+
   async dispose(): Promise<void> {
     this.runtime?.dispose();
     this.runtime = null;
@@ -283,8 +288,17 @@ export class RAdapter extends BaseKernelAdapter {
     this.setState('idle');
   }
 
+  get isFullRuntime(): boolean {
+    return this.runtime?.isFullRuntime ?? false;
+  }
+
   async interrupt(): Promise<void> {
     await this.runtime?.interrupt();
+  }
+
+  async install(pkg: string): Promise<void> {
+    if (!this.runtime) await this.start();
+    await this.runtime!.install(pkg);
   }
 
   async dispose(): Promise<void> {

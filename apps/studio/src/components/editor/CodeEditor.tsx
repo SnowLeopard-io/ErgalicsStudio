@@ -45,13 +45,16 @@ import { useWorkspaceSymbols } from '@/hooks/useWorkspaceSymbols';
 import { STUDIO_COMPLETIONS, studioCapabilityCompletions } from '@/core/monaco/completions';
 import { CapabilityAuthorizationBar } from '@/components/CapabilityAuthorizationBar';
 import { studioDiagnostics } from '@/core/monaco/diagnostics';
-import type { CodeRuntime } from '@/core/pyodide/runtime';
+import type { DataValue } from '@ergalics/plugin-sdk/types';
+import { warmPythonRuntime } from '@/core/pyodide/code-runtime';
+import type { REngine } from '@/core/r/types';
 import {
-  getPythonRuntime,
-  warmPythonRuntime,
-} from '@/core/pyodide/code-runtime';
-import { createRRuntime } from '@/core/r/runtime-factory';
-import type { RLanguageRuntime, REngine } from '@/core/r/types';
+  executeOnKernel,
+  getKernelAdapter,
+  kernelValueBus,
+  kernelValuesToDataValues,
+  type KernelAdapter,
+} from '@/core/kernels';
 import { hashString } from '@ergalics/plugin-sdk';
 import { useExperimentStore, numericMetrics } from '@/stores/experimentStore';
 import { codegen } from '@/editor/codegen';
@@ -104,7 +107,7 @@ export function CodeEditor() {
   const containerRef = useRef<HTMLDivElement>(null);
   const vimStatusRef = useRef<HTMLDivElement>(null);
   const editorRef = useRef<MonacoNS.editor.IStandaloneCodeEditor | null>(null);
-  const runtimeRef = useRef<CodeRuntime | null>(null);
+  const runtimeRef = useRef<KernelAdapter | null>(null);
   const replRef = useRef<HTMLInputElement>(null);
   const loadedKeyRef = useRef<string | null>(null);
   const syncTimerRef = useRef<number | null>(null);
@@ -124,7 +127,7 @@ export function CodeEditor() {
   const [replInput, setReplInput] = useState('');
   const [runtimeReady, setRuntimeReady] = useState(false);
   // ---- R runtime state (FR-04: full webR with builtin-IR fallback) ------
-  const rRuntimeRef = useRef<RLanguageRuntime | null>(null);
+  const rRuntimeRef = useRef<KernelAdapter | null>(null);
   const [rEngine, setREngine] = useState<REngine | null>(null);
   /** Non-null while the full R runtime is booting (drives the progress UI). */
   const [rLoadPercent, setRLoadPercent] = useState<number | null>(null);
@@ -326,7 +329,8 @@ export function CodeEditor() {
     // stdout/stderr → console bridge lives at the workbench level now, so
     // output keeps flowing whichever surface is in front.
     let alive = true;
-    runtimeRef.current = getPythonRuntime();
+    runtimeRef.current = getKernelAdapter('python');
+    void runtimeRef.current.start().catch(() => undefined);
     void warmPythonRuntime().then((ok) => {
       if (alive) setRuntimeReady(ok);
     });
@@ -348,21 +352,17 @@ export function CodeEditor() {
     if (rRuntimeRef.current) return;
     setRLoadPercent(0);
     try {
-      const { runtime, engine, fallbackReason } = await createRRuntime({
-        preferFull: true,
-        getStudioApi: createWorkbenchStudioApi,
-        onProgress: (percent) => setRLoadPercent(percent),
-      });
-      rRuntimeRef.current = runtime;
+      const adapter = getKernelAdapter('r');
+      await adapter.start();
+      rRuntimeRef.current = adapter;
+      const engine = adapter.version() === 'webr' ? 'webr' : 'builtin-ir';
       setREngine(engine);
-      if (fallbackReason) {
-        const msg = t('r.fallback.notice', { reason: fallbackReason });
+      if (engine === 'builtin-ir') {
+        const msg = t('r.fallback.notice', { reason: adapter.version() });
         useEditorStore.getState().appendConsole({ stream: 'info', text: msg });
         useAppStore.getState().notify('warning', msg);
       }
     } catch {
-      // The factory never rejects (builtin always boots), but guard anyway:
-      // with no runtime at all, R runs fall back to the direct IR path.
       setREngine('builtin-ir');
     } finally {
       setRLoadPercent(null);
@@ -371,16 +371,12 @@ export function CodeEditor() {
 
   /** Interrupt + restart: a fresh runtime can never be wedged by the old run. */
   const restartRRuntime = async (): Promise<void> => {
-    const runtime = rRuntimeRef.current;
     rRuntimeRef.current = null;
     setREngine(null);
-    if (runtime) {
-      try {
-        await runtime.interrupt();
-        await runtime.dispose();
-      } catch {
-        /* a dying runtime cannot block the restart */
-      }
+    try {
+      await getKernelAdapter('r').restart();
+    } catch {
+      /* a dying adapter cannot block the restart */
     }
     await bootRRuntime();
     useEditorStore.getState().appendConsole({ stream: 'info', text: t('r.restart.done') });
@@ -390,19 +386,15 @@ export function CodeEditor() {
     if (language !== 'r') return;
     let cancelled = false;
     void bootRRuntime().then(() => {
-      // The session switched away from R while booting — drop the runtime.
-      if (cancelled && rRuntimeRef.current) {
-        const runtime = rRuntimeRef.current;
+      // The session switched away from R while booting — drop the local ref.
+      if (cancelled) {
         rRuntimeRef.current = null;
-        void runtime.dispose();
         setREngine(null);
       }
     });
     return () => {
       cancelled = true;
-      const runtime = rRuntimeRef.current;
       rRuntimeRef.current = null;
-      if (runtime) void runtime.dispose();
       setREngine(null);
       setRLoadPercent(null);
     };
@@ -557,7 +549,7 @@ export function CodeEditor() {
 
 
   /** Run JavaScript text through the IR interpreter (block-mode engine). */
-  const runViaIR = async (code: string, lang: CodeLanguage): Promise<{ ok: boolean; outputs: Record<string, unknown> }> => {
+  const runViaIR = async (code: string, lang: CodeLanguage): Promise<{ ok: boolean; outputs: Record<string, DataValue> }> => {
     const { program, rawCount } = parseCodeToIR(code, lang);
     if (rawCount > 0) {
       useEditorStore
@@ -575,28 +567,24 @@ export function CodeEditor() {
     return { ok: false, outputs: {} };
   };
 
-  /** Run R through the pluggable runtime (FR-04). Falls back to the direct IR
-   *  path only if the runtime failed to come up at all. */
-  const runR = async (code: string): Promise<{ ok: boolean; outputs: Record<string, unknown> }> => {
-    const runtime = rRuntimeRef.current;
-    if (!runtime) return runViaIR(code, 'r');
-    const result = await runtime.exec(code, await collectFiles());
+  /** Run R through the shared KernelAdapter; direct IR is only a last resort. */
+  const runR = async (code: string): Promise<{ ok: boolean; outputs: Record<string, DataValue> }> => {
+    if (!rRuntimeRef.current) return runViaIR(code, 'r');
+    const result = await executeOnKernel('r', {
+      code,
+      files: await collectFiles(),
+      inputs: kernelValueBus.list(),
+    });
     if (result.stdout) {
-      // Full-R console output is clearly separated from DSL degrade notices.
       useEditorStore
         .getState()
         .appendConsole({ stream: 'stdout', text: `${t('r.console.full_prefix')} ${result.stdout}` });
     }
+    const outputs = kernelValuesToDataValues(result.values);
     if (result.ok) {
-      if (result.variables) useEditorStore.getState().setVariables(result.variables);
-      // On the full runtime there is no syntax degradation; the builtin IR
-      // engine reports its skipped statements with the R-specific notice.
-      if (!runtime.isFullRuntime && (result.skippedCount ?? 0) > 0) {
-        useEditorStore
-          .getState()
-          .appendConsole({ stream: 'stderr', text: t('r.dsl.degraded', { count: result.skippedCount ?? 0 }) });
-      }
-      return { ok: true, outputs: result.variables ?? {} };
+      if (Object.keys(outputs).length > 0) useEditorStore.getState().setVariables(outputs);
+      kernelValueBus.replace(result.values);
+      return { ok: true, outputs };
     }
     const msg = result.error ?? 'run failed';
     useEditorStore.getState().setError(msg);
@@ -626,15 +614,16 @@ export function CodeEditor() {
     useEditorStore.getState().setVariables({});
     clearHostPreview();
     let ok = false;
-    let outputs: Record<string, unknown> = {};
+    let outputs: Record<string, DataValue> = {};
     try {
       if (language === 'python') {
         const staged = await collectFiles();
-        const result = await runtimeRef.current!.runPython(code, staged, {});
+        const result = await executeOnKernel('python', { code, files: staged, inputs: kernelValueBus.list() });
         if (result.ok) {
           ok = true;
-          outputs = result.outputs;
-          useEditorStore.getState().setVariables(result.outputs);
+          outputs = kernelValuesToDataValues(result.values);
+          kernelValueBus.replace(result.values);
+          useEditorStore.getState().setVariables(outputs);
           saveRunOutputs(result.files, result.binaryFiles, staged, runProjectId);
         } else {
           const msg = result.error ?? 'run failed';
@@ -702,7 +691,7 @@ export function CodeEditor() {
     // Python and the full R runtime run in workers; interrupting them means
     // tearing the engine down and respawning it so nothing stays wedged.
     // IR programs are short-lived and finish synchronously.
-    if (language === 'python') runtimeRef.current?.interrupt();
+    if (language === 'python') void runtimeRef.current?.interrupt();
     if (language === 'r' && rRuntimeRef.current?.isFullRuntime) {
       useEditorStore.getState().appendConsole({ stream: 'info', text: t('r.interrupted') });
       void restartRRuntime();
@@ -728,15 +717,16 @@ export function CodeEditor() {
     clearHostPreview();
     let ok = false;
     let error: string | undefined;
-    let outputs: Record<string, unknown> = {};
+    let outputs: Record<string, DataValue> = {};
     try {
       if (language === 'python') {
         const staged = await collectFiles();
-        const result = await runtimeRef.current!.runPython(code, staged, {});
+        const result = await executeOnKernel('python', { code, files: staged, inputs: kernelValueBus.list() });
         ok = result.ok;
         if (result.ok) {
-          outputs = result.outputs;
-          useEditorStore.getState().setVariables(result.outputs);
+          outputs = kernelValuesToDataValues(result.values);
+          kernelValueBus.replace(result.values);
+          useEditorStore.getState().setVariables(outputs);
           saveRunOutputs(result.files, result.binaryFiles, staged, runProjectId);
         } else {
           error = result.error ?? 'run failed';
@@ -779,12 +769,12 @@ export function CodeEditor() {
   };
 
   const runRepl = async () => {
-    const runtime = runtimeRef.current;
+    const adapter = runtimeRef.current;
     const line = replInput.trim();
-    if (!runtime || !line) return;
+    if (!adapter?.repl || !line) return;
     setReplInput('');
     try {
-      const result = await runtime.repl(line);
+      const result = await adapter.repl(line);
       if (result.ok) {
         if (result.text) useEditorStore.getState().appendConsole({ stream: 'stdout', text: result.text });
       } else {
@@ -802,14 +792,14 @@ export function CodeEditor() {
 
   /** Install a CRAN package into the full R runtime (memory/time bounded). */
   const installRPackage = async () => {
-    const runtime = rRuntimeRef.current;
+    const adapter = rRuntimeRef.current;
     const pkg = rPkgInput.trim();
-    if (!runtime || !pkg || rInstalling) return;
+    if (!adapter?.install || !pkg || rInstalling) return;
     setRPkgInput('');
     setRInstalling(true);
     useEditorStore.getState().appendConsole({ stream: 'info', text: t('r.install.hint', { pkg }) });
     try {
-      await runtime.install(pkg);
+      await adapter.install(pkg);
       useEditorStore.getState().appendConsole({ stream: 'info', text: t('r.install.success', { pkg }) });
     } catch (err) {
       const msg = err instanceof Error ? err.message : String(err);
@@ -817,7 +807,7 @@ export function CodeEditor() {
         .getState()
         .appendConsole({
           stream: 'stderr',
-          text: runtime.isFullRuntime ? t('r.install.failed', { pkg, error: msg }) : t('r.install.unsupported'),
+          text: adapter.isFullRuntime ? t('r.install.failed', { pkg, error: msg }) : t('r.install.unsupported'),
         });
     } finally {
       setRInstalling(false);

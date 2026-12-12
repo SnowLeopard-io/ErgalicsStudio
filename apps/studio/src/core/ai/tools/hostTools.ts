@@ -30,6 +30,8 @@ import type { RegisteredTool, ToolResult } from './types';
 import { errorResult, textResult, textWithImage } from './types';
 import { DATA_HOST_TOOLS } from './dataTools';
 import { CAS_HOST_TOOLS } from './casTools';
+import { executeOnKernel, kernelValueBus, type KernelId } from '@/core/kernels';
+import { collectRuntimeFiles } from '@/core/dataFiles';
 
 /** Cap on a single data-file read so a huge CSV cannot blow the context. */
 const MAX_FILE_CHARS = 12000;
@@ -406,12 +408,33 @@ const runCodeTool = hostTool(
     type: 'object',
     properties: {
       code: { type: 'string', description: 'Complete Python source using only documented studio.* calls.' },
+      kernel: {
+        type: 'string',
+        enum: ['python', 'r', 'wasm', 'gpu', 'julia'],
+        description: 'Optional KernelAdapter id; omit to use the active editor runtime.',
+      },
     },
     required: ['code'],
   },
   async (args) => {
     const code = String(args.code ?? '');
     if (!code.trim()) return errorResult('"code" is empty');
+    if (typeof args.kernel === 'string') {
+      try {
+        const result = await executeOnKernel(args.kernel as KernelId, {
+          code,
+          files: await collectRuntimeFiles(),
+          inputs: kernelValueBus.list(),
+        });
+        if (!result.ok) return errorResult(result.error ?? 'execution failed with no message');
+        kernelValueBus.replace(result.values);
+        return textResult(
+          `code ran on ${args.kernel} (${result.durationMs} ms); values: ${result.values.map((v) => v.name).join(', ') || 'none'}`,
+        );
+      } catch (err) {
+        return errorResult(err instanceof Error ? err.message : String(err));
+      }
+    }
     const run = useAiPanelStore.getState().runHandler;
     if (!run) {
       return errorResult(

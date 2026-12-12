@@ -10,10 +10,13 @@
 // ==========================================================================
 
 import {
+  createDataTable,
   datasetToTable,
   isDataTable,
   isDataset,
   isScalar,
+  type ColumnData,
+  type ColumnType,
   type DataValue,
 } from '@ergalics/plugin-sdk/types';
 import { encodeArrowBatch, rowsToArrowTable, tableFromIPC } from '@/core/bigdata/arrow-batch';
@@ -143,6 +146,37 @@ export function kernelValuesToRCode(values: readonly KernelValue[]): string {
     }
   }
   return lines.join('\n');
+}
+
+/** Convert an exchange value back into the host's panel-ready DataValue. */
+export function kernelValueToDataValue(value: KernelValue): DataValue | null {
+  if (value.kind === 'arrow') {
+    const rows = kernelArrowToRows(value);
+    const columns = value.columns.map((name) => {
+      const sample = rows.find((row) => row[name] !== null && row[name] !== undefined)?.[name];
+      const numeric = typeof sample === 'number' && Number.isFinite(sample);
+      const type: ColumnType = numeric ? 'f64' : 'string';
+      const data: ColumnData = numeric
+        ? Float64Array.from(rows.map((row) => Number(row[name] ?? NaN)))
+        : rows.map((row) => String(row[name] ?? ''));
+      return { name, type, data };
+    });
+    return createDataTable(`kernel:${value.name}`, columns, {
+      provenance: value.provenance ?? `kernel:${value.name}`,
+    });
+  }
+  if (value.kind === 'quantity') return { kind: 'scalar', value: value.value };
+  return { kind: 'scalar', value: value.value };
+}
+
+/** Convert all exchange values into the shape consumed by workbench panels. */
+export function kernelValuesToDataValues(values: readonly KernelValue[]): Record<string, DataValue> {
+  const out: Record<string, DataValue> = {};
+  for (const value of values) {
+    const converted = kernelValueToDataValue(value);
+    if (converted) out[value.name] = converted;
+  }
+  return out;
 }
 
 /** Prepend upstream data to an R cell; no file export/import step required. */

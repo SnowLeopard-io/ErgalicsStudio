@@ -17,7 +17,7 @@
 import { parseCodeToIR } from '@/editor/code/parse';
 import { interpret } from '@/editor/runtime/interpreter';
 import { createWorkbenchStudioApi } from '@/editor/runtime/workbench-host';
-import { createRRuntime } from '@/core/r/runtime-factory';
+import { executeOnKernel, kernelValueBus } from '@/core/kernels';
 import { collectRuntimeFiles } from '@/core/dataFiles';
 
 export type ScriptEngine = 'python' | 'js' | 'r' | 'unknown';
@@ -114,17 +114,17 @@ async function runJsSource(code: string): Promise<ScriptRunResult> {
 /** Run an R source file through the R runtime (webR or builtin IR). */
 async function runRSource(code: string): Promise<ScriptRunResult> {
   try {
-    const { runtime } = await createRRuntime({ getStudioApi: createWorkbenchStudioApi });
-    const files = await collectRuntimeFiles();
-    const result = await runtime.exec(code, files);
-    if (result.ok) {
-      return { ok: true, engine: 'r', stdout: result.stdout ?? '' };
-    }
+    const result = await executeOnKernel('r', {
+      code,
+      files: await collectRuntimeFiles(),
+      inputs: kernelValueBus.list(),
+    });
+    if (result.ok) kernelValueBus.replace(result.values);
     return {
-      ok: false,
+      ok: result.ok,
       engine: 'r',
-      stdout: result.stdout ?? '',
-      error: result.error ?? 'run failed',
+      stdout: result.stdout,
+      ...(result.error ? { error: result.error } : {}),
     };
   } catch (err) {
     return {
