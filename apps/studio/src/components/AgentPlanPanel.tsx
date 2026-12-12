@@ -120,14 +120,14 @@ export function AgentPlanPanel() {
         {plan.status === 'running' && (
           <button type="button" className="btn btn-sm" onClick={pause}>{t('agent.plan.pause')}</button>
         )}
-        {plan.status === 'running' && (
-          <button type="button" className="btn btn-sm" onClick={resume}>{t('agent.plan.resume')}</button>
+        {plan.status === 'paused' && (
+          <button type="button" className="btn btn-sm btn-primary" onClick={resume}>{t('agent.plan.resume')}</button>
         )}
         {(plan.status === 'running' || plan.status === 'paused') && (
           <button type="button" className="btn btn-sm btn-danger" onClick={abort}>{t('agent.plan.abort')}</button>
         )}
         {plan.status === 'failed' && (
-          <button type="button" className="btn btn-sm" onClick={() => void run()}>{t('agent.plan.confirm')}</button>
+          <button type="button" className="btn btn-sm" onClick={() => void run()}>{t('agent.plan.retry')}</button>
         )}
       </div>
 

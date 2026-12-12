@@ -24,6 +24,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useT, useLocale } from '@/i18n';
 import { useEditorStore } from '@/stores/editorStore';
 import { useAppStore } from '@/stores/appStore';
+import { useProjectStore } from '@/stores/projectStore';
 import { listAiDataFiles } from '@/core/dataFiles';
 import { parseCodeToIR } from '@/editor/code/parse';
 import { mdToHtml } from '@/core/notebook/notebook';
@@ -171,6 +172,11 @@ export function AiAssistantPanel({ runCode, onClose }: AiAssistantPanelProps) {
 
   /** True when the next turn will be answered by the agent (not the rule engine). */
   const agentReady = mode === 'online' && authorized && configured;
+  const projectId = useProjectStore((s) => s.project?.id);
+
+  useEffect(() => {
+    if (projectId) void usePlanStore.getState().hydrate(projectId).catch(() => undefined);
+  }, [projectId]);
 
   useEffect(() => {
     listRef.current?.scrollTo({ top: listRef.current.scrollHeight });

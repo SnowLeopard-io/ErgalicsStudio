@@ -93,4 +93,58 @@ describe('scientific workflow plans', () => {
     expect(loaded?.id).toBe(plan.id);
     expect(loaded?.steps.map((s) => s.kind)).toEqual(plan.steps.map((s) => s.kind));
   });
+
+  it('records pause in the plan state and resumes without a second confirm', async () => {
+    const plan = planFromPrompt('analyze beam frequency');
+    plan.steps = plan.steps.slice(0, 2);
+    const runner = new PlanRunner(plan, { invokeTool: async () => ({ ok: true }) });
+    runner.confirm();
+
+    const running = runner.run();
+    runner.pause();
+    expect(plan.status).toBe('paused');
+    runner.resume();
+    expect(plan.status).toBe('running');
+    await running;
+
+    expect(plan.status).toBe('complete');
+    expect(plan.steps.every((s) => s.status === 'done')).toBe(true);
+  });
+
+  it('retries only failed steps and never starts two concurrent loops', async () => {
+    const plan = planFromPrompt('analyze beam frequency');
+    plan.steps = plan.steps.slice(0, 2);
+    plan.steps[0]!.maxRetries = 0;
+    let calls = 0;
+    const invokeTool = vi.fn(async () => {
+      calls += 1;
+      if (calls === 1) throw new Error('boom');
+      return { ok: true };
+    });
+    const runner = new PlanRunner(plan, { invokeTool });
+
+    runner.confirm();
+    await Promise.all([runner.run(), runner.run()]);
+    expect(invokeTool).toHaveBeenCalledTimes(2);
+    expect(plan.status).toBe('failed');
+
+    runner.confirm();
+    await runner.run();
+    expect(invokeTool).toHaveBeenCalledTimes(3);
+    expect(plan.status).toBe('complete');
+    expect(plan.steps.map((s) => s.status)).toEqual(['done', 'done']);
+  });
+
+  it('reopens a failed plan for continuation after manual takeover', () => {
+    const plan = planFromPrompt('analyze beam frequency');
+    plan.steps = plan.steps.slice(0, 1);
+    plan.status = 'failed';
+    plan.steps[0]!.status = 'failed';
+    const runner = new PlanRunner(plan, { invokeTool: () => ({}) });
+
+    runner.takeover(plan.steps[0]!.id, { manual: true });
+    expect(plan.steps[0]!.status).toBe('manual');
+    expect(plan.status).toBe('running');
+    expect(plan.steps[0]!.resultFingerprint).toMatch(/^[0-9a-f]{64}$/);
+  });
 });

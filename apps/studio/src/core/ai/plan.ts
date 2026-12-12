@@ -7,6 +7,7 @@
 // ==========================================================================
 
 import { getVfs, type Vfs } from '@/core/vfs';
+import { sha256Text } from '@/core/result/hash';
 
 export type PlanStepKind = 'tool' | 'sweep' | 'convergence' | 'report';
 export type PlanStepStatus = 'pending' | 'running' | 'done' | 'failed' | 'skipped' | 'manual';
@@ -173,15 +174,10 @@ export type PlanEvent =
   | { type: 'step-error'; stepId: string; reason: string; retrying: boolean }
   | { type: 'step-result'; stepId: string; result: unknown };
 
-function fingerprintResult(result: unknown): string {
+/** Deterministic step fingerprint, shared with the audit chain's hash format. */
+export function fingerprintResult(result: unknown): string {
   try {
-    const text = JSON.stringify(result);
-    let hash = 2166136261;
-    for (let i = 0; i < text.length; i += 1) {
-      hash ^= text.charCodeAt(i);
-      hash = Math.imul(hash, 16777619);
-    }
-    return (hash >>> 0).toString(16).padStart(8, '0');
+    return sha256Text(JSON.stringify(result));
   } catch {
     return 'unserializable';
   }
@@ -189,14 +185,18 @@ function fingerprintResult(result: unknown): string {
 
 /** Execute a plan with explicit pause/abort/manual-takeover control. */
 export class PlanRunner {
-  private paused = false;
+  private paused: boolean;
   private aborted = false;
   private listeners = new Set<(event: PlanEvent) => void>();
 
   constructor(
     public plan: AgentPlan,
     private readonly executors: PlanExecutors,
-  ) {}
+  ) {
+    // A rehydrated plan arrives already paused; honour that state so Resume
+    // can restart the loop without an intermediate Confirm.
+    this.paused = plan.status === 'paused';
+  }
 
   subscribe(listener: (event: PlanEvent) => void): () => void {
     this.listeners.add(listener);
@@ -217,18 +217,34 @@ export class PlanRunner {
   }
 
   confirm(): void {
-    if (this.plan.status !== 'draft') return;
+    if (this.plan.status !== 'draft' && this.plan.status !== 'failed') return;
     const issues = validatePlan(this.plan);
     if (issues.length > 0) throw new Error(issues.join('; '));
+    // A retry re-queues only failed steps; completed and manually taken-over
+    // steps keep their results so retrying never repeats paid work.
+    if (this.plan.status === 'failed') {
+      for (const s of this.plan.steps) {
+        if (s.status === 'failed') {
+          s.status = 'pending';
+          delete s.error;
+        }
+      }
+    }
     this.setStatus('running');
   }
 
   pause(): void {
-    if (this.plan.status === 'running') this.paused = true;
+    if (this.plan.status === 'running' || this.plan.status === 'paused') {
+      this.paused = true;
+      this.setStatus('paused');
+    }
   }
 
   resume(): void {
-    if (this.paused && this.plan.status === 'running') this.paused = false;
+    if (this.paused && (this.plan.status === 'paused' || this.plan.status === 'running')) {
+      this.paused = false;
+      this.setStatus('running');
+    }
   }
 
   abort(): void {
@@ -308,8 +324,17 @@ export class PlanRunner {
     this.emit({ type: 'step-status', stepId: target.id, status: 'failed', attempts: target.attempts });
   }
 
+  private activeRun: Promise<AgentPlan> | null = null;
+
+  /** Idempotent: repeated confirm/resume calls never start a second loop. */
   async run(signal?: AbortSignal): Promise<AgentPlan> {
+    if (this.activeRun) return this.activeRun;
     if (this.plan.status !== 'running') throw new Error(`plan is ${this.plan.status}, confirm it first`);
+    this.activeRun = this.drive(signal).finally(() => { this.activeRun = null; });
+    return this.activeRun;
+  }
+
+  private async drive(signal?: AbortSignal): Promise<AgentPlan> {
     const deadline = Date.now() + this.plan.budget.maxDurationMs;
     for (const target of this.plan.steps) {
       while (this.paused && !this.aborted && !signal?.aborted) {
