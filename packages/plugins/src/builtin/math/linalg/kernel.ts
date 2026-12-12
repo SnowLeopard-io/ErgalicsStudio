@@ -623,7 +623,7 @@ export function solveGMRES(
   let converged = false;
   let iterations = 0;
   for (let outer = 0; outer < maxIter && !converged; outer += m) {
-    let r = b.map((bi, i) => bi - matVec(a, x)[i]!);
+    const r = b.map((bi, i) => bi - matVec(a, x)[i]!);
     const beta = Math.sqrt(dot(r, r));
     history.push(beta);
     if (beta <= tol) { converged = true; break; }
