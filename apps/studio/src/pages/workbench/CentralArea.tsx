@@ -15,8 +15,10 @@ import {
   SettingsIcon,
   PlusIcon,
   FolderOpenIcon,
-  BookIcon,
-  ToolboxIcon,
+  DatabaseIcon,
+  LayersIcon,
+  PluginIcon,
+  TableIcon,
   ClockIcon,
 } from '@/components/icons';
 import { syncSurfaceTabSession } from '@/components/editor/fileEditors/openInMode';
@@ -52,7 +54,6 @@ const LazyCodeSurface = lazyRetry(() =>
   import('@/components/editor/CodeEditor').then((m) => ({ default: m.CodeEditor })),
 );
 import { Modal } from '@/components/Modal';
-import { Tagline } from '@/components/Tagline';
 import { logger } from '@ergalics/plugin-sdk';
 import { getTool } from '@/pages/research/toolRegistry';
 import { getVfs } from '@/core/vfs';
@@ -92,7 +93,7 @@ export function CentralArea() {
   const { locale } = useLocale();
   // Immersive fullscreen: the fullscreen element is the canvas wrap itself —
   // the LEFT sidebar stays behind (immersion), but the RIGHT panel is
-  // portaled in as a floating layer so it can still extend over the canvas
+  // portaled in so the parameters remain accessible alongside the canvas
   // (both instances share the same zustand state; the non-fullscreen one is
   // simply not displayed by the browser). The existing ResizeObserver
   // re-renders the plugin at the new size automatically.
@@ -862,17 +863,7 @@ export function CentralArea() {
             {Math.round(vp2d.scale * 100)}%
           </Button>
         )}
-        {/* Unified export control: only on the foreground plugin canvas —
-            file/suite tabs cover it with an opaque overlay anyway. */}
-        {activeTab === null && activePlugin && (
-          <PluginExportMenu
-            canvasRef={canvasRef}
-            scene3dRef={scene3dRef}
-            fullscreen={isFullscreen}
-            onToggleFullscreen={toggleFullscreen}
-          />
-        )}
-        {/* Immersive fullscreen: floating instance of the right panel so it
+        {/* Immersive fullscreen: second instance of the right panel so it
             can extend over the canvas (state is shared with the docked one). */}
         {isFullscreen && wrapRef.current && createPortal(<RightPanel />, wrapRef.current)}
       </div>
@@ -936,7 +927,7 @@ export function CentralArea() {
                 }}
               >
                 <span className="central-tool-tab-icon" aria-hidden="true">
-                  {pluginTabEntry.icon ?? '◈'}
+                  <PluginIcon id={pluginTabEntry.id} fallback={pluginTabEntry.icon} />
                 </span>
                 <span className="central-tool-tab-name">{pluginTabEntry.name}</span>
               </div>
@@ -1130,6 +1121,15 @@ export function CentralArea() {
           {/* Secondary group's strip: same row, same height, split by the same
               6px gap as the pane divider below. Its tabs switch independently
               of the main group and can be dragged back out. */}
+          {/* Keep controls outside the bitmap and the tablist. */}
+          {activeTab === null && activePlugin && (
+            <PluginExportMenu
+              canvasRef={canvasRef}
+              scene3dRef={scene3dRef}
+              fullscreen={isFullscreen}
+              onToggleFullscreen={toggleFullscreen}
+            />
+          )}
           {renderSplit && canvasSplit && (
             <>
               <div className="canvas-split-gap" aria-hidden="true" />
@@ -1415,25 +1415,30 @@ export function CentralArea() {
           <div className="welcome-cover-scroll">
             <div className="welcome-cover-inner">
               <header className="welcome-cover-hero">
-                {/* Viewfinder mark echoing the corner brackets of the canvas frame. */}
-                <svg className="central-empty-mark" viewBox="0 0 64 64" aria-hidden="true">
-                  <path d="M6 18 V6 H18" />
-                  <path d="M46 6 H58 V18" />
-                  <path d="M58 46 V58 H46" />
-                  <path d="M18 58 H6 V46" />
-                  <circle className="central-empty-mark-ring" cx="32" cy="32" r="11" />
-                  <circle className="central-empty-mark-core" cx="32" cy="32" r="2.6" />
-                </svg>
+                <div className="welcome-cover-illustration" aria-hidden="true">
+                  <TableIcon size={32} strokeWidth={1.35} />
+                  <svg viewBox="0 0 48 48" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round">
+                    <path d="M5 5v34q0 4 4 4h34" />
+                    <path d="M13 33q6-21 12-12t16-11" />
+                  </svg>
+                  <PluginIcon id="example.scatter" />
+                </div>
                 <h2 className="central-empty-title">{t('workbench.empty.title')}</h2>
-                <Tagline className="central-empty-subtitle welcome-tagline" />
+                <p className="central-empty-subtitle">{t('workbench.empty.guidance')}</p>
+                <div className="welcome-cover-actions">
+                  <Button variant="primary" onClick={() => setExampleDialogOpen(true)}>
+                    <DatabaseIcon size={16} /> {t('workbench.empty.example_data')}
+                  </Button>
+                  <Button onClick={() => setPluginDialogOpen(true)}>
+                    <LayersIcon size={16} /> {t('workbench.empty.load_plugin')}
+                  </Button>
+                </div>
               </header>
 
-              {/* VS Code-style two-column cover: actions on the left, recent
-                  projects on the right. Stacks to one column when narrow. */}
               <div className="welcome-cover-grid">
                 <section className="welcome-cover-section">
                   <h3 className="welcome-cover-heading">{t('workbench.empty.start')}</h3>
-                  <ul className="welcome-cover-list welcome-cover-list--grid">
+                  <ul className="welcome-cover-list">
                     <li>
                       <Button unstyled
                         className="welcome-cover-row"
@@ -1449,28 +1454,6 @@ export function CentralArea() {
                         <FolderOpenIcon size={16} />
                         <span className="welcome-cover-row-label">
                           {t('workbench.empty.open_project')}
-                        </span>
-                      </Button>
-                    </li>
-                    <li>
-                      <Button unstyled
-                        className="welcome-cover-row"
-                        onClick={() => setExampleDialogOpen(true)}
-                      >
-                        <BookIcon size={16} />
-                        <span className="welcome-cover-row-label">
-                          {t('workbench.empty.example_data')}
-                        </span>
-                      </Button>
-                    </li>
-                    <li>
-                      <Button unstyled
-                        className="welcome-cover-row"
-                        onClick={() => setPluginDialogOpen(true)}
-                      >
-                        <ToolboxIcon size={16} />
-                        <span className="welcome-cover-row-label">
-                          {t('workbench.empty.load_plugin')}
                         </span>
                       </Button>
                     </li>
@@ -1504,7 +1487,6 @@ export function CentralArea() {
               </div>
 
               <footer className="welcome-cover-footer">
-                <div className="central-dropzone">{t('workbench.empty.drag_file')}</div>
                 <p className="central-empty-tip">
                   <kbd>Ctrl</kbd>+<kbd>S</kbd> {t('workbench.empty.tip_save')}
                 </p>

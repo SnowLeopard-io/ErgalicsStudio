@@ -1,4 +1,4 @@
-import { HashRouter, Routes, Route, Navigate, useLocation } from 'react-router-dom';
+import { HashRouter, Routes, Route, Navigate, matchPath, useLocation } from 'react-router-dom';
 import { Suspense, useLayoutEffect, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { lazyRetry } from '@/core/lazyRetry';
@@ -81,7 +81,7 @@ function AppShell() {
   return (
     <>
       <ReviewBanner />
-      <BannerStack />
+      {!matchPath('/workbench', loc.pathname) && <BannerStack />}
       <ToastStack />
       <AmbienceLayer />
       <TemplateTourOverlay />

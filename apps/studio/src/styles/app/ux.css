@@ -147,46 +147,37 @@
 }
 
 .cc-trigger {
-  /* Component-local theme tokens: pinned per data-theme so the chrome keeps
-     correct contrast no matter what the surrounding cascade does to the
-     global --color-text-* variables (theme packs, topbar overrides). */
-  --cc-bg: var(--color-bg-primary);
-  --cc-fg: var(--color-text-secondary);
   display: inline-flex;
   align-items: center;
   gap: var(--space-2);
-  width: min(420px, 100%);
+  width: min(380px, 100%);
+  min-height: 34px;
   padding: 4px 10px;
   border: 1px solid var(--color-border);
-  border-radius: 999px;
-  background: var(--cc-bg);
-  color: var(--cc-fg);
+  border-radius: var(--radius-md);
+  background: var(--color-bg-primary);
+  color: var(--color-text-secondary);
   font-size: var(--font-size-sm);
   cursor: pointer;
-  /* One morph timing for the whole open/close motion: trigger shape and
-     panel pop share duration + easing so it reads as a single movement
-     instead of two staggered steps (which felt like stutter). */
-  --cc-morph: 180ms cubic-bezier(0.22, 0.61, 0.36, 1);
-  transition:
-    border-color var(--cc-morph),
-    background var(--cc-morph),
-    color var(--cc-morph),
-    border-radius var(--cc-morph),
-    box-shadow var(--cc-morph);
+  transition: border-color var(--transition-fast), background var(--transition-fast);
 }
 
-/* Night mode: explicit light-on-dark values (independent of any inherited
-   --color-text-* that may resolve dark). */
-:root[data-theme='dark'] .cc-trigger {
-  --cc-bg: #0d1117;
-  --cc-fg: #9db0c3;
+.cc-trigger .palette-kbd {
+  background: var(--color-canvas);
+  color: var(--color-text-secondary);
+  border-color: var(--color-border-hover);
 }
 
-:root[data-theme='dark'] .cc-trigger.is-open {
-  --cc-bg: #151e28;
+.cc-trigger:hover { border-color: var(--color-border-hover); }
+
+.cc-trigger.is-open {
+  cursor: text;
+  border-color: var(--color-accent);
+  background: var(--color-bg-elevated);
+  box-shadow: 0 0 0 2px var(--color-accent-soft);
 }
 
-:root[data-theme='dark'] .cc-input {
+.cc-input {
   color: #e6edf3;
 }
 
@@ -641,30 +632,25 @@
 }
 
 .statusbar-btn {
-  padding: 1px 8px;
-  border-radius: 999px;
-  border: 1px solid var(--color-border);
+  padding: 2px 8px;
+  border: 0;
+  border-radius: var(--radius-sm);
   background: transparent;
   color: inherit;
   font: inherit;
-  font-family: var(--font-mono);
   cursor: pointer;
   white-space: nowrap;
-  transition:
-    border-color var(--transition-fast),
-    color var(--transition-fast),
-    box-shadow var(--transition-fast),
-    transform var(--transition-fast);
 }
 
 .statusbar-btn:hover {
-  border-color: var(--color-accent);
-  color: var(--color-accent-text);
-  box-shadow: 0 0 8px var(--glow-hover);
+  background: var(--color-bg-hover);
+  color: var(--color-text-primary);
 }
 
-.statusbar-btn:active:not(:disabled) {
-  transform: scale(0.94);
+.statusbar-btn + .statusbar-btn {
+  border-inline-start: 1px solid var(--color-border);
+  border-start-start-radius: 0;
+  border-end-start-radius: 0;
 }
 
 .statusbar-btn.is-warn {
@@ -1084,8 +1070,8 @@
 
 .activity-item {
   position: relative;
-  width: 36px;
-  height: 36px;
+  width: min(42px, var(--activitybar-width));
+  height: clamp(32px, 5vh, 44px);
   flex-shrink: 0;
   display: flex;
   align-items: center;
@@ -1119,10 +1105,10 @@
 .activity-item.is-active::before {
   content: '';
   position: absolute;
-  left: -3px;
+  left: min(0px, (42px - var(--activitybar-width)) / 2);
   top: 7px;
   bottom: 7px;
-  width: 2px;
+  width: 3px;
   border-radius: 1px;
   background: var(--color-accent);
 }
@@ -1654,6 +1640,8 @@
 /* 覆盖层堆栈：套件标签�?+ 预览/套件浮层共用一个定位容器，标签�?
    作为常规流子元素排在浮层之上，浮层在其下方填满剩余空间�?*/
 .central-overlay-stack {
+  /* Bound the export menu to the available plot height on short screens. */
+  container-type: size;
   position: absolute;
   inset: 0;
   z-index: 20;
@@ -1813,17 +1801,43 @@
    up at any ratio. */
 .central-tab-row {
   display: flex;
-  flex-direction: column;
-  flex-shrink: 0;
-}
-.central-tab-row.is-split {
-  flex-direction: row;
+  flex: none;
   align-items: stretch;
 }
-.central-tab-row.is-split > .central-tool-tabs {
-  flex-shrink: 1;
+
+/* Position the reopen controls at the ends of the tab row. A handle
+   halfway down a plot can hide points or the vertical axis label. */
+.workbench-body {
+  --panel-reopen-width: 30px;
+}
+
+@media (pointer: coarse) {
+  .workbench-body { --panel-reopen-width: 36px; }
+}
+
+:is(.workbench-body, .central-wrap:fullscreen):has(.central-tab-row) > .panel-edge-btn {
+  top: 0;
+  transform: none;
+  width: var(--panel-reopen-width);
+  height: var(--central-tabs-height);
+  border-block-start: none;
+  border-radius: 0;
+}
+
+.workbench-body:has(> .panel-edge-left) > .central-wrap:not(:fullscreen) .central-tab-row {
+  padding-inline-start: var(--panel-reopen-width);
+}
+
+.workbench-body:has(> .panel-edge-right) > .central-wrap:not(:fullscreen) .central-tab-row,
+.central-wrap:fullscreen:has(> .panel-edge-right) .central-tab-row {
+  padding-inline-end: var(--panel-reopen-width);
+}
+
+.central-tab-row > .central-tool-tabs {
+  flex: 1;
   min-width: 0;
 }
+
 .canvas-split-gap {
   flex: 0 0 6px;
   background: var(--color-bg-elevated);
@@ -2263,14 +2277,11 @@
 
 /* 套件标签条：多个内嵌套件互相切换（浏览器标签页式）�?*/
 .central-tool-tabs {
-  flex-shrink: 0;
   display: flex;
   align-items: stretch;
-  gap: 2px;
   height: var(--central-tabs-height);
-  padding: 0 var(--space-2);
   border-bottom: 1px solid var(--color-border);
-  background: var(--color-bg-elevated);
+  background: var(--color-bg-secondary);
   overflow-x: auto;
   scrollbar-width: none;
   /* The strip is both a native horizontal scroller and a JS pointermove drag
@@ -2291,31 +2302,35 @@
 
 .central-tool-tab {
   display: flex;
+  flex: 0 0 auto;
   align-items: center;
-  gap: 6px;
-  max-width: 180px;
-  padding: 0 8px;
+  gap: 8px;
+  max-width: 210px;
+  padding: 0 14px;
+  border-right: 1px solid var(--color-border);
   border-bottom: 2px solid transparent;
   color: var(--color-text-secondary);
   font-size: var(--font-size-sm);
   cursor: pointer;
   user-select: none;
   white-space: nowrap;
-  transition:
-    color var(--transition-fast),
-    border-color var(--transition-fast),
-    background var(--transition-fast);
+  transition: color var(--transition-fast), background var(--transition-fast);
 }
 
 .central-tool-tab:hover {
   color: var(--color-text-primary);
-  background: var(--color-bg-secondary);
+  background: var(--color-bg-hover);
 }
 
 .central-tool-tab.active {
-  color: var(--color-accent-text);
-  border-bottom-color: var(--color-accent);
+  color: var(--color-text-primary);
+  background: var(--color-canvas);
+  font-weight: 600;
+  box-shadow: inset 0 2px var(--color-accent);
 }
+
+.central-tool-tab.active:focus-visible { outline: 2px solid var(--color-accent); outline-offset: -3px; }
+.central-tool-tab.active .central-tool-tab-icon { color: var(--color-accent-text); }
 
 /* Drop indicator while another tab is dragged over this one: the accent
    bottom edge (same line the active tab uses) reads as "insert here". */
@@ -3425,36 +3440,25 @@
   border-bottom: none;
 }
 
-.timeline-item-head {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: var(--space-2);
+.timeline-item-head,
+.timeline-meta {
+  display: grid;
+  gap: 3px;
   min-width: 0;
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-sm);
+  line-height: 1.5;
 }
 
 .timeline-plugin {
-  font-size: var(--font-size-sm);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  font-size: var(--font-size-base);
+  color: var(--color-text-primary);
+  overflow-wrap: anywhere;
 }
 
 .timeline-time {
-  flex-shrink: 0;
   color: var(--color-text-tertiary);
-  font-family: var(--font-mono);
-  font-size: var(--font-size-xs);
-}
-
-.timeline-meta {
-  display: flex;
-  align-items: baseline;
-  gap: var(--space-2);
-  min-width: 0;
-  color: var(--color-text-secondary);
-  font-size: var(--font-size-xs);
-  line-height: 1.5;
+  font-variant-numeric: tabular-nums;
 }
 
 .timeline-state {
@@ -3466,7 +3470,7 @@
 }
 
 .timeline-state.is-stale {
-  color: var(--color-danger);
+  color: var(--color-error);
 }
 
 .timeline-state.is-unverified {
@@ -3474,10 +3478,8 @@
 }
 
 .timeline-params {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  min-width: 0;
+  overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
 }
 
 .timeline-artifacts {

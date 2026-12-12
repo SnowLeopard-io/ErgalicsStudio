@@ -12,12 +12,15 @@ import {
   ChevronLeftIcon,
   CloseIcon,
   SearchIcon,
+  PluginIcon,
+  PlusIcon,
   ToolIcon,
 } from '@/components/icons';
 import { EmptyState } from '@/components/EmptyState';
 import { FileExplorer } from '@/pages/workbench/FileExplorer';
 import { SearchPanel } from '@/pages/workbench/SearchPanel';
 import { TimelinePanel } from '@/pages/workbench/TimelinePanel';
+import { PanelHeading } from './PanelHeading';
 import { PLUGIN_DISCIPLINES, disciplineOf } from '@/core/plugin-host/pack-registry';
 import type { PluginRegistryEntry } from '@ergalics/plugin-sdk';
 import { usePanelWidth } from '@/hooks/usePanelWidth';
@@ -256,6 +259,11 @@ export function Sidebar() {
 
   // 收起态：侧栏本体不渲染，只在其原位置（中央区左侧）露一个窄的
   // 展开按钮，点击恢复展开。
+  const heading = sidebarView === 'plugins' ? t('workbench.sidebar.plugins')
+    : sidebarView === 'research' || sidebarView === 'industrial' || sidebarView === 'tools' || sidebarView === 'timeline'
+      ? t(`workbench.activity.${sidebarView}`)
+      : null;
+
   if (!sidebarOpen) {
     return (
       <Button unstyled
@@ -293,15 +301,16 @@ export function Sidebar() {
         onPointerMove={resize.onPointerMove}
         onPointerUp={resize.onPointerUp}
       />
-      <Button unstyled
+      {!heading && <Button unstyled
         className="panel-collapse-btn panel-collapse-right"
         aria-label={t('ux.panel.collapse_sidebar')}
         title={t('ux.panel.collapse_sidebar')}
         onClick={handleCollapse}
       >
         <ChevronLeftIcon size={12} />
-      </Button>
+      </Button>}
       <aside className="sidebar">
+      {heading && <PanelHeading side="left" title={heading} onCollapse={handleCollapse} />}
       {/* 视图内容：活动栏（ActivityBar）决定显示哪一个。项目切换下拉
           位于顶部栏的项目名处。 */}
       {sidebarView === 'files' && <FileExplorer />}
@@ -438,7 +447,6 @@ export function Sidebar() {
 
       {sidebarView === 'tools' && (
       <nav className="sidebar-group">
-        <h3 className="sidebar-heading">{t('tool.group.utils')}</h3>
         <ul className="plugin-list">
           {UTIL_TOOLS.map((tool) => {
             const active = activeTab === `tool:${tool.id}`;
@@ -464,10 +472,6 @@ export function Sidebar() {
 
       {sidebarView === 'plugins' && (
       <nav className="sidebar-group">
-        <h3 className="sidebar-heading">{t('workbench.sidebar.plugins')}</h3>
-        <Button size="sm" fullWidth onClick={() => setPluginOpen(true)}>
-          {t('plugin.load')}
-        </Button>
         <div className="search-input-wrap plugin-search">
           <SearchIcon size={14} className="search-input-icon" />
           <Input
@@ -493,6 +497,9 @@ export function Sidebar() {
             </Button>
           )}
         </div>
+        <Button className="plugin-load" size="sm" fullWidth onClick={() => setPluginOpen(true)}>
+          <PlusIcon size={15} /> {t('workbench.empty.load_plugin')}
+        </Button>
         {registry.length === 0 && (
           <EmptyState className="sidebar-plugin-empty" title={t('workbench.plugin.none')} />
         )}
@@ -510,6 +517,7 @@ export function Sidebar() {
             <div key={group.id} className="plugin-group">
               <Button unstyled
                 className="plugin-group-header"
+                aria-expanded={!isCollapsed}
                 onClick={() => {
                   // Groups are force-expanded while filtering, so a header click
                   // would only flip a hidden preference — ignore it then.
@@ -529,13 +537,14 @@ export function Sidebar() {
                       <Button unstyled
                         className={`plugin-item ${activeId === entry.id ? 'active' : ''}`}
                         data-plugin-id={entry.id}
+                        aria-current={activeId === entry.id || undefined}
                         title={`${entry.name} ${entry.version}`}
                         onClick={() => {
                           void activate(entry.id);
                           showPluginCanvas();
                         }}
                       >
-                        <span className="plugin-icon">{entry.icon ?? '◈'}</span>
+                        <span className="plugin-icon"><PluginIcon id={entry.id} fallback={entry.icon} /></span>
                         <span className="plugin-item-name">{entry.name}</span>
                         {loadingIds.includes(entry.id) && (
                           <span className="plugin-item-loading"><span className="spinner" /></span>

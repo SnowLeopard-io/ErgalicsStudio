@@ -1,5 +1,6 @@
 import { Suspense, useEffect } from 'react';
 import { useLocation } from 'react-router-dom';
+import { BannerStack } from '@/components/Feedback';
 import { TopBar } from './TopBar';
 import { Sidebar } from './Sidebar';
 import { ActivityBar } from './ActivityBar';
@@ -139,6 +140,7 @@ export default function WorkbenchPage() {
       <ErrorBoundary>
         <TopBar />
       </ErrorBoundary>
+      <BannerStack />
       <div className="workbench-body">
         <ErrorBoundary>
           <Suspense fallback={<div className="workbench-loading"><span className="spinner" /></div>}>

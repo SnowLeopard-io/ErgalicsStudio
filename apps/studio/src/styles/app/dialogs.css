@@ -15,7 +15,7 @@
   padding-bottom: var(--space-2);
 }
 
-.plugin-tab {
+.plugin-tabs .plugin-tab {
   padding: 6px 14px;
   border: 1px solid transparent;
   border-radius: var(--radius-sm);
@@ -27,15 +27,15 @@
     transform var(--transition-fast);
 }
 
-.plugin-tab:hover {
+.plugin-tabs .plugin-tab:hover {
   color: var(--color-text-primary);
 }
 
-.plugin-tab:active:not(:disabled) {
+.plugin-tabs .plugin-tab:active:not(:disabled) {
   transform: scale(0.95);
 }
 
-.plugin-tab.active {
+.plugin-tabs .plugin-tab.active {
   background: var(--color-accent-soft);
   border-color: var(--color-accent);
   color: var(--color-accent-text);

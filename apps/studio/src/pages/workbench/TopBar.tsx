@@ -12,7 +12,8 @@ import { LanguageSwitcher } from '@/components/LanguageSwitcher';
 import { ThemeSwitcher } from '@/components/ThemeSwitcher';
 import { NotificationCenter } from '@/components/NotificationCenter';
 import { openToolEmbedded } from '@/pages/research/toolRegistry';
-import { ChevronDownIcon, GaugeIcon, MoreIcon, SparklesIcon, HelpIcon } from '@/components/icons';
+import { StudioMark } from '@/components/StudioMark';
+import { ChevronDownIcon, DatabaseIcon, FolderOpenIcon, GaugeIcon, MoreIcon, SaveIcon, ShareIcon, SparklesIcon, HelpIcon, ToolIcon } from '@/components/icons';
 import { useAiPanelStore } from '@/stores/aiPanelStore';
 import { CommandCenterTrigger } from '@/components/CommandPalette';
 import { useShortcutsStore } from '@/stores/shortcutsStore';
@@ -98,6 +99,7 @@ export function TopBar() {
           navigate('/workbench');
         }}
       >
+        <StudioMark />
         <span className="brand-name">Ergalics Studio</span>
       </a>
 
@@ -110,7 +112,8 @@ export function TopBar() {
         align="left"
         trigger={
           <span title={project ? project.name : t('project.new')}>
-            {project ? project.name : t('project.new')}
+            <FolderOpenIcon size={15} />
+            <span className="project-name-label">{project ? project.name : t('project.new')}</span>
             {dirty && <span className="project-dirty">•</span>}
             <span className="more-caret">
               <ChevronDownIcon size={12} />
@@ -194,11 +197,11 @@ export function TopBar() {
             title={t('workbench.files.title')}
             onClick={openDialog('files')}
           >
-            {t('workbench.files.data')}
+            <DatabaseIcon size={15} /> {t('workbench.files.data')}
             {projectFileCount > 0 && <span className="cluster-badge">{projectFileCount}</span>}
           </Button>
           <Button unstyled className="cluster-btn" data-tour="examples" onClick={openDialog('data')}>
-            {t('workbench.example.title')}
+            <ToolIcon kind="analysis" size={15} /> {t('workbench.example.title')}
           </Button>
         </div>
 
@@ -208,10 +211,10 @@ export function TopBar() {
             左侧项目名下拉，避免功能重叠）。 */}
         <div className="topbar-cluster">
           <Button unstyled className="cluster-btn" onClick={() => void save()}>
-            {t('common.save')}
+            <SaveIcon size={15} /> {t('common.save')}
           </Button>
           <Button unstyled className="cluster-btn" onClick={openDialog('share')}>
-            {t('workbench.share')}
+            <ShareIcon size={15} /> {t('workbench.share')}
           </Button>
         </div>
 

@@ -1,11 +1,11 @@
 /* Studio layout, reset and application surfaces. Shared controls live in @ergalics/ui. */
 :root {
-  --topbar-height: 52px;
+  --topbar-height: 56px;
   --statusbar-height: 30px;
-  --activitybar-width: 42px;
+  --activitybar-width: 52px;
   --sidebar-width: 248px;
   --right-panel-width: 284px;
-  --central-tabs-height: 34px;
+  --central-tabs-height: 40px;
   /* Master geometry scale for the compact (landscape-phone) tier in app/responsive.css:
      every structural token there is derived from its desktop value through
      this factor, so the chrome scales as one system. 1 = stock desktop. */

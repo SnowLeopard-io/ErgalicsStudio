@@ -9,6 +9,7 @@ import { useFileRouting } from './useFileRouting';
 import { getVfs } from '@/core/vfs';
 import { logger } from '@ergalics/plugin-sdk';
 import { FileInfoPanel } from './FileInfoPanel';
+import { PanelHeading } from './PanelHeading';
 import { ResultPreview } from '@/components/editor/ResultPreview';
 import { VariablePanel } from '@/components/editor/VariablePanel';
 import type { FilePreviewState } from '@/stores/appStore';
@@ -18,7 +19,7 @@ import { ParamEditor } from '@/components/blocks/ParamEditor';
 import { EmptyState } from '@/components/EmptyState';
 import { CITATION_META, citationUrl, currentAppVersion } from '@/core/citation';
 import { BUILTIN_PLUGIN_STATS } from '@ergalics/plugins/builtin-stats';
-import { ToolIcon } from '@/components/icons';
+import { ClockIcon, FileIcon, GitBranchIcon, ToolIcon } from '@/components/icons';
 import { getTool } from '@/pages/research/toolRegistry';
 import { useEngineeringStore } from '@/stores/engineeringStore';
 import { formatEngineering } from '@/core/engineering/materials';
@@ -164,17 +165,9 @@ function RightPanelWelcome() {
       <p className="rp-welcome-intro">{t('workbench.right.welcome_intro')}</p>
 
       <div className="rp-welcome-block">
-        <div className="rp-welcome-heading">{t('workbench.right.whats_new')}</div>
         <div className="rp-welcome-version-row">
-          <span className="tag tag-success">v{version}</span>
-          <a
-            className="rp-welcome-link"
-            href={citationUrl(version)}
-            target="_blank"
-            rel="noreferrer"
-          >
-            {t('workbench.right.release_notes')}
-          </a>
+          <div className="rp-welcome-heading">{t('workbench.right.whats_new')}</div>
+          <span>v{version}</span>
         </div>
         <ul className="rp-welcome-list">
           {([1, 2, 3] as const).map((i) => (
@@ -190,8 +183,11 @@ function RightPanelWelcome() {
             </li>
           ))}
         </ul>
+        <a className="rp-welcome-link" href={citationUrl(version)} target="_blank" rel="noreferrer">
+          <FileIcon size={14} /> {t('workbench.right.release_notes')}
+        </a>
         <a className="rp-welcome-link" href={CHANGELOG_URL} target="_blank" rel="noreferrer">
-          {t('workbench.right.full_changelog')} →
+          <ClockIcon size={14} /> {t('workbench.right.full_changelog')}
         </a>
       </div>
 
@@ -205,15 +201,14 @@ function RightPanelWelcome() {
             target="_blank"
             rel="noreferrer"
           >
-            GitHub
+            <GitBranchIcon size={14} /> GitHub
           </a>
           <a className="btn btn-sm" href={GITEE_REPO_URL} target="_blank" rel="noreferrer">
-            Gitee
+            <GitBranchIcon size={14} /> Gitee
           </a>
         </div>
       </div>
 
-      <p className="rp-welcome-hint">{t('workbench.right.welcome_tip')}</p>
     </div>
   );
 }
@@ -432,18 +427,18 @@ export function RightPanel() {
         onPointerMove={resize.onPointerMove}
         onPointerUp={resize.onPointerUp}
       />
-      <Button unstyled
+      {surfaceActive && !flowActive && <Button unstyled
         className="panel-collapse-btn panel-collapse-left"
         aria-label={t('ux.panel.collapse_right')}
         title={t('ux.panel.collapse_right')}
         onClick={handleCollapse}
       >
         <ChevronRightIcon size={12} />
-      </Button>
+      </Button>}
       <aside className="right-panel">
       {flowActive ? (
         <div className="rp-flow-params">
-          <h3 className="panel-title">{t('workbench.right.params')}</h3>
+          <PanelHeading side="right" title={t('workbench.right.params')} onCollapse={handleCollapse} />
           <ParamEditor />
         </div>
       ) : surfaceActive ? (
@@ -465,13 +460,13 @@ export function RightPanel() {
         </div>
       ) : embeddedToolId ? (
         <>
-          {/* Research and industrial suites share this panel; label it by
-              which kind of tool is actually embedded. */}
-          <h3 className="panel-title">
-            {getTool(embeddedToolId)?.rightPanel === 'engineering'
+          <PanelHeading
+            side="right"
+            title={getTool(embeddedToolId)?.rightPanel === 'engineering'
               ? t('workbench.right.industrial')
               : t('workbench.right.suite')}
-          </h3>
+            onCollapse={handleCollapse}
+          />
           {getTool(embeddedToolId)?.rightPanel === 'engineering' ? (
             <EngineeringPanel toolId={embeddedToolId} />
           ) : (
@@ -480,7 +475,7 @@ export function RightPanel() {
         </>
       ) : filePreview ? (
         <>
-          <h3 className="panel-title">{t('workbench.right.fileinfo')}</h3>
+          <PanelHeading side="right" title={t('workbench.right.fileinfo')} onCollapse={handleCollapse} />
           <FileInfoPanel preview={filePreview} />
           {openWithMatches.length > 0 && (
             <div className="rp-openwith">
@@ -503,7 +498,7 @@ export function RightPanel() {
         </>
       ) : (
         <>
-          <h3 className="panel-title">{t('workbench.right.params')}</h3>
+          <PanelHeading side="right" title={t('workbench.right.params')} onCollapse={handleCollapse} />
           {activeId && activePlugin ? (
             <>
               <PluginDataSection pluginId={activeId} plugin={activePlugin} />
