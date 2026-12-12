@@ -17,6 +17,7 @@
 // wipe the persisted value mid-keystroke.
 // ==========================================================================
 
+import { Button, Checkbox, Input, Select, Textarea } from '@ergalics/ui';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useT, useLocale } from '@/i18n';
 import { ToolShell } from '@/components/ToolShell';
@@ -305,8 +306,7 @@ export default function CoursePage() {
 
             <label className="course-field">
               <span className="course-field-label">{t('course.identity')}</span>
-              <input
-                className="input"
+              <Input
                 value={draft}
                 placeholder={t('course.identity_placeholder')}
                 onChange={(e) => setDraft(e.target.value)}
@@ -320,38 +320,35 @@ export default function CoursePage() {
             <div className="course-field">
               <span className="course-field-label">{t('course.role')}</span>
               <div className="course-role-options">
-                <button
-                  type="button"
+                <Button unstyled
                   className={`course-role-option${role === 'teacher' ? ' is-active' : ''}`}
                   onClick={() => setRole('teacher')}
                 >
                   <span className="course-role-name">{t('course.role.teacher')}</span>
                   <span className="course-role-hint">{t('course.role_hint_teacher')}</span>
-                </button>
-                <button
-                  type="button"
+                </Button>
+                <Button unstyled
                   className={`course-role-option${role === 'student' ? ' is-active' : ''}`}
                   onClick={() => setRole('student')}
                 >
                   <span className="course-role-name">{t('course.role.student')}</span>
                   <span className="course-role-hint">{t('course.role_hint_student')}</span>
-                </button>
+                </Button>
               </div>
             </div>
 
-            <button
-              type="button"
-              className="btn btn-primary course-signin-cta"
+            <Button
+              variant="primary" className="course-signin-cta"
               onClick={commitIdentity}
               disabled={!draft.trim()}
             >
               {t('course.enter')}
-            </button>
+            </Button>
 
             {identity.trim() !== '' && (
-              <button type="button" className="btn course-signin-back" onClick={() => setShowSetup(false)}>
+              <Button className="course-signin-back" onClick={() => setShowSetup(false)}>
                 {t('course.cancel')}
-              </button>
+              </Button>
             )}
           </div>
         </div>
@@ -368,9 +365,9 @@ export default function CoursePage() {
             <span className={`course-chip-role course-chip-${role}`}>{t(`course.role.${role}`)}</span>
             {identity}
           </span>
-          <button type="button" className="btn btn-sm course-change-btn" onClick={editIdentityClick}>
+          <Button size="sm" className="course-change-btn" onClick={editIdentityClick}>
             {t('course.change')}
-          </button>
+          </Button>
         </div>
         {note && <p className="analysis-note">{note}</p>}
         {!project && <p className="analysis-note course-warn">{t('course.submit_need_project')}</p>}
@@ -382,35 +379,31 @@ export default function CoursePage() {
               <section className="course-section">
                 <h4 className="share-section-title">{t('course.new')}</h4>
                 <div className="analysis-row">
-                  <input
-                    className="input"
+                  <Input
                     value={courseName}
                     placeholder={t('course.course_name_placeholder')}
                     onChange={(e) => setCourseName(e.target.value)}
                   />
-                  <button
-                    type="button"
-                    className="btn btn-primary"
+                  <Button
+                    variant="primary"
                     onClick={() => void createCourseClick()}
                     disabled={!courseName.trim()}
                   >
                     {t('course.create')}
-                  </button>
+                  </Button>
                 </div>
               </section>
             ) : (
               <section className="course-section">
                 <h4 className="share-section-title">{t('course.enroll')}</h4>
                 <div className="analysis-row">
-                  <input
-                    className="input"
+                  <Input
                     value={joinCode}
                     placeholder={t('course.course_code')}
                     onChange={(e) => setJoinCode(e.target.value)}
                   />
-                  <button
-                    type="button"
-                    className="btn btn-primary"
+                  <Button
+                    variant="primary"
                     onClick={() => {
                       const c = data.courses.find((x) => x.id === joinCode.trim());
                       if (c) setOpenCourseId(c.id);
@@ -418,7 +411,7 @@ export default function CoursePage() {
                     disabled={!joinCode.trim()}
                   >
                     {t('course.join')}
-                  </button>
+                  </Button>
                 </div>
               </section>
             )}
@@ -429,9 +422,9 @@ export default function CoursePage() {
               <ul className="course-list">
                 {data.courses.map((c) => (
                   <li key={c.id} className="course-list-item">
-                    <button type="button" className="btn btn-sm" onClick={() => setOpenCourseId(c.id)}>
+                    <Button size="sm" onClick={() => setOpenCourseId(c.id)}>
                       {c.name}
-                    </button>
+                    </Button>
                     <span className="analysis-note">{t('course.owner', { name: c.owner })}</span>
                     <span className="analysis-note course-meta">{c.assignments.length} · {c.id.slice(0, 8)}</span>
                   </li>
@@ -443,9 +436,9 @@ export default function CoursePage() {
           <>
             {/* ---- open course ---- */}
             <div className="course-openbar">
-              <button type="button" className="btn btn-sm" onClick={() => setOpenCourseId(null)}>
+              <Button size="sm" onClick={() => setOpenCourseId(null)}>
                 {t('course.leave')}
-              </button>
+              </Button>
               <h4 className="share-section-title course-open-title">{openCourse.name}</h4>
               <span className="analysis-note">{t('course.owner', { name: openCourse.owner })}</span>
             </div>
@@ -456,24 +449,24 @@ export default function CoursePage() {
                 <section className="course-section">
                   <h4 className="share-section-title">{t('course.new_assignment')}</h4>
                   <div className="analysis-row course-assignment-form">
-                    <input className="input" value={asgTitle} placeholder={t('course.assignment_title')} onChange={(e) => setAsgTitle(e.target.value)} />
-                    <select className="input" value={asgTemplate} onChange={(e) => setAsgTemplate(e.target.value)}>
+                    <Input value={asgTitle} placeholder={t('course.assignment_title')} onChange={(e) => setAsgTitle(e.target.value)} />
+                    <Select nativeArrow value={asgTemplate} onChange={(e) => setAsgTemplate(e.target.value)}>
                       <option value="">{t('course.template_none')}</option>
                       {SUBJECT_TEMPLATES.map((tpl) => (
                         <option key={tpl.id} value={tpl.id}>
                           {pickLocale(tpl.title, locale)}
                         </option>
                       ))}
-                    </select>
+                    </Select>
                     <input className="input" type="datetime-local" value={asgDue} onChange={(e) => setAsgDue(e.target.value)} title={t('course.due_at')} />
                     <label className="analysis-label">
-                      <input type="checkbox" checked={asgVisible} onChange={(e) => setAsgVisible(e.target.checked)} /> {t('course.visible')}
+                      <Checkbox checked={asgVisible} onChange={(e) => setAsgVisible(e.target.checked)} /> {t('course.visible')}
                     </label>
-                    <button type="button" className="btn btn-primary" onClick={() => void saveAssignment()} disabled={!asgTitle.trim()}>
+                    <Button variant="primary" onClick={() => void saveAssignment()} disabled={!asgTitle.trim()}>
                       {t('course.save_assignment')}
-                    </button>
+                    </Button>
                   </div>
-                  <textarea className="input course-assignment-desc" rows={2} value={asgDesc} placeholder={t('course.assignment_desc')} onChange={(e) => setAsgDesc(e.target.value)} />
+                  <Textarea className="course-assignment-desc" rows={2} value={asgDesc} placeholder={t('course.assignment_desc')} onChange={(e) => setAsgDesc(e.target.value)} />
                 </section>
 
                 <section className="course-section">
@@ -500,12 +493,12 @@ export default function CoursePage() {
                           <span className="analysis-note">
                             {a.expectedLockJson ? t('course.expectation_set', { n: subs.length }) : t('course.expectation_none')}
                           </span>
-                          <button type="button" className="btn btn-sm" onClick={() => void captureExpectation(a.id)}>
+                          <Button size="sm" onClick={() => void captureExpectation(a.id)}>
                             {t('course.set_expectation')}
-                          </button>
-                          <button type="button" className="btn btn-sm course-danger" onClick={() => void withdrawAssignment(a.id)}>
+                          </Button>
+                          <Button size="sm" className="course-danger" onClick={() => void withdrawAssignment(a.id)}>
                             {t('course.remove_assignment')}
-                          </button>
+                          </Button>
                         </div>
                       </div>
                     );
@@ -535,8 +528,7 @@ export default function CoursePage() {
                               const sub = findSubmission(data, openCourse.id, a.id, student);
                               return (
                                 <td key={a.id}>
-                                  <button
-                                    type="button"
+                                  <Button unstyled
                                     className={`course-cell ${STATE_CLASS[cell?.state ?? 'not_submitted']}`}
                                     onClick={() => {
                                       if (!sub) return;
@@ -547,7 +539,7 @@ export default function CoursePage() {
                                   >
                                     {t(`course.state.${cell?.state ?? 'not_submitted'}`)}
                                     {cell?.graded ? ` · ${t('course.graded')}` : ''}
-                                  </button>
+                                  </Button>
                                 </td>
                               );
                             })}
@@ -565,11 +557,11 @@ export default function CoursePage() {
                   <section className="course-section">
                     <h4 className="share-section-title">{t('course.review')}</h4>
                     <div className="analysis-row">
-                      <input className="input" style={{ maxWidth: 120 }} type="text" inputMode="decimal" value={gradeText} placeholder={t('course.grade')} onChange={(e) => setGradeText(e.target.value)} />
-                      <button type="button" className="btn btn-primary" onClick={() => void saveReview()}>{t('course.save_review')}</button>
-                      <button type="button" className="btn" onClick={() => setReviewTarget(null)}>{t('course.cancel')}</button>
+                      <Input style={{ maxWidth: 120 }} type="text" inputMode="decimal" value={gradeText} placeholder={t('course.grade')} onChange={(e) => setGradeText(e.target.value)} />
+                      <Button variant="primary" onClick={() => void saveReview()}>{t('course.save_review')}</Button>
+                      <Button onClick={() => setReviewTarget(null)}>{t('course.cancel')}</Button>
                     </div>
-                    <textarea className="input" rows={2} value={commentText} placeholder={t('course.comment')} onChange={(e) => setCommentText(e.target.value)} />
+                    <Textarea rows={2} value={commentText} placeholder={t('course.comment')} onChange={(e) => setCommentText(e.target.value)} />
                   </section>
                 )}
 
@@ -587,7 +579,7 @@ export default function CoursePage() {
                   ]}
                 />
                 <div className="course-foot-actions">
-                  <button type="button" className="btn course-danger" onClick={() => void deleteCourseClick()}>{t('course.delete')}</button>
+                  <Button className="course-danger" onClick={() => void deleteCourseClick()}>{t('course.delete')}</Button>
                 </div>
               </>
             ) : (
@@ -628,18 +620,17 @@ export default function CoursePage() {
                         )}
                         <div className="course-actions">
                           {a.templateId && (
-                            <button type="button" className="btn btn-sm" onClick={() => void claimTask(a.templateId)}>
+                            <Button size="sm" onClick={() => void claimTask(a.templateId)}>
                               {t('course.claim')}
-                            </button>
+                            </Button>
                           )}
-                          <button
-                            type="button"
-                            className="btn btn-sm btn-primary"
+                          <Button
+                            size="sm" variant="primary"
                             disabled={!project}
                             onClick={() => void submitCurrent(a.id)}
                           >
                             {sub ? t('course.resubmit') : t('course.submit')}
-                          </button>
+                          </Button>
                         </div>
                       </div>
                     );

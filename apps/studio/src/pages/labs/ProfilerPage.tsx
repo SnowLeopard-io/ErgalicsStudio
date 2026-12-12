@@ -9,6 +9,7 @@
 // histograms to Figure Studio.
 // ==========================================================================
 
+import { Button } from '@ergalics/ui';
 import { useEffect, useRef, useState } from 'react';
 import { useT } from '@/i18n';
 import { useAppStore } from '@/stores/appStore';
@@ -226,11 +227,11 @@ export default function ProfilerPage() {
             }}
           />
           {scanning ? (
-            <button type="button" className="btn btn-danger" onClick={cancel}>{t('profile.cancel')}</button>
+            <Button variant="danger" onClick={cancel}>{t('profile.cancel')}</Button>
           ) : (
-            <button type="button" className="btn btn-primary" data-tour="profiler-run" disabled={!file} onClick={() => void scan(true)}>
+            <Button variant="primary" data-tour="profiler-run" disabled={!file} onClick={() => void scan(true)}>
               {cachedForFile ? t('profile.rescan') : t('analysis.run')}
-            </button>
+            </Button>
           )}
         </div>
 
@@ -239,9 +240,9 @@ export default function ProfilerPage() {
           <p className="analysis-note">
             {t('profile.cached', { date: new Date(state.createdAt ?? 0).toLocaleString() })}
             {' '}
-            <button type="button" className="btn btn-sm" onClick={() => void scan(false)}>
+            <Button size="sm" onClick={() => void scan(false)}>
               {t('profile.rescan')}
-            </button>
+            </Button>
           </p>
         )}
         {error && <p className="analysis-error">{error}</p>}
@@ -266,7 +267,7 @@ export default function ProfilerPage() {
                   },
                 ]}
               />
-              <button type="button" className="btn btn-sm" onClick={sendHistograms}>{t('profile.to_figure')}</button>
+              <Button size="sm" onClick={sendHistograms}>{t('profile.to_figure')}</Button>
             </div>
 
             {p.columns.every((c) => c.kind !== 'numeric') && (

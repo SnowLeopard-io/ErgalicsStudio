@@ -8,6 +8,7 @@
 // Everything is read-only except the explicit "clear kernel samples" action.
 // ==========================================================================
 
+import { Button } from '@ergalics/ui';
 import { useEffect, useMemo, useState } from 'react';
 import { useT, useLocale } from '@/i18n';
 import { ToolShell } from '@/components/ToolShell';
@@ -94,12 +95,10 @@ export default function PerformancePage() {
     <ToolShell toolId="performance">
       <div className="analysis-body">
         <div className="analysis-row">
-          <button type="button" className="btn btn-primary" onClick={() => setTick((value) => value + 1)}>
+          <Button variant="primary" onClick={() => setTick((value) => value + 1)}>
             {t('perfLab.refresh')}
-          </button>
-          <button
-            type="button"
-            className="btn"
+          </Button>
+          <Button
             disabled={kernels.length === 0}
             onClick={() => {
               clearKernelExecutions();
@@ -108,7 +107,7 @@ export default function PerformancePage() {
             }}
           >
             {t('perfLab.clear_samples')}
-          </button>
+          </Button>
         </div>
 
         <h4 className="share-section-title">{t('perfLab.live')}</h4>
