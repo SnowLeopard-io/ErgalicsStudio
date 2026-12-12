@@ -9,9 +9,9 @@
 // first, then scroll + focus.
 // ==========================================================================
 
+import { Button, Checkbox, NumField, Select } from '@ergalics/ui';
 import { useEffect, useMemo, useRef } from 'react';
 import { Modal } from '@/components/Modal';
-import { NumField } from '@/components/NumField';
 import { useT } from '@/i18n';
 import {
   runSubmissionCheck,
@@ -100,9 +100,7 @@ export function SubmissionCheckModal({
       onClose={onClose}
       footer={
         <>
-          <button
-            type="button"
-            className="btn"
+          <Button
             onClick={() =>
               void downloadBlob(
                 'checklist.md',
@@ -112,10 +110,8 @@ export function SubmissionCheckModal({
             }
           >
             {t('submit.export_md')}
-          </button>
-          <button
-            type="button"
-            className="btn"
+          </Button>
+          <Button
             onClick={() =>
               void downloadBlob(
                 'checklist.json',
@@ -125,10 +121,10 @@ export function SubmissionCheckModal({
             }
           >
             {t('submit.export_json')}
-          </button>
-          <button type="button" className="btn" onClick={onClose}>
+          </Button>
+          <Button onClick={onClose}>
             {t('common.ok')}
-          </button>
+          </Button>
         </>
       }
     >
@@ -138,9 +134,9 @@ export function SubmissionCheckModal({
             <label className="figures-label" htmlFor="submit-target">
               {t('submit.target')}
             </label>
-            <select
+            <Select
               id="submit-target"
-              className="input"
+              nativeArrow
               value={targetId}
               onChange={(e) => onTargetChange(e.target.value as SubmissionTargetId)}
             >
@@ -149,15 +145,15 @@ export function SubmissionCheckModal({
                   {SUBMISSION_TARGETS[id].name}
                 </option>
               ))}
-            </select>
+            </Select>
           </div>
           <div className="figures-field">
             <label className="figures-label" htmlFor="submit-export-format">
               {t('submit.format')}
             </label>
-            <select
+            <Select
               id="submit-export-format"
-              className="input"
+              nativeArrow
               value={settings.format}
               onChange={(e) =>
                 onSettingsChange({ format: e.target.value as FigureExportFormat })
@@ -166,7 +162,7 @@ export function SubmissionCheckModal({
               <option value="svg">SVG</option>
               <option value="pdf">PDF</option>
               <option value="png600">PNG (600 dpi)</option>
-            </select>
+            </Select>
           </div>
           <div className="figures-field figures-field-small">
             <label className="figures-label" htmlFor="submit-export-dpi">
@@ -183,9 +179,9 @@ export function SubmissionCheckModal({
             <label className="figures-label" htmlFor="submit-color-mode">
               {t('submit.color_mode')}
             </label>
-            <select
+            <Select
               id="submit-color-mode"
-              className="input"
+              nativeArrow
               value={settings.colorMode}
               onChange={(e) =>
                 onSettingsChange({ colorMode: e.target.value as 'rgb' | 'cmyk' })
@@ -193,15 +189,14 @@ export function SubmissionCheckModal({
             >
               <option value="rgb">RGB</option>
               <option value="cmyk">CMYK</option>
-            </select>
+            </Select>
           </div>
           <div className="figures-field">
             <label className="figures-label" htmlFor="submit-font-embed">
               {t('submit.font_embed')}
             </label>
-            <input
+            <Checkbox
               id="submit-font-embed"
-              type="checkbox"
               className="submit-font-embed"
               checked={settings.fontEmbedded}
               onChange={(e) => onSettingsChange({ fontEmbedded: e.target.checked })}
@@ -238,13 +233,12 @@ export function SubmissionCheckModal({
                           {t(item.messageKey, item.params)}
                         </p>
                         <p className="submit-item-fix">{t(item.fixKey, item.params)}</p>
-                        <button
-                          type="button"
-                          className="btn btn-sm"
+                        <Button
+                          size="sm"
                           onClick={() => locate(item.focusTarget)}
                         >
                           {t('submit.locate')}
-                        </button>
+                        </Button>
                       </div>
                     )}
                   </li>
