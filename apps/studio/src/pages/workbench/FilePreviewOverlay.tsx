@@ -1,3 +1,4 @@
+import { Button, Input, Textarea } from '@ergalics/ui';
 import { useEffect, useRef, useState, type JSX } from 'react';
 import { useT } from '@/i18n';
 import { useProjectStore, getProjectRepoPath } from '@/stores/projectStore';
@@ -274,23 +275,22 @@ export function PreviewOverlay({ preview }: { preview: FilePreviewState }) {
           <div className="central-md-toolbar">
             <div className="central-md-modes" role="group" aria-label={t('workbench.preview.mode_label')}>
               {MD_VIEWS.map((m) => (
-                <button
+                <Button unstyled
                   key={m}
-                  type="button"
                   className={`explorer-pill${view === m ? ' active' : ''}`}
                   onClick={() => setView(m)}
                 >
                   {t(`workbench.preview.mode_${m}`)}
-                </button>
+                </Button>
               ))}
             </div>
             <div className="central-md-actions">
-              <button type="button" className="btn btn-sm" onClick={() => setImgPickerOpen(true)}>
+              <Button size="sm" onClick={() => setImgPickerOpen(true)}>
                 {t('workbench.preview.insert_image')}
-              </button>
-              <button type="button" className="btn btn-sm" onClick={() => void saveMarkdown()}>
+              </Button>
+              <Button size="sm" onClick={() => void saveMarkdown()}>
                 {t('workbench.preview.save')}
-              </button>
+              </Button>
             </div>
           </div>
           <Modal
@@ -301,7 +301,7 @@ export function PreviewOverlay({ preview }: { preview: FilePreviewState }) {
           >
             <div className="md-img-picker">
               <div className="md-img-url">
-                <input
+                <Input unstyled
                   type="url"
                   value={imgUrl}
                   placeholder={t('workbench.preview.image_url_placeholder')}
@@ -310,9 +310,9 @@ export function PreviewOverlay({ preview }: { preview: FilePreviewState }) {
                     if (e.key === 'Enter') insertOnlineImage();
                   }}
                 />
-                <button type="button" className="btn btn-sm" onClick={insertOnlineImage}>
+                <Button size="sm" onClick={insertOnlineImage}>
                   {t('workbench.preview.image_insert')}
-                </button>
+                </Button>
               </div>
               <div className="md-img-workspace">{t('workbench.preview.image_workspace')}</div>
               {wsImages === null ? (
@@ -322,9 +322,8 @@ export function PreviewOverlay({ preview }: { preview: FilePreviewState }) {
               ) : (
                 <div className="md-img-list" role="listbox" aria-label={t('workbench.preview.image_workspace')}>
                   {wsImages.map((f) => (
-                    <button
+                    <Button unstyled
                       key={f.path}
-                      type="button"
                       role="option"
                       aria-selected={false}
                       className="md-img-row"
@@ -336,7 +335,7 @@ export function PreviewOverlay({ preview }: { preview: FilePreviewState }) {
                     >
                       <span className="md-img-path">{f.path}</span>
                       <span className="md-img-size">{fmtSize(f.size, '')}</span>
-                    </button>
+                    </Button>
                   ))}
                 </div>
               )}
@@ -344,9 +343,10 @@ export function PreviewOverlay({ preview }: { preview: FilePreviewState }) {
           </Modal>
           <div className={`central-md-body mode-${view}`}>
             {(view === 'edit' || view === 'split') && (
-              <textarea
+              <Textarea unstyled
                 ref={mdEditRef}
                 className="central-md-edit"
+                aria-label={`${t('workbench.preview.mode_edit')} ${preview.name}`}
                 value={mdText}
                 spellCheck={false}
                 onChange={(e) => setMdText(e.target.value)}
@@ -390,9 +390,9 @@ export function PreviewOverlay({ preview }: { preview: FilePreviewState }) {
             <object data={preview.blobUrl} type="application/pdf" title={preview.name}>
               <div className="central-file-unknown">
                 <p className="central-file-unknown-title">{t('workbench.preview.pdf_blocked')}</p>
-                <button type="button" className="btn" onClick={() => void downloadFile()}>
+                <Button onClick={() => void downloadFile()}>
                   {t('workbench.preview.download')}
-                </button>
+                </Button>
               </div>
             </object>
           ) : (
@@ -424,9 +424,9 @@ export function PreviewOverlay({ preview }: { preview: FilePreviewState }) {
             {preview.mimeType}
             {preview.size > 0 ? ` · ${fmtSize(preview.size, '')}` : ''}
           </p>
-          <button type="button" className="btn" onClick={() => void downloadFile()}>
+          <Button onClick={() => void downloadFile()}>
             {t('workbench.preview.download')}
-          </button>
+          </Button>
         </div>
       );
   }

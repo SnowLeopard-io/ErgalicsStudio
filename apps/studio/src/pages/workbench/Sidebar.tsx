@@ -1,3 +1,4 @@
+import { Button, Input } from '@ergalics/ui';
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties, type AnimationEvent } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useT, useLocale } from '@/i18n';
@@ -257,15 +258,14 @@ export function Sidebar() {
   // 展开按钮，点击恢复展开。
   if (!sidebarOpen) {
     return (
-      <button
-        type="button"
+      <Button unstyled
         className="panel-edge-btn panel-edge-left"
         aria-label={t('ux.panel.expand_sidebar')}
         title={t('ux.panel.expand_sidebar')}
         onClick={toggleSidebar}
       >
         <ChevronRightIcon size={12} />
-      </button>
+      </Button>
     );
   }
 
@@ -293,15 +293,14 @@ export function Sidebar() {
         onPointerMove={resize.onPointerMove}
         onPointerUp={resize.onPointerUp}
       />
-      <button
-        type="button"
+      <Button unstyled
         className="panel-collapse-btn panel-collapse-right"
         aria-label={t('ux.panel.collapse_sidebar')}
         title={t('ux.panel.collapse_sidebar')}
         onClick={handleCollapse}
       >
         <ChevronLeftIcon size={12} />
-      </button>
+      </Button>
       <aside className="sidebar">
       {/* 视图内容：活动栏（ActivityBar）决定显示哪一个。项目切换下拉
           位于顶部栏的项目名处。 */}
@@ -316,8 +315,8 @@ export function Sidebar() {
         <>
           <div className="search-input-wrap plugin-search">
             <SearchIcon size={14} className="search-input-icon" />
-            <input
-              className="input search-input"
+            <Input
+              className="search-input"
               type="search"
               value={researchQuery}
               placeholder={t('launcher.search')}
@@ -329,15 +328,14 @@ export function Sidebar() {
               }}
             />
             {researchQuery !== '' && (
-              <button
-                type="button"
+              <Button unstyled
                 className="search-clear-btn"
                 aria-label={t('search.clear')}
                 title={t('search.clear')}
                 onClick={() => setResearchQuery('')}
               >
                 <CloseIcon size={12} />
-              </button>
+              </Button>
             )}
           </div>
           <nav className="sidebar-group">
@@ -354,8 +352,7 @@ export function Sidebar() {
                     const active = activeTab === `tool:${tool.id}`;
                     return (
                       <li key={tool.id}>
-                        <button
-                          type="button"
+                        <Button unstyled
                           data-menu-key={tool.id}
                           className={`plugin-item util-item${active ? ' active' : ''}`}
                           title={t(tool.descKey)}
@@ -366,7 +363,7 @@ export function Sidebar() {
                             <span className="plugin-item-name">{t(tool.titleKey)}</span>
                             <span className="util-item-desc">{t(tool.descKey)}</span>
                           </span>
-                        </button>
+                        </Button>
                       </li>
                     );
                   })}
@@ -381,8 +378,8 @@ export function Sidebar() {
         <>
           <div className="search-input-wrap plugin-search">
             <SearchIcon size={14} className="search-input-icon" />
-            <input
-              className="input search-input"
+            <Input
+              className="search-input"
               type="search"
               value={industrialQuery}
               placeholder={t('industrial.search')}
@@ -394,15 +391,14 @@ export function Sidebar() {
               }}
             />
             {industrialQuery !== '' && (
-              <button
-                type="button"
+              <Button unstyled
                 className="search-clear-btn"
                 aria-label={t('search.clear')}
                 title={t('search.clear')}
                 onClick={() => setIndustrialQuery('')}
               >
                 <CloseIcon size={12} />
-              </button>
+              </Button>
             )}
           </div>
           <nav className="sidebar-group" aria-label={t('workbench.activity.industrial')}>
@@ -417,8 +413,7 @@ export function Sidebar() {
                     const active = activeTab === `tool:${tool.id}`;
                     return (
                       <li key={tool.id}>
-                        <button
-                          type="button"
+                        <Button unstyled
                           className={`plugin-item util-item${active ? ' active' : ''}`}
                           data-tool-id={tool.id}
                           data-tool-kind={tool.kind ?? 'editor'}
@@ -430,7 +425,7 @@ export function Sidebar() {
                             <span className="plugin-item-name">{t(tool.titleKey)}</span>
                             <span className="util-item-desc">{t(tool.descKey)}</span>
                           </span>
-                        </button>
+                        </Button>
                       </li>
                     );
                   })}
@@ -449,8 +444,7 @@ export function Sidebar() {
             const active = activeTab === `tool:${tool.id}`;
             return (
               <li key={tool.id}>
-                <button
-                  type="button"
+                <Button unstyled
                   className={`plugin-item util-item${active ? ' active' : ''}`}
                   title={t(tool.descKey)}
                   onClick={() => openToolEmbedded(navigate, tool.id, location.pathname)}
@@ -460,7 +454,7 @@ export function Sidebar() {
                     <span className="plugin-item-name">{t(tool.titleKey)}</span>
                     <span className="util-item-desc">{t(tool.descKey)}</span>
                   </span>
-                </button>
+                </Button>
               </li>
             );
           })}
@@ -471,13 +465,13 @@ export function Sidebar() {
       {sidebarView === 'plugins' && (
       <nav className="sidebar-group">
         <h3 className="sidebar-heading">{t('workbench.sidebar.plugins')}</h3>
-        <button type="button" className="btn btn-sm btn-block" onClick={() => setPluginOpen(true)}>
+        <Button size="sm" fullWidth onClick={() => setPluginOpen(true)}>
           {t('plugin.load')}
-        </button>
+        </Button>
         <div className="search-input-wrap plugin-search">
           <SearchIcon size={14} className="search-input-icon" />
-          <input
-            className="input search-input"
+          <Input
+            className="search-input"
             type="search"
             value={pluginQuery}
             placeholder={t('workbench.sidebar.plugin_search')}
@@ -489,15 +483,14 @@ export function Sidebar() {
             }}
           />
           {searching && (
-            <button
-              type="button"
+            <Button unstyled
               className="search-clear-btn"
               aria-label={t('search.clear')}
               title={t('search.clear')}
               onClick={() => setPluginQuery('')}
             >
               <CloseIcon size={12} />
-            </button>
+            </Button>
           )}
         </div>
         {registry.length === 0 && (
@@ -515,8 +508,7 @@ export function Sidebar() {
           const isCollapsed = !searching && collapsed[group.id] === true;
           return (
             <div key={group.id} className="plugin-group">
-              <button
-                type="button"
+              <Button unstyled
                 className="plugin-group-header"
                 onClick={() => {
                   // Groups are force-expanded while filtering, so a header click
@@ -529,13 +521,12 @@ export function Sidebar() {
                 </span>
                 <span className="plugin-group-name">{group.label}</span>
                 <span className="plugin-group-count">{group.entries.length}</span>
-              </button>
+              </Button>
               {!isCollapsed && (
                 <ul className="plugin-list">
                   {group.entries.map((entry) => (
                     <li key={entry.id}>
-                      <button
-                        type="button"
+                      <Button unstyled
                         className={`plugin-item ${activeId === entry.id ? 'active' : ''}`}
                         data-plugin-id={entry.id}
                         title={`${entry.name} ${entry.version}`}
@@ -549,7 +540,7 @@ export function Sidebar() {
                         {loadingIds.includes(entry.id) && (
                           <span className="plugin-item-loading"><span className="spinner" /></span>
                         )}
-                      </button>
+                      </Button>
                     </li>
                   ))}
                 </ul>

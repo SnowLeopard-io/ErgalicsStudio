@@ -1,3 +1,4 @@
+import { Button } from '@ergalics/ui';
 import { Suspense, useEffect, useState } from 'react';
 import { useT } from '@/i18n';
 import { useAppStore } from '@/stores/appStore';
@@ -238,15 +239,14 @@ export function PluginExportMenu({
   };
 
   const menuBtn = (label: string, onClick: () => void, key: string) => (
-    <button key={key} type="button" role="menuitem" className="central-export-item" onClick={onClick}>
+    <Button unstyled key={key} role="menuitem" className="central-export-item" onClick={onClick}>
       {label}
-    </button>
+    </Button>
   );
 
   return (
     <div className="central-export" onMouseDown={(e) => e.stopPropagation()}>
-      <button
-        type="button"
+      <Button unstyled
         className="central-export-btn"
         title={fullscreen ? t('workbench.export.fullscreen_exit') : t('workbench.export.fullscreen')}
         aria-label={fullscreen ? t('workbench.export.fullscreen_exit') : t('workbench.export.fullscreen')}
@@ -255,9 +255,8 @@ export function PluginExportMenu({
       >
         {fullscreen ? <MinimizeIcon size={13} /> : <MaximizeIcon size={13} />}
         <span>{fullscreen ? t('workbench.export.fullscreen_exit') : t('workbench.export.fullscreen')}</span>
-      </button>
-      <button
-        type="button"
+      </Button>
+      <Button unstyled
         className="central-export-btn"
         title={t('workbench.export.menu')}
         aria-label={t('workbench.export.menu')}
@@ -270,7 +269,7 @@ export function PluginExportMenu({
       >
         <DownloadIcon size={13} />
         <span>{t('workbench.export.menu')}</span>
-      </button>
+      </Button>
       {open && (
         <div className="central-export-menu" role="menu">
           {menuBtn(t('workbench.export.download_png'), runAndClose(() => doDownload(false)), 'dl')}

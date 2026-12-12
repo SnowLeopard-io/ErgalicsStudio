@@ -1,3 +1,4 @@
+import { Button } from '@ergalics/ui';
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type AnimationEvent } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useT, useLocale } from '@/i18n';
@@ -66,12 +67,12 @@ function SuiteIntro({ toolId }: { toolId: string }) {
         </div>
       </dl>
       <div className="suite-intro-actions">
-        <button type="button" className="btn btn-sm" onClick={() => navigate(toolDef.path)}>
+        <Button size="sm" onClick={() => navigate(toolDef.path)}>
           {t('suite.open_standalone')}
-        </button>
-        <button type="button" className="btn btn-sm" onClick={() => closeTab(toolTabKey(toolId))}>
+        </Button>
+        <Button size="sm" onClick={() => closeTab(toolTabKey(toolId))}>
           {t('suite.close')}
-        </button>
+        </Button>
       </div>
     </div>
   );
@@ -133,12 +134,12 @@ function EngineeringPanel({ toolId }: { toolId: string }) {
             )}
           </section>
           <div className="rp-engineering-footer">
-            <button type="button" className="btn btn-sm" onClick={() => navigate('/studio/industrial-report')}>
+            <Button size="sm" onClick={() => navigate('/studio/industrial-report')}>
               {t('tool.industrial-report.title')}
-            </button>
-            <button type="button" className="btn btn-sm" onClick={() => closeTab(toolTabKey(toolId))}>
+            </Button>
+            <Button size="sm" onClick={() => closeTab(toolTabKey(toolId))}>
               {t('suite.close')}
-            </button>
+            </Button>
           </div>
         </>
       )}
@@ -395,15 +396,14 @@ export function RightPanel() {
             <ResultPreview />
           </div>
         )}
-        <button
-          type="button"
+        <Button unstyled
           className="panel-edge-btn panel-edge-right"
           aria-label={t('ux.panel.expand_right')}
           title={t('ux.panel.expand_right')}
           onClick={toggleRightPanel}
         >
           <ChevronLeftIcon size={12} />
-        </button>
+        </Button>
       </>
     );
   }
@@ -432,15 +432,14 @@ export function RightPanel() {
         onPointerMove={resize.onPointerMove}
         onPointerUp={resize.onPointerUp}
       />
-      <button
-        type="button"
+      <Button unstyled
         className="panel-collapse-btn panel-collapse-left"
         aria-label={t('ux.panel.collapse_right')}
         title={t('ux.panel.collapse_right')}
         onClick={handleCollapse}
       >
         <ChevronRightIcon size={12} />
-      </button>
+      </Button>
       <aside className="right-panel">
       {flowActive ? (
         <div className="rp-flow-params">
@@ -488,16 +487,15 @@ export function RightPanel() {
               <div className="rp-openwith-head">{t('workbench.right.open_with')}</div>
               <div className="rp-openwith-list">
                 {openWithMatches.map((e) => (
-                  <button
+                  <Button unstyled
                     key={e.id}
-                    type="button"
                     className="rp-openwith-item"
                     title={e.nameI18n?.[locale] ?? e.name}
                     onClick={() => void openWithPlugin(e.id)}
                   >
                     <span className="rp-openwith-name">{e.nameI18n?.[locale] ?? e.name}</span>
                     <ChevronRightIcon size={12} />
-                  </button>
+                  </Button>
                 ))}
               </div>
             </div>

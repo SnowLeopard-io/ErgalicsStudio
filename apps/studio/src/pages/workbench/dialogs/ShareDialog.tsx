@@ -1,3 +1,4 @@
+import { Button, Checkbox, Input, Select, Textarea } from '@ergalics/ui';
 import { useEffect, useRef, useState } from 'react';
 import { useT, getLocale } from '@/i18n';
 import { Modal } from '@/components/Modal';
@@ -227,9 +228,9 @@ export function ShareDialog({ open, onClose }: ShareDialogProps) {
       title={t('share.title')}
       width={520}
       footer={
-        <button type="button" className="btn" onClick={onClose}>
+        <Button onClick={onClose}>
           {t('common.close')}
-        </button>
+        </Button>
       }
     >
       <div className="share-body">
@@ -242,20 +243,18 @@ export function ShareDialog({ open, onClose }: ShareDialogProps) {
 
         {/* ---- Mode: reproducible snapshot vs classic share (FR-09) ---- */}
         <div className="share-mode-picker" role="tablist">
-          <button
-            type="button"
-            className={`btn btn-sm ${mode === 'snapshot' ? 'btn-primary' : ''}`}
+          <Button
+            size="sm" variant={mode === 'snapshot' ? 'primary' : 'default'}
             onClick={() => setMode('snapshot')}
           >
             {t('repro2.snapshot_mode')}
-          </button>
-          <button
-            type="button"
-            className={`btn btn-sm ${mode === 'legacy' ? 'btn-primary' : ''}`}
+          </Button>
+          <Button
+            size="sm" variant={mode === 'legacy' ? 'primary' : 'default'}
             onClick={() => setMode('legacy')}
           >
             {t('repro2.legacy_mode')}
-          </button>
+          </Button>
         </div>
 
         {mode === 'snapshot' ? (
@@ -263,14 +262,13 @@ export function ShareDialog({ open, onClose }: ShareDialogProps) {
             <h4 className="share-section-title">{t('repro2.snapshot_section')}</h4>
             <p className="share-hint">{t('repro2.snapshot_desc')}</p>
             <div className="share-actions">
-              <button
-                type="button"
-                className="btn btn-primary"
+              <Button
+                variant="primary"
                 disabled={!project || snapshotStage !== null}
                 onClick={() => void exportSnapshot()}
               >
                 {t('repro2.snapshot_export')}
-              </button>
+              </Button>
             </div>
             {snapshotStage && (
               <div className="share-snapshot-progress">
@@ -300,9 +298,9 @@ export function ShareDialog({ open, onClose }: ShareDialogProps) {
                   <label className="analysis-label" htmlFor="gallery-share-license">
                     {t('gallery.detail.license')}
                   </label>
-                  <select
+                  <Select
                     id="gallery-share-license"
-                    className="input"
+                    nativeArrow
                     value={galleryLicense}
                     onChange={(e) => setGalleryLicense(e.target.value as GalleryLicense)}
                   >
@@ -311,15 +309,15 @@ export function ShareDialog({ open, onClose }: ShareDialogProps) {
                         {l}
                       </option>
                     ))}
-                  </select>
+                  </Select>
                 </div>
                 <div className="analysis-row">
                   <label className="analysis-label" htmlFor="gallery-share-subject">
                     {t('gallery.share_subject')}
                   </label>
-                  <select
+                  <Select
                     id="gallery-share-subject"
-                    className="input"
+                    nativeArrow
                     value={gallerySubject}
                     onChange={(e) => setGallerySubject(e.target.value as GallerySubject)}
                   >
@@ -328,13 +326,13 @@ export function ShareDialog({ open, onClose }: ShareDialogProps) {
                         {t(`gallery.subject.${s}`)}
                       </option>
                     ))}
-                  </select>
+                  </Select>
                   <label className="analysis-label" htmlFor="gallery-share-chart">
                     {t('gallery.share_charts')}
                   </label>
-                  <select
+                  <Select
                     id="gallery-share-chart"
-                    className="input"
+                    nativeArrow
                     value={galleryChartType}
                     onChange={(e) => setGalleryChartType(e.target.value as GalleryChartType)}
                   >
@@ -343,15 +341,14 @@ export function ShareDialog({ open, onClose }: ShareDialogProps) {
                         {t(`gallery.chart.${c}`)}
                       </option>
                     ))}
-                  </select>
+                  </Select>
                 </div>
                 <div className="analysis-row">
                   <label className="analysis-label" htmlFor="gallery-share-author">
                     {t('gallery.share_author')}
                   </label>
-                  <input
+                  <Input
                     id="gallery-share-author"
-                    className="input"
                     value={galleryAuthor}
                     placeholder={t('gallery.share_author_placeholder')}
                     onChange={(e) => setGalleryAuthor(e.target.value)}
@@ -360,23 +357,21 @@ export function ShareDialog({ open, onClose }: ShareDialogProps) {
                 <label className="analysis-label" htmlFor="gallery-share-summary">
                   {t('gallery.share_summary')}
                 </label>
-                <textarea
+                <Textarea
                   id="gallery-share-summary"
-                  className="input"
                   rows={3}
                   value={gallerySummary}
                   placeholder={t('gallery.share_summary_placeholder')}
                   onChange={(e) => setGallerySummary(e.target.value)}
                 />
                 <div className="share-actions">
-                  <button
-                    type="button"
-                    className="btn btn-primary"
+                  <Button
+                    variant="primary"
                     disabled={!project || snapshotStage !== null}
                     onClick={() => void shareToGallery()}
                   >
                     {t('gallery.share_submit')}
-                  </button>
+                  </Button>
                 </div>
               </div>
             )}
@@ -401,22 +396,21 @@ export function ShareDialog({ open, onClose }: ShareDialogProps) {
             )}
 
             <div className="share-actions">
-              <button type="button" className="btn btn-primary" onClick={() => void generateLink()}>
+              <Button variant="primary" onClick={() => void generateLink()}>
                 {t('share.generate_link')}
-              </button>
+              </Button>
             </div>
 
             <div className="share-link-row">
-              <input
+              <Input
                 ref={linkRef}
-                className="input"
                 readOnly
                 aria-label={t('share.link_placeholder')}
                 value={link || t('share.link_placeholder')}
               />
-              <button type="button" className="btn btn-sm" onClick={() => void copyLink()} disabled={!link}>
+              <Button size="sm" onClick={() => void copyLink()} disabled={!link}>
                 {copied ? t('share.copied') : t('share.copy')}
-              </button>
+              </Button>
             </div>
           </>
         )}
@@ -424,12 +418,12 @@ export function ShareDialog({ open, onClose }: ShareDialogProps) {
         {/* ---- Export: every "take a file out" action lives here ---- */}
         <h4 className="share-section-title">{t('share.export_section')}</h4>
         <div className="share-actions share-export-grid">
-          <button type="button" className="btn" onClick={exportFile}>
+          <Button onClick={exportFile}>
             {t('share.export_file')}
-          </button>
-          <button type="button" className="btn" onClick={exportScreenshot}>
+          </Button>
+          <Button onClick={exportScreenshot}>
             {t('share.export_screenshot')}
-          </button>
+          </Button>
           <ExportArtifacts
             className="share-export-grid"
             artifacts={[
@@ -463,7 +457,7 @@ export function ShareDialog({ open, onClose }: ShareDialogProps) {
 function CheckOption({ checked, label, onChange }: { checked: boolean; label: string; onChange: () => void }) {
   return (
     <label className="share-option">
-      <input type="checkbox" checked={checked} onChange={onChange} />
+      <Checkbox checked={checked} onChange={onChange} />
       <span>{label}</span>
     </label>
   );

@@ -1,3 +1,4 @@
+import { Button } from '@ergalics/ui';
 import { Suspense, useEffect, useMemo, useRef, useState, type JSX } from 'react';
 import { createPortal } from 'react-dom';
 import { useShallow } from 'zustand/react/shallow';
@@ -848,8 +849,7 @@ export function CentralArea() {
           </div>
         )}
         {(vp2d.x !== 0 || vp2d.y !== 0 || vp2d.scale !== 1) && (
-          <button
-            type="button"
+          <Button unstyled
             className="central-zoom-badge"
             title={t('ux.view.reset')}
             aria-label={t('ux.view.reset')}
@@ -860,7 +860,7 @@ export function CentralArea() {
             }}
           >
             {Math.round(vp2d.scale * 100)}%
-          </button>
+          </Button>
         )}
         {/* Unified export control: only on the foreground plugin canvas —
             file/suite tabs cover it with an opaque overlay anyway. */}
@@ -1085,8 +1085,7 @@ export function CentralArea() {
                     </span>
                   )}
                   {dirty && (
-                    <button
-                      type="button"
+                    <Button unstyled
                       className="central-editor-dirty-dot"
                       aria-label={t('suite.close')}
                       title={t('suite.close')}
@@ -1098,8 +1097,7 @@ export function CentralArea() {
                     <span className="tab-pin" title={t('tab.pin')}>■</span>
                   )}
                   {!editorTabMeta.get(tab.key)?.pinned && (
-                  <button
-                    type="button"
+                  <Button unstyled
                     className="central-tool-tab-close"
                     aria-label={t('suite.close')}
                     title={t('suite.close')}
@@ -1109,15 +1107,14 @@ export function CentralArea() {
                     }}
                   >
                     <CloseIcon size={10} />
-                  </button>
+                  </Button>
                   )}
                 </div>
               );
             })}
             {tabMenu && (
               <div className="gutter-menu" style={{ left: tabMenu.x, top: tabMenu.y }} role="menu">
-                <button
-                  type="button"
+                <Button unstyled
                   role="menuitem"
                   onClick={() => {
                     const path = tabMenu.key.startsWith('editor:') ? tabMenu.key.slice(7) : '';
@@ -1126,7 +1123,7 @@ export function CentralArea() {
                   }}
                 >
                   {editorTabMeta.get(tabMenu.key)?.pinned ? t('tab.unpin') : t('tab.pin')}
-                </button>
+                </Button>
               </div>
             )}
           </div>
@@ -1217,8 +1214,7 @@ export function CentralArea() {
                       }}
                     >
                       <span className="canvas-split-tab-name">{tabLabel(tab)}</span>
-                      <button
-                        type="button"
+                      <Button unstyled
                         className="central-tool-tab-close"
                         aria-label={t('suite.close')}
                         title={t('suite.close')}
@@ -1234,19 +1230,18 @@ export function CentralArea() {
                         }}
                       >
                         <CloseIcon size={10} />
-                      </button>
+                      </Button>
                     </span>
                   );
                 })}
-                <button
-                  type="button"
+                <Button unstyled
                   className="split-unsplit-btn"
                   aria-label={t('ux.split.close')}
                   title={t('ux.split.close')}
                   onClick={closeSplit}
                 >
                   ⧉
-                </button>
+                </Button>
               </div>
             </>
           )}
@@ -1440,27 +1435,25 @@ export function CentralArea() {
                   <h3 className="welcome-cover-heading">{t('workbench.empty.start')}</h3>
                   <ul className="welcome-cover-list welcome-cover-list--grid">
                     <li>
-                      <button
-                        type="button"
+                      <Button unstyled
                         className="welcome-cover-row"
                         onClick={() => void startNewProject()}
                         disabled={newProjectBusy}
                       >
                         <PlusIcon size={16} />
                         <span className="welcome-cover-row-label">{t('project.new')}</span>
-                      </button>
+                      </Button>
                     </li>
                     <li>
-                      <button type="button" className="welcome-cover-row" onClick={openProjectFile}>
+                      <Button unstyled className="welcome-cover-row" onClick={openProjectFile}>
                         <FolderOpenIcon size={16} />
                         <span className="welcome-cover-row-label">
                           {t('workbench.empty.open_project')}
                         </span>
-                      </button>
+                      </Button>
                     </li>
                     <li>
-                      <button
-                        type="button"
+                      <Button unstyled
                         className="welcome-cover-row"
                         onClick={() => setExampleDialogOpen(true)}
                       >
@@ -1468,11 +1461,10 @@ export function CentralArea() {
                         <span className="welcome-cover-row-label">
                           {t('workbench.empty.example_data')}
                         </span>
-                      </button>
+                      </Button>
                     </li>
                     <li>
-                      <button
-                        type="button"
+                      <Button unstyled
                         className="welcome-cover-row"
                         onClick={() => setPluginDialogOpen(true)}
                       >
@@ -1480,7 +1472,7 @@ export function CentralArea() {
                         <span className="welcome-cover-row-label">
                           {t('workbench.empty.load_plugin')}
                         </span>
-                      </button>
+                      </Button>
                     </li>
                   </ul>
                 </section>
@@ -1491,8 +1483,7 @@ export function CentralArea() {
                     <ul className="welcome-cover-list">
                       {recentProjects.slice(0, 6).map((p) => (
                         <li key={p.id}>
-                          <button
-                            type="button"
+                          <Button unstyled
                             className="welcome-cover-row"
                             title={p.name}
                             onClick={() => void openRecentProject(p.id)}
@@ -1502,7 +1493,7 @@ export function CentralArea() {
                             <span className="welcome-cover-row-meta">
                               {new Date(p.updatedAt).toLocaleDateString(locale)}
                             </span>
-                          </button>
+                          </Button>
                         </li>
                       ))}
                     </ul>
@@ -1547,22 +1538,19 @@ export function CentralArea() {
         width={420}
         footer={
           <>
-            <button type="button" className="btn" onClick={() => setConfirmCloseKey(null)}>
+            <Button onClick={() => setConfirmCloseKey(null)}>
               {t('common.cancel')}
-            </button>
-            <button
-              type="button"
-              className="btn"
+            </Button>
+            <Button
               onClick={() => {
                 if (confirmCloseKey) closeTabAnimated(confirmCloseKey);
                 setConfirmCloseKey(null);
               }}
             >
               {t('workbench.editor.discard')}
-            </button>
-            <button
-              type="button"
-              className="btn btn-primary"
+            </Button>
+            <Button
+              variant="primary"
               onClick={() => {
                 if (!confirmCloseKey) return;
                 const path = confirmCloseKey.slice('editor:'.length);
@@ -1575,7 +1563,7 @@ export function CentralArea() {
               }}
             >
               {t('workbench.editor.save_and_close')}
-            </button>
+            </Button>
           </>
         }
       >

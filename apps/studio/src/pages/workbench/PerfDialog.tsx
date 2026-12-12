@@ -5,6 +5,7 @@
 // dialog with the full live metric grid (see PerfOverlay).
 // ==========================================================================
 
+import { Button } from '@ergalics/ui';
 import { useT } from '@/i18n';
 import { Modal } from '@/components/Modal';
 import { PerfOverlay } from '@/components/PerfOverlay';
@@ -23,9 +24,9 @@ export function PerfDialog({ open, onClose }: PerfDialogProps) {
       title={t('workbench.perf.title')}
       width={560}
       footer={
-        <button type="button" className="btn" onClick={onClose}>
+        <Button onClick={onClose}>
           {t('common.close')}
-        </button>
+        </Button>
       }
     >
       <div className="perf-dialog">
