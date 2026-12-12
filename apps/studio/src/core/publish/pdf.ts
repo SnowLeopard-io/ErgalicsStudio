@@ -122,6 +122,50 @@ function pngDataUrl(bytes: Uint8Array): string {
   return `data:image/png;base64,${btoa(binary)}`;
 }
 
+/**
+ * Decode an inlined workspace image and normalize it to PNG, which every
+ * jsPDF build can embed. Returns intrinsic dimensions so the figure keeps its
+ * aspect ratio in the two-column flow. Unloadable images resolve to null and
+ * are reported as a placeholder instead of aborting the whole PDF.
+ */
+function decodeRasterImage(
+  src: string,
+): Promise<{ dataUrl: string; width: number; height: number } | null> {
+  return new Promise((resolve) => {
+    let done = false;
+    const finish = (value: { dataUrl: string; width: number; height: number } | null) => {
+      if (done) return;
+      done = true;
+      resolve(value);
+    };
+    try {
+      const image = new Image();
+      image.onload = () => {
+        try {
+          const width = image.naturalWidth || image.width;
+          const height = image.naturalHeight || image.height;
+          const canvas = document.createElement('canvas');
+          canvas.width = width;
+          canvas.height = height;
+          const ctx = canvas.getContext('2d');
+          if (!ctx || width === 0 || height === 0) {
+            finish(null);
+            return;
+          }
+          ctx.drawImage(image, 0, 0);
+          finish({ dataUrl: canvas.toDataURL('image/png'), width, height });
+        } catch {
+          finish(null);
+        }
+      };
+      image.onerror = () => finish(null);
+      image.src = src;
+    } catch {
+      finish(null);
+    }
+  });
+}
+
 // --------------------------------------------------------------------------
 // Template typography
 // --------------------------------------------------------------------------
@@ -653,10 +697,31 @@ export async function buildManuscriptPdf(
     if (tag === 'figure') {
       y += 5.29;
       const caption = node.querySelector('figcaption');
-      const art = node.querySelector('.lp-figure-art svg, svg');
-      if (art) {
+      const art = node.querySelector('.lp-figure-art svg, .lp-figure-art img');
+      const maxHeight = bottom - layout.margin.top - 12;
+      if (art?.tagName.toLowerCase() === 'img') {
+        // Workspace images arrive as data URLs from the preview resolver.
+        // Decode to a PNG so jsPDF does not need WebP/GIF/AVIF support.
+        const decoded = await decodeRasterImage(art.getAttribute('src') ?? '');
+        if (decoded) {
+          const box = fitSvgBox(decoded.width / decoded.height, flowWidth(), maxHeight);
+          if (y + box.height + 10 > bottom) advanceFlow();
+          doc.addImage(
+            decoded.dataUrl,
+            'PNG',
+            flowX() + (flowWidth() - box.width) / 2,
+            y,
+            box.width,
+            box.height,
+          );
+          y += box.height + 2.5;
+        } else {
+          const file = cleanText(art.getAttribute('data-figure-file')) || 'workspace image';
+          write(`[Figure not found: ${file}]`, layout.captionPt, 'italic');
+          y += 2;
+        }
+      } else if (art) {
         const aspect = svgAspectRatio(art);
-        const maxHeight = bottom - layout.margin.top - 12;
         const box = fitSvgBox(aspect, flowWidth(), maxHeight);
         if (y + box.height + 10 > bottom) advanceFlow();
         try {
