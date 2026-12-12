@@ -2,6 +2,7 @@
 // homeomorphism morphs and the embedded validation benchmarks
 import { describe, it, expect } from 'vitest';
 import {
+  bettiNumbers,
   LOOP_PRESETS,
   MORPH_PRESETS,
   SURFACE_PRESETS,
@@ -12,6 +13,7 @@ import {
   meshEulerCounts,
   morphCurvePoints,
   morphKeyframe,
+  persistentHomology0,
   relativeError,
   runTopologyBenchmarks,
   surfacePoint,
@@ -157,13 +159,15 @@ describe('homeomorphism morphs (superellipse family)', () => {
 });
 
 describe('embedded validation benchmarks', () => {
-  it('passes all four benchmarks within the spec tolerances', () => {
+  it('passes all six benchmarks within the spec tolerances', () => {
     const bench = runTopologyBenchmarks();
     expect(bench.map((b) => b.id)).toEqual([
       'torus-euler',
       'sphere-euler',
       'mobius-normal-reversal',
       'surface-finite-closed',
+      'betti-euler',
+      'persistence-h0',
     ]);
     for (const b of bench) expect(b.passed, b.id).toBe(true);
     const byId = new Map(bench.map((b) => [b.id, b]));
@@ -176,5 +180,51 @@ describe('embedded validation benchmarks', () => {
     expect(mobius).toBeLessThanOrEqual(2.1);
     // Seam closure under the unified |computed − analytic|/|analytic| metric.
     expect(byId.get('surface-finite-closed')!.relErr).toBeLessThan(1e-12);
+    expect(byId.get('betti-euler')!.relErr).toBe(0);
+    expect(byId.get('persistence-h0')!.relErr).toBe(0);
+  });
+});
+
+describe('topological invariants and persistent homology (PL4)', () => {
+  it('recovers Betti numbers of closed orientable surfaces', () => {
+    expect(bettiNumbers(0)).toEqual({ b0: 1, b1: 0, b2: 1, chi: 2 });
+    expect(bettiNumbers(1)).toEqual({ b0: 1, b1: 2, b2: 1, chi: 0 });
+    expect(bettiNumbers(2)).toEqual({ b0: 1, b1: 4, b2: 1, chi: -2 });
+  });
+
+  it('agrees with the mesh Euler count on sphere and torus', () => {
+    expect(bettiNumbers(0).chi).toBe(meshEulerCounts(buildSphereMesh(1, 24, 16)).chi);
+    expect(bettiNumbers(1).chi).toBe(
+      meshEulerCounts(buildSurfaceMesh('torus', { R: 1, w: 0.4, segU: 32, segV: 16 })).chi,
+    );
+  });
+
+  it('computes the H0 barcode of a single tight cluster', () => {
+    // At full filtration every point is connected: one infinite bar, n−1 finite
+    // bars whose deaths are the merge scales.
+    const r = persistentHomology0([[0, 0], [0.1, 0], [0, 0.1]]);
+    expect(r.betti0).toBe(1);
+    expect(r.barcode.filter((b) => !Number.isFinite(b.death))).toHaveLength(1);
+    expect(r.barcode).toHaveLength(3);
+    expect(r.maxPersistence).toBeCloseTo(0.1, 6);
+  });
+
+  it('records the inter-cluster merge scale in the barcode', () => {
+    // Two tight clusters 100 apart: β₀ = 1 at full scale, but the last finite
+    // bar dies at ~100 — the persistent signal of two clusters at mid scales.
+    const r = persistentHomology0([[0, 0], [0.1, 0], [100, 0], [100.1, 0]]);
+    expect(r.betti0).toBe(1);
+    expect(r.barcode.filter((b) => !Number.isFinite(b.death))).toHaveLength(1);
+    expect(r.maxPersistence).toBeCloseTo(100, 0);
+    const finiteDeaths = r.barcode.filter((b) => Number.isFinite(b.death)).map((b) => b.death);
+    expect(finiteDeaths.some((d) => Math.abs(d - 0.1) < 1e-6)).toBe(true);
+  });
+
+  it('handles empty and singleton point clouds', () => {
+    expect(persistentHomology0([]).betti0).toBe(0);
+    const one = persistentHomology0([[1, 2]]);
+    expect(one.betti0).toBe(1);
+    expect(one.barcode).toHaveLength(1);
+    expect(one.barcode[0]!.death).toBe(Infinity);
   });
 });
