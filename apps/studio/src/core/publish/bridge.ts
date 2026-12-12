@@ -9,6 +9,8 @@
 
 import { composeFigure } from '@/core/figure/compose';
 import { sanitizeSvg } from '@/core/sanitize/sanitizeSvg';
+import { imageMime } from '@/core/workspace/images';
+import { figureIncludeFile } from './latex';
 import type { FigureSheet } from '@/types/project';
 
 /** File-name-safe slug shared by figure export and LaTeX includes. */
@@ -47,24 +49,46 @@ export function figureSheetSvg(sheet: FigureSheet, includeCaption = false): stri
   return sanitizeSvg(composed.markup);
 }
 
-/** Figure files referenced by a `.tex` source. */
+const FIGURE_INCLUDE_RE =
+  /\\(?:includesvg|includegraphics)(?:\[[^\]]*\])?\{(?:\\detokenize\{)?[^{}]+(?:\})?\}/g;
+
+/** Figure files referenced by a `.tex` source (legacy, figures/-relative form). */
 export function referencedFigures(source: string): string[] {
   const names = new Set<string>();
-  const re = /\\(?:includesvg|includegraphics)(?:\[[^\]]*\])?\{([^{}]+)\}/g;
-  for (const match of source.matchAll(re)) {
-    const file = (match[1] ?? '').trim().replace(/^figures\//, '');
+  for (const match of source.matchAll(FIGURE_INCLUDE_RE)) {
+    const file = figureIncludeFile(match[0]).replace(/^figures\//, '');
     if (file) names.add(file);
   }
   return [...names];
 }
 
 /**
- * Resolve a `.tex` figure include to its SVG: matches by exported file path
- * first, then by slug, then by sheet id. Returns null when the project has no
- * such sheet (the preview then shows a placeholder).
+ * Workspace image paths referenced by `\includegraphics{\detokenize{...}}`.
+ * Kept separate from `referencedFigures` because image paths are already
+ * workspace-relative and must not lose their directory component.
+ */
+export function referencedImages(source: string): string[] {
+  const names = new Set<string>();
+  for (const match of source.matchAll(FIGURE_INCLUDE_RE)) {
+    const file = figureIncludeFile(match[0]).replace(/^\.\//, '');
+    if (file && imageMime(file)) names.add(file);
+  }
+  return [...names];
+}
+
+function escapeAttr(value: string): string {
+  return value.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
+}
+
+/**
+ * Resolve a `.tex` figure include to inline markup for the HTML preview and
+ * PDF exporter. Figure sheets win by exported path, then slug/id; otherwise a
+ * workspace image (preloaded as a data URL) is embedded as `<img>`. Returns
+ * null when neither exists, so the renderer shows a named placeholder.
  */
 export function makeFigureResolver(
   sheets: FigureSheet[],
+  images: Readonly<Record<string, string>> = {},
 ): (file: string) => string | null {
   const byPath = new Map<string, FigureSheet>();
   const bySlug = new Map<string, FigureSheet>();
@@ -74,14 +98,26 @@ export function makeFigureResolver(
     bySlug.set(figureSlug(sheet.name, sheet.id.slice(0, 8)) + '.svg', sheet);
     bySlug.set(sheet.id, sheet);
   }
+  const byImage = new Map<string, string>();
+  for (const [path, dataUrl] of Object.entries(images)) {
+    const clean = path.replace(/^\.\//, '');
+    byImage.set(clean, dataUrl);
+    byImage.set(clean.replace(/^figures\//, ''), dataUrl);
+    byImage.set(clean.slice(clean.lastIndexOf('/') + 1), dataUrl);
+  }
   return (file: string) => {
     const name = file.trim().replace(/^figures\//, '').replace(/\.svg$/i, '');
     const sheet = byPath.get(name) ?? byPath.get(`${name}.svg`) ?? bySlug.get(name);
-    if (!sheet) return null;
-    try {
-      return figureSheetSvg(sheet);
-    } catch {
-      return null;
+    if (sheet) {
+      try {
+        return figureSheetSvg(sheet);
+      } catch {
+        return null;
+      }
     }
+    const image = byImage.get(file.trim().replace(/^\.\//, '')) ?? byImage.get(name);
+    return image
+      ? `<img src="${escapeAttr(image)}" data-figure-file="${escapeAttr(file.trim())}" alt="" />`
+      : null;
   };
 }

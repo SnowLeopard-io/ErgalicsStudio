@@ -35,6 +35,7 @@ import {
   applyLatexTemplate,
   equationSnippet,
   figureSnippet,
+  imageFigureSnippet,
   getLatexTemplate,
   insertLatexSnippet,
   latexPreviewBody,
@@ -72,7 +73,9 @@ import {
 } from '@/core/publish/state';
 import {
   figureSlug,
+  makeFigureResolver,
   referencedFigures,
+  referencedImages,
 } from '@/core/publish/bridge';
 
 const SAMPLE = String.raw`
@@ -552,5 +555,29 @@ describe('publishing state + figure bridge', () => {
     expect(
       referencedFigures('\\includesvg[width=0.8\\linewidth]{figures/fig-1.svg} \\includegraphics{./fig-2.png}'),
     ).toEqual(['fig-1.svg', './fig-2.png']);
+  });
+
+  it('inserts, tracks and resolves workspace image figures', () => {
+    const snippet = imageFigureSnippet('figures/my plot_v2.png', 'Result', 'fig:plot', 0.6);
+    expect(snippet).toContain(
+      String.raw`\includegraphics[width=0.60\linewidth]{\detokenize{figures/my plot_v2.png}}`,
+    );
+    const src = [
+      '\\begin{figure}[htbp]',
+      '  \\centering',
+      String.raw`  \includegraphics[width=0.60\linewidth]{\detokenize{figures/my plot_v2.png}}`,
+      '  \\caption{Result}',
+      '  \\label{fig:plot}',
+      '\\end{figure}',
+    ].join('\n');
+    expect(referencedImages(src)).toEqual(['figures/my plot_v2.png']);
+    const resolveFigure = makeFigureResolver([], {
+      'figures/my plot_v2.png': 'data:image/png;base64,AAA',
+    });
+    const html = latexPreviewBody(src, { resolveFigure });
+    expect(html).toContain(
+      '<img src="data:image/png;base64,AAA" data-figure-file="figures/my plot_v2.png" alt="" />',
+    );
+    expect(html).toContain('Result');
   });
 });

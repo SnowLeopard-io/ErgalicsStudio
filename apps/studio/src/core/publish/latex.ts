@@ -121,6 +121,10 @@ export type LatexBlock =
       label?: string;
       /** Fraction of `\linewidth` (0–1]. */
       width?: number;
+      /** Figure command. SVG sheets use `\includesvg`; project images use `\includegraphics`. */
+      command?: 'includesvg' | 'includegraphics';
+      /** Wrap the path in `\detokenize{}` so spaces/underscores in workspace files stay literal. */
+      detokenize?: boolean;
     }
   | { type: 'code'; language?: string; code: string };
 
@@ -208,10 +212,15 @@ function blockToLatex(block: LatexBlock): string {
     case 'figure': {
       const width = Math.min(1, Math.max(0.1, block.width ?? 0.9));
       const label = block.label ? `\\label{${block.label}}` : '';
+      const command = block.command ?? 'includesvg';
+      const file = command === 'includesvg'
+        ? block.file.replace(/^figures\//, '')
+        : block.file;
+      const ref = block.detokenize ? `\\detokenize{${file}}` : file;
       return [
         '\\begin{figure}[htbp]',
         '  \\centering',
-        `  \\includesvg[width=${width.toFixed(2)}\\linewidth]{${block.file.replace(/^figures\//, '')}}`,
+        `  \\${command}[width=${width.toFixed(2)}\\linewidth]{${ref}}`,
         `  \\caption{${escapeLatex(block.caption)}}`,
         `  ${label}`.trimEnd(),
         '\\end{figure}',
@@ -274,6 +283,43 @@ export function figureSnippet(file: string, caption: string, label?: string, wid
     label,
     width,
   });
+}
+
+/**
+ * Figure snippet for a project image already in the workspace. Unlike SVG
+ * sheets (compiled by the `svg` package via `\includesvg`), raster files need
+ * `\includegraphics` from `graphicx`. `\detokenize` keeps spaces and
+ * underscores in workspace paths literal for a real TeX compiler.
+ */
+export function imageFigureSnippet(
+  file: string,
+  caption: string,
+  label?: string,
+  width = 0.9,
+): string {
+  return blockToLatex({
+    type: 'figure',
+    file,
+    caption,
+    label,
+    width,
+    command: 'includegraphics',
+    detokenize: true,
+  });
+}
+
+/**
+ * Extract the file argument of an `\includegraphics`/`\includesvg` command,
+ * unwrapping `\detokenize{...}` when present. Shared by the preview renderer
+ * and the figure-reference scanner so they cannot disagree on a path.
+ */
+export function figureIncludeFile(content: string): string {
+  const match = /\\(?:includegraphics|includesvg)(?:\[[^\]]*\])?\{((?:\\detokenize\{)?[^{}]+(?:\})?)\}/
+    .exec(content);
+  return (match?.[1] ?? '')
+    .replace(/^\\detokenize\{/, '')
+    .replace(/\}$/, '')
+    .trim();
 }
 
 /** Snippet inserted by the visual equation builder. */
@@ -505,8 +551,7 @@ function renderEnvironment(
   if (env === 'figure' || env === 'figure*') {
     const caption = extractCommand(content, 'caption') ?? '';
     const label = extractCommand(content, 'label') ?? '';
-    const graphic = /\\(?:includegraphics|includesvg)(?:\[[^\]]*\])?\{([^{}]+)\}/.exec(content);
-    const file = graphic?.[1]?.trim() ?? '';
+    const file = figureIncludeFile(content);
     let body = '';
     if (file && ctx.resolveFigure) {
       const svg = ctx.resolveFigure(file);
@@ -727,7 +772,7 @@ p{margin:9px 0;text-align:justify}
 .lp-abstract h3{margin:0 0 6px;font-size:15px}
 .lp-equation{overflow-x:auto;margin:14px 0;text-align:center}
 .lp-figure{margin:20px 0;text-align:center}
-.lp-figure-art svg{max-width:100%;height:auto}
+.lp-figure-art svg,.lp-figure-art img{max-width:100%;height:auto;display:block;margin:0 auto}
 .lp-figure-placeholder{border:1px dashed var(--lp-border);padding:36px;color:var(--lp-muted);font-size:13px}
 figcaption{color:var(--lp-muted);font-size:13px;margin-top:8px}
 .lp-label{display:none}
