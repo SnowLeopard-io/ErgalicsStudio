@@ -8,26 +8,11 @@ import { enhanceMarkdownDom } from '@/core/markdown/enhance';
 import { downloadBlob } from '@/core/download';
 import { getVfs } from '@/core/vfs';
 import { fmtSize } from './format';
-
-const IMG_MIME: Record<string, string> = {
-  png: 'image/png',
-  jpg: 'image/jpeg',
-  jpeg: 'image/jpeg',
-  gif: 'image/gif',
-  webp: 'image/webp',
-  svg: 'image/svg+xml',
-  bmp: 'image/bmp',
-  avif: 'image/avif',
-};
+import { imageMime, listWorkspaceImages } from '@/core/workspace/images';
 
 /** True when a markdown image src must not be touched (external / inline). */
 function isExternalImgSrc(src: string): boolean {
   return /^(https?:|data:|blob:|mailto:)/i.test(src) || src.startsWith('#');
-}
-
-function imgExt(path: string): string {
-  const m = /\.(\w+)$/.exec(path);
-  return m ? (m[1]?.toLowerCase() ?? '') : '';
 }
 
 /** Join a base dir with a relative segment path, resolving `.` / `..`. */
@@ -66,23 +51,6 @@ function mdImageCandidates(src: string, mdPath: string): string[] {
 
 const MD_VIEWS = ['edit', 'preview', 'split'] as const;
 type MdView = (typeof MD_VIEWS)[number];
-
-/** Bounded recursive walk of the workspace tree collecting image files for
- *  the markdown "insert image" picker (workspace-sourced only — no local
- *  file dialog). Depth/amount caps keep pathological trees responsive. */
-async function listWorkspaceImages(rootPath: string): Promise<{ path: string; size: number }[]> {
-  const out: { path: string; size: number }[] = [];
-  const walk = async (dir: string, depth: number): Promise<void> => {
-    if (depth > 6 || out.length >= 500) return;
-    const entries = await getVfs().readDir(rootPath, dir); // missing dir → []
-    for (const entry of entries) {
-      if (entry.isDir) await walk(entry.path, depth + 1);
-      else if (IMG_MIME[imgExt(entry.name)]) out.push({ path: entry.path, size: entry.size });
-    }
-  };
-  await walk('', 0);
-  return out.sort((a, b) => a.path.localeCompare(b.path));
-}
 
 /**
  * File preview overlay (VS Code editor-area style). Renders by kind:
@@ -168,7 +136,7 @@ export function PreviewOverlay({ preview }: { preview: FilePreviewState }) {
             const bytes = await getVfs().readFileBinary(rootPath, path);
             if (cancelled) return;
             const blob = new Blob([bytes as BlobPart], {
-              type: IMG_MIME[imgExt(path)] ?? 'application/octet-stream',
+              type: imageMime(path) ?? 'application/octet-stream',
             });
             url = URL.createObjectURL(blob);
             cache.set(path, url);
