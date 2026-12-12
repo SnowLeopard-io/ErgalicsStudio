@@ -1,12 +1,14 @@
 // ==========================================================================
-// Research upgrade of the visualisation plugins — shared helpers + bar chart
-// (插件科研化需求清单 001 example.bar_chart)
+// Research upgrade of the visualisation plugins — shared helpers, bar chart
+// (插件科研化需求清单 001 example.bar_chart) and box plot (002 example.boxplot)
 //
 // Reference values: the spec asks for a comparison against R / SciPy. Those
 // runtimes are not available here, so intervals are checked against tabulated
 // critical values and closed-form expressions, aggregations against an
-// independent reduce() implementation, and resampling against its own
-// reproducibility contract.
+// independent reduce() implementation, resampling against its own
+// reproducibility contract, box statistics against the published output of R's
+// boxplot.stats(), and the rank tests against the classical exact U tables and
+// a brute-force enumeration written independently in this file.
 // ==========================================================================
 
 import { beforeAll, describe, expect, it, vi } from 'vitest';
@@ -17,17 +19,26 @@ import {
   setFigureSheetHost,
 } from '@ergalics/plugin-sdk/bridges';
 import { hashString, mulberry32 } from '@ergalics/plugin-sdk';
+import { mannWhitney } from '@ergalics/sci-kernels/stats/tests';
 import {
+  EXACT_SPLIT_LIMIT,
   bootstrapInterval,
   cellRng,
+  choose,
   clampNumber,
   dataFingerprint,
   holmAdjust,
+  isMissingToken,
+  mannWhitneyP,
+  mannWhitneyU,
+  rankSumDistribution,
+  readNumericToken,
   readSeed,
   seedParam,
   starsFor,
   studentInterval,
 } from '../packages/plugins/src/builtin/shared/chartResearch';
+import { normQuantile } from '../packages/plugins/src/builtin/shared/chartStats';
 import {
   BarChartPlugin,
   aggregate,
@@ -38,6 +49,23 @@ import {
   parseBars,
   type BarModel,
 } from '../packages/plugins/src/builtin/charts/barChart/plugin';
+import {
+  BoxPlotPlugin,
+  boxStats,
+  boxTests,
+  parseBoxData,
+  parseBoxGroups,
+  quantileBy,
+  type BoxGroup,
+  type BoxOptions,
+  type QuartileMethod,
+} from '../packages/plugins/src/builtin/charts/boxPlot/plugin';
+import {
+  boxPlotSpec,
+  boxPlotSpecFromStats,
+  type BoxSummary,
+} from '../packages/plugin-sdk/src/plot/statistics';
+import type { PlotSpec } from '../packages/plugin-sdk/src/plot/types';
 
 beforeAll(() => {
   (globalThis as { requestAnimationFrame?: unknown }).requestAnimationFrame = () => 1;
@@ -74,10 +102,14 @@ function fakeApi() {
   return { api, exportFile, notify };
 }
 
-/** Canvas whose 2-D context accepts every call and records arc() draws. */
+/** Canvas whose 2-D context accepts every call and records arc() / fillText() draws. */
 function recordingCanvas() {
   const arcs: unknown[][] = [];
-  const store: Record<string, unknown> = { arc: (...args: unknown[]) => arcs.push(args) };
+  const texts: unknown[][] = [];
+  const store: Record<string, unknown> = {
+    arc: (...args: unknown[]) => arcs.push(args),
+    fillText: (...args: unknown[]) => texts.push(args),
+  };
   const ctx = new Proxy(store, {
     get: (t, prop) => (prop in t ? t[prop as string] : () => {}),
     set: (t, prop, value) => {
@@ -92,7 +124,7 @@ function recordingCanvas() {
     height: 0,
     getContext: () => ctx,
   } as unknown as HTMLCanvasElement;
-  return { canvas, arcs };
+  return { canvas, arcs, texts };
 }
 
 async function startWith(text: string, canvas?: HTMLCanvasElement) {
@@ -373,7 +405,8 @@ describe('bar chart · research parameters', () => {
     const defs = plugin.getParams();
     const pick = (key: string) => defs.find((d: ParamDefinition) => d.key === key)!;
     expect(pick('aggregation')).toMatchObject({ type: 'select', value: 'mean' });
-    expect(pick('aggregation').type === 'select' && pick('aggregation').options.map((o) => o.value)).toEqual([
+    const aggregation = pick('aggregation');
+    expect(aggregation.type === 'select' && aggregation.options.map((o) => o.value)).toEqual([
       'sum',
       'mean',
       'median',
@@ -441,7 +474,7 @@ describe('bar chart · published conclusions', () => {
   });
 
   it('publishes the ANOVA and Holm-adjusted p-values of a replicated table', async () => {
-    const { plugin } = await startWith(
+    await startWith(
       ['A,10\nA,10.2\nA,9.8\nA,10.1\nA,9.9', 'B,20\nB,20.3\nB,19.7\nB,20.1\nB,19.9'].join('\n'),
     );
     const byKey = Object.fromEntries(
@@ -487,7 +520,7 @@ describe('bar chart · export reconciliation and Figure Studio', () => {
   });
 
   it('refuses to export before data is loaded', async () => {
-    const { plugin, exportFile, notify } = await startWith('A,1\n');
+    const { exportFile } = await startWith('A,1\n');
     clearScienceOutputs('example.bar_chart');
     const fresh = new BarChartPlugin();
     const api = fakeApi();
@@ -510,19 +543,19 @@ describe('bar chart · export reconciliation and Figure Studio', () => {
       const { plugin, notify } = await startWith('Jan,3,1\nFeb,4,2\n');
       plugin.updateParams({ stackMode: 'stacked', sendToFigure: true });
       await vi.waitFor(() => expect(host.addPanel).toHaveBeenCalledTimes(1));
-      const spec = host.addPanel.mock.calls[0]![1];
-      const bars = spec.series.filter((s: { kind: string }) => s.kind === 'bar').map((s) => s.bars[0]);
+      const spec = panelCalls(host)[0]![1];
+      const bars = spec.series.filter((s) => s.kind === 'bar').map((s) => s.bars?.[0]);
       // February: the second series starts where the first one ends.
-      const feb = bars.filter((b: { x0: number }) => b.x0 > 0);
-      expect(feb.map((b: { y: number; y0: number }) => [b.y0, b.y])).toEqual([
+      const feb = bars.filter((b) => (b?.x0 ?? 0) > 0);
+      expect(feb.map((b) => [b?.y0, b?.y])).toEqual([
         [0, 4],
         [4, 6],
       ]);
       // February stacks to 4 + 2 = 6; the domain covers every segment and zero.
-      expect(spec.yDomain[0]).toBeLessThanOrEqual(0);
-      expect(spec.yDomain[1]).toBeGreaterThanOrEqual(6);
+      expect(spec.yDomain![0]).toBeLessThanOrEqual(0);
+      expect(spec.yDomain![1]).toBeGreaterThanOrEqual(6);
       expect(notify).toHaveBeenCalledWith('info', expect.stringContaining('Figure Studio'));
-      const caption = String(host.updateSheet.mock.calls[0]![1].caption);
+      const caption = String(sheetCalls(host)[0]![1].caption);
       expect(caption).toContain('series stacked');
     } finally {
       setFigureSheetHost(null);
@@ -542,5 +575,529 @@ describe('bar chart · export reconciliation and Figure Studio', () => {
       plugin.updateParams({ showPoints: false, showLabels: false, order: 'desc' });
       expect(() => plugin.render({ canvas2d: rec.canvas } as unknown as ContainerCapabilities)).not.toThrow();
     }
+  });
+});
+
+// ---- box plot (PDF 002) -------------------------------------------------------
+
+const BOX_DEFAULTS: BoxOptions = { quartileMethod: 'type7', whisker: '1.5iqr', outlierRule: 'tukey' };
+const range = (lo: number, hi: number): number[] => Array.from({ length: hi - lo + 1 }, (_, i) => lo + i);
+const group = (name: string, values: number[], missing = 0): BoxGroup => ({ name, values, missing });
+const quartiles = (sorted: number[], method: QuartileMethod): number[] =>
+  [0.25, 0.5, 0.75].map((p) => quantileBy(sorted, p, method));
+
+/** Standard-normal sample by Box–Muller from a seeded generator. */
+function normalSample(n: number, seed: number): number[] {
+  const rng = mulberry32(seed);
+  const out: number[] = [];
+  while (out.length < n) {
+    const radius = Math.sqrt(-2 * Math.log(Math.max(rng(), 1e-12)));
+    const angle = 2 * Math.PI * rng();
+    out.push(radius * Math.cos(angle), radius * Math.sin(angle));
+  }
+  return out;
+}
+
+/** Independent reference: split every subset by hand and count the pair scores. */
+function bruteForceUDistribution(values: number[], n1: number): Map<number, number> {
+  const out = new Map<number, number>();
+  const walk = (i: number, a: number[], b: number[]): void => {
+    if (i === values.length) {
+      if (a.length !== n1) return;
+      let u = 0;
+      for (const x of a) for (const y of b) u += x > y ? 1 : x === y ? 0.5 : 0;
+      const key = Math.round(2 * u);
+      out.set(key, (out.get(key) ?? 0) + 1);
+      return;
+    }
+    a.push(values[i]!);
+    walk(i + 1, a, b);
+    a.pop();
+    b.push(values[i]!);
+    walk(i + 1, a, b);
+    b.pop();
+  };
+  walk(0, [], []);
+  return out;
+}
+
+const sortedEntries = (map: Map<number, number>): Array<[number, number]> =>
+  [...map].sort((x, y) => x[0] - y[0]);
+
+describe('box plot · parsing with missing values', () => {
+  it('keeps the legacy grouped and multi-column readings', () => {
+    expect(parseBoxGroups('group,value\nA,1\nA,3\nB,10\n')).toEqual([
+      { name: 'A', values: [1, 3], missing: 0 },
+      { name: 'B', values: [10], missing: 0 },
+    ]);
+    const legacy = parseBoxData('A,1\nA,3\nB,10\n');
+    expect(legacy.find((s) => s.name === 'A')).toMatchObject({ median: 2, min: 1, max: 3, n: 2, missing: 0 });
+    expect(legacy.find((s) => s.name === 'B')).toMatchObject({ median: 10 });
+    expect(parseBoxGroups('')).toEqual([]);
+    expect(parseBoxGroups('A,1\n')).toEqual([]);
+  });
+
+  it('counts non-numeric cells instead of dropping them, without mistaking them for a header', () => {
+    expect(parseBoxGroups('A,1\nA,NA\nA,\nA,2\nB,1\nB,nan\nB,3\nB,-\nB,4\n')).toEqual([
+      { name: 'A', values: [1, 2], missing: 2 },
+      { name: 'B', values: [1, 3, 4], missing: 2 },
+    ]);
+    // The first line is data although it carries a missing marker.
+    expect(parseBoxGroups('A,NA\nA,2\n')[0]).toEqual({ name: 'A', values: [2], missing: 1 });
+  });
+
+  it('reads one box per column, skips an index column and keeps a blank cell as missing', () => {
+    expect(parseBoxGroups(',a,b\n1,2,NA\n2,4,6\n')).toEqual([
+      { name: 'a', values: [2, 4], missing: 0 },
+      { name: 'b', values: [6], missing: 1 },
+    ]);
+    expect(parseBoxGroups('1 2\n3 4\n5 6\n').map((g) => g.name)).toEqual(['col1', 'col2']);
+  });
+
+  it('parses numbers strictly and knows the common missing markers', () => {
+    expect(readNumericToken(' 1.5e3 ')).toBe(1500);
+    expect(readNumericToken('.5')).toBe(0.5);
+    for (const token of ['0x10', '', '   ', 'Infinity', '1,5', 'abc']) {
+      expect(readNumericToken(token), token).toBeNull();
+    }
+    for (const token of ['NA', ' n/a ', 'NaN', 'null', '-', '?', '#N/A']) {
+      expect(isMissingToken(token), token).toBe(true);
+    }
+    expect(isMissingToken('nose')).toBe(false);
+    expect(isMissingToken('1')).toBe(false);
+  });
+});
+
+describe('box plot · quartile algorithms', () => {
+  it('Tukey hinges are the medians of the halves that contain the overall median', () => {
+    // R: fivenum(1:7) → 1, 2.5, 4, 5.5, 7; fivenum(1:10) → 1, 3, 5.5, 8, 10.
+    expect(quartiles(range(1, 7), 'tukey')).toEqual([2.5, 4, 5.5]);
+    expect(quartiles(range(1, 10), 'tukey')).toEqual([3, 5.5, 8]);
+    expect(quartiles(range(1, 4), 'tukey')).toEqual([1.5, 2.5, 3.5]);
+    expect(quartiles(range(1, 5), 'tukey')).toEqual([2, 3, 4]);
+    expect(quantileBy([9], 0.25, 'tukey')).toBe(9);
+  });
+
+  it('type-7 interpolates where nearest rank rounds up to an observation', () => {
+    expect(quartiles(range(1, 10), 'type7')).toEqual([3.25, 5.5, 7.75]);
+    expect(quartiles(range(1, 10), 'nearest')).toEqual([3, 5, 8]);
+    // 0.1 · 30 is 3.0000000000000004 in floating point: the rank must not skip.
+    expect(quantileBy(range(1, 30), 0.1, 'nearest')).toBe(3);
+  });
+
+  it('matches the theoretical quartiles of a standard-normal sample within 0.01', () => {
+    const sample = normalSample(400_000, 20241213).sort((a, b) => a - b);
+    const actual = quartiles(sample, 'type7');
+    [0.25, 0.5, 0.75].forEach((p, i) => {
+      expect(Math.abs(actual[i]! - normQuantile(p))).toBeLessThan(0.01);
+    });
+  });
+});
+
+describe('box plot · whisker rules and outliers', () => {
+  it('reproduces R boxplot.stats(1:10): 1, 3.25, 5.5, 7.75, 10 and no outliers', () => {
+    const box = boxStats(group('x', range(1, 10)), BOX_DEFAULTS);
+    expect([box.min, box.q1, box.median, box.q3, box.max, box.iqr, box.n]).toEqual([1, 3.25, 5.5, 7.75, 10, 4.5, 10]);
+    expect(box.outliers).toEqual([]);
+    expect(box.mean).toBeCloseTo(5.5, 12);
+  });
+
+  it('flags an extreme outlier beyond the whiskers', () => {
+    const box = boxStats(group('x', [...range(1, 11), 100]), BOX_DEFAULTS);
+    expect([box.min, box.q1, box.median, box.q3, box.max]).toEqual([1, 3.75, 6.5, 9.25, 11]);
+    expect(box.outliers).toEqual([100]);
+  });
+
+  it('switches the whiskers to min–max or to the 10th / 90th percentile', () => {
+    const values = [...range(1, 10), 100];
+    const minmax = boxStats(group('x', values), { ...BOX_DEFAULTS, whisker: 'minmax' });
+    expect([minmax.min, minmax.max, minmax.outliers]).toEqual([1, 100, []]);
+    const percentile = boxStats(group('x', values), { ...BOX_DEFAULTS, whisker: 'percentile' });
+    // type-7 at (n − 1)·p with n = 11: the 2nd and the 10th observation. Both
+    // extremes lie outside them, so each is flagged.
+    expect([percentile.min, percentile.max, percentile.outliers]).toEqual([2, 10, [1, 100]]);
+  });
+
+  it('far-out keeps a 1.5·IQR outlier inside and lengthens the whisker', () => {
+    const values = [...range(1, 10), 20];
+    const tukey = boxStats(group('x', values), BOX_DEFAULTS);
+    const farout = boxStats(group('x', values), { ...BOX_DEFAULTS, outlierRule: 'farout' });
+    expect([tukey.max, tukey.outliers]).toEqual([10, [20]]);
+    expect([farout.max, farout.outliers]).toEqual([20, []]);
+  });
+
+  it('keeps an observation that lies exactly on the fence', () => {
+    const integers = boxStats(group('x', [0, 1, 2, 3, 6]), BOX_DEFAULTS);
+    expect([integers.max, integers.outliers]).toEqual([6, []]);
+    const decimals = boxStats(group('x', [0.1, 0.3, 0.3, 0.5, 0.8]), BOX_DEFAULTS);
+    expect([decimals.max, decimals.outliers]).toEqual([0.8, []]);
+  });
+
+  it('n = 5 of one identical value: zero IQR, no outliers, finite whiskers', () => {
+    expect(boxStats(group('x', [7, 7, 7, 7, 7]), BOX_DEFAULTS)).toMatchObject({
+      min: 7, q1: 7, median: 7, q3: 7, max: 7, iqr: 0, n: 5, outliers: [],
+    });
+    // A constant box still flags a value above it.
+    expect(boxStats(group('x', [7, 7, 7, 7, 7, 7, 7, 7, 9]), BOX_DEFAULTS)).toMatchObject({
+      q1: 7, q3: 7, max: 7, outliers: [9],
+    });
+    expect(boxStats(group('x', [1, 2, 3], 4), BOX_DEFAULTS)).toMatchObject({ n: 3, missing: 4 });
+  });
+});
+
+describe('Mann–Whitney · exact, normal and seeded routes', () => {
+  it('enumerates the classical exact U distribution', () => {
+    const dist = rankSumDistribution([1, 2, 3, 4, 5, 6, 7, 8], 4);
+    // Published table for n1 = n2 = 4: U = 0…4 occurs 1, 1, 2, 3, 5 times; U = 8 eight times.
+    expect([0, 2, 4, 6, 8, 16].map((u2) => dist.get(u2))).toEqual([1, 1, 2, 3, 5, 8]);
+    let total = 0;
+    for (const count of dist.values()) total += count;
+    expect(total).toBe(70);
+    expect(choose(18, 9)).toBe(48620);
+    expect(choose(19, 9, EXACT_SPLIT_LIMIT)).toBe(Infinity);
+  });
+
+  it('agrees with a brute-force enumeration on tied samples', () => {
+    // Seven values with a three-way tie: every one of the 35 splits scored pair by pair.
+    for (const [values, n1] of [
+      [[1, 2, 2], 1],
+      [[1, 2, 2, 2, 3, 4, 5], 3],
+      [[3, 3, 3, 7, 7], 2],
+    ] as Array<[number[], number]>) {
+      const ours = rankSumDistribution([...values].sort((a, b) => a - b), n1);
+      const reference = bruteForceUDistribution(values, n1);
+      expect(sortedEntries(ours)).toEqual(sortedEntries(reference));
+      let total = 0;
+      for (const count of ours.values()) total += count;
+      expect(total).toBe(choose(values.length, n1));
+    }
+    // Mid-ranks 1, 3, 3, 3, 5, 6: U(A) = (1 + 3 + 3) − 3·4/2 = 1, and U(A) + U(B) = n₁·n₂.
+    expect(mannWhitneyU([1, 2, 2], [2, 3, 4])).toBe(1);
+    expect(mannWhitneyU([2, 3, 4], [1, 2, 2])).toBe(8);
+    expect(mannWhitneyU([4, 5, 6], [1, 2, 3])).toBe(9);
+  });
+
+  it('returns the textbook exact p-values for completely separated samples', () => {
+    expect(mannWhitneyP([1, 2, 3], [4, 5, 6])).toEqual({ u: 0, p: 0.1, method: 'exact', draws: 0 });
+    expect(mannWhitneyP(range(1, 5), range(6, 10))!.p).toBeCloseTo(2 / 252, 12);
+    expect(mannWhitneyP([], [1])).toBeNull();
+  });
+
+  it('uses the normal approximation from 50 pooled observations and matches the kernel', () => {
+    const a = range(1, 25);
+    const b = range(26, 50);
+    const result = mannWhitneyP(a, b)!;
+    expect(result.method).toBe('normal');
+    expect(result.p).toBeCloseTo(mannWhitney([...a], [...b]).pValue, 12);
+  });
+
+  it('falls back to seeded permutations when enumeration is unaffordable, reproducibly', () => {
+    const a = range(1, 12);
+    const b = range(13, 24);
+    const first = mannWhitneyP(a, b, { seed: 7 })!;
+    expect(first).toEqual({ u: 0, p: 1 / 10_001, method: 'montecarlo', draws: 10_000 });
+    expect(mannWhitneyP(a, b, { seed: 7 })).toEqual(first);
+    // The exact value for n1 = n2 = 12 is 2 / C(24, 12): 2.7 million splits, out of the enumeration budget.
+    expect(first.method).toBe('montecarlo');
+    const forced = mannWhitneyP(a, b, { exactLimit: 3e6 })!;
+    expect(forced.method).toBe('exact');
+    expect(forced.p).toBeCloseTo(2 / 2_704_156, 12);
+    // No permutation of separated samples can be as extreme, so the estimate
+    // bottoms out at 1 / (draws + 1) — a conservative floor, not a zero.
+    expect(first.p).toBeGreaterThan(forced.p);
+    // On overlapping samples the permutation p sits within Monte Carlo error of the exact one, and the seed is live.
+    const mild = range(1, 12);
+    const shifted = range(4, 15);
+    const permutation = mannWhitneyP(mild, shifted, { seed: 11 })!;
+    const exact = mannWhitneyP(mild, shifted, { exactLimit: 3e6 })!;
+    expect(Math.abs(permutation.p - exact.p)).toBeLessThan(0.02);
+    expect(mannWhitneyP(mild, shifted, { seed: 12 })).not.toEqual(permutation);
+    expect(permutation.p).not.toBe(1 / 10_001);
+  });
+});
+
+describe('box plot · group tests', () => {
+  it('runs Kruskal–Wallis across the groups and Mann–Whitney against the first one', () => {
+    const tests = boxTests(
+      [group('A', range(1, 10)), group('B', range(21, 30)), group('C', range(2, 11))],
+      0.05,
+      42,
+    )!;
+    expect(tests.reference).toBe('A');
+    expect(tests.kruskal!.p).toBeLessThan(1e-3);
+    expect(tests.methods).toEqual([null, 'montecarlo', 'montecarlo']);
+    // One Holm step doubles the smallest (and only significant) p; the
+    // permutation floor 1 / 10001 doubled is still below 0.001.
+    expect(tests.adjusted[1]).toBeCloseTo(2 / 10_001, 12);
+    expect(tests.adjusted[2]).toBeGreaterThan(0.2);
+    expect(tests.stars).toEqual(['', '***', '']);
+  });
+
+  it('is exact for small groups and skips groups without observations', () => {
+    const tests = boxTests([group('A', [1, 2, 3]), group('B', [4, 5, 6])], 0.05, 42)!;
+    expect(tests.methods).toEqual([null, 'exact']);
+    expect(tests.adjusted[1]).toBe(0.1);
+    expect(tests.stars).toEqual(['', '']);
+    expect(boxTests([group('A', [1, 2, 3])], 0.05, 42)).toBeNull();
+    const withEmpty = boxTests([group('A', [1, 2]), group('B', []), group('C', [3])], 0.05, 42)!;
+    expect(withEmpty.methods).toEqual([null, null, 'exact']);
+  });
+});
+
+describe('SDK · boxPlotSpecFromStats', () => {
+  it('reproduces boxPlotSpec for Tukey summaries and keeps caller-chosen whiskers', () => {
+    const groups = [group('a', [1, 2, 3, 4, 5, 100]), group('b', [2, 4, 6, 8])];
+    const summaries: BoxSummary[] = groups.map((g) => {
+      const box = boxStats(g, BOX_DEFAULTS);
+      return {
+        name: g.name, q1: box.q1, median: box.median, q3: box.q3,
+        whiskerLow: box.min, whiskerHigh: box.max, outliers: box.outliers,
+      };
+    });
+    expect(boxPlotSpecFromStats(summaries, { title: 't' })).toEqual(boxPlotSpec(groups, { title: 't' }));
+    const wide = boxPlotSpecFromStats(
+      [{ name: 'a', q1: 2, median: 3, q3: 4, whiskerLow: 1, whiskerHigh: 100 }],
+      {},
+    );
+    expect(wide.yDomain![1]).toBeGreaterThan(100);
+    expect(wide.xTicksOverride).toEqual([{ pos: 0, label: 'a' }]);
+  });
+});
+
+// ---- box plot: plugin behaviour ----------------------------------------------
+
+/** Figure Studio host double: the panel specs pushed through addPanel(). */
+function figureHost() {
+  return {
+    getActiveSheetId: () => null,
+    createSheet: vi.fn(() => 'sheet-1'),
+    addPanel: vi.fn(() => 'panel-1'),
+    updateSheet: vi.fn(),
+  };
+}
+
+type FigureHost = ReturnType<typeof figureHost>;
+
+/** vi.fn() without parameters types its calls as empty tuples; widen them. */
+function panelCalls(host: FigureHost): Array<[string, PlotSpec]> {
+  return host.addPanel.mock.calls as unknown as Array<[string, PlotSpec]>;
+}
+
+function sheetCalls(host: FigureHost): Array<[string, { caption: unknown }]> {
+  return host.updateSheet.mock.calls as unknown as Array<[string, { caption: unknown }]>;
+}
+
+async function startBox(text: string, canvas?: HTMLCanvasElement) {
+  const out = fakeApi();
+  const plugin = new BoxPlotPlugin();
+  await plugin.init(out.api);
+  if (canvas) {
+    await plugin.activate?.({
+      container: { canvas2d: canvas } as unknown as ContainerCapabilities,
+    } as Parameters<NonNullable<Plugin['activate']>>[0]);
+  }
+  await plugin.loadData?.(new File([text], 'groups.csv'));
+  return { plugin, ...out };
+}
+
+const published = (id: string): Record<string, string> =>
+  Object.fromEntries(getScienceOutputs()[id]!.metrics.map((m) => [m.key, m.value]));
+
+describe('box plot · plugin', () => {
+  it('declares the spec parameters with the documented defaults and bilingual labels', async () => {
+    const { plugin } = await startBox('A,1\nA,2\nA,3\n');
+    const defs = plugin.getParams();
+    const pick = (key: string) => defs.find((d: ParamDefinition) => d.key === key)!;
+    expect(pick('quartileMethod')).toMatchObject({ type: 'select', value: 'type7' });
+    expect(pick('whisker')).toMatchObject({ type: 'select', value: '1.5iqr' });
+    expect(pick('outlierRule')).toMatchObject({
+      type: 'select', value: 'tukey', visibleWhen: { key: 'whisker', in: ['1.5iqr'] },
+    });
+    expect(pick('test')).toMatchObject({ type: 'select', value: 'kruskal' });
+    expect(pick('alpha')).toMatchObject({ type: 'number', value: 0.05 });
+    expect(pick('seed')).toMatchObject({ type: 'number', value: 42 });
+    const options = (key: string) => {
+      const def = pick(key);
+      return def.type === 'select' ? def.options.map((o) => o.value) : [];
+    };
+    expect(options('quartileMethod')).toEqual(['type7', 'tukey', 'nearest']);
+    expect(options('whisker')).toEqual(['1.5iqr', 'minmax', 'percentile']);
+    expect(options('test')).toEqual(['none', 'kruskal', 'mannwhitney']);
+    for (const def of defs) {
+      expect(def.labelI18n?.['zh-CN'], `${def.key} zh`).toBeTruthy();
+      expect(def.labelI18n?.['en-US'], `${def.key} en`).toBeTruthy();
+      if (def.type === 'select') {
+        for (const o of def.options) {
+          expect(o.labelI18n?.['zh-CN'], `${def.key}.${o.value} zh`).toBeTruthy();
+          expect(o.labelI18n?.['en-US'], `${def.key}.${o.value} en`).toBeTruthy();
+        }
+      }
+    }
+  });
+
+  it('applies updates, clamps α and ignores unknown values', async () => {
+    const { plugin } = await startBox('A,1\nA,2\nA,3\nB,1\nB,2\nB,3\n');
+    plugin.updateParams({
+      quartileMethod: 'tukey', whisker: 'percentile', outlierRule: 'farout', test: 'mannwhitney', seed: 2.7, alpha: 99,
+    });
+    const state = (plugin as unknown as { state: Record<string, unknown> }).state;
+    expect(state).toMatchObject({
+      quartileMethod: 'tukey', whisker: 'percentile', outlierRule: 'farout', test: 'mannwhitney', seed: 2, alpha: 0.5,
+    });
+    plugin.updateParams({ quartileMethod: 'mode', whisker: 'iqr', test: 't-test', alpha: -3 });
+    expect(state).toMatchObject({
+      quartileMethod: 'tukey', whisker: 'percentile', test: 'mannwhitney', alpha: 0.001,
+    });
+  });
+
+  it('warns on empty data and publishes nothing', async () => {
+    const { plugin, exportFile, notify } = await startBox('');
+    const id = plugin.manifest.id;
+    clearScienceOutputs(id);
+    await plugin.loadData?.(new File([''], 'empty.csv'));
+    expect(notify).toHaveBeenCalledWith('warning', expect.stringContaining('No valid numeric data'));
+    expect(getScienceOutputs()[id]).toBeUndefined();
+    plugin.updateParams({ exportCsv: true });
+    expect(exportFile).not.toHaveBeenCalled();
+  });
+
+  it('publishes each group’s summary, the selected test and the rules behind them', async () => {
+    const { plugin } = await startBox(
+      'A,1\nA,NA\nA,2\nA,3\nA,4\nA,10\nB,20\nB,21\nB,22\nB,23\nB,24\n',
+    );
+    const id = plugin.manifest.id;
+    let byKey = published(id);
+    // A = [1, 2, 3, 4, 10] with one excluded cell: Q3 + 1.5·IQR = 7, so 10 is an outlier.
+    expect(Number(byKey['med:A'])).toBeCloseTo(3, 12);
+    expect(Number(byKey['q1:A'])).toBeCloseTo(2, 12);
+    expect(Number(byKey['q3:A'])).toBeCloseTo(4, 12);
+    expect(Number(byKey['iqr:A'])).toBeCloseTo(2, 12);
+    expect(Number(byKey['whiskLow:A'])).toBeCloseTo(1, 12);
+    expect(Number(byKey['whiskHigh:A'])).toBeCloseTo(4, 12);
+    expect(byKey['n:A']).toBe('5');
+    expect(byKey['missing:A']).toBe('1');
+    expect(byKey.missingTotal).toBe('1');
+    expect(byKey['out:A']).toBe('1');
+    expect(byKey.outTotal).toBe('1');
+    expect(byKey.quartileMethod).toBe('type7');
+    expect(byKey.whisker).toBe('1.5iqr');
+    expect(byKey.test).toBe('kruskal');
+    expect(byKey.seed).toBe('42');
+    expect(Number(byKey.alpha)).toBeCloseTo(0.05, 12);
+    expect(byKey.dataHash).toMatch(/^[0-9a-f]{16}$/);
+    expect(byKey.kwP).toBeTruthy();
+    expect(byKey['p:B']).toBeUndefined();
+
+    plugin.updateParams({ test: 'mannwhitney' });
+    const metrics = getScienceOutputs()[id]!.metrics;
+    byKey = published(id);
+    expect(byKey.kwP).toBeUndefined();
+    expect(byKey.test).toBe('mannwhitney');
+    // B = [20…24] against A = [1, 2, 3, 4, 10]: U = 0, exact p = 2 / C(10, 5).
+    const pB = metrics.find((m) => m.key === 'p:B')!;
+    expect(pB.severity).toBe('warn');
+    expect(pB.hint).toContain('exact enumeration');
+    expect(Number(byKey['p:B'])).toBeCloseTo(2 / 252, 6);
+
+    plugin.updateParams({ test: 'none', whisker: 'minmax' });
+    byKey = published(id);
+    expect(Object.keys(byKey).some((key) => key.startsWith('kw') || key.startsWith('p:'))).toBe(false);
+    expect(Number(byKey['whiskHigh:A'])).toBe(10);
+    expect(byKey['out:A']).toBe('0');
+    expect(byKey.outTotal).toBe('0');
+    await plugin.destroy?.();
+    expect(getScienceOutputs()[id]).toBeUndefined();
+  });
+
+  it('keeps the conclusions stable across a redraw (no record churn)', async () => {
+    const { plugin } = await startBox('A,1\nA,2\nA,3\nB,10\nB,11\nB,12\n');
+    const id = plugin.manifest.id;
+    const before = getScienceOutputs()[id]!;
+    plugin.updateParams({ showOutliers: false });
+    plugin.render({ canvas2d: recordingCanvas().canvas } as unknown as ContainerCapabilities);
+    const after = getScienceOutputs()[id]!;
+    expect(after.seq).toBe(before.seq);
+    expect(after.metrics).toEqual(before.metrics);
+  });
+
+  it('exports the plotted summaries under the rules of the same payload', async () => {
+    const text = [
+      ...range(1, 10).map((v) => `A,${v}`),
+      'A,20',
+      'B,3', 'B,4', 'B,5', 'B,NA',
+    ].join('\n');
+    const { plugin, exportFile } = await startBox(text);
+    plugin.updateParams({ test: 'mannwhitney', exportCsv: true });
+    const textOut = await (exportFile.mock.calls[0]![1] as Blob).text();
+    const [header, ...rows] = textOut.replace(/^\uFEFF/, '').split('\r\n').map((line) => line.split(','));
+    expect(header).toEqual([
+      'name', 'whiskerLow', 'q1', 'median', 'q3', 'whiskerHigh', 'iqr', 'n', 'outlierCount', 'missing', 'mean',
+      'quartileMethod', 'whisker', 'test', 'omnibusP', 'adjustedP', 'alpha',
+    ]);
+    expect(rows.map((r) => r[0])).toEqual(['A', 'B']);
+    const a = rows[0]!;
+    const b = rows[1]!;
+    expect(a.slice(1, 10).map(Number)).toEqual([1, 3.5, 6, 8.5, 10, 5, 11, 1, 0]);
+    expect(Number(a[10])).toBeCloseTo(75 / 11, 6);
+    expect(a.slice(11)).toEqual(['type7', '1.5iqr', 'mannwhitney', '', '', '0.05']);
+    expect(b.slice(1, 11).map(Number)).toEqual([3, 3.5, 4, 4.5, 5, 1, 3, 0, 1, 4]);
+    expect(Number(b[15])).toBeCloseTo(boxTests(parseBoxGroups(text), 0.05, 42)!.adjusted[1]!, 6);
+    // The export follows a rule change submitted in the same payload.
+    plugin.updateParams({ whisker: 'minmax', test: 'kruskal', exportCsv: true });
+    const rows2 = (await (exportFile.mock.calls[1]![1] as Blob).text())
+      .replace(/^\uFEFF/, '')
+      .split('\r\n')
+      .map((line) => line.split(','));
+    expect(rows2[0]).toEqual(header);
+    expect(rows2[1]!.slice(1, 11).map(Number)).toEqual([1, 3.5, 6, 8.5, 20, 5, 11, 0, 0, 75 / 11]);
+    expect(rows2[1]!.slice(11, 16)).toEqual(['type7', 'minmax', 'kruskal', expect.any(String), '']);
+  });
+
+  it('pushes a vector panel built from the plugin’s own summaries', async () => {
+    const host = figureHost();
+    setFigureSheetHost(host);
+    try {
+      const { plugin } = await startBox(
+        [...range(1, 10).map((v) => `A,${v}`), ...range(2, 11).map((v) => `B,${v}`)].join('\n'),
+      );
+      plugin.updateParams({ quartileMethod: 'tukey', sendToFigure: true });
+      await vi.waitFor(() => expect(host.addPanel).toHaveBeenCalledTimes(1));
+      const spec = panelCalls(host)[0]![1];
+      const outline = spec.series.find((s) => s.name === 'A · box')!;
+      // Tukey hinges of 1…10; the SDK default (type 7) would give 3.25 / 7.75.
+      expect([...new Set(outline.points?.map((p) => p.y))].sort((x, y) => x - y)).toEqual([3, 8]);
+      expect(spec.xTicksOverride).toEqual([
+        { pos: 0, label: 'A' }, { pos: 1, label: 'B' },
+      ]);
+      expect(String(sheetCalls(host)[0]![1].caption)).toContain('Tukey hinges');
+    } finally {
+      setFigureSheetHost(null);
+    }
+  });
+
+  it('draws every rule combination and annotates n and the excluded cells', async () => {
+    const rec = recordingCanvas();
+    const text = [
+      ...range(1, 4).map(() => 'A,7'), 'A,7', 'A,NA',
+      ...range(1, 10).map((v) => `B,${v}`), 'B,20', 'B,NA',
+      'C,100', 'C,2',
+    ].join('\n');
+    const { plugin } = await startBox(text, rec.canvas);
+    for (const quartileMethod of ['type7', 'tukey', 'nearest']) {
+      for (const whisker of ['1.5iqr', 'minmax', 'percentile']) {
+        for (const outlierRule of ['tukey', 'farout']) {
+          for (const test of ['none', 'kruskal', 'mannwhitney']) {
+            plugin.updateParams({ quartileMethod, whisker, outlierRule, test, showMean: true, showOutliers: true });
+            plugin.updateParams({ showMean: false, showOutliers: false, test: 'none' });
+          }
+        }
+      }
+    }
+    // The recording canvas accumulates every draw: read the final frame only.
+    const before = rec.texts.length;
+    plugin.updateParams({ showOutliers: true, test: 'mannwhitney' });
+    const labels = rec.texts.slice(before).map((call) => String(call[0]));
+    expect(labels.filter((label) => /^n=\d/.test(label))).toEqual(['n=5 ·1 NA', 'n=11 ·1 NA', 'n=2']);
+    expect(labels.some((label) => label.includes('Mann–Whitney'))).toBe(true);
   });
 });

@@ -31,12 +31,14 @@ export { svgAspectRatio, fitSvgBox } from './pdf-svg';
 export * from './geometry';
 export {
   boxPlotSpec,
+  boxPlotSpecFromStats,
   densityContourPlotSpec,
   dualAxisPlotSpec,
   errorBarPlotSpec,
   qqPlotSpec,
   regressionPlotSpec,
   violinPlotSpec,
+  type BoxSummary,
   type ErrorBarItem,
   type GroupSample,
   type StatChartOptions,

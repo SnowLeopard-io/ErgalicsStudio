@@ -98,7 +98,10 @@ const COMPUTED_CASES: ComputedCaseDef[] = [
   {
     name: 'boxPlot',
     base: 'box-plot',
-    header: 'name,min,q1,median,q3,max,n',
+    // Research upgrade (spec 002): the whisker ends carry their real names and
+    // the IQR, outlier / missing counts, mean, rules and test columns follow.
+    header:
+      'name,whiskerLow,q1,median,q3,whiskerHigh,iqr,n,outlierCount,missing,mean,quartileMethod,whisker,test,omnibusP,adjustedP,alpha',
     Ctor: BoxPlotPlugin,
     file: CSV('groups.csv', 'A,1\nA,2\nA,3\nB,10\nB,11\nB,12\n'),
   },
