@@ -5,6 +5,7 @@
 // runtime errors are visible instead of failing silently.
 // ==========================================================================
 
+import { Button } from '@ergalics/ui';
 import { useT } from '@/i18n';
 import { useBlockStore } from '@/stores/blockStore';
 import type { FlowBuildStats } from '@/stores/blockStore';
@@ -100,31 +101,28 @@ export function BlockToolbar() {
   return (
     <div className="block-toolbar-wrap">
       <div className="block-toolbar">
-        <button
-          type="button"
-          className="btn btn-primary"
+        <Button
+          variant="primary"
           disabled={isRunning || count === 0}
           onClick={() => void run()}
         >
           {isRunning ? t('blocks.running') : t('blocks.run')}
-        </button>
-        <button type="button" className="btn" disabled={count === 0} onClick={clear}>
+        </Button>
+        <Button disabled={count === 0} onClick={clear}>
           {t('blocks.clear')}
-        </button>
-        <button
-          type="button"
-          className="btn"
+        </Button>
+        <Button
           disabled={isRunning || count === 0}
           title={t('blocks.build.preview_hint')}
           onClick={() => void previewBuild()}
         >
           {t('blocks.build.preview')}
-        </button>
+        </Button>
         {boundPath && (
-          <button type="button" className="btn" onClick={() => void saveBoundFile()}>
+          <Button onClick={() => void saveBoundFile()}>
             <DownloadIcon size={12} />
             {t('workbench.editor.save')}
-          </button>
+          </Button>
         )}
         {buildPreview && !lastBuild && (
           <div
@@ -166,14 +164,12 @@ export function BlockToolbar() {
           </div>
         )}
         {lastAttestation && (
-          <button
-            type="button"
-            className="btn"
+          <Button
             title={t('blocks.build.attestation_hint')}
             onClick={downloadAttestation}
           >
             {t('blocks.build.attestation')}
-          </button>
+          </Button>
         )}
       </div>
 

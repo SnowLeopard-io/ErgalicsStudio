@@ -8,6 +8,7 @@
 // disk when the file changes externally while the buffer is clean.
 // ==========================================================================
 
+import { Button, IconButton } from '@ergalics/ui';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type * as MonacoNS from 'monaco-editor';
 import { useT } from '@/i18n';
@@ -335,9 +336,8 @@ export function CodeFileEditor({ path }: { path: string }) {
           <strong>{t('external.change_title')}</strong>
           <span>{t('external.change_desc', { path })}</span>
           <div className="keybind-tools">
-            <button
-              type="button"
-              className="btn btn-sm btn-primary"
+            <Button
+              size="sm" variant="primary"
               onClick={() => {
                 const key = editorTabKey(path);
                 const disk = useAppStore.getState().editorFiles[key]?.diskContent ?? '';
@@ -353,10 +353,9 @@ export function CodeFileEditor({ path }: { path: string }) {
               }}
             >
               {t('external.reload')}
-            </button>
-            <button
-              type="button"
-              className="btn btn-sm"
+            </Button>
+            <Button
+              size="sm"
               onClick={() => {
                 useAppStore.setState((s) => {
                   const key = editorTabKey(path);
@@ -368,10 +367,10 @@ export function CodeFileEditor({ path }: { path: string }) {
               }}
             >
               {t('external.keep')}
-            </button>
-            <button type="button" className="btn btn-sm" onClick={() => setShowExternalDiff((v) => !v)}>
+            </Button>
+            <Button size="sm" onClick={() => setShowExternalDiff((v) => !v)}>
               {t('external.preview')}
-            </button>
+            </Button>
           </div>
           {showExternalDiff && (
             <div className="external-diff">
@@ -385,45 +384,41 @@ export function CodeFileEditor({ path }: { path: string }) {
       )}
       <div className="central-file-editor-toolbar">
         <SaveButton dirty={state.dirty} onSave={save} />
-        <button type="button" className="btn btn-sm" onClick={openInCodeMode} title={t('workbench.editor.open_in_mode_code')}>
+        <Button size="sm" onClick={openInCodeMode} title={t('workbench.editor.open_in_mode_code')}>
           {t('workbench.editor.open_in_mode')}
-        </button>
+        </Button>
         {hunks.length > 0 && (
           <>
-            <button
-              type="button"
-              className="icon-btn"
+            <IconButton
               title={t('gutter.prev_change')}
               onClick={() => jumpChange(-1)}
             >
               ↑
-            </button>
-            <button
-              type="button"
-              className="icon-btn"
+            </IconButton>
+            <IconButton
               title={t('gutter.next_change')}
               onClick={() => jumpChange(1)}
             >
               ↓
-            </button>
-            <button type="button" className="btn btn-sm" onClick={openDiff} title={t('diff.open')}>
+            </IconButton>
+            <Button size="sm" onClick={openDiff} title={t('diff.open')}>
               {t('diff.open')}
-            </button>
+            </Button>
           </>
         )}
       </div>
       <div ref={containerRef} className="central-file-editor-monaco" />
       {hunkMenu && (
         <div className="gutter-menu" style={{ left: hunkMenu.x, top: hunkMenu.y }} role="menu">
-          <button type="button" role="menuitem" onClick={() => void stageHunk(hunkMenu.hunk)}>
+          <Button unstyled role="menuitem" onClick={() => void stageHunk(hunkMenu.hunk)}>
             {t('gutter.stage_hunk')}
-          </button>
-          <button type="button" role="menuitem" onClick={() => revertHunk(hunkMenu.hunk)}>
+          </Button>
+          <Button unstyled role="menuitem" onClick={() => revertHunk(hunkMenu.hunk)}>
             {t('gutter.revert_hunk')}
-          </button>
-          <button type="button" role="menuitem" onClick={openDiff}>
+          </Button>
+          <Button unstyled role="menuitem" onClick={openDiff}>
             {t('gutter.open_diff')}
-          </button>
+          </Button>
         </div>
       )}
     </div>
@@ -434,10 +429,10 @@ export function CodeFileEditor({ path }: { path: string }) {
 export function SaveButton({ dirty, onSave }: { dirty: boolean; onSave: () => void }) {
   const t = useT();
   return (
-    <button type="button" className="btn btn-sm central-editor-save" onClick={onSave} title={t('workbench.editor.save')}>
+    <Button size="sm" className="central-editor-save" onClick={onSave} title={t('workbench.editor.save')}>
       {dirty && <span className="central-editor-dirty-dot" aria-hidden="true" />}
       {t('workbench.editor.save')}
-    </button>
+    </Button>
   );
 }
 

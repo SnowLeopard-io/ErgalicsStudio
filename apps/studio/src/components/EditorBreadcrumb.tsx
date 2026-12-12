@@ -9,6 +9,7 @@
 // jump the editor cursor via the existing revealTarget mechanism.
 // ==========================================================================
 
+import { Button } from '@ergalics/ui';
 import { useMemo } from 'react';
 import { useT } from '@/i18n';
 import { useAppStore } from '@/stores/appStore';
@@ -48,30 +49,28 @@ export function EditorBreadcrumb({ path }: { path: string }) {
         return (
           <span className="breadcrumb-segment" key={`${full}-${i}`}>
             {i > 0 && sep}
-            <button
-              type="button"
+            <Button unstyled
               className="breadcrumb-crumb"
               title={full}
               onClick={() => openPath(full)}
             >
               {isFile && <span className="breadcrumb-icon">{'{}'}</span>}
               <span>{part}</span>
-            </button>
+            </Button>
           </span>
         );
       })}
       {symbols.map((symbol, i) => (
         <span className="breadcrumb-segment" key={`${symbol.name}-${symbol.line}-${i}`}>
           {sep}
-          <button
-            type="button"
+          <Button unstyled
             className="breadcrumb-crumb breadcrumb-symbol"
             title={`${symbol.signature} — ${symbol.path}:${symbol.line}`}
             onClick={() => setRevealTarget(path, symbol.line, symbol.column)}
           >
             <span className="breadcrumb-icon">{'<>'}</span>
             <span>{symbol.name}</span>
-          </button>
+          </Button>
         </span>
       ))}
     </nav>

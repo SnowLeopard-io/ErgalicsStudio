@@ -9,6 +9,7 @@
 // the buffer over explicitly.
 // ==========================================================================
 
+import { Button } from '@ergalics/ui';
 import { useCallback, useEffect, useRef } from 'react';
 import type * as BlocklyNS from 'blockly/core';
 import { useLocale, useT } from '@/i18n';
@@ -204,9 +205,9 @@ export function BlockFileEditor({ path }: { path: string }) {
     <div className="central-file-editor">
       <div className="central-file-editor-toolbar">
         <SaveButton dirty={state.dirty} onSave={save} />
-        <button type="button" className="btn btn-sm" onClick={openInBlockMode} title={t('workbench.editor.open_in_mode_block')}>
+        <Button size="sm" onClick={openInBlockMode} title={t('workbench.editor.open_in_mode_block')}>
           {t('workbench.editor.open_in_mode')}
-        </button>
+        </Button>
       </div>
       <div ref={divRef} className="central-file-editor-blockly" />
     </div>

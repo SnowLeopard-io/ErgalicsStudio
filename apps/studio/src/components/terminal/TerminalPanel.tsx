@@ -20,6 +20,7 @@
 // real cwd and `ls` lists the mounted /workspace tree.
 // ==========================================================================
 
+import { Button, IconButton, Input, Textarea } from '@ergalics/ui';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useT } from '@/i18n';
 import { useAppStore } from '@/stores/appStore';
@@ -692,8 +693,7 @@ export function TerminalPanel() {
       <div className="terminal-side" role="tablist" aria-label={t('terminal.title')}>
         {sessions.map((s, i) => (
           <div key={s.id} className={`terminal-side-item${s.id === activeId ? ' is-active' : ''}`}>
-            <button
-              type="button"
+            <Button unstyled
               role="tab"
               aria-selected={s.id === activeId}
               className="terminal-side-btn"
@@ -701,28 +701,26 @@ export function TerminalPanel() {
               onClick={() => setActive(s.id)}
             >
               <TerminalIcon size={14} />
-            </button>
+            </Button>
             {s.id !== RUN_SESSION_ID && (
-              <button
-                type="button"
+              <Button unstyled
                 className="terminal-side-close"
                 title={t('terminal.close_session')}
                 aria-label={t('terminal.close_session')}
                 onClick={() => closeSession(s.id)}
               >
-                <CloseIcon size={9} />              </button>
+                <CloseIcon size={9} />              </Button>
             )}
           </div>
         ))}
-        <button
-          type="button"
+        <Button unstyled
           className="terminal-side-new"
           title={t('terminal.new')}
           aria-label={t('terminal.new')}
           onClick={createSession}
         >
           <PlusIcon size={14} />
-        </button>
+        </Button>
       </div>
 
       <div className="terminal-main">
@@ -740,30 +738,28 @@ export function TerminalPanel() {
             <span className="terminal-titlebar-name">{t('terminal.title')}</span>
           </span>
           <span className="terminal-drawer-actions terminal-tools">
-            <button type="button" className="terminal-win-btn" title={t('terminal.find')} aria-label={t('terminal.find')} onClick={() => setFindOpen((v) => !v)}><SearchIcon size={12} /></button>
-            <button type="button" className="terminal-win-btn" title={t('terminal.copy_last')} aria-label={t('terminal.copy_last')} onClick={copyLastOutput}><ClipboardIcon size={12} /></button>
-            <button type="button" className="terminal-win-btn" title={t('terminal.clear')} aria-label={t('terminal.clear')} onClick={() => clearActive()}><TrashIcon size={12} /></button>
-            <button type="button" className="terminal-win-btn" title={t('terminal.split')} aria-label={t('terminal.split')} aria-pressed={split} onClick={toggleSplit}><SplitIcon size={12} /></button>
+            <Button unstyled className="terminal-win-btn" title={t('terminal.find')} aria-label={t('terminal.find')} onClick={() => setFindOpen((v) => !v)}><SearchIcon size={12} /></Button>
+            <Button unstyled className="terminal-win-btn" title={t('terminal.copy_last')} aria-label={t('terminal.copy_last')} onClick={copyLastOutput}><ClipboardIcon size={12} /></Button>
+            <Button unstyled className="terminal-win-btn" title={t('terminal.clear')} aria-label={t('terminal.clear')} onClick={() => clearActive()}><TrashIcon size={12} /></Button>
+            <Button unstyled className="terminal-win-btn" title={t('terminal.split')} aria-label={t('terminal.split')} aria-pressed={split} onClick={toggleSplit}><SplitIcon size={12} /></Button>
             {busy && (
-              <button
-                type="button"
+              <Button unstyled
                 className="terminal-win-btn"
                 onClick={stopRun}
                 title={t('common.stop')}
                 aria-label={t('common.stop')}
               >
                 <span className="terminal-stop-dot" aria-hidden="true" />
-              </button>
+              </Button>
             )}
-            <button
-              type="button"
+            <Button unstyled
               className="terminal-win-btn"
               onClick={toggle}
               title={t('terminal.close')}
               aria-label={t('terminal.close')}
             >
               <CloseIcon size={12} />
-            </button>
+            </Button>
           </span>
         </div>
         {/* VS Code-style split: each terminal is a self-contained column with
@@ -804,8 +800,8 @@ export function TerminalPanel() {
             </div>
             {findOpen && (
               <div className="terminal-find-bar">
-                <input
-                  className="input input-sm"
+                <Input
+                  className="input-sm"
                   type="search"
                   value={findQuery}
                   placeholder={t('terminal.find_placeholder')}
@@ -825,10 +821,10 @@ export function TerminalPanel() {
                     } else if (e.key === 'Escape') setFindOpen(false);
                   }}
                 />
-                <button type="button" className="icon-btn" title={t('terminal.find_prev')} aria-label={t('terminal.find_prev')} onClick={() => setFindIdx((i) => (i - 1 + findHits.length) % Math.max(findHits.length, 1))}><ChevronDownIcon size={13} style={{ transform: 'rotate(180deg)' }} /></button>
-                <button type="button" className="icon-btn" title={t('terminal.find_next')} aria-label={t('terminal.find_next')} onClick={() => setFindIdx((i) => (i + 1) % Math.max(findHits.length, 1))}><ChevronDownIcon size={13} /></button>
+                <IconButton title={t('terminal.find_prev')} aria-label={t('terminal.find_prev')} onClick={() => setFindIdx((i) => (i - 1 + findHits.length) % Math.max(findHits.length, 1))}><ChevronDownIcon size={13} style={{ transform: 'rotate(180deg)' }} /></IconButton>
+                <IconButton title={t('terminal.find_next')} aria-label={t('terminal.find_next')} onClick={() => setFindIdx((i) => (i + 1) % Math.max(findHits.length, 1))}><ChevronDownIcon size={13} /></IconButton>
                 <span className="terminal-find-count">{t('terminal.find_count', { current: findHits.length ? findIdx + 1 : 0, total: findHits.length })}</span>
-                <button type="button" className="icon-btn" title={t('terminal.close')} aria-label={t('terminal.close')} onClick={() => setFindOpen(false)}><CloseIcon size={11} /></button>
+                <IconButton title={t('terminal.close')} aria-label={t('terminal.close')} onClick={() => setFindOpen(false)}><CloseIcon size={11} /></IconButton>
               </div>
             )}
             <form
@@ -841,7 +837,7 @@ export function TerminalPanel() {
               <span className="terminal-prompt" aria-hidden="true">
                 {`${cwd}>`}
               </span>
-              <textarea
+              <Textarea unstyled
                 ref={inputRef}
                 className="terminal-input-area"
                 value={draft}
@@ -863,15 +859,14 @@ export function TerminalPanel() {
                   <TerminalIcon size={12} />
                   <span className="terminal-titlebar-name">{sessionLabel(splitSession.id)}</span>
                 </span>
-                <button
-                  type="button"
+                <Button unstyled
                   className="terminal-win-btn"
                   title={t('terminal.close_split')}
                   aria-label={t('terminal.close_split')}
                   onClick={() => { setSplit(false); setSplitSessionId(null); }}
                 >
                   <CloseIcon size={11} />
-                </button>
+                </Button>
               </div>
               <div className="terminal-drawer-body editor-console">
                 {splitEntries.length === 0 ? (
@@ -896,7 +891,7 @@ export function TerminalPanel() {
                 }}
               >
                 <span className="terminal-prompt" aria-hidden="true">{splitSession.cwd + '>'}</span>
-                <textarea
+                <Textarea unstyled
                   className="terminal-input-area"
                   value={splitDraft}
                   rows={1}
