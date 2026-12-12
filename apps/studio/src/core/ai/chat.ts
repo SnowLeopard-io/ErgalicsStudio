@@ -29,6 +29,7 @@ import {
 } from './provider';
 import { chatCompletion } from './provider';
 import { runAgent, type AgentEvent, type AgentRunResult } from './agent';
+import type { PromptPack } from './promptPacks';
 import { ensureHostToolsRegistered, toolRegistry } from './tools';
 import { MUTATING_TOOLS } from './tools/registry';
 import { isToolEnabled } from '@/stores/aiToolPolicyStore';
@@ -38,6 +39,8 @@ export interface AgentChatOptions {
   locale: Locale;
   /** Prior plain-text turns for context. */
   history?: string[];
+  /** Effective domain packs, resolved by the caller from active plugin + workspace. */
+  promptPacks?: readonly PromptPack[];
   onEvent?: (event: AgentEvent) => void;
   signal?: AbortSignal;
 }
@@ -111,6 +114,7 @@ export async function runAgentChat(options: AgentChatOptions): Promise<AgentChat
       tools: toolRegistry.list().filter((t) => isToolEnabled(t.name)),
       canOperate,
       vision,
+      promptPacks: options.promptPacks,
       onEvent: forward,
       signal: options.signal,
       invokeTool: (name, args) =>

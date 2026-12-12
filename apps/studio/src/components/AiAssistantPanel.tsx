@@ -49,7 +49,10 @@ import { availableTools, runAgentChat, type AgentToolCallLog } from '@/core/ai/c
 import { AgentCapabilityPanel } from './AgentCapabilityPanel';
 import { AgentPlanPanel } from './AgentPlanPanel';
 import { isSweepIntent } from '@/core/ai/plan';
+import { resolveActivePacks } from '@/core/ai/promptPackWorkspace';
 import { usePlanStore } from '@/stores/planStore';
+import { usePluginStore } from '@/stores/pluginStore';
+import { AgentPromptPackPanel } from './AgentPromptPackPanel';
 import { SparklesIcon } from './icons';
 
 interface AiAssistantPanelProps {
@@ -211,6 +214,12 @@ export function AiAssistantPanel({ runCode, onClose }: AiAssistantPanelProps) {
       return;
     }
     try {
+      // Domain layer is resolved per turn: switching the active plugin changes
+      // the injected discipline rules without rebuilding the assistant.
+      const resolution = await resolveActivePacks(projectId, usePluginStore.getState().activeId);
+      if (resolution.conflicts.length > 0) {
+        useAppStore.getState().notify('warning', resolution.conflicts.join('; '));
+      }
       // Live tool-call feedback: an agent turn can take a while (several model
       // round-trips, each running app tools), so the activity list grows as
       // tools run instead of the whole thing appearing at the end.
@@ -218,6 +227,7 @@ export function AiAssistantPanel({ runCode, onClose }: AiAssistantPanelProps) {
         prompt: text,
         locale,
         history: history.map((m) => m.text),
+        promptPacks: resolution.active,
         onEvent: (event) => {
           if (event.type === 'tool-call') setLiveCalls((prev) => [...prev, event.call]);
           else if (event.type === 'notice' || event.type === 'error') setLiveNote(event.text);
@@ -260,7 +270,7 @@ export function AiAssistantPanel({ runCode, onClose }: AiAssistantPanelProps) {
       setLiveCalls([]);
       setLiveNote(null);
     }
-  }, [prompt, busy, locale, history, t]);
+  }, [prompt, busy, locale, history, projectId, t]);
 
   const insertToBuffer = useCallback(() => {
     if (!draft) return;
@@ -543,6 +553,7 @@ export function AiAssistantPanel({ runCode, onClose }: AiAssistantPanelProps) {
               </section>
             </>
           )}
+          <AgentPromptPackPanel />
         </div>
       )}
 

@@ -30,6 +30,7 @@ import {
   type OpenAiToolSpec,
 } from './protocol';
 import type { ToolContent, ToolDefinition, ToolResult } from './tools/types';
+import type { PromptPack } from './promptPacks';
 
 /** Hard cap on model↔tool round-trips in one user turn. */
 export const MAX_STEPS = 8;
@@ -66,6 +67,8 @@ export interface AgentRunOptions {
   canOperate: boolean;
   /** Whether the model accepts image parts. */
   vision: boolean;
+  /** Resolved domain layer injected after the fixed base rules. */
+  promptPacks?: readonly PromptPack[];
   /** Streamed progress for the transcript UI. */
   onEvent?: (event: AgentEvent) => void;
   /** Aborts the loop between steps. */
@@ -149,7 +152,11 @@ export async function runAgent(options: AgentRunOptions): Promise<AgentRunResult
   const openAiTools = toOpenAiTools(tools);
 
   const messages: ChatMessage[] = [
-    textMessage('system', buildSystemPrompt(locale, { canOperate: options.canOperate, vision: options.vision })),
+    textMessage('system', buildSystemPrompt(locale, {
+      canOperate: options.canOperate,
+      vision: options.vision,
+      packs: options.promptPacks,
+    })),
   ];
   // History is best-effort: kept as user turns because the offline/plain path
   // never stored assistant text. Labeled so the model does not read old

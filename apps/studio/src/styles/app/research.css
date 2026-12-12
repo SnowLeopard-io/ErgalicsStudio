@@ -2437,3 +2437,21 @@
   font-family: var(--font-mono);
   font-size: var(--font-size-xs);
 }
+
+.ai-pack-list {
+  list-style: none;
+  margin: var(--space-1) 0;
+  padding: 0;
+  font-size: var(--font-size-xs);
+}
+
+.ai-pack-list li {
+  padding: 2px 0;
+}
+
+.ai-pack-editor {
+  width: 100%;
+  margin-top: var(--space-1);
+  font-family: var(--font-mono);
+  font-size: var(--font-size-xs);
+}
