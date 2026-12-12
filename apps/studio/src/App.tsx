@@ -19,6 +19,7 @@ import { initProjectStore } from '@/stores/projectStore';
 import { initExperimentStore } from '@/stores/experimentStore';
 import { initLineageStore } from '@/stores/lineageStore';
 import { initResultStore } from '@/stores/resultStore';
+import { initHostKernelAdapters } from '@/core/kernels/host';
 import { useDesktopUpdater } from '@/core/platform/updater';
 import { RESEARCH_TOOLS } from '@/pages/research/toolRegistry';
 import L4Page from '@/pages/l4/L4Page';
@@ -35,6 +36,7 @@ initProjectStore();
 initExperimentStore();
 initLineageStore();
 initResultStore();
+initHostKernelAdapters();
 
 /** Legacy hash routes kept alive as client-side redirects (bookmarks). */
 const LegacyToolRedirects = RESEARCH_TOOLS.map((toolDef) => (

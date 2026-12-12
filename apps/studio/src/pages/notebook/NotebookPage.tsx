@@ -3,7 +3,8 @@
 //
 // Mixed markdown/code cells persisted in project.state.notebook. Markdown
 // renders through the core mdToHtml (escaped, dependency-free); code cells
-// run on a dedicated Pyodide runtime that is terminated on unmount.
+// execute through the shared KernelAdapter protocol, with a per-cell kernel
+// selector and task-aware auto recommendation.
 // ==========================================================================
 
 import { useEffect, useRef, useState } from 'react';
@@ -14,6 +15,8 @@ import { useAppStore } from '@/stores/appStore';
 import { useProjectStore } from '@/stores/projectStore';
 import { useNotebookStore } from '@/stores/notebookStore';
 import { mdToHtml } from '@/core/notebook/notebook';
+import { listKernelAdapters, recommendKernel } from '@/core/kernels';
+import type { KernelId } from '@/core/kernels/protocol';
 import { enhanceMarkdownDom } from '@/core/markdown/enhance';
 import type { NotebookCell, NotebookCellOutput } from '@/core/notebook/notebook';
 import { ConfirmDialog } from '@/components/ConfirmDialog';
@@ -107,6 +110,25 @@ function CellItem({ cell, index }: { cell: NotebookCell; index: number }) {
         >
           {cell.type === 'md' ? 'MD' : cell.type === 'code' ? 'PY' : 'CAS'}
         </button>
+        {cell.type === 'code' && (
+          <label className="nb-kernel-select" title={t('notebook.kernel')}>
+            <span>{t('notebook.kernel')}</span>
+            <select
+              className="input"
+              value={cell.kernel ?? ''}
+              onChange={(e) => updateCell(cell.id, {
+                kernel: (e.target.value || undefined) as KernelId | undefined,
+              })}
+            >
+              <option value="">
+                {t('notebook.kernel_auto', { kernel: recommendKernel(cell.source).kernel })}
+              </option>
+              {listKernelAdapters().map((id) => (
+                <option key={id} value={id}>{id}</option>
+              ))}
+            </select>
+          </label>
+        )}
         <button type="button" className="btn btn-sm" onClick={() => moveCell(cell.id, -1)} title={t('notebook.move_up')}>
           ↑
         </button>

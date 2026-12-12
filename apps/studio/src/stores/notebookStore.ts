@@ -13,8 +13,15 @@
 
 import { create } from 'zustand';
 import { NOTEBOOK_EXECUTED, emit } from '@ergalics/plugin-sdk';
-import { createCodeRuntime, type CodeRuntime } from '@/core/pyodide/runtime';
-import type { VariableSnapshot } from '@/core/pyodide/protocol';
+import {
+  disposeKernelAdapters,
+  executeOnKernel,
+  getKernelAdapter,
+  kernelValueBus,
+  recommendKernel,
+  type KernelExecution,
+  type KernelId,
+} from '@/core/kernels';
 import type { NotebookCell, NotebookCellOutput } from '@/core/notebook/notebook';
 import { createCell } from '@/core/notebook/notebook';
 import { getCasService, parseCasCell } from '@/core/cas';
@@ -32,7 +39,7 @@ interface NotebookStore {
   /** Add a cell (markdown/code) after `afterId`, or at the end. */
   addCell: (type: 'md' | 'code' | 'cas', afterId?: string) => void;
   removeCell: (id: string) => void;
-  updateCell: (id: string, patch: Partial<Pick<NotebookCell, 'type' | 'source'>>) => void;
+  updateCell: (id: string, patch: Partial<Pick<NotebookCell, 'type' | 'source' | 'kernel'>>) => void;
   moveCell: (id: string, dir: -1 | 1) => void;
   /** Execute a code cell; resolves when the cell has been updated. */
   runCell: (id: string) => Promise<void>;
@@ -43,27 +50,14 @@ interface NotebookStore {
   disposeRuntime: () => void;
 }
 
-/** Lazily-created runtime; one interpreter per project session. */
-let runtime: CodeRuntime | null = null;
-let runtimeGen = 0;
 let runSeq = 0;
-/** Per-run stream buffers, drained by runCell (single-flight). */
-let streamBuf: { stdout: string[]; stderr: string[] } = { stdout: [], stderr: [] };
-/** Abort handle for a running CAS cell (SymPy calls are cancelled by worker swap). */
-let casAbort: AbortController | null = null;
+/** Abort handle for the active cell (CAS worker swap or adapter interrupt). */
+let runController: AbortController | null = null;
+let activeKernel: KernelId | null = null;
 
-function ensureRuntime(): CodeRuntime {
-  if (!runtime) {
-    const gen = runtimeGen;
-    runtime = createCodeRuntime({
-      onStdout: (text) => { if (gen === runtimeGen) streamBuf.stdout.push(text); },
-      onStderr: (text) => { if (gen === runtimeGen) streamBuf.stderr.push(text); },
-      // Plot payloads need a plugin host the Notebook doesn't have — drop
-      // them; stdout/vars outputs are the notebook's contract.
-      activatePlugin: async () => null,
-    });
-  }
-  return runtime;
+/** Resolve the cell's kernel: explicit choice first, task-aware suggestion next. */
+function cellKernel(cell: NotebookCell): KernelId {
+  return cell.kernel ?? recommendKernel(cell.source).kernel;
 }
 
 function writeCells(cells: NotebookCell[]): void {
@@ -84,13 +78,13 @@ function mutateCells(fn: (cells: NotebookCell[]) => NotebookCell[]): void {
   writeCells(fn(cells));
 }
 
-/** One-line preview of a run's variable snapshot for the cell output. */
-function varPreview(name: string, snapshot: VariableSnapshot): { name: string; preview: string } {
-  if (snapshot.kind === 'scalar') {
-    return { name, preview: String(snapshot.value) };
+/** One-line preview of a kernel exchange value for the cell output. */
+function valuePreview(value: { name: string; kind: string; value?: unknown; rows?: number; columns?: string[]; unit?: string }) {
+  if (value.kind === 'arrow') {
+    return { name: value.name, preview: `table · ${value.columns?.length ?? 0} cols × ${value.rows ?? 0} rows` };
   }
-  const cols = snapshot.columns.length;
-  return { name, preview: `table · ${cols} cols × ${snapshot.length} rows` };
+  if (value.kind === 'quantity') return { name: value.name, preview: `${String(value.value)} ${value.unit ?? ''}`.trim() };
+  return { name: value.name, preview: String(value.value ?? '') };
 }
 
 export const useNotebookStore = create<NotebookStore>((set, get) => ({
@@ -139,22 +133,23 @@ export const useNotebookStore = create<NotebookStore>((set, get) => ({
     const session = getProjectSession();
     const isCurrent = () => token === runSeq && session === getProjectSession()
       && useProjectStore.getState().project?.id === project.id;
+    const kernel = cellKernel(cell);
 
     set({ runningCellId: id });
     const started = performance.now();
-    streamBuf = { stdout: [], stderr: [] };
-    // First run of a session boots the Pyodide worker — surface that distinctly.
-    const firstBoot = runtime === null;
+    // First run of a session boots the kernel worker — surface that distinctly.
+    const firstBoot = cell.type !== 'cas' && getKernelAdapter(kernel).status() === 'stopped';
     if (firstBoot) set({ bootingRuntime: true });
     let outputs: NotebookCellOutput[];
     let ok: boolean;
     let durationMs: number;
 
-    casAbort = cell.type === 'cas' ? new AbortController() : null;
+    runController = new AbortController();
+    activeKernel = kernel;
     try {
       if (cell.type === 'cas') {
         const input = parseCasCell(cell.source);
-        const result = await getCasService().run({ ...input, signal: casAbort?.signal });
+        const result = await getCasService().run({ ...input, signal: runController.signal });
         if (!isCurrent()) return;
         durationMs = result.durationMs;
         ok = result.ok && !result.degraded;
@@ -169,30 +164,27 @@ export const useNotebookStore = create<NotebookStore>((set, get) => ({
           ].filter(Boolean).join('\n'),
         }];
       } else {
-      const rt = ensureRuntime();
-      // Project data files are exposed to the cell by their original name.
-      const files: Record<string, string> = {};
-      for (const f of project?.data.files ?? []) files[f.name] = f.content;
+        // Project data files are exposed to the cell by their original name.
+        const files: Record<string, string> = {};
+        for (const f of project.data.files ?? []) files[f.name] = f.content;
+        const result: KernelExecution = await executeOnKernel(kernel, {
+          code: cell.source,
+          files,
+          // A previous cell's Arrow/Quantity values are handed over directly.
+          inputs: kernelValueBus.list(),
+          signal: runController.signal,
+        });
+        if (!isCurrent()) return;
+        kernelValueBus.replace(result.values);
+        durationMs = result.durationMs || Math.round(performance.now() - started);
+        ok = result.ok;
 
-      const result = await rt.runPython(cell.source, files, {});
-      if (!isCurrent()) return;
-      durationMs = result.durationMs || Math.round(performance.now() - started);
-      ok = result.ok;
-
-      outputs = [];
-      if (streamBuf.stdout.length > 0) {
-        outputs.push({ kind: 'stdout', text: streamBuf.stdout.join('') });
-      }
-      if (streamBuf.stderr.length > 0) {
-        outputs.push({ kind: 'stderr', text: streamBuf.stderr.join('') });
-      }
-      if (!result.ok && result.error) {
-        outputs.push({ kind: 'error', text: result.error });
-      }
-      const entries = Object.entries(result.variables ?? {}).map(([name, snap]) =>
-        varPreview(name, snap),
-      );
-      if (entries.length > 0) outputs.push({ kind: 'vars', entries });
+        outputs = [];
+        if (result.stdout) outputs.push({ kind: 'stdout', text: result.stdout });
+        if (result.stderr) outputs.push({ kind: 'stderr', text: result.stderr });
+        if (!result.ok && result.error) outputs.push({ kind: 'error', text: result.error });
+        const entries = result.values.map((value) => valuePreview(value));
+        if (entries.length > 0) outputs.push({ kind: 'vars', entries });
       }
     } catch (err) {
       if (!isCurrent()) return;
@@ -201,27 +193,30 @@ export const useNotebookStore = create<NotebookStore>((set, get) => ({
       outputs = [{ kind: 'error', text: String(err) }];
       logger.error('notebook', 'cell execution failed', err);
     } finally {
-      // A superseded run (`!isCurrent()`) must not leave the flag stuck on —
-      // the next run sets it again if it is still the first boot.
+      runController = null;
+      activeKernel = null;
+      // A superseded run must not leave the flag stuck on — the next run
+      // sets it again if it is still the first boot.
       if (firstBoot) set({ bootingRuntime: false });
     }
 
     if (!isCurrent()) return;
     const currentCell = useProjectStore.getState().project?.state.notebook?.cells.find((c) => c.id === id);
-    // A result describes the executed source, not edits made during its await.
-    if (currentCell?.source === cell.source && currentCell.type === cell.type) {
+    // A result describes the executed source/kernel, not edits made meanwhile.
+    if (currentCell?.source === cell.source && currentCell.type === cell.type && currentCell.kernel === cell.kernel) {
       mutateCells((cells) =>
         cells.map((c) => (c.id === id ? { ...c, outputs, ok, durationMs } : c)),
       );
     }
     set({ runningCellId: null });
 
-    emit(NOTEBOOK_EXECUTED, { cellId: id, ok, durationMs });
+    emit(NOTEBOOK_EXECUTED, { cellId: id, ok, durationMs, kernel });
     if (!isCurrent()) return;
     // Feed the experiment history so notebook runs appear in 运行记录/血缘.
     await useExperimentStore.getState().recordRun({
       source: 'notebook',
       label: `notebook cell ${cell.source.slice(0, 24) || '…'}`,
+      params: { kernel },
       durationMs,
       failed: !ok,
     });
@@ -229,23 +224,30 @@ export const useNotebookStore = create<NotebookStore>((set, get) => ({
 
   stopRun: () => {
     if (!get().runningCellId) return;
-    // Invalidate the in-flight result first, then kill the worker: the
-    // rejection must never be written into the cell as an error.
+    // Invalidate first, then interrupt the active adapter: a late result must
+    // never be written into the cell as if its run had completed.
     ++runSeq;
-    const wasCas = casAbort !== null;
-    casAbort?.abort();
-    casAbort = null;
-    if (!wasCas) ensureRuntime().interrupt();
+    runController?.abort();
+    runController = null;
+    const kernel = activeKernel;
+    activeKernel = null;
+    if (kernel) {
+      try {
+        void getKernelAdapter(kernel).interrupt();
+      } catch {
+        /* a dying adapter cannot block the stop button */
+      }
+    }
     set({ runningCellId: null, bootingRuntime: false });
   },
 
   disposeRuntime: () => {
     ++runSeq;
-    ++runtimeGen;
-    const previous = runtime;
-    runtime = null;
+    runController?.abort();
+    runController = null;
+    activeKernel = null;
     set({ runningCellId: null, bootingRuntime: false });
-    previous?.dispose();
+    void disposeKernelAdapters();
   },
 }));
 

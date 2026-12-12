@@ -11,6 +11,7 @@
 
 import { marked } from 'marked';
 import DOMPurify from 'dompurify';
+import type { KernelId } from '@/core/kernels/protocol';
 
 export type NotebookCellType = 'md' | 'code' | 'cas';
 
@@ -23,6 +24,8 @@ export type NotebookCellOutput =
 export interface NotebookCell {
   id: string;
   type: NotebookCellType;
+  /** Explicit kernel choice; undefined = auto recommendation from source. */
+  kernel?: KernelId;
   source: string;
   outputs: NotebookCellOutput[];
   /** True when the last execution succeeded (undefined = never run). */
@@ -39,10 +42,11 @@ export function emptyNotebook(): NotebookState {
   return { cells: [] };
 }
 
-export function createCell(type: NotebookCellType, source = ''): NotebookCell {
+export function createCell(type: NotebookCellType, source = '', kernel?: KernelId): NotebookCell {
   return {
     id: crypto.randomUUID(),
     type,
+    ...(kernel ? { kernel } : {}),
     source,
     outputs: [],
   };

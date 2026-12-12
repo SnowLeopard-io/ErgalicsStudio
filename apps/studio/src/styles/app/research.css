@@ -1213,6 +1213,19 @@
   flex-wrap: wrap;
 }
 
+.nb-kernel-select {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  font-size: var(--font-size-xs);
+  color: var(--color-text-tertiary);
+}
+
+.nb-kernel-select select {
+  min-width: 7rem;
+  padding: 0.15rem 0.35rem;
+}
+
 .nb-cell-meta {
   flex: 1;
   text-align: right;
