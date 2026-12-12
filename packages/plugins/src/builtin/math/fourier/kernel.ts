@@ -393,6 +393,64 @@ export function analyticTailL2(wave: WaveformId, N: number, nMax = 2048): number
 
 // ---- embedded validation benchmarks ------------------------------------------------
 
+// ---- DFT cross-check / convergence curve (PL4) ------------------------------------------
+
+/**
+ * Discrete Fourier coefficients of a uniformly sampled periodic function on
+ * [−L, L]: with M = 2K samples x_k = −L + 2L·k/M, the trigonometric
+ * coefficients are a_n = (2/M)Σ f(x_k)cos(nπx_k/L), b_n = (2/M)Σ f(x_k)sin(·)
+ * (a₀ = (2/M)Σ f). This is the O(M·N) direct DFT; it must agree with the
+ * Simpson-quadrature `computeFourierCoeffs` up to sampling error.
+ */
+export function dftCoefficients(
+  sample: (x: number) => number,
+  L: number,
+  N: number,
+  M = 4096,
+): FourierCoeffs {
+  const K = Math.max(2, M);
+  const a0 = (2 / K) * Array.from({ length: K }, (_u, k) => sample(-L + (2 * L * k) / K)).reduce((s, v) => s + v, 0);
+  const a = new Array<number>(N).fill(0);
+  const b = new Array<number>(N).fill(0);
+  for (let n = 1; n <= N; n += 1) {
+    let sa = 0;
+    let sb = 0;
+    for (let k = 0; k < K; k += 1) {
+      const x = -L + (2 * L * k) / K;
+      const f = sample(x);
+      const theta = (n * Math.PI * x) / L;
+      sa += f * Math.cos(theta);
+      sb += f * Math.sin(theta);
+    }
+    a[n - 1] = (2 * sa) / K;
+    b[n - 1] = (2 * sb) / K;
+  }
+  return { L, N, a0, a, b };
+}
+
+/** Maximum absolute coefficient gap between two coefficient sets (a₀ included). */
+export function coefficientGap(c1: FourierCoeffs, c2: FourierCoeffs): number {
+  const N = Math.min(c1.N, c2.N);
+  let gap = Math.abs(c1.a0 - c2.a0);
+  for (let n = 0; n < N; n += 1) {
+    gap = Math.max(gap, Math.abs(c1.a[n]! - c2.a[n]!), Math.abs(c1.b[n]! - c2.b[n]!));
+  }
+  return gap;
+}
+
+/** L2 approximation error as the truncation order N grows (convergence curve). */
+export function l2ConvergenceCurve(
+  wave: WaveformDef,
+  L: number,
+  orders: readonly number[],
+  samples = 16384,
+): Array<{ N: number; error: number }> {
+  return orders.map((N) => {
+    const c = computeFourierCoeffs(wave, L, N, 600);
+    return { N, error: relativeL2Error(wave, c, 'partial', samples) };
+  });
+}
+
 export const FOURIER_BENCHMARK_ID = 'fourier-series-benchmarks';
 /** N used by the embedded benchmark suite (matches the Gibbs spec point). */
 export const FOURIER_BENCH_N = 64;
@@ -538,6 +596,39 @@ export function runFourierBenchmarks(): FourierBenchmark[] {
       detailZh: `采样 ${sampled.toExponential(3)} 对照精确尾项 ${theory.toExponential(3)}`,
     });
   }
+
+  // (7) Direct DFT of a smooth waveform agrees with Simpson quadrature coefficients.
+  const smooth = WAVEFORMS.custom;
+  const dft = dftCoefficients((x) => smooth.fn((Math.PI * x) / Math.PI), Math.PI, 16, 8192);
+  const quad = computeFourierCoeffs(smooth, Math.PI, 16, 800);
+  const dftGap = coefficientGap(dft, quad);
+  out.push({
+    id: 'dft-vs-quadrature',
+    labelEn: 'Direct DFT coefficients agree with Simpson quadrature (< 1e-3)',
+    labelZh: '直接 DFT 系数与 Simpson 积分一致（< 1e-3）',
+    passed: dftGap < 1e-3,
+    relErr: dftGap,
+    measured: dftGap,
+    reference: 0,
+    detailEn: `max |a₀,aₙ,bₙ| gap over n ≤ 16 = ${dftGap.toExponential(3)}`,
+    detailZh: `n ≤ 16 的最大 |a₀,aₙ,bₙ| 差 = ${dftGap.toExponential(3)}`,
+  });
+
+  // (8) L2 truncation error decreases monotonically with the harmonic count.
+  const curve = l2ConvergenceCurve(WAVEFORMS.square, Math.PI, [1, 3, 7, 15, 31, 63], 8192);
+  let monoViolations = 0;
+  for (let i = 1; i < curve.length; i += 1) if (curve[i]!.error > curve[i - 1]!.error + 1e-9) monoViolations += 1;
+  out.push({
+    id: 'l2-convergence-monotone',
+    labelEn: 'L2 truncation error decreases monotonically with N',
+    labelZh: 'L2 截断误差随 N 单调下降',
+    passed: monoViolations === 0 && curve[curve.length - 1]!.error < curve[0]!.error,
+    relErr: monoViolations / Math.max(1, curve.length),
+    measured: curve[curve.length - 1]!.error,
+    reference: curve[0]!.error,
+    detailEn: `N=1→${curve[0]!.error.toFixed(4)}, N=63→${curve[curve.length - 1]!.error.toFixed(4)}, ${monoViolations} increases`,
+    detailZh: `N=1→${curve[0]!.error.toFixed(4)}，N=63→${curve[curve.length - 1]!.error.toFixed(4)}，${monoViolations} 次上升`,
+  });
 
   return out;
 }

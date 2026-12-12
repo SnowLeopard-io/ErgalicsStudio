@@ -26,17 +26,17 @@ export const mathFourierManifest: PluginManifest = {
   category: 'scientific',
   sandbox: 'trusted',
   research: {
-    tier: 'quasi-research',
-    units: { phase: 'rad', amplitude: 'dimensionless', error: '%' },
+    tier: 'research',
+    units: { phase: 'rad', amplitude: 'dimensionless', error: '%', l2Error: 'dimensionless' },
     benchmarks: ['fourier-series-benchmarks'],
     reproducible: true,
     notes:
-      'Benchmarks: (1) square-wave b_n = 4/(nπ) (odd n, textbook Fourier series); (2) triangle-wave a_n = 8/(π²n²) analytic; (3) Gibbs overshoot ratio vs 2·Si(π)/π ≈ 1.17898 (Bôcher 1906); (4) Fejér means overshoot-free (positive-kernel argument); (5) Parseval identity residual < 1%. Unified error metric |computed − analytic|/|analytic|.',
+      'Benchmarks: (1) square-wave b_n = 4/(nπ) (odd n, textbook Fourier series); (2) triangle-wave a_n = 8/(π²n²) analytic; (3) Gibbs overshoot ratio vs 2·Si(π)/π ≈ 1.17898 (Bôcher 1906); (4) Fejér means overshoot-free (positive-kernel argument); (5) Parseval identity residual < 1%; (6) sampled L2 error matches the exact Parseval tail; (7) direct DFT coefficients agree with Simpson quadrature (< 1e-3) and recover the square-wave 4/(nπ) harmonics; (8) L2 truncation error decreases monotonically with harmonic count N. Unified error metric |computed − analytic|/|analytic|.',
     notesI18n: {
       'zh-CN':
-        '验证基准（统一相对误差口径 |计算−解析|/|解析|）：① 方波系数 b_n = 4/(nπ)（奇数 n，标准傅里叶级数结果）；② 三角波系数 a_n = 8/(π²n²) 解析对照；③ Gibbs 过冲比例对照 2·Si(π)/π ≈ 1.17898（Bôcher, 1906）；④ Fejér 平均由正核卷积论证一致收敛无过冲；⑤ Parseval 等式残差 < 1%。',
+        '验证基准（统一相对误差口径 |计算−解析|/|解析|）：① 方波系数 b_n = 4/(nπ)（奇数 n，标准傅里叶级数结果）；② 三角波系数 a_n = 8/(π²n²) 解析对照；③ Gibbs 过冲比例对照 2·Si(π)/π ≈ 1.17898（Bôcher, 1906）；④ Fejér 平均由正核卷积论证一致收敛无过冲；⑤ Parseval 等式残差 < 1%；⑥ 采样 L2 误差对照精确 Parseval 尾项；⑦ 直接 DFT 系数与 Simpson 积分一致（< 1e-3）并还原方波 4/(nπ) 谐波；⑧ L2 截断误差随谐波数 N 单调下降。',
       'en-US':
-        'Benchmarks (unified metric |computed − analytic|/|analytic|): (1) square-wave b_n = 4/(nπ) for odd n; (2) triangle-wave a_n = 8/(π²n²) analytic; (3) Gibbs overshoot vs 2·Si(π)/π ≈ 1.17898 (Bôcher 1906); (4) Fejér means overshoot-free (positive kernel); (5) Parseval residual < 1%.',
+        'Benchmarks (unified metric |computed − analytic|/|analytic|): (1) square-wave b_n = 4/(nπ) for odd n; (2) triangle-wave a_n = 8/(π²n²) analytic; (3) Gibbs overshoot vs 2·Si(π)/π ≈ 1.17898 (Bôcher 1906); (4) Fejér means overshoot-free (positive kernel); (5) Parseval residual < 1%; (6) sampled L2 error matches the exact Parseval tail; (7) direct DFT coefficients agree with Simpson quadrature (< 1e-3) and recover the square-wave 4/(nπ) harmonics; (8) L2 truncation error decreases monotonically with N.',
     },
   },
 };

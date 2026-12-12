@@ -3,9 +3,12 @@ import {
   analyticCoeff,
   analyticL2Norm,
   analyticTailL2,
+  coefficientGap,
   computeFourierCoeffs,
+  dftCoefficients,
   evalFourierSum,
   fejerOvershoot,
+  l2ConvergenceCurve,
   GIBBS_RATIO,
   gibbsOvershootRatio,
   parsevalResidual,
@@ -174,5 +177,40 @@ describe('math-fourier evalFourierSum sanity', () => {
     expect(Math.abs(evalFourierSum(c, -Math.PI / 2, 'partial') + 1)).toBeLessThan(5e-3);
     // at the jump the symmetric series converges to the midpoint 0
     expect(Math.abs(evalFourierSum(c, 0, 'partial'))).toBeLessThan(1e-9);
+  });
+});
+
+describe('math-fourier DFT cross-check and convergence (PL4)', () => {
+  it('direct DFT agrees with Simpson quadrature on a smooth waveform', () => {
+    const wave = WAVEFORMS.custom;
+    const dft = dftCoefficients((x) => wave.fn(x), Math.PI, 16, 8192);
+    const quad = computeFourierCoeffs(wave, Math.PI, 16, 800);
+    expect(coefficientGap(dft, quad)).toBeLessThan(1e-3);
+  });
+
+  it('recovers analytic coefficients via DFT on the square wave (away from jumps)', () => {
+    const wave = WAVEFORMS.square;
+    const dft = dftCoefficients((x) => wave.fn(x), Math.PI, 8, 8192);
+    // Odd harmonics b_n ≈ 4/(πn) at interior nodes (jump sampling adds small O(1/M) noise).
+    expect(Math.abs(Math.abs(dft.b[0]!) - 4 / Math.PI)).toBeLessThan(0.02);
+    expect(Math.abs(dft.b[1]!)).toBeLessThan(0.02);
+  });
+
+  it('produces a monotone decreasing L2 convergence curve', () => {
+    const curve = l2ConvergenceCurve(WAVEFORMS.square, Math.PI, [1, 3, 7, 15, 31, 63], 8192);
+    expect(curve).toHaveLength(6);
+    for (let i = 1; i < curve.length; i += 1) {
+      expect(curve[i]!.error).toBeLessThanOrEqual(curve[i - 1]!.error + 1e-9);
+    }
+    expect(curve[curve.length - 1]!.error).toBeLessThan(curve[0]!.error);
+  });
+
+  it('embeds both new benchmarks as passing', () => {
+    const bench = runFourierBenchmarks();
+    for (const id of ['dft-vs-quadrature', 'l2-convergence-monotone']) {
+      const b = bench.find((x) => x.id === id);
+      expect(b, id).toBeDefined();
+      expect(b!.passed, `${id}: ${b!.detailEn}`).toBe(true);
+    }
   });
 });
