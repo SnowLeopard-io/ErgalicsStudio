@@ -1,3 +1,4 @@
+import { Button, Checkbox, Input } from '@ergalics/ui';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useT, useLocale } from '@/i18n';
 import { Modal } from '@/components/Modal';
@@ -240,30 +241,28 @@ export function PluginDialog({ open, onClose, focusId }: PluginDialogProps) {
       width={720}
       footer={
         <>
-          <button type="button" className="btn" onClick={onClose}>
+          <Button onClick={onClose}>
             {t('common.close')}
-          </button>
+          </Button>
         </>
       }
     >
       <div className="plugin-dialog">
         <div className="plugin-tabs" role="tablist">
           {(['market', 'local', 'builtin'] as Tab[]).map((key) => (
-            <button
+            <Button unstyled
               key={key}
-              type="button"
               role="tab"
               className={`plugin-tab ${tab === key ? 'active' : ''}`}
               onClick={() => setTab(key)}
             >
               {t(`plugin.${key}`)}
-            </button>
+            </Button>
           ))}
         </div>
 
         <div className="plugin-toolbar">
-          <input
-            className="input"
+          <Input
             placeholder={t('plugin.search')}
             value={query}
             onChange={(e) => setQuery(e.target.value)}
@@ -294,16 +293,15 @@ export function PluginDialog({ open, onClose, focusId }: PluginDialogProps) {
                   ) : isLoading(p.manifest.id) ? (
                     <span className="tag tag-muted"><span className="spinner" /> {t('plugin.loading')}</span>
                   ) : (
-                    <button
-                      type="button"
-                      className="btn btn-sm btn-primary"
+                    <Button
+                      size="sm" variant="primary"
                       onClick={(e) => {
                         e.stopPropagation();
                         void loadBuiltin(p.manifest);
                       }}
                     >
                       {t('plugin.load')}
-                    </button>
+                    </Button>
                   )}
                 </div>
               </div>
@@ -314,22 +312,20 @@ export function PluginDialog({ open, onClose, focusId }: PluginDialogProps) {
         {tab === 'market' && (
           <div className="plugin-market-pane stagger">
             <div className="plugin-cat-filter">
-              <button
-                type="button"
+              <Button unstyled
                 className={`plugin-cat ${category === 'all' ? 'active' : ''}`}
                 onClick={() => setCategory('all')}
               >
                 {t('plugin.category.all')}
-              </button>
+              </Button>
               {MARKET_CATEGORIES.map((cat) => (
-                <button
+                <Button unstyled
                   key={cat}
-                  type="button"
                   className={`plugin-cat ${category === cat ? 'active' : ''}`}
                   onClick={() => setCategory(cat)}
                 >
                   {t(`plugin.category.${cat}`)}
-                </button>
+                </Button>
               ))}
             </div>
             {marketItems.length === 0 && <div className="empty-hint">{t('plugin.no_plugins')}</div>}
@@ -380,27 +376,25 @@ export function PluginDialog({ open, onClose, focusId }: PluginDialogProps) {
                     ) : isLoading(id) ? (
                       <span className="tag tag-muted"><span className="spinner" /> {t('plugin.loading')}</span>
                     ) : isDemo ? (
-                      <button
-                        type="button"
-                        className="btn btn-sm btn-primary"
+                      <Button
+                        size="sm" variant="primary"
                         onClick={(e) => {
                           e.stopPropagation();
                           handleDemoInstall(item);
                         }}
                       >
                         {t('plugin.install')}
-                      </button>
+                      </Button>
                     ) : (
-                      <button
-                        type="button"
-                        className="btn btn-sm btn-primary"
+                      <Button
+                        size="sm" variant="primary"
                         onClick={(e) => {
                           e.stopPropagation();
                           void loadBuiltin(item.manifest);
                         }}
                       >
                         {t('plugin.install')}
-                      </button>
+                      </Button>
                     )}
                   </div>
                 </div>
@@ -411,9 +405,9 @@ export function PluginDialog({ open, onClose, focusId }: PluginDialogProps) {
 
         {tab === 'local' && (
           <div className="plugin-local-pane">
-            <button type="button" className="btn btn-primary btn-block" onClick={() => fileInputRef.current?.click()}>
+            <Button variant="primary" fullWidth onClick={() => fileInputRef.current?.click()}>
               {installing ? <span className="spinner" /> : t('plugin.choose_file')}
-            </button>
+            </Button>
             <input
               ref={fileInputRef}
               type="file"
@@ -450,13 +444,12 @@ export function PluginDialog({ open, onClose, focusId }: PluginDialogProps) {
                   </div>
                 </div>
                 <div className="plugin-card-actions">
-                  <button
-                    type="button"
-                    className="btn btn-sm btn-danger"
+                  <Button
+                    size="sm" variant="danger"
                     onClick={() => setUninstallTarget(rec)}
                   >
                     {t('signing.uninstall')}
-                  </button>
+                  </Button>
                 </div>
               </div>
             ))}
@@ -529,28 +522,26 @@ export function PluginDialog({ open, onClose, focusId }: PluginDialogProps) {
         footer={
           installTarget && (
             <>
-              <button type="button" className="btn" onClick={() => setInstallTarget(null)}>
+              <Button onClick={() => setInstallTarget(null)}>
                 {t('signing.reject')}
-              </button>
+              </Button>
               {installTarget.signature.ok ? (
-                <button
-                  type="button"
-                  className="btn btn-primary"
+                <Button
+                  variant="primary"
                   disabled={installing !== null}
                   onClick={() => void confirmInstall(false)}
                 >
                   {t('signing.confirm_install')}
-                </button>
+                </Button>
               ) : installTarget.signature.reason === 'missing' ||
                 installTarget.signature.reason === 'untrusted-key' ? (
-                <button
-                  type="button"
-                  className="btn btn-primary"
+                <Button
+                  variant="primary"
                   disabled={!trustConfirmed || installing !== null}
                   onClick={() => void confirmInstall(true)}
                 >
                   {t('signing.trust_and_install')}
-                </button>
+                </Button>
               ) : null}
             </>
           )
@@ -613,8 +604,7 @@ export function PluginDialog({ open, onClose, focusId }: PluginDialogProps) {
             {(installTarget.signature.reason === 'missing' ||
               installTarget.signature.reason === 'untrusted-key') && (
               <label className="plugin-detail-meta">
-                <input
-                  type="checkbox"
+                <Checkbox
                   checked={trustConfirmed}
                   onChange={(e) => setTrustConfirmed(e.target.checked)}
                 />{' '}
@@ -637,16 +627,15 @@ export function PluginDialog({ open, onClose, focusId }: PluginDialogProps) {
         footer={
           uninstallTarget && (
             <>
-              <button type="button" className="btn" onClick={() => setUninstallTarget(null)}>
+              <Button onClick={() => setUninstallTarget(null)}>
                 {t('signing.reject')}
-              </button>
-              <button
-                type="button"
-                className="btn btn-danger"
+              </Button>
+              <Button
+                variant="danger"
                 onClick={() => void confirmUninstall()}
               >
                 {t('signing.uninstall')}
-              </button>
+              </Button>
             </>
           )
         }

@@ -8,6 +8,7 @@
 // never drift apart in style or behaviour again.
 // ==========================================================================
 
+import { Button } from '@ergalics/ui';
 import type { HTMLAttributes, ReactNode } from 'react';
 import { useT } from '@/i18n';
 import { Modal } from './Modal';
@@ -42,9 +43,9 @@ export function FilesManagerModal({
       onClose={onClose}
       width={width}
       footer={
-        <button type="button" className="btn" onClick={onClose}>
+        <Button onClick={onClose}>
           {t('common.close')}
-        </button>
+        </Button>
       }
     >
       <div className={bodyClassName} {...bodyProps}>

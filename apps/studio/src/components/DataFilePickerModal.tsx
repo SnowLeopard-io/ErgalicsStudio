@@ -10,6 +10,7 @@
 // per-file actions on top, so the two surfaces never drift apart again.
 // ==========================================================================
 
+import { Button, Checkbox, IconButton } from '@ergalics/ui';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useT, useLocale } from '@/i18n';
 import { FilesManagerModal } from './FilesManagerModal';
@@ -161,19 +162,15 @@ function managerColumns({
             <>
               {compat && <CompatBadge compat={compat} zh={zh} />}
               {entry && (
-                <button
-                  type="button"
-                  className="icon-btn"
+                <IconButton
                   title={zh ? '在线编辑' : 'Edit online'}
                   aria-label={zh ? '在线编辑' : 'Edit online'}
                   onClick={() => editFile(entry)}
                 >
                   <span aria-hidden="true" style={{ fontSize: 12, lineHeight: 1 }}>✎</span>
-                </button>
+                </IconButton>
               )}
-              <button
-                type="button"
-                className="icon-btn"
+              <IconButton
                 title={t('workbench.files.load')}
                 aria-label={t('workbench.files.load')}
                 // Deliberately not disabled: with no active plugin the click
@@ -182,29 +179,25 @@ function managerColumns({
                 onClick={() => void loadIntoActive(name)}
               >
                 <DownloadIcon size={13} />
-              </button>
+              </IconButton>
               {entry && canChunk(name) && (
-                <button
-                  type="button"
-                  className="icon-btn"
+                <IconButton
                   title={t('workbench.files.chunk_preview')}
                   aria-label={t('workbench.files.chunk_preview')}
                   disabled={chunkRunning}
                   onClick={() => void startIngest(entry, 1000)}
                 >
                   <TableIcon size={13} />
-                </button>
+                </IconButton>
               )}
               {entry && (
-                <button
-                  type="button"
-                  className="icon-btn"
+                <IconButton
                   title={t('common.delete')}
                   aria-label={t('common.delete')}
                   onClick={() => setDeleteFile(entry)}
                 >
                   <TrashIcon size={13} />
-                </button>
+                </IconButton>
               )}
             </>
           ),
@@ -223,24 +216,20 @@ function managerColumns({
         readonly: true,
         actions: (
           <>
-            <button
-              type="button"
-              className="icon-btn"
+            <IconButton
               title={t('workbench.files.load')}
               aria-label={t('workbench.files.load')}
               onClick={() => void loadIntoActive(name)}
             >
               <DownloadIcon size={13} />
-            </button>
-            <button
-              type="button"
-              className="icon-btn"
+            </IconButton>
+            <IconButton
               title={t('workbench.files.download')}
               aria-label={t('workbench.files.download')}
               onClick={() => void downloadExample(name)}
             >
               <span aria-hidden="true" style={{ fontSize: 13, lineHeight: 1 }}>↓</span>
-            </button>
+            </IconButton>
           </>
         ),
       })),
@@ -427,13 +416,12 @@ function DataFilesManagerBody({ onClose }: { onClose: () => void }) {
   return (
     <>
       <div className="project-files-toolbar">
-        <button
-          type="button"
-          className="btn btn-sm btn-primary"
+        <Button
+          size="sm" variant="primary"
           onClick={() => fileInputRef.current?.click()}
         >
           {t('workbench.example.files_import')}
-        </button>
+        </Button>
         <span className="project-files-hint">{t('workbench.example.files_hint')}</span>
       </div>
       <div className="project-files-hint">{t('workbench.files.load_hint')}</div>
@@ -448,8 +436,7 @@ function DataFilesManagerBody({ onClose }: { onClose: () => void }) {
               </span>
             </span>
             <label className="pds-livesync-toggle">
-              <input
-                type="checkbox"
+              <Checkbox
                 checked={onlyCompatible}
                 onChange={(e) => setOnlyCompatible(e.target.checked)}
               />
@@ -497,13 +484,13 @@ function DataFilesManagerBody({ onClose }: { onClose: () => void }) {
                     })}
               </span>
               {chunkState.running ? (
-                <button type="button" className="btn btn-sm" onClick={cancelIngest}>
+                <Button size="sm" onClick={cancelIngest}>
                   {t('common.cancel')}
-                </button>
+                </Button>
               ) : (
-                <button type="button" className="btn btn-sm" onClick={resetChunk}>
+                <Button size="sm" onClick={resetChunk}>
                   {t('common.close')}
-                </button>
+                </Button>
               )}
             </div>
             {chunkPreviewRows > 0 && (
@@ -641,8 +628,7 @@ export function DataFilePickField({
   return (
     <>
       <span className={className ? `data-file-field ${className}` : 'data-file-field'}>
-        <button
-          type="button"
+        <Button unstyled
           className="data-file-field-btn"
           disabled={disabled}
           title={value || undefined}
@@ -651,17 +637,16 @@ export function DataFilePickField({
         >
           <span className="data-file-picker-icon">{value ? fileIcon(value) : '▾'}</span>
           <span className="data-file-field-name">{value || t(placeholderKey)}</span>
-        </button>
+        </Button>
         {allowClear && value && !disabled && (
-          <button
-            type="button"
+          <Button unstyled
             className="data-file-field-clear"
             aria-label={t('common.clear')}
             title={t('common.clear')}
             onClick={() => onChange('')}
           >
             ✕
-          </button>
+          </Button>
         )}
       </span>
       <DataFilePickerModal
