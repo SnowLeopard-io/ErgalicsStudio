@@ -12,6 +12,7 @@ import { useNavigate } from 'react-router-dom';
 import { useLocale, useT } from '@/i18n';
 import { useAppStore } from '@/stores/appStore';
 import { useProjectStore } from '@/stores/projectStore';
+import { usePlanStore } from '@/stores/planStore';
 import { buildSupplement, countWorkspaceDataFiles } from '@/core/package/supplement';
 import { getSessionAuditKey } from '@/core/result/auditSignature';
 import { auditReportFileName, buildAuditReport } from '@/core/result/auditReport';
@@ -27,6 +28,7 @@ export default function SupplementPage() {
   const notify = useAppStore((s) => s.notify);
   const navigate = useNavigate();
   const project = useProjectStore((s) => s.project);
+  const plan = usePlanStore((s) => s.plan);
   const fileOpsVersion = useAppStore((s) => s.fileOpsVersion);
 
   const [author, setAuthor] = useState('');
@@ -88,6 +90,7 @@ export default function SupplementPage() {
         includeWorkspace,
         reproLock: includeLock,
         auditKey: getSessionAuditKey(),
+        agentPlan: plan,
         meta: {
           author: author.trim() || undefined,
           license: license.trim() || undefined,

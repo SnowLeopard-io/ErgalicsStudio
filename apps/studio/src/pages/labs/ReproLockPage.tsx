@@ -33,6 +33,7 @@ import { downloadBlob } from '@/core/download';
 import { attestationToJson } from '@/core/build/provenance';
 import { buildSupplement, verifySupplementBundle } from '@/core/package/supplement';
 import { getSessionAuditKey } from '@/core/result/auditSignature';
+import { usePlanStore } from '@/stores/planStore';
 import { ExportArtifacts } from '@/components/ExportArtifacts';
 import { fmt } from '../research/researchUi';
 import { ToolShell } from '@/components/ToolShell';
@@ -155,6 +156,7 @@ export default function ReproLockPage() {
         reproLock: true,
         integrity: true,
         auditKey: getSessionAuditKey(),
+        agentPlan: usePlanStore.getState().plan,
       });
       const safe = project.name.replace(/[^\w\u4e00-\u9fa5-]+/g, '_').slice(0, 48) || 'project';
       downloadBlob(`${safe}-repro-bundle.zip`, bytes, 'application/zip');

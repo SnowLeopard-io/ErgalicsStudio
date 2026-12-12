@@ -26,6 +26,8 @@ import { MemoryBuildCache } from '@/core/build/cache';
 import { encodeDataValue } from '@/core/build/codec';
 import { cacheBundleToJson, exportCacheBundle } from '@/core/build/bundle';
 import { createBuildAttestation } from '@/core/build/provenance';
+import { planFromPrompt } from '@/core/ai/plan';
+import { sha256Text } from '@/core/result/hash';
 import type { BuildPlan } from '@/core/build/plan';
 import type { BuildStats } from '@/core/build/engine';
 import type { BuildEnvironment } from '@/core/build/key';
@@ -302,6 +304,62 @@ describe('supplement audit chain', () => {
     expect(result.ok).toBe(false);
     expect(result.issues.some((issue) => issue.includes('audit chain'))).toBe(true);
     expect(result.issues.some((issue) => issue.includes('audit signature'))).toBe(true);
+  });
+});
+
+describe('supplement agent plan', () => {
+  it('embeds an executable plan as an integrity-covered member', async () => {
+    const project = makeProject();
+    const plan = planFromPrompt('扫材料模量 50–210 GPa 对悬臂梁一阶频率的影响');
+    const root = createResultRecord({ pluginId: 'agent.run_code', params: { step: 1 }, seed: 3 });
+    project.state.results = [root];
+    const bytes = await buildSupplement(project, {
+      vfs: new MemoryVfs(),
+      integrity: true,
+      auditKey: createAuditSigningKey('d4'.repeat(32)),
+      agentPlan: plan,
+    });
+    const files = unzipSync(bytes);
+    const manifest = JSON.parse(strFromU8(files['manifest.json']!)) as SupplementManifest;
+    expect(manifest.contents.agentPlan).toBe('agent-plan.json');
+    expect(JSON.parse(strFromU8(files['agent-plan.json']!))).toMatchObject({
+      id: plan.id,
+      status: 'draft',
+    });
+
+    const result = verifySupplementBundle(bytes);
+    expect(result.issues).toEqual([]);
+    expect(result.verified).toContain('agent-plan.json');
+    expect(result.verified).toContain('audit-chain.json');
+  });
+
+  it('detects a tampered plan and a status/step inconsistency', async () => {
+    const project = makeProject();
+    const plan = planFromPrompt('sweep modulus 50–210 GPa');
+    plan.status = 'complete';
+    for (const step of plan.steps) {
+      step.status = 'done';
+      step.resultFingerprint = sha256Text(step.id);
+    }
+    const bytes = await buildSupplement(project, {
+      vfs: new MemoryVfs(),
+      integrity: true,
+      agentPlan: plan,
+    });
+
+    const files = unzipSync(bytes);
+    const tamperedPlan = JSON.parse(strFromU8(files['agent-plan.json']!));
+    tamperedPlan.steps[0].title = 'Tampered step title';
+    files['agent-plan.json'] = strToU8(JSON.stringify(tamperedPlan));
+    expect(verifySupplementBundle(zipSync(files, { level: 6 })).issues)
+      .toContain('content mismatch: agent-plan.json');
+
+    const files2 = unzipSync(bytes);
+    const inconsistentPlan = JSON.parse(strFromU8(files2['agent-plan.json']!));
+    inconsistentPlan.steps[0].status = 'pending';
+    files2['agent-plan.json'] = strToU8(JSON.stringify(inconsistentPlan));
+    expect(verifySupplementBundle(zipSync(files2, { level: 6 })).issues.some((i) => i.includes('complete status conflicts')))
+      .toBe(true);
   });
 });
 

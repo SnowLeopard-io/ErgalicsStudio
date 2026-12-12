@@ -36,6 +36,7 @@ import {
   verifyAuditEnvelope,
   type AuditSigningKey,
 } from '@/core/result/auditSignature';
+import { validatePlan, type AgentPlan } from '@/core/ai/plan';
 
 export interface SupplementMeta {
   author?: string;
@@ -72,6 +73,8 @@ export interface SupplementOptions {
   meta?: SupplementMeta;
   /** Seal the embedded ResultRecord audit chain. Pass `null` to opt out. */
   auditKey?: AuditSigningKey | null;
+  /** Embed the Agent's executable plan and its execution state (v2.6 R1.3). */
+  agentPlan?: AgentPlan | null;
   /** Vfs override (tests inject a MemoryVfs); defaults to the global one. */
   vfs?: Vfs;
   /** Workspace root override; defaults to the project's own workspace. */
@@ -106,6 +109,8 @@ export interface SupplementManifest {
     project: string | null;
     /** Signed ResultRecord chain (v2.5), when audit signing is enabled. */
     auditChain: string | null;
+    /** Agent workflow plan (v2.6), when supplied by the caller. */
+    agentPlan: string | null;
   };
   /** Present when `integrity: true`: digests of every member + a manifest digest. */
   integrity?: {
@@ -198,6 +203,7 @@ export async function buildSupplement(
     attestation: null,
     project: null,
     auditChain: null,
+    agentPlan: null,
   };
 
   for (const file of workspaceFiles) {
@@ -248,6 +254,15 @@ export async function buildSupplement(
     entries['audit-chain.json'] = strToU8(auditEnvelopeText(envelope));
     contents.auditChain = 'audit-chain.json';
     contents.files.push('audit-chain.json');
+  }
+
+  if (opts.agentPlan) {
+    // The plan is a first-class member so integrity digests cover every step,
+    // parameter edit and manual result. ResultRecords produced by its tool
+    // steps are already sealed by the audit chain above.
+    entries['agent-plan.json'] = strToU8(JSON.stringify(opts.agentPlan, null, 2));
+    contents.agentPlan = 'agent-plan.json';
+    contents.files.push('agent-plan.json');
   }
 
   const manifest: SupplementManifest = {
@@ -396,6 +411,27 @@ export function verifySupplementBundle(bytes: Uint8Array): SupplementVerificatio
       }
     }
   }
+  if (manifest.contents?.agentPlan) {
+    const plan = parseJson(manifest.contents.agentPlan) as AgentPlan | null;
+    if (plan) {
+      for (const issue of validatePlan(plan)) issues.push(`agent plan: ${issue}`);
+      for (const step of plan.steps) {
+        if ((step.status === 'done' || step.status === 'manual') && !step.resultFingerprint) {
+          issues.push(`agent plan: ${step.id} has no result fingerprint`);
+        }
+      }
+      if (plan.status === 'complete' &&
+          plan.steps.some((s) => s.status === 'failed' || s.status === 'pending')) {
+        issues.push('agent plan: complete status conflicts with unfinished steps');
+      }
+      if (plan.status === 'draft' &&
+          plan.steps.some((s) => s.status === 'done' || s.status === 'manual')) {
+        issues.push('agent plan: draft status conflicts with executed steps');
+      }
+      verified.push(manifest.contents.agentPlan);
+    }
+  }
+
   return { ok: issues.length === 0, issues, manifest, verified };
 }
 
