@@ -6,7 +6,8 @@
 // by a new run.
 // ==========================================================================
 
-import { canonicalize, canonicalJSON } from './canonical';
+import { canonicalize } from './canonical';
+import { calculateFingerprint, isSha256Fingerprint } from './auditChain';
 import type {
   ResultArtifact,
   ResultBenchmark,
@@ -18,6 +19,24 @@ import type {
 } from './types';
 
 let registeredAppVersion = __APP_VERSION__;
+
+/**
+ * Session index for resolving parent fingerprints while minting a child.
+ * Imported/projects records are indexed by `adoptResultFingerprint`; the map
+ * is a convenience for creation only — verification never depends on it.
+ */
+const knownFingerprints = new Map<string, string>();
+
+export function adoptResultFingerprint(record: ResultRecord): void {
+  const fingerprint = isSha256Fingerprint(record.fingerprint)
+    ? record.fingerprint
+    : calculateFingerprint(record);
+  knownFingerprints.set(record.resultId, fingerprint);
+}
+
+export function forgetResultFingerprint(resultId: string): void {
+  knownFingerprints.delete(resultId);
+}
 
 /** Set once at boot from the app manifest so records carry the real version. */
 export function setAppVersion(version: string): void {
@@ -57,6 +76,12 @@ export interface CreateResultRecordArgs {
   metrics?: ResultMetric[];
   artifacts?: ResultArtifact[];
   parentResultId?: string;
+  /** v2.5: SHA-256 of the parent; falls back to the session index. */
+  parentFingerprint?: string;
+  /** Convenience for callers that hold the parent record object. */
+  parentRecord?: ResultRecord;
+  /** v2.4 compatibility marker; never generated for new records. */
+  legacyFingerprint?: string;
   benchmarks?: ResultBenchmark[];
   runId?: string;
   resultId?: string;
@@ -77,7 +102,16 @@ function defaultEnvironment(overrides: Partial<ResultEnvironment> = {}): ResultE
 
 /** Build a frozen ResultRecord. Every call produces a distinct resultId. */
 export function createResultRecord(args: CreateResultRecordArgs): ResultRecord {
-  const record: ResultRecord = {
+  const parentId = args.parentResultId ?? args.parentRecord?.resultId;
+  const parentFingerprint =
+    args.parentFingerprint ??
+    (args.parentRecord ? isSha256Fingerprint(args.parentRecord.fingerprint)
+      ? args.parentRecord.fingerprint
+      : calculateFingerprint(args.parentRecord)
+      : undefined) ??
+    (parentId ? knownFingerprints.get(parentId) : undefined);
+
+  const draft: ResultRecord = {
     resultId: args.resultId ?? newResultId(),
     createdAt: args.createdAt ?? new Date().toISOString(),
     pluginId: args.pluginId,
@@ -92,11 +126,15 @@ export function createResultRecord(args: CreateResultRecordArgs): ResultRecord {
     environment: defaultEnvironment(args.environment),
     metrics: args.metrics ?? [],
     artifacts: args.artifacts ?? [],
-    ...(args.parentResultId ? { parentResultId: args.parentResultId } : {}),
+    ...(parentId ? { parentResultId: parentId } : {}),
+    ...(parentFingerprint ? { parentFingerprint } : {}),
+    ...(args.legacyFingerprint ? { legacyFingerprint: args.legacyFingerprint } : {}),
     ...(args.benchmarks ? { benchmarks: args.benchmarks } : {}),
     ...(args.runId ? { runId: args.runId } : {}),
   };
-  return deepFreeze(record);
+  const frozen = deepFreeze({ ...draft, fingerprint: calculateFingerprint(draft) });
+  adoptResultFingerprint(frozen);
+  return frozen;
 }
 
 /**
@@ -142,13 +180,7 @@ export function compareResults(original: ResultRecord, reproduced: ResultRecord)
   });
 }
 
-/** Stable serialized form used for snapshot equality checks. */
+/** v2.5 SHA-256 fingerprint used for snapshot equality and audit chains. */
 export function recordFingerprint(record: ResultRecord): string {
-  return canonicalJSON({
-    pluginId: record.pluginId,
-    params: record.params,
-    input: record.input,
-    seed: record.seed,
-    metrics: record.metrics.map((m) => ({ key: m.key, value: m.value })),
-  });
+  return calculateFingerprint(record);
 }

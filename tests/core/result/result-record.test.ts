@@ -2,6 +2,11 @@ import { describe, expect, it } from 'vitest';
 import { canonicalJSON } from '@/core/result/canonical';
 import { sha256Blob, sha256Hex, sha256Text, Sha256Stream } from '@/core/result/hash';
 import {
+  calculateFingerprint,
+  legacyFingerprint,
+  verifyAuditChain,
+} from '@/core/result/auditChain';
+import {
   compareResults,
   createLegacyResult,
   createResultRecord,
@@ -65,6 +70,61 @@ describe('ResultRecord', () => {
     const legacy = createLegacyResult('p1');
     expect(legacy.pluginId).toBe('legacy.project');
     expect(legacy.metrics[0]?.severity).toBe('warn');
+  });
+
+  it('mints SHA-256 fingerprints and binds children into an audit chain', () => {
+    const root = createResultRecord({
+      pluginId: 'stats.t',
+      params: { b: 2, a: 1 },
+      seed: 7,
+      metrics: [{ key: 'mean', label: 'mean', value: 1.5 }],
+    });
+    const child = createResultRecord({
+      pluginId: 'stats.derived',
+      params: { scale: 2 },
+      parentRecord: root,
+      metrics: [{ key: 'scaled', label: 'scaled', value: 3 }],
+    });
+
+    expect(root.fingerprint).toMatch(/^[0-9a-f]{64}$/);
+    expect(child.fingerprint).toMatch(/^[0-9a-f]{64}$/);
+    expect(child.parentResultId).toBe(root.resultId);
+    expect(child.parentFingerprint).toBe(root.fingerprint);
+    expect(recordFingerprint(root)).toBe(root.fingerprint);
+    expect(verifyAuditChain([root, child])).toMatchObject({ ok: true, verified: 2 });
+  });
+
+  it('locates the broken link when a historical record is tampered with', () => {
+    const root = createResultRecord({
+      pluginId: 'stats.t',
+      params: { n: 10 },
+      seed: 3,
+      metrics: [{ key: 'mean', label: 'mean', value: 2.5 }],
+    });
+    const child = createResultRecord({ pluginId: 'derived', parentRecord: root });
+    const forged = { ...root, params: { n: 11 } } as typeof root;
+
+    const result = verifyAuditChain([forged, child]);
+    expect(result.ok).toBe(false);
+    expect(result.brokenAt).toBe(root.resultId);
+    expect(result.issues[0]?.reason).toBe('fingerprint-mismatch');
+    expect(result.issues[1]?.reason).toBe('parent-mismatch');
+  });
+
+  it('keeps legacy canonical fingerprints readable without pretending they are SHA-256', () => {
+    const old = createResultRecord({ pluginId: 'old', params: { a: 1 } });
+    const legacy = {
+      ...old,
+      fingerprint: undefined,
+      parentFingerprint: undefined,
+      legacyFingerprint: legacyFingerprint(old),
+    } as typeof old;
+    const result = verifyAuditChain([legacy]);
+
+    expect(result.ok).toBe(false);
+    expect(result.legacy).toEqual([old.resultId]);
+    expect(result.issues[0]?.reason).toBe('legacy-record');
+    expect(calculateFingerprint(legacy)).toBe(old.fingerprint);
   });
 
   it('compares metrics key by key', () => {

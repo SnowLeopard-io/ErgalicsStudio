@@ -98,7 +98,7 @@ export function reproduceResult(
     params: original.params,
     ...(original.seed !== undefined ? { seed: original.seed } : {}),
     environment: original.environment,
-    parentResultId: original.resultId,
+    parentRecord: original,
     metrics: reproduced,
   });
 

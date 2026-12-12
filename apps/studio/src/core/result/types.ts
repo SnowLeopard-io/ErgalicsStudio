@@ -74,6 +74,12 @@ export interface ResultRecord {
   artifacts: ResultArtifact[];
   /** Sweep / derived computations point at the result they came from. */
   parentResultId?: string;
+  /** v2.5: SHA-256 of this record's canonical auditable payload. */
+  fingerprint?: string;
+  /** v2.5: SHA-256 of the parent record; binds this record into the chain. */
+  parentFingerprint?: string;
+  /** v2.4 compatibility: stable serialized string, never back-filled. */
+  legacyFingerprint?: string;
   benchmarks?: ResultBenchmark[];
   /** Link to the execution-history RunRecord (IndexedDB), when one exists. */
   runId?: string;

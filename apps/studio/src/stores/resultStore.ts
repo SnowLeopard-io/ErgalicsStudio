@@ -95,6 +95,11 @@ export const useResultStore = create<ResultStore>((set, get) => ({
         (activeSource ? [{ name: activeSource.name, hash: activeSource.hash }] : []),
       params: { ...snapshotParams, ...(args.params ?? {}) },
       environment: { backend, ...(args.environment ?? {}) },
+      ...(args.parentResultId && !args.parentFingerprint
+        ? {
+            parentFingerprint: get().getResult(args.parentResultId)?.fingerprint,
+          }
+        : {}),
     });
 
     // Append to the reactive mirror FIRST. The project write below fires the
