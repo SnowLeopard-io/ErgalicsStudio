@@ -944,6 +944,116 @@ export function summarize(values: number[]): SampleSummary {
   return { n: clean.length, mean, sd, min: lo, max: hi };
 }
 
+// ---- higher moments / goodness-of-fit (PL4) ----------------------------------------------
+
+export interface Moments {
+  /** Population (n-denominator) moments of the sample. */
+  mean: number;
+  variance: number;
+  /** Fisher–Pearson standardized skewness (m3 / m2^1.5). */
+  skewness: number;
+  /** Excess kurtosis (m4 / m2² − 3; normal → 0). */
+  kurtosis: number;
+  n: number;
+}
+
+/** Central moments up to order 4; NaN-safe, population (n) denominator. */
+export function moments(values: readonly number[]): Moments {
+  const clean = values.filter((v) => Number.isFinite(v));
+  const n = clean.length;
+  if (n === 0) return { mean: NaN, variance: NaN, skewness: NaN, kurtosis: NaN, n: 0 };
+  let mean = 0;
+  for (const v of clean) mean += v;
+  mean /= n;
+  let m2 = 0;
+  let m3 = 0;
+  let m4 = 0;
+  for (const v of clean) {
+    const d = v - mean;
+    const d2 = d * d;
+    m2 += d2;
+    m3 += d2 * d;
+    m4 += d2 * d2;
+  }
+  m2 /= n; m3 /= n; m4 /= n;
+  const skewness = m2 > 0 ? m3 / Math.pow(m2, 1.5) : NaN;
+  const kurtosis = m2 > 0 ? m4 / (m2 * m2) - 3 : NaN;
+  return { mean, variance: m2, skewness, kurtosis, n };
+}
+
+/** Theoretical central moments of selected families (closed form). */
+export function theoreticalMoments(
+  id: DistId,
+  p: Record<string, number>,
+): { mean: number; variance: number; skewness: number; kurtosis: number } | null {
+  switch (id) {
+    case 'normal': {
+      const mu = p.normalMu ?? 0;
+      const sd = p.normalSigma ?? 1;
+      return { mean: mu, variance: sd * sd, skewness: 0, kurtosis: 0 };
+    }
+    case 'exponential': {
+      const lam = p.expLambda ?? 1;
+      return { mean: 1 / lam, variance: 1 / (lam * lam), skewness: 2, kurtosis: 6 };
+    }
+    case 'poisson': {
+      const lam = p.poissonLambda ?? 1;
+      return { mean: lam, variance: lam, skewness: 1 / Math.sqrt(lam), kurtosis: 1 / lam };
+    }
+    default:
+      return null;
+  }
+}
+
+export interface KsResult {
+  /** Supremum |F_emp − F_theory|. */
+  statistic: number;
+  /** Two-sided asymptotic p-value (Kolmogorov distribution). */
+  pValue: number;
+  /** Locations of D+ / D− and the signed values. */
+  dPlus: number;
+  dMinus: number;
+  n: number;
+}
+
+/**
+ * One-sample Kolmogorov–Smirnov statistic against a fully specified CDF,
+ * with the two-sided asymptotic p-value from the Kolmogorov distribution
+ * Q(λ) = 2 Σ (−1)^{k−1} e^{−2k²λ²}, λ = (√n + 0.12 + 0.11/√n) · D.
+ */
+export function ksTest(values: readonly number[], id: DistId, p: Record<string, number>): KsResult {
+  const clean = values.filter((v) => Number.isFinite(v)).sort((a, b) => a - b);
+  const n = clean.length;
+  if (n === 0) return { statistic: NaN, pValue: NaN, dPlus: NaN, dMinus: NaN, n: 0 };
+  let dPlus = 0;
+  let dMinus = 0;
+  for (let i = 0; i < n; i += 1) {
+    const f = distCdf(id, p, clean[i]!);
+    dPlus = Math.max(dPlus, (i + 1) / n - f);
+    dMinus = Math.max(dMinus, f - i / n);
+  }
+  const statistic = Math.max(dPlus, dMinus);
+  const sqrtN = Math.sqrt(n);
+  const lambda = (sqrtN + 0.12 + 0.11 / sqrtN) * statistic;
+  // Truncated alternating series; 100 terms is ample for double precision.
+  let q = 0;
+  for (let k = 1; k <= 100; k += 1) {
+    q += (k % 2 === 1 ? 1 : -1) * Math.exp(-2 * k * k * lambda * lambda);
+  }
+  const pValue = Math.max(0, Math.min(1, 2 * q));
+  return { statistic, pValue, dPlus, dMinus, n };
+}
+
+/** Q–Q plot residuals: sorted sample quantiles minus theoretical quantiles. */
+export function qqResiduals(values: readonly number[], id: DistId, p: Record<string, number>): number[] {
+  const clean = values.filter((v) => Number.isFinite(v)).sort((a, b) => a - b);
+  const n = clean.length;
+  return clean.map((v, i) => {
+    const prob = (i + 0.5) / n; // median rank (Blom-like plotting position)
+    return v - distQuantile(id, p, prob);
+  });
+}
+
 // ---- maximum-likelihood fits ----------------------------------------------------------------
 
 export interface MleFit {
@@ -1260,6 +1370,36 @@ export function runDistBenchmarks(): DistBenchmark[] {
     detailEn: `F_χ²(3.841459) = ${chiCdf.toPrecision(15)} vs 0.95; F_t(2.178813) = ${tCdf.toPrecision(15)} vs 0.975`,
     relErr: e6,
     passed: e6 < 1e-9,
+  });
+
+  // (7) Higher moments of an exponential sample match the closed form (skew 2, excess kurt 6).
+  // The 4th moment converges slowly (O(1/√n) with high variance), so n = 200000.
+  const expSample = sampleDist('exponential', { expLambda: 0.5 }, 200000, 2024);
+  const mom = moments(expSample);
+  const skewErr = Math.abs(mom.skewness - 2) / 2;
+  const kurtErr = Math.abs(mom.kurtosis - 6) / 6;
+  const momErr = Math.max(skewErr, kurtErr);
+  out.push({
+    id: 'higher-moments',
+    labelEn: 'Exponential sample skewness ≈ 2, excess kurtosis ≈ 6 (relErr < 0.05)',
+    labelZh: '指数样本偏度 ≈ 2、超额峰度 ≈ 6（相对误差 < 0.05）',
+    passed: momErr < 0.05,
+    relErr: momErr,
+    detailEn: `n = 200000: skew = ${mom.skewness.toFixed(4)} vs 2, kurt = ${mom.kurtosis.toFixed(4)} vs 6`,
+    detailZh: `n = 200000：偏度 = ${mom.skewness.toFixed(4)} 对照 2，峰度 = ${mom.kurtosis.toFixed(4)} 对照 6`,
+  });
+
+  // (8) KS statistic on a true N(0,1) sample is small and the test does not reject.
+  const ksSample = sampleDist('normal', { normalMu: 0, normalSigma: 1 }, 5000, 77);
+  const ks = ksTest(ksSample, 'normal', { normalMu: 0, normalSigma: 1 });
+  out.push({
+    id: 'ks-goodness-of-fit',
+    labelEn: 'KS test on a true N(0,1) sample: D < 0.03 and p > 0.05 (no rejection)',
+    labelZh: '真 N(0,1) 样本的 KS 检验：D < 0.03 且 p > 0.05（不拒绝）',
+    passed: ks.statistic < 0.03 && ks.pValue > 0.05,
+    relErr: ks.statistic,
+    detailEn: `n = 5000: D = ${ks.statistic.toFixed(5)}, p = ${ks.pValue.toFixed(4)}`,
+    detailZh: `n = 5000：D = ${ks.statistic.toFixed(5)}，p = ${ks.pValue.toFixed(4)}`,
   });
 
   return out;

@@ -8,8 +8,12 @@ import {
   distQuantile,
   getDist,
   histogramBars,
+  ksTest,
   logGamma,
   mleFit,
+  moments,
+  qqResiduals,
+  theoreticalMoments,
   normalCdf,
   normalPpf,
   regularizedBetaI,
@@ -171,6 +175,8 @@ describe('embedded validation benchmarks', () => {
       'discrete-pmf-sum',
       'sample-mean-convergence',
       'chi-t-critical',
+      'higher-moments',
+      'ks-goodness-of-fit',
     ]);
     for (const b of bench) expect(b.passed, b.id).toBe(true);
     const byId = new Map(bench.map((b) => [b.id, b]));
@@ -180,6 +186,8 @@ describe('embedded validation benchmarks', () => {
     expect(byId.get('discrete-pmf-sum')!.relErr).toBeLessThan(1e-10);
     expect(byId.get('sample-mean-convergence')!.relErr).toBeLessThan(0.05);
     expect(byId.get('chi-t-critical')!.relErr).toBeLessThan(1e-9);
+    expect(byId.get('higher-moments')!.relErr).toBeLessThan(0.05);
+    expect(byId.get('ks-goodness-of-fit')!.relErr).toBeLessThan(0.03);
   });
 
   it('every benchmark carries bilingual labels and a detail note', () => {
@@ -198,5 +206,51 @@ describe('getDist lookup', () => {
   it('resolves each registered id and rejects unknown ids at runtime', () => {
     for (const def of DISTS) expect(getDist(def.id)).toBe(def);
     expect(() => getDist('nope' as DistId)).toThrow();
+  });
+});
+
+describe('higher moments and goodness-of-fit (PL4)', () => {
+  it('matches theoretical skewness / excess kurtosis for known families', () => {
+    const expS = moments(sampleDist('exponential', { expLambda: 0.5 }, 200000, 7));
+    expect(Math.abs(expS.skewness - 2)).toBeLessThan(0.05);
+    expect(Math.abs(expS.kurtosis - 6)).toBeLessThan(0.3);
+    const th = theoreticalMoments('exponential', { expLambda: 0.5 })!;
+    expect(th.skewness).toBe(2);
+    expect(th.kurtosis).toBe(6);
+    expect(theoreticalMoments('normal', { normalMu: 1, normalSigma: 2 })).toEqual({
+      mean: 1, variance: 4, skewness: 0, kurtosis: 0,
+    });
+    expect(theoreticalMoments('geometric', {})).toBeNull();
+  });
+
+  it('reports zero skewness/kurtosis for a symmetric normal sample within tolerance', () => {
+    const m = moments(sampleDist('normal', { normalMu: 0, normalSigma: 1 }, 30000, 11));
+    expect(Math.abs(m.skewness)).toBeLessThan(0.05);
+    expect(Math.abs(m.kurtosis)).toBeLessThan(0.1);
+  });
+
+  it('does not reject a true-null KS test and large D for a wrong distribution', () => {
+    const good = sampleDist('normal', { normalMu: 0, normalSigma: 1 }, 5000, 3);
+    const ksGood = ksTest(good, 'normal', { normalMu: 0, normalSigma: 1 });
+    expect(ksGood.statistic).toBeLessThan(0.03);
+    expect(ksGood.pValue).toBeGreaterThan(0.05);
+    const ksWrong = ksTest(good, 'normal', { normalMu: 5, normalSigma: 1 });
+    expect(ksWrong.statistic).toBeGreaterThan(0.3);
+    expect(ksWrong.pValue).toBe(0);
+  });
+
+  it('keeps Q-Q residuals centered for a matching distribution', () => {
+    const s = sampleDist('normal', { normalMu: 2, normalSigma: 3 }, 2000, 9);
+    const res = qqResiduals(s, 'normal', { normalMu: 2, normalSigma: 3 });
+    expect(res).toHaveLength(2000);
+    const mean = res.reduce((a, b) => a + b, 0) / res.length;
+    expect(Math.abs(mean)).toBeLessThan(0.1);
+  });
+
+  it('handles empty samples deterministically', () => {
+    expect(moments([]).n).toBe(0);
+    expect(Number.isNaN(moments([]).skewness)).toBe(true);
+    expect(ksTest([], 'normal', {}).n).toBe(0);
+    expect(qqResiduals([], 'normal', {})).toEqual([]);
   });
 });
