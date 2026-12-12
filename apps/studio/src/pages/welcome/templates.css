@@ -1,0 +1,201 @@
+.template-panel.modal {
+  --catalog-gutter: clamp(16px, 2.1vw, 32px);
+  max-height: min(90dvh, 862px);
+}
+
+.template-panel .modal-header {
+  border: 0;
+  padding: var(--catalog-gutter) var(--catalog-gutter) var(--space-2);
+}
+
+.template-panel .modal-title {
+  font-size: clamp(19px, 1.6vw, 24px);
+}
+
+.template-panel .modal-body {
+  padding: 0 var(--catalog-gutter) var(--catalog-gutter);
+}
+
+.template-panel-desc {
+  margin: 0;
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-base);
+}
+
+.template-panel-toolbar,
+.template-subject-chips,
+.template-card-tools,
+.template-card-tags,
+.template-card-minutes {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+}
+
+.template-panel-toolbar {
+  justify-content: space-between;
+  gap: var(--space-2);
+  margin-block: var(--space-3) var(--space-4);
+  border-bottom: 1px solid var(--color-border);
+}
+
+.template-subject-chips {
+  column-gap: clamp(12px, 1.7vw, 28px);
+}
+
+.template-subject-chips .chip {
+  margin-bottom: -1px;
+  padding: var(--space-4) 0;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  border-radius: 0;
+  background: none;
+  font-size: var(--font-size-base);
+  font-weight: 500;
+  color: var(--color-text-secondary);
+  cursor: pointer;
+}
+
+.template-subject-chips .chip:hover,
+.template-subject-chips .chip.is-active {
+  color: var(--color-accent-text);
+}
+
+.template-subject-chips .chip.is-active {
+  border-color: currentColor;
+  font-weight: 600;
+}
+
+.template-search {
+  position: relative;
+  flex: 0 1 218px;
+  padding-bottom: var(--space-2);
+}
+
+.template-search svg {
+  position: absolute;
+  inset: 10px auto auto 12px;
+  color: var(--color-text-tertiary);
+  pointer-events: none;
+}
+
+.template-search .input {
+  height: 36px;
+  padding-left: 36px;
+  font-size: var(--font-size-base);
+  background: var(--color-bg-primary);
+}
+
+.template-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 308px), 1fr));
+  gap: var(--space-3);
+}
+
+.template-card {
+  display: grid;
+  min-width: 0;
+  grid-template-columns: 1fr auto;
+  grid-template-rows: auto auto 1fr auto;
+  gap: var(--space-2);
+  padding: var(--space-4);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+}
+
+.template-card:hover,
+.template-card:focus-within {
+  border-color: var(--color-accent);
+  background: color-mix(in srgb, var(--color-accent) 4%, transparent);
+}
+
+.template-card-tags,
+.template-card-title,
+.template-card-body {
+  grid-column: 1 / -1;
+}
+
+.template-card-tags {
+  gap: var(--space-2);
+  font-size: var(--font-size-sm);
+  color: var(--color-text-secondary);
+}
+
+.template-card-tags > :first-child {
+  font-weight: 600;
+  color: var(--color-accent-text);
+  padding-right: var(--space-3);
+  border-right: 1px solid var(--color-border);
+}
+
+.template-card-minutes {
+  margin-left: auto;
+  gap: 5px;
+  color: var(--color-text-tertiary);
+}
+
+.template-card-title {
+  margin: 0;
+  font-size: clamp(var(--font-size-md), 1.14vw, 17px);
+  line-height: 1.4;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.template-card-body {
+  display: grid;
+  align-items: start;
+  grid-template-columns: 1fr 34%;
+  gap: var(--space-3);
+}
+
+.template-card-summary {
+  margin: 0;
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-base);
+  line-height: 1.6;
+  text-wrap: pretty;
+}
+
+.template-card-body svg {
+  width: 100%;
+  align-self: center;
+  color: var(--color-accent-text);
+}
+
+.template-card-tools {
+  gap: var(--space-3);
+  color: var(--color-text-tertiary);
+}
+
+.template-card-tool {
+  display: inline-flex;
+}
+
+.template-card-foot .btn {
+  min-height: 30px;
+  padding-inline: var(--space-3);
+  font-size: var(--font-size-sm);
+  background: transparent;
+}
+
+.template-card:hover .template-card-foot .btn,
+.template-card:focus-within .template-card-foot .btn {
+  background: var(--color-accent);
+  border-color: var(--color-accent);
+  color: var(--color-text-inverse);
+}
+
+@media (max-width: 900px), (max-height: 580px) {
+  .template-subject-chips .chip {
+    padding-block: var(--space-2);
+  }
+
+  .template-card {
+    padding: var(--space-3);
+  }
+
+  .template-panel .modal-header {
+    padding-top: var(--space-3);
+  }
+}
