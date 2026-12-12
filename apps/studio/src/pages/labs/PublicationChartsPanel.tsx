@@ -128,7 +128,10 @@ export function PublicationChartsPanel() {
 
   return (
     <section className="analysis-section">
-      <h4 className="share-section-title">{t('analysis.pubcharts.title')}</h4>
+      <h4 className="share-section-title">
+        {t('analysis.pubcharts.title')}
+        {text === SAMPLE && <span className="analysis-note">{t('analysis.pubcharts.exampleLabel')}</span>}
+      </h4>
       <div className="analysis-actions">
         <label className="research-field">
           <span>{t('analysis.pubcharts.chart')}</span>

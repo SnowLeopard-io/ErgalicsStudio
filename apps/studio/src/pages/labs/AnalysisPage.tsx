@@ -615,26 +615,25 @@ export default function AnalysisPage() {
 
   return (
     <ToolShell toolId="analysis">
-      <div className="analysis-body">
+      <div className="analysis-body analysis-workspace">
         {/* ---- Data source ---- */}
-        <div className="analysis-row">
+        <div className="analysis-row analysis-data-row">
           <label className="analysis-label">{t('analysis.data_file')}</label>
           {fileGroups.project.length === 0 && fileGroups.examples.length === 0 ? (
             <span className="analysis-note">{t('analysis.no_data')}</span>
           ) : (
             <DataFilePickField value={file} onChange={(name) => void loadFile(name)} />
           )}
+          {table && <span className="analysis-note">{t('fc.rows_cols', { rows: table.length, cols: table.columns.length })}</span>}
         </div>
         {parseError && <p className="analysis-error">{parseError}</p>}
 
         {table && (
           <>
             {/* ---- Chart builder ---- */}
-            <h4 className="share-section-title">{t('analysis.chart')}</h4>
-            <div className="analysis-row">
-              <label className="analysis-label">{t('analysis.chart_type')}</label>
+            <div className="analysis-row analysis-chart-row" role="group" aria-label={t('analysis.chart')}>
               <Select
-                nativeArrow
+                aria-label={t('analysis.chart_type')}
                 value={chartKind}
                 onChange={(e) => setChartKind(e.target.value as ChartKind)}
               >
@@ -645,14 +644,14 @@ export default function AnalysisPage() {
               </Select>
               {chartKind === 'line' || chartKind === 'scatter' ? (
                 <>
-                  <Select nativeArrow value={xCol} onChange={(e) => setXCol(e.target.value)}>
+                  <Select aria-label={t('analysis.x_column')} value={xCol} onChange={(e) => setXCol(e.target.value)}>
                     {numericCols.map((c) => (
                       <option key={c} value={c}>
                         {t('analysis.x_column')}: {c}
                       </option>
                     ))}
                   </Select>
-                  <Select nativeArrow value={yCol} onChange={(e) => setYCol(e.target.value)}>
+                  <Select aria-label={t('analysis.y_column')} value={yCol} onChange={(e) => setYCol(e.target.value)}>
                     {numericCols.map((c) => (
                       <option key={c} value={c}>
                         {t('analysis.y_column')}: {c}
@@ -661,7 +660,7 @@ export default function AnalysisPage() {
                   </Select>
                 </>
               ) : (
-                <Select nativeArrow value={col} onChange={(e) => setCol(e.target.value)}>
+                <Select aria-label={t('analysis.column')} value={col} onChange={(e) => setCol(e.target.value)}>
                   {numericCols.map((c) => (
                     <option key={c} value={c}>
                       {t('analysis.column')}: {c}
@@ -670,6 +669,7 @@ export default function AnalysisPage() {
                 </Select>
               )}
               <Input
+                aria-label={t('analysis.title_opt')}
                 placeholder={t('analysis.title_opt')}
                 value={chartTitle}
                 onChange={(e) => setChartTitle(e.target.value)}
@@ -680,7 +680,7 @@ export default function AnalysisPage() {
             </div>
 
             {preview && (
-              <div className="analysis-preview">
+              <div className="analysis-preview analysis-chart-preview">
                 <div
                   className="analysis-svg"
                   dangerouslySetInnerHTML={{ __html: preview.markup }}
@@ -716,13 +716,12 @@ export default function AnalysisPage() {
             )}
 
             {/* ---- Descriptive ---- */}
-            <h4 className="share-section-title">{t('analysis.descriptive')}</h4>
             <div className="analysis-row">
-              <label className="analysis-label">{t('analysis.column')}</label>
-              <Select nativeArrow value={descCol} onChange={(e) => setDescCol(e.target.value)}>
+              <h4 className="share-section-title">{t('analysis.descriptive')}</h4>
+              <Select aria-label={t('analysis.column')} value={descCol} onChange={(e) => setDescCol(e.target.value)}>
                 {numericCols.map((c) => (
                   <option key={c} value={c}>
-                    {c}
+                    {t('analysis.column')}: {c}
                   </option>
                 ))}
               </Select>
@@ -733,11 +732,10 @@ export default function AnalysisPage() {
             {descText && <pre className="analysis-output">{descText}</pre>}
 
             {/* ---- Hypothesis test ---- */}
-            <h4 className="share-section-title">{t('analysis.test_section')}</h4>
             <div className="analysis-row">
-              <label className="analysis-label">{t('analysis.test_type')}</label>
+              <h4 className="share-section-title">{t('analysis.test_section')}</h4>
               <Select
-                nativeArrow
+                aria-label={t('analysis.test_type')}
                 value={testKind}
                 onChange={(e) => setTestKind(e.target.value as TestKind)}
               >

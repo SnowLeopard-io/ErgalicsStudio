@@ -163,8 +163,8 @@ const physicsError: SubjectTemplate = {
     step(
       '第 1 步 · 查看测量数据',
       'Step 1 · Inspect the measurements',
-      'freefall-timing.csv 每行一次实验：trial 序号、height_m 下落高度、time_s 下落时间。先在分析工具里画出 t 与 h 的关系，确认符合抛物线规律。',
-      'freefall-timing.csv holds one row per trial: trial index, drop height (m) and fall time (s). Plot time against height in the analysis tool and confirm the parabolic trend.',
+      '在「数据文件」中选择项目里的 freefall-timing.csv。每行是一次实验，观察下落时间与高度的关系。',
+      'Select freefall-timing.csv from the project files. Each row is a trial. Plot the distance fallen against the fall time.',
       '/studio/analysis',
     ),
     step(

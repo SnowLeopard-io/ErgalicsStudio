@@ -1,0 +1,287 @@
+/* Template guide and tool share the space between the two bars. The guide
+   stays outside the route so that navigation doesn't reset the current step. */
+:root {
+  --tour-width: clamp(310px, 26vw, 410px);
+  --tour-height: min(34vh, 254px);
+}
+
+.template-tour ~ .route-stage :is(.tool-shell:not(.embedded) > .tool-body, .workbench-body) {
+  margin-inline-end: var(--tour-width);
+}
+
+.template-tour {
+  --tour-pad: clamp(18px, 2vw, 34px);
+  position: fixed;
+  inset: var(--topbar-height) 0 var(--statusbar-height) auto;
+  z-index: 100;
+  width: var(--tour-width);
+  display: flex;
+  flex-direction: column;
+  padding: var(--tour-pad);
+  background: var(--color-bg-secondary);
+  border-inline-start: 1px solid var(--color-border);
+  color: var(--color-text-primary);
+}
+
+.template-tour-head,
+.template-tour-actions,
+.template-tour-fields > div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.template-tour-head > svg {
+  flex: none;
+  color: var(--color-accent-text);
+}
+
+.template-tour-brand {
+  flex: 1;
+  min-width: 0;
+  font-size: var(--font-size-md);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.template-tour-dots {
+  display: flex;
+  gap: 5px;
+  margin-block: var(--space-4) var(--space-2);
+}
+
+.template-tour-dot {
+  flex: 1;
+  height: 3px;
+  background: var(--color-border-hover);
+}
+
+.template-tour-dot.is-active { background: var(--color-accent); }
+
+.template-tour-progress,
+.template-tour-apparatus figcaption {
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-sm);
+}
+
+.template-tour-body {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  padding-block: var(--tour-pad);
+  line-height: 1.8;
+  color: var(--color-text-secondary);
+  overflow-wrap: anywhere;
+}
+
+.template-tour-body p { margin: 0; }
+
+.template-tour-step-title {
+  margin: 0 0 var(--space-3);
+  color: var(--color-text-primary);
+  font-size: calc(var(--font-size-lg) + 2px);
+  line-height: 1.4;
+}
+
+.template-tour-fields { margin: var(--space-4) 0; }
+
+.template-tour-fields > div {
+  border-bottom: 1px solid var(--color-border);
+  padding-block: var(--space-2);
+}
+
+.template-tour-fields dd {
+  margin: 0;
+  font-weight: 600;
+  color: var(--color-text-primary);
+}
+
+.template-tour-apparatus { margin: var(--space-5) 0 0; }
+
+.template-tour-apparatus svg {
+  display: block;
+  width: min(98%, 270px);
+  margin: auto auto var(--space-2);
+  color: var(--color-text-tertiary);
+  fill: var(--color-text-primary);
+  font: italic 16px Georgia, serif;
+}
+
+.template-tour-assumption {
+  font: var(--font-size-sm) var(--font-family);
+  fill: currentColor;
+}
+
+.template-tour .template-tour-goto {
+  color: var(--color-accent-text);
+  margin-top: var(--space-3);
+  padding-inline: var(--space-1);
+}
+
+.template-tour-foot {
+  padding-top: var(--space-4);
+  border-top: 1px solid var(--color-border);
+}
+
+.template-tour-actions .btn { min-height: 36px; }
+
+@media (max-height: 820px) {
+  .template-tour { --tour-pad: var(--space-4); }
+  .template-tour-body { line-height: 1.65; }
+  .template-tour-dots { margin-block: var(--space-2) var(--space-1); }
+  .template-tour-fields { margin: var(--space-2) 0; }
+  .template-tour-fields > div { padding-block: 5px; }
+  .template-tour-apparatus { margin-top: var(--space-3); }
+  .template-tour-apparatus svg { width: min(90%, 220px); }
+  .template-tour-foot { padding-top: var(--space-3); }
+}
+
+/* On a narrow device the guide takes a separate row. Either pane scrolls
+   independently. Keep the action buttons out of the step's scroll area. */
+@media (max-width: 940px), (max-width: 1150px) and (min-height: 580px) {
+  .template-tour ~ .route-stage :is(.tool-shell:not(.embedded) > .tool-body, .workbench-body) {
+    margin-inline-end: 0;
+    margin-bottom: var(--tour-height);
+  }
+  .template-tour {
+    inset: auto 0 var(--statusbar-height);
+    width: auto;
+    height: var(--tour-height);
+    border-inline-start: 0;
+    border-top: 1px solid var(--color-border);
+    padding: var(--space-2) var(--space-4);
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-rows: auto minmax(0, 1fr);
+    gap: var(--space-1) var(--space-3);
+  }
+  .template-tour-brand {
+    font-size: var(--font-size-base);
+    white-space: nowrap;
+    text-overflow: ellipsis;
+    overflow: hidden;
+  }
+  .template-tour-head { grid-area: 1 / 1; }
+  .template-tour-dots { display: none; }
+  .template-tour-progress {
+    grid-area: 1 / 2;
+    align-self: center;
+    text-align: center;
+  }
+  .template-tour-body {
+    grid-area: 2 / 1;
+    padding: 0;
+  }
+  .template-tour-step-title { font-size: var(--font-size-md); margin-bottom: var(--space-1); }
+  .template-tour-foot { grid-area: 2 / 2; padding: 0; border: 0; }
+  .template-tour-actions .btn { padding-inline: var(--space-2); min-height: 28px; }
+  .template-tour-actions { flex-wrap: wrap; }
+}
+
+@media (max-width: 540px) {
+  .template-tour { padding-inline: var(--space-2); }
+  .template-tour-actions { flex-direction: column; }
+}
+
+@media (max-height: 350px) {
+  .template-tour { overflow-y: auto; }
+  .template-tour-body { min-height: 50px; }
+}
+
+/* Analysis is scoped separately from other tools sharing .analysis-row.
+   Publication SVG geometry and export payloads are left intact. */
+.tool-body:has(.analysis-workspace) { background: var(--color-bg-elevated); }
+
+.tool-content:has(> .analysis-workspace) {
+  padding-inline: clamp(15px, 2.3vw, 44px);
+}
+
+.tool-content .analysis-workspace .analysis-row {
+  padding: 0;
+  gap: var(--space-3);
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+}
+
+.tool-content .analysis-workspace .analysis-data-row {
+  padding-top: var(--space-2);
+  padding-bottom: var(--space-4);
+  border-bottom: 1px solid var(--color-border);
+}
+
+.analysis-workspace .analysis-data-row .analysis-label,
+.tool-content .analysis-workspace .share-section-title {
+  font: 600 var(--font-size-base) var(--font-family);
+  color: var(--color-text-primary);
+  letter-spacing: normal;
+  text-transform: none;
+}
+.tool-content .analysis-workspace .share-section-title { margin: 0; flex-wrap: wrap; line-height: 1.5; }
+.tool-content .analysis-workspace .share-section-title::before { content: none; }
+.tool-content .analysis-workspace .share-section-title .analysis-note { font-weight: 400; }
+.tool-content .analysis-workspace .analysis-row:has(> .share-section-title) {
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--color-border);
+}
+.tool-content .analysis-workspace .analysis-row > .share-section-title { min-width: 90px; }
+.tool-content .analysis-workspace .analysis-row > select { max-width: 212px; }
+.tool-content .analysis-workspace .analysis-chart-row > select:first-child { max-width: 142px; }
+.tool-content .analysis-workspace .analysis-chart-row > .input { flex: 2 1 155px; max-width: none; }
+.tool-content .analysis-workspace .data-file-field-clear { border-color: transparent; }
+
+.tool-content .analysis-workspace .analysis-preview { margin-bottom: 0; }
+.tool-content .analysis-workspace :is(.analysis-svg, .chart-preview) {
+  max-height: none;
+  min-width: 0;
+  overflow: visible;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  padding: var(--space-2);
+  background: #fff;
+}
+.tool-content .analysis-workspace :is(.analysis-svg, .chart-preview) > svg {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  margin: 0 auto;
+}
+
+.analysis-workspace .analysis-chart-preview {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: var(--space-3);
+}
+.analysis-workspace .analysis-chart-preview .analysis-svg { grid-column: 1 / -1; }
+.analysis-workspace .analysis-chart-preview .export-channels { flex-wrap: wrap; gap: var(--space-3); overflow: visible; }
+.analysis-workspace .analysis-chart-preview .export-card {
+  flex: 0 1 auto;
+  flex-direction: row;
+  align-items: center;
+  border: 0;
+  border-left: 1px solid var(--color-border);
+  border-radius: 0;
+  padding: 0 0 0 var(--space-3);
+  background: none;
+}
+.analysis-workspace .analysis-chart-preview .export-card-file { max-width: 11ch; }
+.analysis-workspace .analysis-chart-preview .export-card-actions { margin: 0; flex-wrap: wrap; }
+.analysis-workspace .analysis-chart-preview .export-card-actions .btn {
+  flex: 0 1 auto;
+  background: transparent;
+  border-color: transparent;
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-sm);
+}
+.analysis-workspace .analysis-chart-preview .export-card-actions .btn:hover {
+  background: var(--color-bg-hover);
+  color: var(--color-text-primary);
+}
+.tool-content .analysis-workspace .analysis-section { display: grid; gap: var(--space-3); min-width: 0; }
+.tool-content .analysis-workspace .analysis-actions { flex-wrap: wrap; }
+@media (max-width: 840px) {
+  .analysis-workspace .analysis-chart-preview { grid-template-columns: minmax(0, 1fr); }
+  .analysis-workspace .analysis-chart-preview .export-card { border: 0; padding: 0; }
+}

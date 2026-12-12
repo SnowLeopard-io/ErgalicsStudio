@@ -34,6 +34,9 @@ export const templatesZh: LocaleDictionary = {
   'tpl.tour.done': '完成引导',
   'tpl.tour.close': '关闭引导',
   'tpl.tour.open_step': '打开该工具',
+  'tpl.tour.gravity.plot': '点击「生成图表」。下落高度随时间变化的曲线接近抛物线吗？',
+  'tpl.tour.gravity.model': '忽略空气阻力',
+  'tpl.tour.gravity.caption': '从静止开始自由下落，各点之间的时间间隔相等。',
 };
 
 export const templatesEn: LocaleDictionary = {
@@ -65,4 +68,7 @@ export const templatesEn: LocaleDictionary = {
   'tpl.tour.done': 'Finish tour',
   'tpl.tour.close': 'Close tour',
   'tpl.tour.open_step': 'Open this tool',
+  'tpl.tour.gravity.plot': 'Generate the chart. Does the distance fallen vary with time along a parabola?',
+  'tpl.tour.gravity.model': 'No air resistance',
+  'tpl.tour.gravity.caption': 'Free fall from rest. Each dot marks an equal time interval.',
 };
