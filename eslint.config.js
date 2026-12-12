@@ -78,6 +78,20 @@ export default tseslint.config(
     },
   },
   {
+    files: ['apps/studio/src/**/*.{ts,tsx}'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          patterns: [{
+            group: ['@base-ui/react', '@base-ui/react/**'],
+            message: '请在 packages/ui 中封装 Base UI，Studio 从 @ergalics/ui 导入共用组件。',
+          }],
+        },
+      ],
+    },
+  },
+  {
     // Monorepo 边界约束：packages/* 严禁反向引用 apps/* 或宿主 @/* 别名，
     // 为未来将 packages/plugins 拆离独立仓库提供静态保障。
     files: ['packages/**/*.{ts,tsx}'],

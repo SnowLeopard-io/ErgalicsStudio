@@ -18,6 +18,7 @@
     "@ergalics/plugin-signing": "workspace:*",
     "@ergalics/plugins": "workspace:*",
     "@ergalics/sci-kernels": "workspace:*",
+    "@ergalics/ui": "workspace:*",
     "@isomorphic-git/lightning-fs": "^4.10.5",
     "@tensorflow/tfjs": "^4.22.0",
     "@xterm/addon-fit": "^0.11.0",
