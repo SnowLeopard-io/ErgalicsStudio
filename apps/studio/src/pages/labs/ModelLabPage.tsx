@@ -8,6 +8,7 @@
 // Fits can be recorded in experiment history (source 'model').
 // ==========================================================================
 
+import { Button, Checkbox, Input, Select } from '@ergalics/ui';
 import { useEffect, useRef, useState } from 'react';
 import { useT } from '@/i18n';
 import { useAppStore } from '@/stores/appStore';
@@ -449,7 +450,7 @@ export default function ModelLabPage() {
       <div className="analysis-body">
         <div className="analysis-row">
           <DataFilePickField value={file} onChange={(name) => selectFile(name)} />
-          <select className="input" value={kind} onChange={(e) => {
+          <Select nativeArrow value={kind} onChange={(e) => {
             setKind(e.target.value as ModelKind);
             setPredictors([]);
             setOutcome(null);
@@ -460,14 +461,14 @@ export default function ModelLabPage() {
             <option value="ridge">{t('model.kind_ridge')}</option>
             <option value="poly">{t('model.kind_poly')}</option>
             <option value="nonlinear">{t('model.kind_nonlinear')}</option>
-          </select>
+          </Select>
           {kind === 'poly' && (
-            <input className="input research-num" title={t('model.degree')} value={degree}
+            <Input className="research-num" title={t('model.degree')} value={degree}
               onChange={(e) => { setDegree(e.target.value); setOutcome(null); }} />
           )}
           {kind === 'nonlinear' && (
-            <select
-              className="input"
+            <Select
+              nativeArrow
               title={t('model.nonlinear_model')}
               value={nlModel}
               onChange={(e) => {
@@ -478,32 +479,31 @@ export default function ModelLabPage() {
               {(Object.keys(NONLINEAR_MODELS) as NonlinearModelKind[]).map((id) => (
                 <option key={id} value={id}>{NONLINEAR_MODELS[id].name}</option>
               ))}
-            </select>
+            </Select>
           )}
           {kind === 'ridge' && (
-            <input className="input research-num" title={t('model.folds')} value={folds}
+            <Input className="research-num" title={t('model.folds')} value={folds}
               onChange={(e) => { setFolds(e.target.value); setOutcome(null); }} />
           )}
           {kind === 'logistic' && (
-            <input className="input research-num" title={t('model.threshold')} value={threshold}
+            <Input className="research-num" title={t('model.threshold')} value={threshold}
               onChange={(e) => { setThreshold(e.target.value); setOutcome(null); }} />
           )}
-          <button type="button" className="btn btn-primary" onClick={() => void fit()}>{t('model.fit')}</button>
+          <Button variant="primary" onClick={() => void fit()}>{t('model.fit')}</Button>
         </div>
 
         {file && (
           <div className="analysis-row model-cols">
-            <select className="input" value={target} onChange={(e) => { setTarget(e.target.value); setOutcome(null); }}>
+            <Select nativeArrow value={target} onChange={(e) => { setTarget(e.target.value); setOutcome(null); }}>
               <option value="">{t('model.target')}</option>
               {cols.filter((c) => singlePredictor || !predictors.includes(c)).map((c) => (
                 <option key={c} value={c}>{c}</option>
               ))}
-            </select>
+            </Select>
             <div className="model-predictors" title={t('model.predictors')}>
               {cols.filter((c) => c !== target).map((c) => (
                 <label key={c} className="research-check">
-                  <input
-                    type="checkbox"
+                  <Checkbox
                     checked={predictors.includes(c)}
                     disabled={singlePredictor && predictors.length > 0 && !predictors.includes(c)}
                     onChange={() => togglePredictor(c)}
@@ -592,12 +592,12 @@ export default function ModelLabPage() {
             )}
 
             <div className="sweep-actions">
-              <button type="button" className="btn" onClick={sendDiagnostics} disabled={outcome.diagnosticSpecs.length === 0}>
+              <Button onClick={sendDiagnostics} disabled={outcome.diagnosticSpecs.length === 0}>
                 {t('model.to_figure')}
-              </button>
-              <button type="button" className="btn btn-primary" onClick={() => void record()}>
+              </Button>
+              <Button variant="primary" onClick={() => void record()}>
                 {t('model.record_fit')}
-              </button>
+              </Button>
             </div>
             <NarrativePanel input={narrativeInput} />
           </>

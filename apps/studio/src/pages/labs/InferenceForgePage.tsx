@@ -8,6 +8,7 @@
 // The whole inference is recorded as a single run (source 'inference').
 // ==========================================================================
 
+import { Button, Input, Select } from '@ergalics/ui';
 import { useEffect, useRef, useState } from 'react';
 import { useT } from '@/i18n';
 import { useAppStore } from '@/stores/appStore';
@@ -348,51 +349,51 @@ export default function InferenceForgePage() {
             disabled={running}
             onChange={(name) => { setFile(name); setYCol(''); setXCol(''); setGroupCol(''); setOutcome(null); setError(''); }}
           />
-          <select className="input" value={kind} disabled={running} onChange={(e) => { setKind(e.target.value as TemplateKind); setOutcome(null); setError(''); }}>
+          <Select nativeArrow value={kind} disabled={running} onChange={(e) => { setKind(e.target.value as TemplateKind); setOutcome(null); setError(''); }}>
             <option value="normal-mean">{t('inference.template_mean')}</option>
             <option value="normal-linear">{t('inference.template_linear')}</option>
             <option value="normal-hierarchical">{t('inference.template_hier')}</option>
-          </select>
-          <button type="button" className="btn btn-primary" onClick={() => void run()} disabled={running}>
+          </Select>
+          <Button variant="primary" onClick={() => void run()} disabled={running}>
             {t('inference.run')}
-          </button>
+          </Button>
           {running && (
-            <button type="button" className="btn" onClick={cancel}>{t('inference.cancel')}</button>
+            <Button onClick={cancel}>{t('inference.cancel')}</Button>
           )}
         </div>
 
         {file && (
           <div className="analysis-row">
-            <select className="input" value={yCol} disabled={running} onChange={(e) => { setYCol(e.target.value); setOutcome(null); }}>
+            <Select nativeArrow value={yCol} disabled={running} onChange={(e) => { setYCol(e.target.value); setOutcome(null); }}>
               <option value="">{t('inference.y')}</option>
               {cols.map((c) => <option key={c} value={c}>{c}</option>)}
-            </select>
+            </Select>
             {kind === 'normal-linear' && (
-              <select className="input" value={xCol} disabled={running} onChange={(e) => { setXCol(e.target.value); setOutcome(null); }}>
+              <Select nativeArrow value={xCol} disabled={running} onChange={(e) => { setXCol(e.target.value); setOutcome(null); }}>
                 <option value="">{t('inference.x')}</option>
                 {cols.filter((c) => c !== yCol).map((c) => <option key={c} value={c}>{c}</option>)}
-              </select>
+              </Select>
             )}
             {kind === 'normal-hierarchical' && (
-              <select className="input" value={groupCol} disabled={running} onChange={(e) => { setGroupCol(e.target.value); setOutcome(null); }}>
+              <Select nativeArrow value={groupCol} disabled={running} onChange={(e) => { setGroupCol(e.target.value); setOutcome(null); }}>
                 <option value="">{t('inference.group')}</option>
                 {cols.filter((c) => c !== yCol).map((c) => <option key={c} value={c}>{c}</option>)}
-              </select>
+              </Select>
             )}
           </div>
         )}
 
         <div className="analysis-row" title={t('inference.algorithm')}>
-          <select className="input" value={algorithm} disabled={running} onChange={(e) => setAlgorithm(e.target.value as 'hmc' | 'nuts')}>
+          <Select nativeArrow value={algorithm} disabled={running} onChange={(e) => setAlgorithm(e.target.value as 'hmc' | 'nuts')}>
             <option value="nuts">{t('inference.algo_nuts')}</option>
             <option value="hmc">{t('inference.algo_hmc')}</option>
-          </select>
-          <input className="input research-num" disabled={running} title={t('inference.chains')} value={chains} onChange={(e) => setChains(e.target.value)} />
-          <input className="input research-num" disabled={running} title={t('inference.warmup')} value={warmup} onChange={(e) => setWarmup(e.target.value)} />
-          <input className="input research-num" disabled={running} title={t('inference.samples')} value={samples} onChange={(e) => setSamples(e.target.value)} />
-          <input className="input research-num" disabled={running} title={t('inference.seed')} value={seed} onChange={(e) => setSeed(e.target.value)} />
-          <input className="input research-num" disabled={running} title={t('inference.target_accept')} value={targetAccept} onChange={(e) => setTargetAccept(e.target.value)} />
-          <input className="input research-num" disabled={running} title={t('inference.thin')} value={thin} onChange={(e) => setThin(e.target.value)} />
+          </Select>
+          <Input className="research-num" disabled={running} title={t('inference.chains')} value={chains} onChange={(e) => setChains(e.target.value)} />
+          <Input className="research-num" disabled={running} title={t('inference.warmup')} value={warmup} onChange={(e) => setWarmup(e.target.value)} />
+          <Input className="research-num" disabled={running} title={t('inference.samples')} value={samples} onChange={(e) => setSamples(e.target.value)} />
+          <Input className="research-num" disabled={running} title={t('inference.seed')} value={seed} onChange={(e) => setSeed(e.target.value)} />
+          <Input className="research-num" disabled={running} title={t('inference.target_accept')} value={targetAccept} onChange={(e) => setTargetAccept(e.target.value)} />
+          <Input className="research-num" disabled={running} title={t('inference.thin')} value={thin} onChange={(e) => setThin(e.target.value)} />
         </div>
 
         {running && progress && <p className="analysis-note">{t('inference.running', { done: progress.done, total: progress.total })}</p>}
@@ -529,12 +530,12 @@ export default function InferenceForgePage() {
             )}
 
             <div className="sweep-actions">
-              <button type="button" className="btn" onClick={sendCharts} disabled={outcome.charts.length === 0}>
+              <Button onClick={sendCharts} disabled={outcome.charts.length === 0}>
                 {t('inference.to_figure')}
-              </button>
-              <button type="button" className="btn btn-primary" onClick={() => void record()}>
+              </Button>
+              <Button variant="primary" onClick={() => void record()}>
                 {t('inference.record')}
-              </button>
+              </Button>
             </div>
           </>
         )}

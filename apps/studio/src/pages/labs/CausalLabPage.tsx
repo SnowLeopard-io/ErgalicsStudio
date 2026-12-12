@@ -8,6 +8,7 @@
 // The DAG text decides (1); the pasted CSV supplies every number in (2).
 // ==========================================================================
 
+import { Button, Input, Textarea } from '@ergalics/ui';
 import { useMemo, useState } from 'react';
 import { useT } from '@/i18n';
 import { ToolShell } from '@/components/ToolShell';
@@ -181,29 +182,29 @@ export default function CausalLabPage() {
             onChange={(name) => void loadProjectFile(name)}
           />
           <span className="analysis-label">{t('causalLab.treatment')}</span>
-          <input
-            className="input research-num"
+          <Input
+            className="research-num"
             value={treatment}
             aria-label={t('causalLab.treatment')}
             onChange={(e) => setTreatment(e.target.value.trim())}
           />
           <span className="analysis-label">{t('causalLab.outcome')}</span>
-          <input
-            className="input research-num"
+          <Input
+            className="research-num"
             value={outcome}
             aria-label={t('causalLab.outcome')}
             onChange={(e) => setOutcome(e.target.value.trim())}
           />
-          <button type="button" className="btn" onClick={() => setCsv(sampleCsv())}>
+          <Button onClick={() => setCsv(sampleCsv())}>
             {t('causalLab.sample')}
-          </button>
+          </Button>
         </div>
 
         <div className="analysis-row model-cols">
           <div className="causal-pane">
             <h4 className="share-section-title">{t('causalLab.graph')}</h4>
-            <textarea
-              className="input util-mono causal-input"
+            <Textarea
+              className="util-mono causal-input"
               value={dag}
               spellCheck={false}
               aria-label={t('causalLab.graph')}
@@ -212,8 +213,8 @@ export default function CausalLabPage() {
           </div>
           <div className="causal-pane">
             <h4 className="share-section-title">{t('causalLab.data')}</h4>
-            <textarea
-              className="input util-mono causal-input"
+            <Textarea
+              className="util-mono causal-input"
               value={csv}
               spellCheck={false}
               aria-label={t('causalLab.data')}
