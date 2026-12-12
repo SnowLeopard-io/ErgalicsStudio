@@ -46,6 +46,9 @@ import {
 import { matchIntent, synthesizeCode, type IntentKind, type IntentSlots } from '@/core/ai/intents';
 import { availableTools, runAgentChat, type AgentToolCallLog } from '@/core/ai/chat';
 import { AgentCapabilityPanel } from './AgentCapabilityPanel';
+import { AgentPlanPanel } from './AgentPlanPanel';
+import { isSweepIntent } from '@/core/ai/plan';
+import { usePlanStore } from '@/stores/planStore';
 import { SparklesIcon } from './icons';
 
 interface AiAssistantPanelProps {
@@ -146,7 +149,7 @@ export function AiAssistantPanel({ runCode, onClose }: AiAssistantPanelProps) {
    *  the original right-hand popup. Keeping this local means the conversation
    *  state survives tab switches and panel close/open (the overlay stays
    *  mounted while hidden). */
-  const [tab, setTab] = useState<'chat' | 'capabilities' | 'settings'>('chat');
+  const [tab, setTab] = useState<'chat' | 'plan' | 'capabilities' | 'settings'>('chat');
 
   const [history, setHistory] = useState<ChatMessage[]>([]);
   const [prompt, setPrompt] = useState('');
@@ -193,6 +196,14 @@ export function AiAssistantPanel({ runCode, onClose }: AiAssistantPanelProps) {
     setLiveCalls([]);
     setHistory((h) => [...h, { role: 'user', text }]);
     setPrompt('');
+    // A research intent becomes a previewable plan first; the plan tab owns
+    // confirmation, pause/abort, manual takeover and execution.
+    if (isSweepIntent(text)) {
+      usePlanStore.getState().preview(text);
+      setTab('plan');
+      setBusy(false);
+      return;
+    }
     try {
       // Live tool-call feedback: an agent turn can take a while (several model
       // round-trips, each running app tools), so the activity list grows as
@@ -385,6 +396,15 @@ export function AiAssistantPanel({ runCode, onClose }: AiAssistantPanelProps) {
           onClick={() => setTab('capabilities')}
         >
           {t('agent.tab_capabilities')}
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={tab === 'plan'}
+          className={`ai-panel-tab${tab === 'plan' ? ' is-active' : ''}`}
+          onClick={() => setTab('plan')}
+        >
+          {t('agent.tab_plan')}
         </button>
         <button
           type="button"
@@ -629,6 +649,7 @@ export function AiAssistantPanel({ runCode, onClose }: AiAssistantPanelProps) {
         </>
       )}
 
+      {tab === 'plan' && <AgentPlanPanel />}
       {tab === 'capabilities' && <AgentCapabilityPanel />}
     </aside>
   );
