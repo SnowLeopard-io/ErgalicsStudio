@@ -7,6 +7,7 @@
 // step; the guided-tour overlay then appears top-right.
 // ==========================================================================
 
+import { Button, Input } from '@ergalics/ui';
 import { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useLocale, useT } from '@/i18n';
@@ -80,27 +81,25 @@ export function TemplatePanel({ open, onClose }: { open: boolean; onClose: () =>
       <p className="template-panel-desc">{t('tpl.browse_desc')}</p>
       <div className="template-panel-toolbar">
         <div className="chips template-subject-chips" role="group" aria-label={t('tpl.filter.all')}>
-          <button
-            type="button"
+          <Button unstyled
             className={`chip${subject === 'all' ? ' is-active' : ''}`}
             onClick={() => setSubject('all')}
           >
             {t('tpl.filter.all')}
-          </button>
+          </Button>
           {SUBJECTS.map((s) => (
-            <button
+            <Button unstyled
               key={s}
-              type="button"
               className={`chip${subject === s ? ' is-active' : ''}`}
               onClick={() => setSubject(s)}
             >
               {t(`tpl.subject.${s}`)}
-            </button>
+            </Button>
           ))}
         </div>
         <div className="menu-filter template-search">
           <SearchIcon size={13} />
-          <input
+          <Input unstyled
             className="menu-filter-input"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
@@ -139,14 +138,13 @@ export function TemplatePanel({ open, onClose }: { open: boolean; onClose: () =>
               })}
             </div>
             <div className="template-card-foot">
-              <button
-                type="button"
-                className="btn btn-sm btn-primary"
+              <Button
+                size="sm" variant="primary"
                 onClick={() => void use(tpl)}
                 disabled={busy !== null}
               >
                 {busy === tpl.id ? t('tpl.loading') : t('tpl.open')}
-              </button>
+              </Button>
             </div>
           </article>
         ))}

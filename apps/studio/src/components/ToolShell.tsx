@@ -11,6 +11,7 @@
 // project is active.
 // ==========================================================================
 
+import { Button, IconButton } from '@ergalics/ui';
 import { useEffect, type ReactNode } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useT } from '@/i18n';
@@ -69,13 +70,12 @@ export function ToolShell({ toolId, title, headerExtra, children }: ToolShellPro
     <div className="tool-shell">
       <header className="tool-topbar">
         <div className="tool-topbar-main">
-          <button
-            type="button"
-            className="btn btn-sm tool-back"
+          <Button
+            size="sm" className="tool-back"
             onClick={() => navigate('/workbench')}
           >
             <ArrowLeftIcon size={14} /> {t('figure.back')}
-          </button>
+          </Button>
           <span className="tool-title-icon" aria-hidden="true">
             {toolDef ? <ToolIcon kind={toolDef.icon} size={18} /> : null}
           </span>
@@ -83,15 +83,13 @@ export function ToolShell({ toolId, title, headerExtra, children }: ToolShellPro
           {headerExtra && <div className="tool-topbar-extra">{headerExtra}</div>}
         </div>
         <div className="tool-topbar-actions topbar-actions">
-          <button
-            type="button"
-            className="icon-btn"
+          <IconButton
             title={t('workbench.tools.settings')}
             aria-label={t('workbench.tools.settings')}
             onClick={() => navigate('/settings')}
           >
             <SettingsIcon size={15} />
-          </button>
+          </IconButton>
           <LanguageSwitcher />
           <ThemeSwitcher />
         </div>

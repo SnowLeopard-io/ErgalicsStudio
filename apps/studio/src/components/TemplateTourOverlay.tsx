@@ -7,6 +7,7 @@
 // use `tpl.*` keys and follow the current locale.
 // ==========================================================================
 
+import { Button, IconButton } from '@ergalics/ui';
 import { useNavigate } from 'react-router-dom';
 import { useLocale, useT } from '@/i18n';
 import { getTemplate, pickLocale } from '@/core/templates';
@@ -36,29 +37,26 @@ export function TemplateTourOverlay() {
     <aside className="template-tour" role="dialog" aria-label={t('tpl.tour.title')}>
       <header className="template-tour-head">
         <span className="template-tour-brand">{pickLocale(tpl.title, locale)}</span>
-        <button
-          type="button"
-          className="icon-btn"
+        <IconButton
           aria-label={t('tpl.tour.close')}
           title={t('tpl.tour.close')}
           onClick={close}
         >
           <CloseIcon size={14} />
-        </button>
+        </IconButton>
       </header>
       <div className="template-tour-body">
         <h3 className="template-tour-step-title">{pickLocale(current.title, locale)}</h3>
         <p className="template-tour-step-body">{pickLocale(current.body, locale)}</p>
         {current.toolRoute && (
-          <button
-            type="button"
-            className="btn btn-sm template-tour-goto"
+          <Button
+            size="sm" className="template-tour-goto"
             onClick={() => {
               navigate(current.toolRoute!);
             }}
           >
             {t('tpl.tour.open_step')} <ArrowRightIcon size={12} />
-          </button>
+          </Button>
         )}
       </div>
       <footer className="template-tour-foot">
@@ -71,22 +69,21 @@ export function TemplateTourOverlay() {
           ))}
         </span>
         <span className="template-tour-actions">
-          <button
-            type="button"
-            className="btn btn-sm"
+          <Button
+            size="sm"
             onClick={prev}
             disabled={step === 0}
           >
             <ArrowLeftIcon size={12} /> {t('tpl.tour.prev')}
-          </button>
+          </Button>
           {isLast ? (
-            <button type="button" className="btn btn-sm btn-primary" onClick={close}>
+            <Button size="sm" variant="primary" onClick={close}>
               {t('tpl.tour.done')}
-            </button>
+            </Button>
           ) : (
-            <button type="button" className="btn btn-sm btn-primary" onClick={next}>
+            <Button size="sm" variant="primary" onClick={next}>
               {t('tpl.tour.next')} <ArrowRightIcon size={12} />
-            </button>
+            </Button>
           )}
         </span>
       </footer>

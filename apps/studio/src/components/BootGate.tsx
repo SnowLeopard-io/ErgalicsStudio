@@ -5,6 +5,7 @@
 // pre-JS and post-JS visuals are literally the same DOM (no restyle flash).
 // When ready, children render underneath and the splash fades out; on
 // failure/timeout a small recovery UI offers retry / enter-anyway.
+import { Button } from '@ergalics/ui';
 import { useEffect, useRef, useState } from 'react';
 import { useT } from '@/i18n';
 import {
@@ -106,12 +107,12 @@ export function BootGate({ children }: { children: React.ReactNode }) {
             {outcome === 'timeout' ? t('boot.fail.timeout_desc') : t('boot.fail.desc')}
           </p>
           <div className="boot-fallback-actions">
-            <button type="button" className="btn btn-primary" onClick={retry}>
+            <Button variant="primary" onClick={retry}>
               {t('boot.fail.retry')}
-            </button>
-            <button type="button" className="btn" onClick={() => setPhase('ready')}>
+            </Button>
+            <Button onClick={() => setPhase('ready')}>
               {t('boot.fail.enter')}
-            </button>
+            </Button>
           </div>
         </div>
       </div>

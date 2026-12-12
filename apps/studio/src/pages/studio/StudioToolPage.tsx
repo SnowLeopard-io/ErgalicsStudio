@@ -7,6 +7,7 @@
 // project-bound tools (UI design guide §2).
 // ==========================================================================
 
+import { Button } from '@ergalics/ui';
 import { Suspense, useEffect, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { ToolShell, ToolSkeleton } from '@/components/ToolShell';
@@ -61,9 +62,9 @@ export default function StudioToolPage() {
       <div className="tool-shell">
         <header className="tool-topbar">
           <div className="tool-topbar-main">
-            <button type="button" className="btn btn-sm tool-back" onClick={() => navigate('/')}>
+            <Button size="sm" className="tool-back" onClick={() => navigate('/')}>
               <ArrowLeftIcon size={14} /> {t('figure.back')}
-            </button>
+            </Button>
           </div>
         </header>
         <main className="tool-body">

@@ -1,3 +1,4 @@
+import { Button } from '@ergalics/ui';
 import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { useT } from '@/i18n';
@@ -307,53 +308,46 @@ export default function WelcomePage() {
           <Tagline className="welcome-subtitle welcome-tagline" />
           <p className="welcome-greeting">{t(`ambience.greeting.${daypart}`)}</p>
           <div className="welcome-cta-row">
-            <button
-              type="button"
-              className="btn btn-primary welcome-cta-primary welcome-enter"
+            <Button
+              variant="primary" className="welcome-cta-primary welcome-enter"
               onClick={() => void startNew()}
               disabled={busy}
             >
               <PlusIcon size={15} /> {t('welcome.start.blank')}
-            </button>
-            <button
-              type="button"
-              className="btn"
+            </Button>
+            <Button
               onClick={() => fileInputRef.current?.click()}
               disabled={busy}
             >
               <FileIcon size={14} /> {t('project.open')}
-            </button>
-            <button
-              type="button"
-              className="btn"
+            </Button>
+            <Button
               onClick={() => folderInputRef.current?.click()}
               disabled={busy}
             >
               <FolderOpenIcon size={14} /> {t('project.open_folder')}
-            </button>
+            </Button>
           </div>
           {/* Secondary, low-weight entries kept out of the primary CTA row:
               these are rarer / power-user actions, styled as links so they read
               as clickable text rather than competing with the main buttons. */}
           <div className="welcome-quiet-row">
-            <button
-              type="button"
+            <Button unstyled
               className="welcome-quiet-link"
               onClick={() => setTemplateOpen(true)}
               disabled={busy}
             >
               {t('welcome.browse_templates')}
-            </button>
+            </Button>
             <span className="welcome-quiet-sep" aria-hidden="true">·</span>
-            <button
-              type="button"
+            <Button unstyled
               className="welcome-quiet-link"
               onClick={() => setCloneOpen(true)}
               disabled={busy}
               title={t('project.clone_prompt')}
             >
               <GitBranchIcon size={13} /> {t('project.clone')}
-            </button>
+            </Button>
           </div>
         </section>
 
@@ -366,17 +360,15 @@ export default function WelcomePage() {
                 const name = p.name || DEFAULT_PROJECT_NAME;
                 return (
                   <li key={p.id} className="welcome-recent-row">
-                    <button
-                      type="button"
+                    <Button unstyled
                       className="welcome-recent-open"
                       onClick={() => void continueProject(p.id)}
                       disabled={busy}
                     >
                       {name}
-                    </button>
+                    </Button>
                     <span className="welcome-recent-time">{formatTime(p.updatedAt)}</span>
-                    <button
-                      type="button"
+                    <Button unstyled
                       className="welcome-recent-delete"
                       title={t('common.delete')}
                       aria-label={`${t('common.delete')} ${name}`}
@@ -384,7 +376,7 @@ export default function WelcomePage() {
                       onClick={() => setDeleteTarget({ id: p.id, name })}
                     >
                       <CloseIcon size={11} />
-                    </button>
+                    </Button>
                   </li>
                 );
               })}
@@ -485,13 +477,12 @@ export default function WelcomePage() {
         <a href={docsUrl()} target="_blank" rel="noreferrer">
           {t('welcome.footer.docs')}
         </a>
-        <button
-          type="button"
+        <Button unstyled
           className="welcome-footer-link"
           onClick={() => navigate('/workbench', { state: { openPluginDialog: true } })}
         >
           {t('welcome.footer.market')}
-        </button>
+        </Button>
       </footer>
       {/* Deleting a pipeline/project is irreversible — confirm first. */}
       <NamePromptDialog

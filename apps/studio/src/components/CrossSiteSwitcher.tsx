@@ -1,3 +1,4 @@
+import { Button } from '@ergalics/ui';
 import { useEffect, useRef, useState } from 'react';
 import { useT } from '@/i18n';
 import { siteUrl, docsUrl } from '@/core/site-links';
@@ -116,9 +117,8 @@ export function CrossSiteSwitcher() {
   return (
     <>
       <span ref={anchorRef} className="csw-anchor" aria-hidden="true" />
-      <button
+      <Button unstyled
         ref={puddleRef}
-        type="button"
         className={`csw-puddle${awake ? ' is-hidden' : ''}`}
         aria-label={t('sites.label')}
         aria-expanded={awake}

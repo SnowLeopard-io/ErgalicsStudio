@@ -1,3 +1,4 @@
+import { Button } from '@ergalics/ui';
 import { Component, Fragment } from 'react';
 import type { ErrorInfo, ReactNode } from 'react';
 import { t } from '@/i18n';
@@ -98,19 +99,18 @@ export class ErrorBoundary extends Component<Props, State> {
             <div className="error-fallback-note">{t('error.chunk_body')}</div>
             <div className="error-fallback-note error-fallback-warn">{t('error.chunk_warn')}</div>
             <div className="error-fallback-actions">
-              <button type="button" className="btn" onClick={this.reset}>
+              <Button onClick={this.reset}>
                 {t('error.chunk_retry')}
-              </button>
-              <button
-                type="button"
-                className="btn btn-ghost"
+              </Button>
+              <Button
+                variant="ghost"
                 onClick={() => window.location.reload()}
               >
                 {t('error.chunk_reload')}
-              </button>
-              <button type="button" className="btn btn-ghost" onClick={this.toggleDetails}>
+              </Button>
+              <Button variant="ghost" onClick={this.toggleDetails}>
                 {t('error.details')}
-              </button>
+              </Button>
             </div>
             {this.state.showDetails && (
               <pre className="error-fallback-detail">{this.state.details}</pre>
@@ -126,15 +126,15 @@ export class ErrorBoundary extends Component<Props, State> {
           </div>
           {appError && <div className="error-fallback-code">{appError.code}</div>}
           <div className="error-fallback-actions">
-            <button type="button" className="btn" onClick={this.reset}>
+            <Button onClick={this.reset}>
               {t('common.retry')}
-            </button>
-            <button type="button" className="btn btn-ghost" onClick={this.toggleDetails}>
+            </Button>
+            <Button variant="ghost" onClick={this.toggleDetails}>
               {t('error.details')}
-            </button>
-            <button type="button" className="btn btn-ghost" onClick={() => void this.copyDetails()}>
+            </Button>
+            <Button variant="ghost" onClick={() => void this.copyDetails()}>
               {this.state.copied ? t('error.copied') : t('error.copy_details')}
-            </button>
+            </Button>
           </div>
           {this.state.showDetails && (
             <pre className="error-fallback-detail">{this.state.details}</pre>
