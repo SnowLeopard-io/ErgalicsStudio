@@ -16,6 +16,7 @@
 // ==========================================================================
 
 import type { Locale } from '@/i18n/types';
+import { promptPackSections, type PromptPack } from './promptPacks';
 
 /** A content part of an OpenAI-style message. */
 export type ContentPart =
@@ -184,8 +185,12 @@ function extractToolCalls(raw: unknown): ToolCall[] {
  * paragraph costs tokens on every turn, and the tool descriptions already
  * carry the per-tool contract.
  */
-export function buildSystemPrompt(locale: Locale, opts: { canOperate: boolean; vision: boolean }): string {
+export function buildSystemPrompt(
+  locale: Locale,
+  opts: { canOperate: boolean; vision: boolean; packs?: readonly PromptPack[] },
+): string {
   const zh = locale === 'zh-CN';
+  const domain = promptPackSections(locale, opts.packs ?? []);
   if (zh) {
     const op = opts.canOperate
       ? '你可以调用工具操作本应用：切换插件、读写参数、按按钮、查看数据契约、在线修改或写入插件与项目数据、加载数据文件、截取视图、读取科研指标、运行 studio.* Python 代码。'
@@ -202,6 +207,7 @@ export function buildSystemPrompt(locale: Locale, opts: { canOperate: boolean; v
       '数据修改优先策略：局部修改现有表格用 patch_plugin_data（支持改单元格/增删行）；整体生成或替换数据用 set_plugin_data（表格优先传 rows，JSON 传 json）；加载已有文件用 load_data_file_to_plugin（表头不一致时按返回信息传 columnMapping）；独立创建/更新项目文件用 write_data_file。若工具返回校验错误，请根据报错行号和字段自动修正后重试。',
       '每次工具调用后根据结果决定下一步；任务完成时用一句话总结你做了什么。',
       '当用户要求的操作涉及破坏性后果（清除数据、覆盖已有项目文件）时，先询问确认。',
+      ...domain,
     ]
       .filter(Boolean)
       .join('\n');
@@ -221,6 +227,7 @@ export function buildSystemPrompt(locale: Locale, opts: { canOperate: boolean; v
     'For data edits: prefer patch_plugin_data for incremental row/cell edits on loaded tables, set_plugin_data (using structured `rows` or `json`) for full replacements, load_data_file_to_plugin (with `columnMapping` when headers differ) for existing files, and write_data_file for standalone project data files. If Zod validation fails, fix the reported row/field issues and retry.',
     'After each tool call, decide the next step from its result; when the task is done, summarize what you did in one sentence.',
     'Ask for confirmation before anything destructive (clearing data, overwriting existing files).',
+    ...domain,
   ]
     .filter(Boolean)
     .join('\n');
