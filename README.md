@@ -207,7 +207,7 @@ The 165 plugins split into **155 scientific plugins that auto-load with the work
 | --- | --- |
 | Declared contracts | Each plugin manifest carries a research-readiness tier (`research` / `quasi-research` / `demonstration` / `educational`), declared physical units, benchmark ids and a reproducibility flag — rendered as a color-coded badge in the marketplace and detail panel. |
 | Science-output bus | Plugins publish structured conclusions (R², RMSE, LOOCV, confidence intervals, convergence and conservation diagnostics) to a unified output strip under the viewport, so every plot ships with its numbers and a citable result id. |
-| Curated discovery | A marketplace catalog with tags, popularity and category filters, plus one-click **Send to Figure Studio** on `research`-tier plugins. |
+| Curated discovery | A marketplace catalog with tags, popularity and category filters; one-click **Send to Figure Studio** is available on `research`-tier plugins and on the visualisation chart family. |
 
 ![EM eigensolver — cavity mode report inside the workbench](apps/docs/assets/screenshots/plugins/em-eigensolver/solve-report.png)
 

@@ -10,6 +10,10 @@ All notable changes to Ergalics Studio are documented here. The format follows [
 
 ## [Unreleased]
 
+- 可视化插件接入 Figure Studio：散点、时间序列、直方图、柱状图、热力图、等值线图、误差带图、QQ 图、箱线图、小提琴图、气泡图、平行坐标、矩形树图与网络图均提供“发送到 Figure Studio”动作，发送由当前数据生成的矢量 `PlotSpec`；无法矢量还原的编码（气泡尺寸、误差带填充、树图嵌套布局等）在图注中明确标注；出版统计图适配器下沉至插件 SDK 供页面与插件共用
+
+- Visualisation plugins wired into Figure Studio: scatter, time series, histogram, bar chart, heatmap, contour, error band, Q–Q, box plot, violin plot, bubble chart, parallel coordinates, treemap and network graph now expose “Send to Figure Studio” with a vector `PlotSpec` built from current data; encodings that cannot be reproduced as vectors (bubble size, error-band fill, treemap nesting, and similar) are disclosed in the bilingual caption; publication chart adapters moved into the plugin SDK for shared use by workbench pages and plugins
+
 - v2.4 完成：新增 RK4 流线积分（自动撒种 / 点击撒种 / 沿程速度着色，二维画布与三维 GPU 线几何均可显示）、可拖动的场量切片与等值面/体渲染图层开关、二维云图点击拾取、帧相机绑定、WebCodecs H.264/MP4 与 GIF 回退的动画导出，以及接入 Figure Studio 的箱线/小提琴/QQ/误差棒/双 Y 轴/回归置信带/密度等高线图族
 
 - v2.4 complete: RK4 streamline integration with uniform and click seeding plus speed colouring on both the 2-D canvas and a 3-D GPU line geometry; draggable field slice with isosurface/volume layer switches; click-to-probe on 2-D contours; frame-bound cameras; WebCodecs H.264/MP4 export with GIF fallback; and a publication chart family (box, violin, Q–Q, error bars, dual axis, regression bands, density contours) wired into Figure Studio

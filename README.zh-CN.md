@@ -206,7 +206,7 @@ WGSL 内核库——radix-2 FFT、稀疏 SpMV、矩阵乘、k-means、D2Q9 格�
 | --- | --- |
 | 声明式契约 | 每个插件清单携带研究就绪等级（`research` / `quasi-research` / `demonstration` / `educational`）、声明的物理单位、基准测试 id 与可复现标志——在插件市场和详情面板中以彩色徽章呈现。 |
 | 科学结论总线 | 插件把结构化结论（R²、RMSE、LOOCV、置信区间、收敛与守恒诊断）发布到视口下方的统一输出条，每张图都附带数字和可引用的 result id。 |
-| 策展式发现 | 带标签、热度与分类筛选的插件市场目录，`research` 级插件可一键「发送到 Figure Studio」。 |
+| 策展式发现 | 带标签、热度与分类筛选的插件市场目录，`research` 级插件与可视化图表插件均可一键「发送到 Figure Studio」。 |
 
 ![电磁特征值求解器——工作台内的腔体模式报告](apps/docs/assets/screenshots/plugins/em-eigensolver/solve-report.png)
 
