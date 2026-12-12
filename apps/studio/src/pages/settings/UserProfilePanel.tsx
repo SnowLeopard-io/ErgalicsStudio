@@ -1,6 +1,7 @@
 // Settings "用户资料" panel — a local-only personal profile (name, gender,
 // affiliation, hobbies, bio, experience). Nothing leaves the browser.
 
+import { Button, Input, Select, Textarea } from '@ergalics/ui';
 import { useRef, useState } from 'react';
 import { useT } from '@/i18n';
 import { useUserProfileStore, type Gender, type UserProfile } from '@/stores/userProfileStore';
@@ -192,8 +193,7 @@ export function UserProfilePanel() {
       <p className="settings-label">{t('profile.section_desc')}</p>
 
       <div className="profile-head">
-        <button
-          type="button"
+        <Button unstyled
           className="profile-avatar-btn"
           title={profile.avatar ? t('profile.avatar_change') : t('profile.avatar_upload')}
           onClick={() => fileInputRef.current?.click()}
@@ -226,7 +226,7 @@ export function UserProfilePanel() {
               ×
             </span>
           )}
-        </button>
+        </Button>
         <input
           ref={fileInputRef}
           type="file"
@@ -244,23 +244,22 @@ export function UserProfilePanel() {
           {avatarError && <span className="settings-hint">{t('profile.avatar_error')}</span>}
         </div>
         <div className="profile-head-actions">
-          <button
-            type="button"
-            className="btn btn-sm"
+          <Button
+            size="sm"
             onClick={() => void exportProfileCard(profile, t('profile.anonymous'))}
             title={t('profile.export_card')}
           >
             {t('profile.export_card')}
-          </button>
+          </Button>
         </div>
       </div>
 
       <div className="settings-form-row">
         <label className="settings-label" htmlFor="profile-name">{t('profile.name')}</label>
-        <input
+        <Input
           id="profile-name"
           type="text"
-          className="input settings-control"
+          className="settings-control"
           value={profile.name}
           placeholder={t('profile.name_placeholder')}
           onChange={(e) => update({ name: e.target.value })}
@@ -270,10 +269,10 @@ export function UserProfilePanel() {
 
       <div className="settings-form-row">
         <label className="settings-label" htmlFor="profile-email">{t('profile.email')}</label>
-        <input
+        <Input
           id="profile-email"
           type="text"
-          className="input settings-control"
+          className="settings-control"
           value={profile.email}
           placeholder={t('profile.email_placeholder')}
           onChange={(e) => update({ email: e.target.value })}
@@ -283,10 +282,10 @@ export function UserProfilePanel() {
 
       <div className="settings-form-row">
         <label className="settings-label" htmlFor="profile-git-username">{t('profile.git_username')}</label>
-        <input
+        <Input
           id="profile-git-username"
           type="text"
-          className="input settings-control"
+          className="settings-control"
           value={profile.gitUsername}
           placeholder={t('profile.git_username_placeholder')}
           onChange={(e) => update({ gitUsername: e.target.value })}
@@ -295,10 +294,10 @@ export function UserProfilePanel() {
 
       <div className="settings-form-row">
         <label className="settings-label" htmlFor="profile-git-token">{t('profile.git_token')}</label>
-        <input
+        <Input
           id="profile-git-token"
           type="password"
-          className="input settings-control"
+          className="settings-control"
           value={profile.gitToken}
           placeholder={t('profile.git_token_placeholder')}
           onChange={(e) => update({ gitToken: e.target.value })}
@@ -308,24 +307,24 @@ export function UserProfilePanel() {
 
       <div className="settings-form-row">
         <label className="settings-label" htmlFor="profile-gender">{t('profile.gender')}</label>
-        <select
+        <Select
           id="profile-gender"
-          className="select settings-control"
+          className="settings-control"
           value={profile.gender}
           onChange={(e) => update({ gender: e.target.value as Gender })}
         >
           {GENDER_OPTIONS.map((g) => (
             <option key={g} value={g}>{t(`profile.gender_${g}`)}</option>
           ))}
-        </select>
+        </Select>
       </div>
 
       <div className="settings-form-row">
         <label className="settings-label" htmlFor="profile-birth">{t('profile.birth_year')}</label>
-        <input
+        <Input
           id="profile-birth"
           type="text"
-          className="input settings-control"
+          className="settings-control"
           value={profile.birthYear}
           placeholder={t('profile.birth_year_placeholder')}
           onChange={(e) => update({ birthYear: e.target.value })}
@@ -334,10 +333,10 @@ export function UserProfilePanel() {
 
       <div className="settings-form-row">
         <label className="settings-label" htmlFor="profile-academy">{t('profile.academy')}</label>
-        <input
+        <Input
           id="profile-academy"
           type="text"
-          className="input settings-control"
+          className="settings-control"
           value={profile.academy}
           placeholder={t('profile.academy_placeholder')}
           onChange={(e) => update({ academy: e.target.value })}
@@ -346,10 +345,10 @@ export function UserProfilePanel() {
 
       <div className="settings-form-row">
         <label className="settings-label" htmlFor="profile-workplace">{t('profile.workplace')}</label>
-        <input
+        <Input
           id="profile-workplace"
           type="text"
-          className="input settings-control"
+          className="settings-control"
           value={profile.workplace}
           placeholder={t('profile.workplace_placeholder')}
           onChange={(e) => update({ workplace: e.target.value })}
@@ -358,9 +357,9 @@ export function UserProfilePanel() {
 
       <div className="settings-form-row">
         <label className="settings-label" htmlFor="profile-hobbies">{t('profile.hobbies')}</label>
-        <textarea
+        <Textarea
           id="profile-hobbies"
-          className="input settings-control profile-textarea"
+          className="settings-control profile-textarea"
           rows={2}
           value={profile.hobbies}
           placeholder={t('profile.hobbies_placeholder')}
@@ -370,9 +369,9 @@ export function UserProfilePanel() {
 
       <div className="settings-form-row">
         <label className="settings-label" htmlFor="profile-experience">{t('profile.experience')}</label>
-        <textarea
+        <Textarea
           id="profile-experience"
-          className="input settings-control profile-textarea"
+          className="settings-control profile-textarea"
           rows={4}
           value={profile.experience}
           placeholder={t('profile.experience_placeholder')}
@@ -382,9 +381,9 @@ export function UserProfilePanel() {
 
       <div className="settings-form-row">
         <label className="settings-label" htmlFor="profile-bio">{t('profile.bio')}</label>
-        <textarea
+        <Textarea
           id="profile-bio"
-          className="input settings-control profile-textarea"
+          className="settings-control profile-textarea"
           rows={3}
           value={profile.bio}
           placeholder={t('profile.bio_placeholder')}
@@ -394,7 +393,7 @@ export function UserProfilePanel() {
 
       <div className="settings-form-row">
         <label className="settings-label">{t('profile.reset')}</label>
-        <button type="button" className="btn" onClick={reset}>{t('profile.reset')}</button>
+        <Button onClick={reset}>{t('profile.reset')}</Button>
       </div>
     </section>
   );

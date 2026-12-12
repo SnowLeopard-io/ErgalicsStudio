@@ -2,6 +2,7 @@
 // R4.1 — shortcut capture dialog with conflict confirmation.
 // ==========================================================================
 
+import { Button } from '@ergalics/ui';
 import { useEffect, useState } from 'react';
 import { useT } from '@/i18n';
 import { chordFromEvent, chordConflicts } from '@/core/keybindings';
@@ -66,9 +67,8 @@ export function KeybindingCapture() {
         <div className="keybind-tools">
           {pending && (
             <>
-              <button
-                type="button"
-                className="btn btn-sm btn-primary"
+              <Button
+                size="sm" variant="primary"
                 onClick={() => {
                   if (!capture) return;
                   setBinding(capture.commandId, pending);
@@ -76,15 +76,15 @@ export function KeybindingCapture() {
                 }}
               >
                 {t('keybind.overwrite')}
-              </button>
-              <button type="button" className="btn btn-sm" onClick={() => setPending(null)}>
+              </Button>
+              <Button size="sm" onClick={() => setPending(null)}>
                 {t('keybind.cancel')}
-              </button>
+              </Button>
             </>
           )}
-          <button type="button" className="btn btn-sm" onClick={closeCapture}>
+          <Button size="sm" onClick={closeCapture}>
             {t('keybind.cancel')}
-          </button>
+          </Button>
         </div>
       </div>
     </Modal>

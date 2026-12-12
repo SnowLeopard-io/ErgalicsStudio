@@ -1,3 +1,4 @@
+import { Button, Select } from '@ergalics/ui';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useT } from '@/i18n';
 import { useAppStore } from '@/stores/appStore';
@@ -193,9 +194,9 @@ export default function PythonPackagesPanel() {
                     )}
                   </td>
                   <td className="py-action">
-                    <button type="button" className="btn btn-sm" onClick={() => doUnpin(name)}>
+                    <Button size="sm" onClick={() => doUnpin(name)}>
                       {t('store2.py_uninstall')}
-                    </button>
+                    </Button>
                   </td>
                 </tr>
               ))}
@@ -208,8 +209,8 @@ export default function PythonPackagesPanel() {
       <div className="settings-row">
         <label className="settings-label">{t('store2.py_install')}</label>
         <div className="py-inline">
-          <select
-            className="select settings-control"
+          <Select
+            className="settings-control"
             value={pick}
             onChange={(e) => setPick(e.target.value)}
           >
@@ -219,15 +220,13 @@ export default function PythonPackagesPanel() {
                 {p}
               </option>
             ))}
-          </select>
-          <button
-            type="button"
-            className="btn"
+          </Select>
+          <Button
             disabled={busy || pick === ''}
             onClick={() => void doInstall()}
           >
             {t('store2.py_install_btn')}
-          </button>
+          </Button>
         </div>
       </div>
 
@@ -237,19 +236,19 @@ export default function PythonPackagesPanel() {
           <span className="settings-label">{t('store2.py_session_title')}</span>
           {loaded === null ? (
             <div className="py-inline">
-              <button type="button" className="btn" disabled={booting} onClick={() => void boot()}>
+              <Button disabled={booting} onClick={() => void boot()}>
                 {booting ? t('store2.py_booting') : t('store2.py_boot')}
-              </button>
+              </Button>
               {busy && (
-                <button type="button" className="btn" onClick={cancelBoot}>
+                <Button onClick={cancelBoot}>
                   {t('common.cancel')}
-                </button>
+                </Button>
               )}
             </div>
           ) : pendingRemoval.length > 0 ? (
-            <button type="button" className="btn" disabled={busy} onClick={() => setRestartOpen(true)}>
+            <Button disabled={busy} onClick={() => setRestartOpen(true)}>
               {t('store2.py_restart')}
-            </button>
+            </Button>
           ) : null}
         </div>
 
@@ -296,12 +295,12 @@ export default function PythonPackagesPanel() {
         width={420}
         footer={
           <>
-            <button type="button" className="btn" onClick={() => setRestartOpen(false)}>
+            <Button onClick={() => setRestartOpen(false)}>
               {t('common.cancel')}
-            </button>
-            <button type="button" className="btn btn-danger" onClick={() => void doRestart()}>
+            </Button>
+            <Button variant="danger" onClick={() => void doRestart()}>
               {t('common.confirm')}
-            </button>
+            </Button>
           </>
         }
       >
