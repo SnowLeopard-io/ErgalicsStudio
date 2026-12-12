@@ -32,7 +32,7 @@ try {
     return el ? getComputedStyle(el).fontSize : 'missing';
   }));
   const hero = await page.locator('.welcome-start').boundingBox();
-  const terrain = await page.locator('.welcome-terrain svg[role="img"]').boundingBox();
+  const terrain = await page.locator('.welcome-figure svg[role="img"]').boundingBox();
   const hardware = await page.locator('.welcome-envbar').boundingBox();
   assert(hero && terrain && hardware);
   assert(hero.x + hero.width <= terrain.x + 1, 'Welcome actions overlap the terrain');

@@ -1,8 +1,7 @@
 import { memo } from 'react';
 import { parseDelimited } from '@ergalics/plugin-sdk/tools';
-import { useLocale, useT } from '@/i18n';
+import { useT } from '@/i18n';
 import { useTheme } from '@/theme';
-import { getTemplate, pickLocale } from '@/core/templates';
 import { terrainCsv } from '@/core/templates/data';
 
 // Read the same seeded grid as the geoscience template, without creating a project.
@@ -76,6 +75,7 @@ function buildTerrain() {
   return { layers, base };
 }
 
+export const terrainMeta = { size, spacing };
 const surface = buildTerrain();
 const elevationStops = {
   dark: [[23, 51, 66], [27, 105, 116], [77, 176, 159], [199, 228, 188]],
@@ -117,55 +117,36 @@ const TerrainSurface = memo(function TerrainSurface() {
 
 export const TerrainFigure = memo(function TerrainFigure() {
   const t = useT();
-  const { locale } = useLocale();
-  const template = getTemplate('geo-hdf5');
-  if (!template) return null;
   return (
-    <figure className="welcome-terrain">
-      <svg
-        viewBox="0 0 700 535" role="img" aria-label={t('welcome.terrain.description', { peak: maximum })}
-        fill="currentColor" textAnchor="middle" fontSize="14"
-      >
-        <TerrainSurface />
-        {ticks.map((tick) => {
-          const [x, y] = project(tick, last);
-          return (
-            <g key={tick}>
-              <text x={x - 6} y={y + 23}>{tick * spacing}</text>
-              <text x={700 - x + 6} y={y + 23}>{tick * spacing}</text>
-            </g>
-          );
-        })}
-        <text fontSize="16" transform="translate(173 480) rotate(25)">x (m)</text>
-        <text fontSize="16" transform="translate(532 480) rotate(-25)">y (m)</text>
-        <path d={`M${point(0, last)}L${point(0, last, 160)}`} stroke="currentColor" />
-        {[60, 80, 100, 120, 140, 160].map((height) => (
-          <g transform={`translate(${point(0, last, height)})`} key={height}>
-            <path d="M-5 0H0" stroke="currentColor" />
-            <text textAnchor="end" x="-10" y="4">{height}</text>
+    <svg
+      viewBox="0 0 700 535" role="img" aria-label={t('welcome.terrain.description', { peak: maximum })}
+      fill="currentColor" textAnchor="middle" fontSize="14"
+    >
+      <TerrainSurface />
+      {ticks.map((tick) => {
+        const [x, y] = project(tick, last);
+        return (
+          <g key={tick}>
+            <text x={x - 6} y={y + 23}>{tick * spacing}</text>
+            <text x={700 - x + 6} y={y + 23}>{tick * spacing}</text>
           </g>
-        ))}
-        <text x="46" y="139">{t('welcome.terrain.elevation')}</text>
-        <g transform={`translate(${peakX} ${peakY})`} className="terrain-peak">
-          <path d="M0 0L23 -33H73" stroke="currentColor" fill="none" />
-          <circle r="5" stroke="var(--color-bg-primary)" strokeWidth="1.5" />
-          <text x="83" y="-28" textAnchor="start" fontSize="16" fontWeight="600">{maximum} m</text>
+        );
+      })}
+      <text fontSize="16" transform="translate(173 480) rotate(25)">x (m)</text>
+      <text fontSize="16" transform="translate(532 480) rotate(-25)">y (m)</text>
+      <path d={`M${point(0, last)}L${point(0, last, 160)}`} stroke="currentColor" />
+      {[60, 80, 100, 120, 140, 160].map((height) => (
+        <g transform={`translate(${point(0, last, height)})`} key={height}>
+          <path d="M-5 0H0" stroke="currentColor" />
+          <text textAnchor="end" x="-10" y="4">{height}</text>
         </g>
-      </svg>
-      <figcaption>
-        <div className="terrain-meta">
-          <span>
-            <svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round">
-              <path d="m2 21 6-18 6 12 4-9 4 15ZM5 12l3 2 3-4m4 3 3 2 2-2" />
-            </svg>
-            {t('tpl.subject.geoscience')}
-          </span>
-          <span>{t('welcome.terrain.grid', { n: size })}</span>
-          <span>{t('welcome.terrain.spacing', { step: spacing })}</span>
-        </div>
-        <h2>{t('welcome.terrain.question')}</h2>
-        <p>{t('welcome.terrain.source', { title: pickLocale(template.title, locale) })}</p>
-      </figcaption>
-    </figure>
+      ))}
+      <text x="46" y="139">{t('welcome.terrain.elevation')}</text>
+      <g transform={`translate(${peakX} ${peakY})`} className="terrain-peak">
+        <path d="M0 0L23 -33H73" stroke="currentColor" fill="none" />
+        <circle r="5" stroke="var(--color-bg-primary)" strokeWidth="1.5" />
+        <text x="83" y="-28" textAnchor="start" fontSize="16" fontWeight="600">{maximum} m</text>
+      </g>
+    </svg>
   );
 });

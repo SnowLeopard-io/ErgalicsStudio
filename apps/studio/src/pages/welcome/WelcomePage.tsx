@@ -17,7 +17,7 @@ import { useProjectStore } from '@/stores/projectStore';
 import { ConfirmDialog } from '@/components/ConfirmDialog';
 import { NamePromptDialog } from '../workbench/dialogs/NamePromptDialog';
 import { TemplatePanel } from './TemplatePanel';
-import { TerrainFigure } from './TerrainFigure';
+import { WelcomeFigure } from './WelcomeFigure';
 import { GALLERY_ID_TO_TEMPLATE, getTemplate, loadTemplate } from '@/core/templates';
 import { siteUrl, docsUrl } from '@/core/site-links';
 import {
@@ -377,7 +377,7 @@ export default function WelcomePage() {
             </section>
           )}
         </section>
-        <TerrainFigure />
+        <WelcomeFigure />
       </main>
 
       <input

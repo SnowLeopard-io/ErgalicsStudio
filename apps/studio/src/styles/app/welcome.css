@@ -43,7 +43,7 @@
   display: inline-flex;
 }
 
-/* Keep the project controls on the left and let the terrain use the full
+/* Keep the project controls on the left and let the plot use the full
    height available beside them. Short viewports can scroll the middle row. */
 .welcome {
   --welcome-gutter: clamp(20px, 3.5vw, 72px);
@@ -81,7 +81,7 @@
   grid-template-columns: minmax(0, 0.85fr) minmax(0, 1.15fr);
   gap: clamp(28px, 4.5vw, 90px);
   align-items: center;
-  padding: clamp(20px, 4vh, 70px) max(6.8vw, calc((100vw - 1340px) / 2));
+  padding: clamp(10px, 10vh - 62px, 60px) max(6.8vw, calc((100vw - 1340px) / 2));
 }
 
 .welcome-start {
@@ -244,65 +244,147 @@
 
 /* Axis labels scale with the plot. Keep the research question and source
    at a readable size even on compact screens. */
-.welcome-terrain {
+.welcome-figure {
   margin: 0;
-  width: min(100%, 76vh);
+  width: min(100%, max(380px, 72vh));
   justify-self: center;
   font-variant-numeric: tabular-nums;
+  container-type: inline-size;
 }
 
-.welcome-terrain > svg {
+.figure-controls,
+.figure-choice,
+.figure-arrows {
+  display: flex;
+  align-items: center;
+}
+
+.figure-controls {
+  margin-inline: 7%;
+  border-bottom: 1px solid var(--color-border);
+  gap: clamp(12px, 4cqi, 26px);
+}
+
+.figure-choice {
+  gap: 6px;
+  min-height: 38px;
+  padding: 0;
+  background: none;
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-base);
+  white-space: nowrap;
+  cursor: pointer;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  margin-bottom: -1px;
+}
+
+.figure-choice:hover {
+  color: var(--color-text-primary);
+}
+
+.figure-choice[aria-pressed="true"] {
+  color: var(--color-accent-text);
+  border-color: var(--color-accent);
+  font-weight: 600;
+}
+
+.figure-arrows {
+  margin-left: auto;
+  gap: var(--space-1);
+}
+
+.figure-plot {
+  margin-block: var(--space-2);
+  touch-action: pan-y pinch-zoom;
+  user-select: none;
+}
+
+.figure-plot > svg {
   display: block;
   width: 100%;
   color: var(--color-text-secondary);
+}
+
+/* On short laptops leave room for the controls and full caption, even
+   when the runtime reports a warning above the main area. */
+@media (min-width: 761px) {
+  .welcome-main { container-type: size; }
+  .figure-plot > svg { max-height: max(268px, 100cqh - 158px); }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  :root:not([data-motion="off"]) .figure-plot > svg {
+    animation: view-fade-in 160ms var(--ease-out);
+  }
+}
+
+@container (max-width: 545px) {
+  .figure-controls { margin-inline: 2%; gap: 3cqi; }
+  .figure-choice { font-size: var(--font-size-sm); }
+}
+
+@container (max-width: 465px) {
+  .figure-choice svg { display: none; }
+  .figure-controls { margin-inline: 0; }
+}
+
+@container (max-width: 365px) {
+  .figure-controls { justify-content: space-between; }
+  .figure-arrows { display: none; }
 }
 
 .terrain-peak {
   color: var(--color-warning);
 }
 
-.welcome-terrain figcaption {
+.welcome-figure figcaption {
   margin-inline: 7%;
   padding-top: var(--space-4);
   border-top: 1px solid var(--color-border-hover);
 }
 
-.terrain-meta,
-.terrain-meta span:first-child {
+.figure-meta {
   display: flex;
   align-items: center;
   gap: var(--space-2);
-}
-
-.terrain-meta {
   flex-wrap: wrap;
   font-size: var(--font-size-sm);
   color: var(--color-text-tertiary);
 }
 
-.terrain-meta span:first-child {
+.figure-meta span:first-child {
   margin-right: auto;
   color: var(--color-accent-text);
   font-weight: 600;
 }
 
-.terrain-meta span:last-child {
+.figure-meta span:last-child {
   padding-left: var(--space-3);
   border-left: 1px solid var(--color-border-hover);
 }
 
-.welcome-terrain h2 {
-  margin: var(--space-4) 0 var(--space-2);
+.welcome-figure h2 {
+  margin: var(--space-3) 0 var(--space-1);
   font-family: Georgia, 'Songti SC', 'Noto Serif CJK SC', SimSun, serif;
-  font-size: clamp(20px, 1.8vw, 30px);
+  font-size: clamp(18px, 4.2cqi, 30px);
   line-height: 1.35;
   text-wrap: balance;
 }
 
-.welcome-terrain p {
+.welcome-figure p {
   margin: 0;
   color: var(--color-text-secondary);
   font-size: var(--font-size-base);
+}
+
+@container (max-width: 545px) {
+  .welcome-figure figcaption {
+    margin-inline: 2%;
+    padding-top: var(--space-3);
+  }
+
+  .welcome-figure p { font-size: var(--font-size-sm); }
 }
 
 /* Project links and runtime checks stay available in either theme. */
@@ -415,23 +497,30 @@
     margin-top: var(--space-2);
   }
 
-  .welcome-terrain figcaption {
+  .welcome-figure figcaption {
     margin-inline: 0;
     padding-top: var(--space-2);
   }
 
-  .welcome-terrain h2 {
+  .welcome-figure h2 {
     margin-block: var(--space-2);
   }
 }
 
-@media (max-width: 850px) {
+@media (min-width: 761px) and (max-height: 540px) {
+  .welcome-main { align-items: start; }
+  .welcome-start { padding-block: var(--space-3); }
+  .welcome-title { font-size: 32px; }
+  .welcome-subtitle { margin-top: var(--space-2); }
+}
+
+@media (max-width: 760px) {
   .welcome-main {
     grid-template-columns: 1fr;
     gap: var(--space-6);
   }
 
-  .welcome-terrain {
+  .welcome-figure {
     width: min(100%, 520px);
   }
 
