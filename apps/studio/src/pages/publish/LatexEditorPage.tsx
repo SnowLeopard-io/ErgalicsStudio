@@ -15,13 +15,15 @@ import { ExportArtifacts } from '@/components/ExportArtifacts';
 import { ConfirmDialog } from '@/components/ConfirmDialog';
 import { PaperPreview } from '@/components/PaperPreview';
 import { useAppStore } from '@/stores/appStore';
-import { useProjectStore } from '@/stores/projectStore';
+import { getProjectRepoPath, useProjectStore } from '@/stores/projectStore';
+import { readWorkspaceImage } from '@/core/workspace/images';
 import { usePublishStore } from '@/stores/publishStore';
 import {
   LATEX_TEMPLATES,
   applyLatexTemplate,
   equationSnippet,
   figureSnippet,
+  imageFigureSnippet,
   getLatexTemplate,
   insertLatexSnippet,
   latexPreviewBody,
@@ -36,6 +38,7 @@ import {
   figureSlug,
   makeFigureResolver,
   referencedFigures,
+  referencedImages,
 } from '@/core/publish/bridge';
 import { CITATION_STYLES, type CitationStyle } from '@/core/publish/citation';
 import { getCasService } from '@/core/cas';
@@ -49,6 +52,7 @@ import {
   nextWorkspaceStem,
 } from '@/core/publish/unique';
 import type { FigureSheet } from '@/types/project';
+import { FigurePickerModal, type PickedFigure } from './FigurePickerModal';
 import {
   usePublishState,
   writePublishArtifacts,
@@ -67,6 +71,7 @@ const EQUATION_PRESETS: Array<{ id: string; tex: string }> = [  { id: 'fraction'
 export default function LatexEditorPage() {
   const t = useT();
   const notify = useAppStore((s) => s.notify);
+  const fileOpsVersion = useAppStore((s) => s.fileOpsVersion);
   const project = useProjectStore((s) => s.project);
   const publish = usePublishState();
   const saveManuscript = usePublishStore((s) => s.saveManuscript);
@@ -90,6 +95,8 @@ export default function LatexEditorPage() {
   const [casUnit, setCasUnit] = useState('m');
   const [deleteTarget, setDeleteTarget] = useState<ManuscriptRecord | null>(null);
   const [replaceStarter, setReplaceStarter] = useState(false);
+  const [figurePickerOpen, setFigurePickerOpen] = useState(false);
+  const [imageUrls, setImageUrls] = useState<Record<string, string>>({});
   const textareaRef = useRef<HTMLTextAreaElement>(null);
 
   const sheets = project?.state.figureSheets ?? EMPTY_SHEETS;
@@ -134,7 +141,37 @@ export default function LatexEditorPage() {
     return () => clearTimeout(timer);
   }, [source, name, templateId, style, active, saveManuscript, t]);
 
-  const resolveFigure = useMemo(() => makeFigureResolver(sheets), [sheets]);
+  // Image refs change far less often than the source text: key the effect on
+  // the referenced paths (and workspace writes), not on every keystroke.
+  const imagePathsKey = useMemo(() => referencedImages(source).join('\n'), [source]);
+  useEffect(() => {
+    const paths = imagePathsKey ? imagePathsKey.split('\n') : [];
+    if (!project || paths.length === 0) {
+      setImageUrls((previous) => (Object.keys(previous).length === 0 ? previous : {}));
+      return undefined;
+    }
+    let alive = true;
+    const root = getProjectRepoPath(project);
+    void Promise.all(
+      paths.map(async (path): Promise<[string, string | null]> => [
+        path,
+        await readWorkspaceImage(root, path),
+      ]),
+    ).then((entries) => {
+      if (!alive) return;
+      const next: Record<string, string> = {};
+      for (const [path, url] of entries) if (url) next[path] = url;
+      setImageUrls(next);
+    });
+    return () => {
+      alive = false;
+    };
+  }, [imagePathsKey, project, fileOpsVersion]);
+
+  const resolveFigure = useMemo(
+    () => makeFigureResolver(sheets, imageUrls),
+    [sheets, imageUrls],
+  );
   const previewHtml = useMemo(() => {
     if (!source.trim()) return '';
     return latexPreviewHtml(source, {
@@ -196,6 +233,19 @@ export default function LatexEditorPage() {
       `\n${figureSnippet(figureSheetPath(sheet), sheet.caption || sheet.name, `fig:${slug}`, width)}\n`,
     );
     notify('success', t('publish.latex.figure_inserted'));
+  };
+
+  const insertWorkspaceImage = (path: string) => {
+    const base = path.slice(path.lastIndexOf('/') + 1).replace(/\.[^.]+$/, '');
+    const slug = figureSlug(base, 'image');
+    insertAtCursor(`\n${imageFigureSnippet(path, base, `fig:${slug}`)}\n`);
+    notify('success', t('publish.latex.image_inserted'));
+  };
+
+  const pickFigure = (figure: PickedFigure) => {
+    setFigurePickerOpen(false);
+    if (figure.kind === 'sheet') insertFigure(figure.id, 0.9);
+    else insertWorkspaceImage(figure.path);
   };
 
   const insertEquation = () => {
@@ -439,25 +489,15 @@ export default function LatexEditorPage() {
           ) : (
             <>
               <div className="publish-toolbar">
-                <select
-                  className="select publish-grow"
-                  value=""
-                  onChange={(e) => {
-                    if (e.target.value) insertFigure(e.target.value, 0.9);
-                    e.currentTarget.value = '';
-                  }}
+                <button
+                  type="button"
+                  className="btn btn-sm"
+                  onClick={() => setFigurePickerOpen(true)}
+                  disabled={!active}
                   aria-label={t('publish.latex.insert_figure')}
-                  disabled={sheets.length === 0}
                 >
-                  <option value="">
-                    {sheets.length === 0
-                      ? t('publish.latex.no_figures')
-                      : `+ ${t('publish.latex.insert_figure')}`}
-                  </option>
-                  {sheets.map((sheet) => (
-                    <option key={sheet.id} value={sheet.id}>{sheet.name}</option>
-                  ))}
-                </select>
+                  + {t('publish.latex.insert_figure')}
+                </button>
                 <button
                   type="button"
                   className="btn btn-sm"
@@ -610,6 +650,12 @@ export default function LatexEditorPage() {
         </section>
       </div>
 
+      <FigurePickerModal
+        open={figurePickerOpen}
+        onClose={() => setFigurePickerOpen(false)}
+        sheets={sheets}
+        onPick={pickFigure}
+      />
       <ConfirmDialog
         open={deleteTarget !== null}
         title={t('publish.common.delete')}
