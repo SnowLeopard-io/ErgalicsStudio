@@ -1,4 +1,5 @@
 // Post-redesign verification: functional regressions + layout geometry checks.
+import assert from 'node:assert/strict';
 import { chromium } from 'playwright-core';
 import { startPreview, launchOptions, shot, sleep } from './_harness.mjs';
 
@@ -30,11 +31,13 @@ try {
     const el = document.querySelector('.welcome-title');
     return el ? getComputedStyle(el).fontSize : 'missing';
   }));
-  step('signal line present', await page.evaluate(() => !!document.querySelector('.welcome-signal')));
-  const heroBox = await page.locator('.welcome-hero').boundingBox();
-  const hwBox = await page.locator('.welcome-envbar').boundingBox();
-  step('hero & hardware visible', { hero: !!heroBox, hardware: !!hwBox });
-  step('hero centered', heroBox ? Math.abs(heroBox.x + heroBox.width / 2 - 720) < 60 : 'n/a');
+  const hero = await page.locator('.welcome-start').boundingBox();
+  const terrain = await page.locator('.welcome-terrain svg[role="img"]').boundingBox();
+  const hardware = await page.locator('.welcome-envbar').boundingBox();
+  assert(hero && terrain && hardware);
+  assert(hero.x + hero.width <= terrain.x + 1, 'Welcome actions overlap the terrain');
+  assert(terrain.y + terrain.height <= hardware.y, 'Terrain overlaps the system status');
+  step('launch pane and terrain fit', true);
 
   await page.screenshot({ path: shot('new-01-welcome.png') });
 
@@ -64,6 +67,11 @@ try {
 
   await page.locator('.welcome-enter').click();
   await sleep(2000);
+  const tour = page.locator('.tour-layer');
+  if (await tour.isVisible()) {
+    await page.keyboard.press('Escape');
+    await tour.waitFor({ state: 'hidden' });
+  }
 
   // Workbench layout
   step('topbar height', await page.evaluate(() => {
@@ -80,16 +88,13 @@ try {
   }));
   const cb = await page.locator('.central').boundingBox();
   step('central area', cb);
-  step('scope corners', await page.evaluate(() => {
-    const h = document.querySelector('.central');
-    if (!h) return 'missing';
-    const before = getComputedStyle(h, '::before');
-    const after = getComputedStyle(h, '::after');
-    return JSON.stringify({
-      corners: before.backgroundImage !== 'none' ? 'present' : 'none',
-      scanline: after.backgroundImage !== 'none' ? 'present' : 'none',
-    });
-  }));
+  const examples = page.locator('.welcome-cover-actions .btn-primary');
+  await examples.click({ trial: true });
+  await page.locator('.sidebar .panel-heading button').click();
+  await page.locator('.panel-edge-left').click();
+  await page.locator('.sidebar .plugin-load').waitFor();
+  step('panel collapses and reopens', true);
+
   step('canvas visible', await page.evaluate(() => {
     const c = document.querySelector('.central-canvas');
     if (!c) return 'missing';
@@ -97,19 +102,58 @@ try {
     return { w: r.width, h: r.height, hidden: r.width === 0 || r.height === 0 };
   }));
 
-  // activate first plugin, check panel + slider styling
-  await page.locator('.plugin-item').first().click();
-  await sleep(900);
-  step('plugin items', await page.locator('.plugin-item').count());
-  step('param value mono color', await page.evaluate(() => {
-    const v = document.querySelector('.param-value');
-    return v ? getComputedStyle(v).fontFamily.slice(0, 12) + ' / ' + getComputedStyle(v).color : 'missing';
-  }));
-
+  // Exercise the actual fitting workflow at laptop size. Check geometry
+  // before clicking so Playwright's auto-scroll cannot hide a regression.
+  await page.setViewportSize({ width: 1366, height: 768 });
+  await page.locator('.plugin-search input').fill('astro-transit');
+  await page.locator('[data-plugin-id="example.astro-transit"]').click();
+  const demo = page.locator('button[data-param-key="demo"]');
+  await demo.waitFor();
+  const panelBox = await page.locator('.right-panel').boundingBox();
+  const demoBox = await demo.boundingBox();
+  assert(demoBox && panelBox && demoBox.y >= panelBox.y &&
+    demoBox.y + demoBox.height <= panelBox.y + panelBox.height + 1, 'Demo requires scrolling');
+  const tools = await page.locator('.central-export').boundingBox();
+  const canvas = await page.locator('.central-canvas').boundingBox();
+  assert(tools && canvas && tools.y + tools.height <= canvas.y + 1, 'Export controls obscure the plot');
+  await demo.click();
+  await page.locator('.science-strip .prov-chip').waitFor();
+  await page.locator('.toast-stack .toast').first().waitFor({ state: 'hidden', timeout: 15000 });
   await page.screenshot({ path: shot('new-02-workbench.png') });
+  await page.locator('.science-strip .prov-chip').click();
+  const source = page.locator('.prov-modal');
+  await source.waitFor();
+  const result = await source.innerText();
+  assert.match(result, /0\.001681/);
+  assert.match(result, /0\.6827/);
+  await page.keyboard.press('Escape');
+  await source.waitFor({ state: 'detached' });
+  step('transit demo and result provenance', true);
+
+  await page.locator('.central-export-btn[aria-pressed]').click();
+  const fullscreen = page.locator('.central-wrap:fullscreen');
+  await fullscreen.locator('.central-export-btn[aria-pressed="true"]').click();
+  await fullscreen.waitFor({ state: 'detached' });
+  await page.setViewportSize({ width: 844, height: 390 });
+  await page.locator('.sidebar .panel-heading button').click();
+  await page.locator('.right-panel .panel-heading button').click();
+  const handles = page.locator('.panel-edge-btn');
+  await handles.nth(1).waitFor();
+  const smallPlot = await page.locator('.central-canvas').boundingBox();
+  for (const handle of await handles.all()) {
+    const rect = await handle.boundingBox();
+    assert(rect && smallPlot && rect.y + rect.height <= smallPlot.y + 1, 'Reopen button overlaps plot');
+  }
+  await page.locator('.central-export-btn[aria-haspopup]').click();
+  await page.locator('.central-export-item').last().click({ trial: true });
+  await page.keyboard.press('Escape');
+  await page.setViewportSize({ width: 1366, height: 768 });
+  await page.locator('.panel-edge-left').click();
+  await page.locator('.panel-edge-right').click();
+  step('fullscreen controls and compact export menu', true);
 
   // Open plugin dialog screenshot
-  await page.locator('.sidebar-group .btn').first().click();
+  await page.locator('.sidebar .plugin-load').click();
   await sleep(400);
   await page.screenshot({ path: shot('new-03-dialog.png') });
   await page.keyboard.press('Escape');
