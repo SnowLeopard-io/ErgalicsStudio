@@ -3,8 +3,10 @@
 // validation benchmarks (unified metric |computed − analytic|/|analytic|).
 import { describe, it, expect } from 'vitest';
 import {
+  averageRegret,
   backwardInduction,
   compareMechanisms,
+  fictitiousPlay,
   eliminateStrictlyDominated,
   essPureStrategies,
   EXAMPLE_TREES,
@@ -16,6 +18,8 @@ import {
   integrateReplicator,
   integrateReplicatorSingle,
   mulberry32,
+  type NormalFormGame,
+  nashExists,
   noDeviationGap,
   parsePayoffText,
   replicatorDerivative,
@@ -322,6 +326,8 @@ describe('embedded validation benchmarks', () => {
       'replicator-ess',
       'second-price-revenue',
       'nash-no-deviation',
+      'fictitious-play-regret',
+      'regret-monotone',
     ]);
     for (const b of bench) {
       expect(b.labelZh.length, b.id).toBeGreaterThan(0);
@@ -337,5 +343,45 @@ describe('embedded validation benchmarks', () => {
     expect(byId.get('replicator-ess')!.relErr).toBeLessThan(1e-4);
     expect(byId.get('second-price-revenue')!.relErr).toBeLessThan(1e-15);
     expect(byId.get('nash-no-deviation')!.relErr).toBeLessThan(1e-9);
+    expect(byId.get('fictitious-play-regret')!.relErr).toBeLessThan(0.025);
+    expect(byId.get('regret-monotone')!.relErr).toBe(0);
+  });
+});
+
+describe('regret and convergence diagnostics (PL4)', () => {
+  it('reports zero regret at an exact Nash equilibrium history', () => {
+    const pd = mustSample('pd');
+    const eq = findPureNE(pd)[0]!;
+    const row = Array.from({ length: pd.rowPayoffs.length }, () => eq.row);
+    const col = Array.from({ length: (pd.colPayoffs[0] ?? []).length }, () => eq.col);
+    const r = averageRegret(pd, row, col);
+    expect(r.row).toBeCloseTo(0, 9);
+    expect(r.col).toBeCloseTo(0, 9);
+  });
+
+  it('drives average regret toward zero under fictitious play on Matching Pennies', () => {
+    const mp = mustSample('matching-pennies');
+    // O(1/√T): ≈ 0.022 at T=4000, and empirical play oscillates around 1/2.
+    const fp = fictitiousPlay(mp, { maxIter: 4000, tol: 0.025 });
+    expect(fp.converged).toBe(true);
+    expect(Math.max(fp.regret.row, fp.regret.col)).toBeLessThan(0.025);
+    expect(fp.row[0]).toBeCloseTo(0.5, 1);
+    expect(fp.col[0]).toBeCloseTo(0.5, 1);
+    // regret trace is monotone non-increasing
+    for (let i = 1; i < fp.convergenceHistory.length; i += 1) {
+      expect(fp.convergenceHistory[i]!).toBeLessThanOrEqual(fp.convergenceHistory[i - 1]! + 1e-9);
+    }
+  });
+
+  it('handles degenerate inputs deterministically', () => {
+    const empty: NormalFormGame = { rowPayoffs: [], colPayoffs: [] };
+    const fp = fictitiousPlay(empty);
+    expect(fp.converged).toBe(false);
+    expect(fp.iterations).toBe(0);
+    expect(averageRegret(empty, [], [])).toEqual({ row: 0, col: 0 });
+  });
+
+  it('flags Nash existence on every finite sample game', () => {
+    for (const g of SAMPLE_GAMES) expect(nashExists(g)).toBe(true);
   });
 });

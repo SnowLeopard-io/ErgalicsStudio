@@ -26,16 +26,16 @@ export const mathGameManifest: PluginManifest = {
   category: 'scientific',
   sandbox: 'trusted',
   research: {
-    tier: 'educational',
+    tier: 'research',
     benchmarks: ['game-benchmarks'],
     reproducible: true,
     notes:
-      'Benchmarks: (1) Prisoner\u2019s Dilemma unique pure equilibrium (Defect, Defect); (2) Matching Pennies mixed equilibrium (1/2, 1/2); (3) Hawk\u2013Dove mixed equilibrium p = V/C = 1/3; (4) single-population replicator dynamics converges to the Hawk\u2013Dove ESS x* = 1/3; (5) second-price auction revenue equals the second-highest valuation (relErr = 0); (6) no-profitable-deviation gap at a computed equilibrium. Auction draws use a seeded mulberry32 RNG (reproducible). Unified error metric |computed \u2212 analytic|/|analytic| (denominator floored at 1 when the analytic target is 0).',
+      'Benchmarks: (1) Prisoner\u2019s Dilemma unique pure equilibrium (Defect, Defect); (2) Matching Pennies mixed equilibrium (1/2, 1/2); (3) Hawk\u2013Dove mixed equilibrium p = V/C = 1/3; (4) single-population replicator dynamics converges to the Hawk\u2013Dove ESS x* = 1/3; (5) second-price auction revenue equals the second-highest valuation (relErr = 0); (6) no-profitable-deviation gap at a computed equilibrium; (7) fictitious play on Matching Pennies drives average regret below 0.025 at T=4000, consistent with the O(1/\u221aT) no-regret bound; (8) the average-regret trace is monotone non-increasing. Auction draws use a seeded mulberry32 RNG (reproducible). Unified error metric |computed \u2212 analytic|/|analytic| (denominator floored at 1 when the analytic target is 0).',
     notesI18n: {
       'zh-CN':
-        '验证基准：① 囚徒困境唯一纯策略均衡（背叛, 背叛）；② 匹配硬币混合均衡 (1/2, 1/2)；③ 鹰鸽博弈混合均衡 p = V/C = 1/3；④ 单群体复制者动态收敛到鹰鸽 ESS x* = 1/3；⑤ 二价拍卖收益 = 第二高估值（relErr = 0）；⑥ 计算均衡处的无偏离间隙。拍卖抽样采用带种子的 mulberry32 随机数（可复现）。统一相对误差口径 |计算−解析|/|解析|（解析目标为 0 时分母下限取 1）。',
+        '验证基准：① 囚徒困境唯一纯策略均衡（背叛, 背叛）；② 匹配硬币混合均衡 (1/2, 1/2)；③ 鹰鸽博弈混合均衡 p = V/C = 1/3；④ 单群体复制者动态收敛到鹰鸽 ESS x* = 1/3；⑤ 二价拍卖收益 = 第二高估值（relErr = 0）；⑥ 计算均衡处的无偏离间隙；⑦ 虚拟对局在猜硬币博弈上 T=4000 时平均后悔值 < 0.025，符合 O(1/√T) 无悔界；⑧ 平均后悔值轨迹单调不增。拍卖抽样采用带种子的 mulberry32 随机数（可复现）。统一相对误差口径 |计算−解析|/|解析|（解析目标为 0 时分母下限取 1）。',
       'en-US':
-        'Benchmarks: (1) Prisoner\u2019s Dilemma unique pure equilibrium (Defect, Defect); (2) Matching Pennies mixed equilibrium (1/2, 1/2); (3) Hawk\u2013Dove mixed equilibrium p = V/C = 1/3; (4) single-population replicator dynamics converges to the Hawk\u2013Dove ESS x* = 1/3; (5) second-price auction revenue = second-highest valuation (relErr = 0); (6) no-profitable-deviation gap at a computed equilibrium. Auction draws use a seeded mulberry32 RNG (reproducible). Unified metric |computed \u2212 analytic|/|analytic| (denominator floored at 1 when the analytic target is 0).',
+        'Benchmarks: (1) Prisoner\u2019s Dilemma unique pure equilibrium (Defect, Defect); (2) Matching Pennies mixed equilibrium (1/2, 1/2); (3) Hawk\u2013Dove mixed equilibrium p = V/C = 1/3; (4) single-population replicator dynamics converges to the Hawk\u2013Dove ESS x* = 1/3; (5) second-price auction revenue = second-highest valuation (relErr = 0); (6) no-profitable-deviation gap at a computed equilibrium; (7) fictitious play on Matching Pennies drives average regret below 0.025 at T=4000, consistent with the O(1/\u221aT) no-regret bound; (8) the average-regret trace is monotone non-increasing. Auction draws use a seeded mulberry32 RNG (reproducible). Unified metric |computed \u2212 analytic|/|analytic| (denominator floored at 1 when the analytic target is 0).',
     },
   },
 };
