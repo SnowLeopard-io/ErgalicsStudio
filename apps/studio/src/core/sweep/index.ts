@@ -25,6 +25,12 @@ export {
   extractMetric,
 } from './design';
 export {
+  compileExpressionEvaluator,
+  expressionMetrics,
+  sweepDesignFingerprint,
+  buildSweepResultRecordArgs,
+} from './record';
+export {
   runSweep,
   summarizePoints,
   mean as sweepMean,

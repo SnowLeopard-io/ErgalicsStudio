@@ -9,6 +9,11 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { runSweep } from '@/core/sweep/runner';
+import {
+  buildSweepResultRecordArgs,
+  compileExpressionEvaluator,
+  expressionMetrics,
+} from '@/core/sweep/record';
 import type { SweepPlan, SweepResult } from '@/core/sweep/types';
 import { useExperimentStore } from '@/stores/experimentStore';
 import { useResultStore } from '@/stores/resultStore';
@@ -48,12 +53,7 @@ export function useSweepExecution({ saveResult, notify, t }: SweepExecutionOptio
     async ({ plan, resume, existing }: RunRequest): Promise<void> => {
       let evaluator: (params: Record<string, unknown>) => number;
       try {
-        const expr = plan.expression?.trim() || 'p.a';
-         
-        const fn = new Function('p', `"use strict"; return (${expr});`) as (
-          params: Record<string, unknown>,
-        ) => unknown;
-        evaluator = (params) => Number(fn(params));
+        evaluator = compileExpressionEvaluator(plan.expression?.trim() || 'p.a');
       } catch (caught) {
         notify('error', t('sweep.plan_invalid', { reason: toErrorMessage(caught) }));
         return;
@@ -84,9 +84,7 @@ export function useSweepExecution({ saveResult, notify, t }: SweepExecutionOptio
             // configured path's last segment as well — otherwise every cell
             // failed with "metric … missing" as soon as the field was
             // changed from the default `value`.
-            const tail = plan.metric.split('.').pop()?.trim() || 'value';
-            const metrics: Record<string, number> = { value };
-            if (tail !== 'value') metrics[tail] = value;
+            const metrics = expressionMetrics(plan, value);
             const runRecord = await recordRun({
               source: 'sweep',
               label: `${plan.name} ${cell.key}`,
@@ -110,42 +108,11 @@ export function useSweepExecution({ saveResult, notify, t }: SweepExecutionOptio
         if (values.length > 0) {
           const parentResultId =
             useResultStore.getState().getLatest(plan.sourceRef)?.resultId;
-          const mean = values.reduce((a, b) => a + b, 0) / values.length;
-          useResultStore.getState().publishResult({
-            pluginId: `sweep.${plan.id}`,
-            pluginVersion: '1',
-            parentResultId,
-            params: {
-              planId: plan.id,
-              source: plan.source,
-              sourceRef: plan.sourceRef,
-              axes: plan.axes,
-              expression: plan.expression,
-              repeats: plan.repeats,
-            },
-            metrics: [
-              { key: 'cells', label: 'Sweep cells', value: values.length, display: String(values.length) },
-              {
-                key: 'mean',
-                label: 'Mean of evaluated cells',
-                value: mean,
-                display: String(Number(mean.toPrecision(6))),
-                ...(plan.expression ? { formula: plan.expression } : {}),
-              },
-              {
-                key: 'min',
-                label: 'Minimum cell value',
-                value: Math.min(...values),
-                display: String(Math.min(...values)),
-              },
-              {
-                key: 'max',
-                label: 'Maximum cell value',
-                value: Math.max(...values),
-                display: String(Math.max(...values)),
-              },
-            ],
-          });
+          // The record shape is shared with the Agent sweep executor so the
+          // same design yields the same SHA-256 fingerprint on either path.
+          useResultStore.getState().publishResult(
+            buildSweepResultRecordArgs(plan, result, { parentResultId }),
+          );
         }
         if (result.status === 'done') notify('success', t('sweep.status_done'));
       } catch (caught) {

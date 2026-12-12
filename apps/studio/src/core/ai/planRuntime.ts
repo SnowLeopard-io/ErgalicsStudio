@@ -6,9 +6,16 @@
 // HTML report builder, so the Agent never re-creates their loops.
 // ==========================================================================
 
-import { getScienceOutputs } from '@ergalics/plugin-sdk/bridges';
 import { runSweep, summarizePoints } from '@/core/sweep/runner';
+import {
+  buildSweepResultRecordArgs,
+  compileExpressionEvaluator,
+  expressionMetrics,
+  sweepDesignFingerprint,
+} from '@/core/sweep/record';
 import type { SweepPlan, SweepResult } from '@/core/sweep/types';
+import { createResultRecord } from '@/core/result/record';
+import { calculateFingerprint } from '@/core/result/auditChain';
 import { convergenceStudyFromLevels, type ConvergenceLevel } from '@/core/engineering/convergence';
 import { buildAuditReport } from '@/core/result/auditReport';
 import { useProjectStore } from '@/stores/projectStore';
@@ -22,7 +29,7 @@ function toolText(result: { content: Array<{ type: string; text?: string }> }): 
     .join('\n');
 }
 
-function sweepPlanFromParams(params: Record<string, unknown>): SweepPlan | null {
+export function sweepPlanFromParams(params: Record<string, unknown>): SweepPlan | null {
   const range = (params.range as { start?: number; end?: number } | undefined) ?? parseRange(String(params.prompt ?? ''));
   if (!range || typeof range.start !== 'number' || typeof range.end !== 'number') return null;
   const param = typeof params.param === 'string' ? params.param : 'beam.material.modulus';
@@ -34,10 +41,13 @@ function sweepPlanFromParams(params: Record<string, unknown>): SweepPlan | null 
     sourceRef: 'agent-plan',
     axes: [{ param, mode: 'grid', grid: { from: range.start, to: range.end, steps } }],
     metric: typeof params.metric === 'string' ? params.metric : 'metrics.frequency',
+    expression: typeof params.expression === 'string' && params.expression.trim()
+      ? params.expression.trim()
+      : `p[${JSON.stringify(param)}]`,
     repeats: 1,
     baseParams: (params.baseParams as Record<string, unknown> | undefined) ?? {},
     createdAt: Date.now(),
- };
+  };
 }
 
 /** Executors wired to the app's real pipelines and tool registry. */
@@ -54,26 +64,27 @@ export function createPlanExecutors(): PlanExecutors {
       const plan = sweepPlanFromParams(params);
       if (!plan) throw new Error('the sweep step needs a numeric range (e.g. 50–210 GPa)');
       const signal = params.signal instanceof AbortSignal ? params.signal : undefined;
-      // One cell = one real tool invocation. Sweep Studio owns expansion,
-      // resume keys, deterministic seeds and the result table.
+      // Same evaluator as the manual Sweep Studio: one expression, one value
+      // per cell, published under the plan's configured metric path.
+      const evaluator = compileExpressionEvaluator(plan.expression ?? 'p.a');
       const result: SweepResult = await runSweep(plan, {
         ...(signal ? { signal } : {}),
         executor: async (cell) => {
-          await toolRegistry.invoke('run_code', {
-            code: `studio.print("sweep ${cell.key}"); studio.print(${JSON.stringify(cell.params)})`,
-          });
-          const metrics = Object.values(getScienceOutputs()).flatMap((entry) => entry.metrics);
-          const metric = metrics.find((item) => typeof item.value === 'number');
+          const value = evaluator(cell.flatParams);
           return {
             runId: `agent-cell-${cell.key}`,
-            metrics: {
-              value: Number(metric?.value ?? Object.values(cell.params)[0] ?? cell.rep),
-            },
+            metrics: expressionMetrics(plan, value),
           };
         },
       });
+      const values = result.cells.map((cell) => cell.value).filter(Number.isFinite);
+      const recordFingerprint = values.length > 0
+        ? calculateFingerprint(createResultRecord(buildSweepResultRecordArgs(plan, result)))
+        : undefined;
       return {
         planId: result.planId,
+        designFingerprint: sweepDesignFingerprint(plan),
+        ...(recordFingerprint ? { recordFingerprint } : {}),
         status: result.status,
         total: result.total,
         points: summarizePoints(result),
