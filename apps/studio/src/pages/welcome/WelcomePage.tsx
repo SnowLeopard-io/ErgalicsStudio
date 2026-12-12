@@ -5,6 +5,7 @@ import { useLocale, useT } from '@/i18n';
 import { DEFAULT_PROJECT_NAME } from '@/types/project';
 import { LanguageSwitcher } from '@/components/LanguageSwitcher';
 import { ThemeSwitcher } from '@/components/ThemeSwitcher';
+import { BannerStack } from '@/components/Feedback';
 import { StudioMark } from '@/components/StudioMark';
 import { currentAppVersion } from '@/core/citation';
 import { initGpu } from '@/core/gpu';
@@ -287,6 +288,7 @@ export default function WelcomePage() {
           <ThemeSwitcher />
         </div>
       </header>
+      <BannerStack />
 
       <main className="welcome-main">
         <section className="welcome-start">

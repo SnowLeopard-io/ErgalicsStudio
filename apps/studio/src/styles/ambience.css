@@ -157,8 +157,8 @@
   animation: badge-toast-in 220ms var(--ease-out);
 }
 
-/* Keep the survey peak and its label visible during the first visit. */
-@media (min-width: 960px) and (min-height: 600px) {
+/* Keep the figure controls clear while the first-visit badge is on screen. */
+@media (min-width: 761px) {
   body:has(.welcome-start) .badge-toast {
     top: calc(var(--topbar-height) + 6px);
     left: var(--space-6);
@@ -168,7 +168,7 @@
   }
 
   body:has(.welcome-start):has(.banner-stack) .badge-toast {
-    top: calc(var(--topbar-height) + 60px);
+    top: calc(var(--topbar-height) + 46px);
   }
 
   body:has(.welcome-start) .badge-toast-img { width: 36px; height: 36px; }

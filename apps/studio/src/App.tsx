@@ -81,7 +81,7 @@ function AppShell() {
   return (
     <>
       <ReviewBanner />
-      {!matchPath('/workbench', loc.pathname) && <BannerStack />}
+      {!matchPath('/', loc.pathname) && !matchPath('/workbench', loc.pathname) && <BannerStack />}
       <ToastStack />
       <AmbienceLayer />
       <TemplateTourOverlay />

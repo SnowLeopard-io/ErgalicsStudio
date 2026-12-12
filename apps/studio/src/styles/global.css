@@ -250,6 +250,22 @@ textarea::-webkit-resizer {
   animation: fade-in var(--transition-base);
 }
 
+/* Keep warnings in flow above the welcome figure and workbench controls. */
+:is(.welcome, .workbench) > .banner-stack {
+  position: static;
+  flex: none;
+  z-index: auto;
+  max-height: min(25vh, 150px);
+  overflow-y: auto;
+}
+
+:is(.welcome, .workbench) > .banner-stack .banner {
+  padding-block: 3px;
+  min-height: 30px;
+  font-weight: 500;
+  box-shadow: none;
+}
+
 .banner-warning {
   border-left-color: var(--color-warning);
   background: var(--color-warning-soft);
