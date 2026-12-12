@@ -10,8 +10,8 @@
 import { unzipSync, zipSync, strToU8, strFromU8 } from 'fflate';
 import type { Project } from '@/types/project';
 import type { KernelId } from '@/core/kernels/protocol';
-import { sha256Text } from '@/core/result/hash';
 import { hashValue } from '@/core/build/hash';
+import { replayFingerprint } from './replay';
 import {
   buildSupplement,
   verifySupplementBundle,
@@ -70,14 +70,11 @@ function replayFromProject(project: Project): ErgReplayStep[] {
   return cells
     .filter((cell) => cell.type === 'code' && cell.source.trim())
     .map((cell) => {
-      const outputs = cell.outputs
-        .map((o) => ('text' in o ? o.text : o.entries.map((e) => `${e.name}=${e.preview}`).join('\n')))
-        .join('');
       return {
         cellId: cell.id,
         kernel: cell.kernel ?? 'auto',
         source: cell.source,
-        ...(outputs ? { fingerprint: sha256Text(outputs) } : {}),
+        ...(cell.outputs.length > 0 ? { fingerprint: replayFingerprint(cell.outputs) } : {}),
       };
     });
 }

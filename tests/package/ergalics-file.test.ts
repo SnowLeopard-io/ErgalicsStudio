@@ -11,7 +11,7 @@ import {
   readErgalicsFile,
   verifyErgalicsFile,
 } from '@/core/package/ergalicsFile';
-import { replaySnapshot } from '@/core/package/replay';
+import { replayFingerprint, replaySnapshot } from '@/core/package/replay';
 import {
   decodeShareLink,
   encodeShareLink,
@@ -90,6 +90,15 @@ describe('.ergalics single-file exchange', () => {
     expect(bad.ok).toBe(false);
     expect(bad.mismatches).toBe(1);
     expect(bad.steps[0]?.error).toBe('fingerprint mismatch');
+  });
+
+  it('uses one fingerprint format for author snapshots and reviewer replays', async () => {
+    const manifest = readErgalicsFile(await build()).manifest!;
+    const authorOutputs = [{ kind: 'stdout', text: '1\n' }];
+    // A reviewer-side kernel run reports the same observable text.
+    const reviewerOutputs = [{ kind: 'stdout', text: '1\n' }];
+    expect(replayFingerprint(reviewerOutputs)).toBe(replayFingerprint(authorOutputs));
+    expect(manifest.replay[0]?.fingerprint).toBe(replayFingerprint(authorOutputs));
   });
 
   it('encodes and decodes a URL-shareable archive', async () => {

@@ -6,7 +6,24 @@
 // runner. A replayed cell only passes when its fingerprint matches the author's.
 // ==========================================================================
 
+import { sha256Text } from '@/core/result/hash';
 import type { ErgReplayStep } from './ergalicsFile';
+
+export interface ReplayOutput {
+  kind: string;
+  text?: string;
+  entries?: Array<{ name: string; preview: string }>;
+}
+
+/** One fingerprint format for author-side snapshots and reviewer-side replay. */
+export function replayFingerprint(outputs: readonly ReplayOutput[]): string {
+  const text = outputs
+    .map((output) => (output.text !== undefined
+      ? output.text
+      : (output.entries ?? []).map((entry) => `${entry.name}=${entry.preview}`).join('\n')))
+    .join('');
+  return sha256Text(text);
+}
 
 export interface ReplayStepResult {
   cellId: string;

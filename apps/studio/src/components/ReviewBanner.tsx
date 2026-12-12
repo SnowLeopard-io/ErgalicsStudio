@@ -6,6 +6,8 @@ import { useState } from 'react';
 import { useT } from '@/i18n';
 import { downloadBlob } from '@/core/download';
 import { useReviewStore } from '@/stores/reviewStore';
+import { replaySnapshot, type ReplayReport } from '@/core/package/replay';
+import { createHostReplayExecutor } from '@/core/package/replayHost';
 
 export function ReviewBanner() {
   const t = useT();
@@ -18,6 +20,7 @@ export function ReviewBanner() {
   const [kind, setKind] = useState<'cell' | 'figure'>('cell');
   const [target, setTarget] = useState('');
   const [text, setText] = useState('');
+  const [report, setReport] = useState<ReplayReport | null>(null);
 
   if (!active) return null;
 
@@ -27,8 +30,21 @@ export function ReviewBanner() {
         <strong>{t('review.banner')}</strong>
         <span>{manifest?.project.name}</span>
         <span className="review-badge">{t('review.chain_ok')}</span>
+        <button
+          type="button"
+          className="btn btn-sm"
+          disabled={(manifest?.replay.length ?? 0) === 0}
+          onClick={() => void replaySnapshot(manifest?.replay ?? [], createHostReplayExecutor()).then(setReport)}
+        >
+          {t('review.replay')}
+        </button>
         <button type="button" className="btn btn-sm" onClick={close}>{t('review.close')}</button>
       </div>
+      {report && (
+        <p className="ai-plan-meta" role="status">
+          {report.ok ? t('review.replay_ok', { n: report.steps.length }) : t('review.replay_failed', { n: report.mismatches })}
+        </p>
+      )}
       <div className="review-annotations">
         <span className="ai-plan-meta">{t('review.annotations')} ({annotations.length})</span>
         {annotations.map((note) => (
