@@ -1,8 +1,8 @@
 /* Shared design tokens. Hosts select the palette with data-theme on the document root. */
 :root {
   /* ---- size tokens ---- */
-  --radius-sm: 3px;
-  --radius-md: 6px;
+  --radius-sm: 5px;
+  --radius-md: 8px;
   --radius-lg: 10px;
   --space-1: 4px;
   --space-2: 8px;
@@ -36,9 +36,9 @@
   --font-family: var(--font-sans);
   --transition-fast: 120ms ease;
   --transition-base: 200ms cubic-bezier(0.22, 0.61, 0.36, 1);
-  --shadow-1: 0 1px 2px rgba(0, 0, 0, 0.18);
-  --shadow-2: 0 6px 20px rgba(0, 0, 0, 0.22);
-  --shadow-3: 0 16px 48px rgba(0, 0, 0, 0.32);
+  --shadow-1: 0 1px 2px rgba(5, 20, 26, 0.08);
+  --shadow-2: 0 5px 16px rgba(5, 20, 26, 0.14);
+  --shadow-3: 0 18px 54px rgba(5, 20, 26, 0.22);
   --focus-ring: 0 0 0 2px var(--color-bg-primary), 0 0 0 4px var(--color-accent);
   /* Motion easing. `--ease-out` matches the console's calm settle;
      `--ease-spring` adds a hair of overshoot for "pop" entrances without
@@ -47,37 +47,34 @@
   --ease-spring: cubic-bezier(0.34, 1.4, 0.5, 1);
 }
 
-/* ---- dark theme (default) — graphite console ---- */
+/* ---- dark theme (default) — graphite ---- */
 :root:not([data-theme]),
 :root[data-theme='dark'] {
-  --color-bg-primary: #0d1117;
-  --color-bg-secondary: #111820;
-  --color-bg-tertiary: #1a2430;
-  --color-bg-elevated: #151e28;
-  --color-bg-hover: #1f2a37;
-  --color-bg-active: #28364a;
+  --color-bg-primary: #10171b;
+  --color-bg-secondary: #161e23;
+  --color-bg-tertiary: #202a30;
+  --color-bg-elevated: #1a242a;
+  --color-bg-hover: #212f35;
+  --color-bg-active: #2a3c43;
   --color-bg-overlay: rgba(4, 8, 12, 0.66);
 
-  --color-text-primary: #e6edf3;
-  --color-text-secondary: #9db0c3;
-  /* FR-18: lifted from #6f8298/#46586b so hint text clears 4.5:1 on elevated
-     surfaces and disabled text clears 3:1 (WCAG AA self-test). */
-  --color-text-tertiary: #778ba3;
-  --color-text-inverse: #04161a;
-  --color-text-disabled: #50647a;
+  --color-text-primary: #e6eeef;
+  --color-text-secondary: #a6b9c1;
+  --color-text-tertiary: #8ca3ae;
+  --color-text-inverse: #09201e;
+  --color-text-disabled: #647983;
 
-  --color-border: #22303f;
-  --color-border-hover: #33465c;
-  --color-border-strong: #4c6480;
+  --color-border: #2c3a40;
+  --color-border-hover: #43565f;
+  --color-border-strong: #627984;
 
-  --color-accent: #2dd4bf;
-  --color-accent-hover: #5eead4;
-  --color-accent-active: #14b8a6;
-  --color-accent-soft: rgba(45, 212, 191, 0.14);
-  --color-accent-text: #5eead4;
+  --color-accent: #60c9b4;
+  --color-accent-hover: #7cdcc7;
+  --color-accent-active: #4cb6a2;
+  --color-accent-soft: rgba(96, 201, 180, 0.14);
+  --color-accent-text: #7cdcc7;
 
-  /* Block-category badge hues (consumed by .cat-* in app.css). Defined per
-     theme: the bright dark-theme accents fail contrast on a light surface. */
+  /* Badge colors are tuned separately for each theme. */
   --cat-scientific: #22d3ee;
   --cat-scientific-soft: rgba(34, 211, 238, 0.16);
   --cat-fun: #f472b6;
@@ -92,43 +89,37 @@
   --color-warning-soft: rgba(251, 191, 36, 0.16);
   --color-error-soft: rgba(248, 113, 113, 0.16);
 
-  --color-canvas: #0a0e13;
-  --color-scrollbar: #27313d;
-  --color-glow: rgba(45, 212, 191, 0.22);
-  /* Restrained hover glow — state indicators keep --color-glow, hover
-     interactions use this quieter layer (see glow layering note). */
-  --glow-hover: rgba(45, 212, 191, 0.10);
+  --color-canvas: #0e1519;
+  --color-scrollbar: #36474f;
+  --color-glow: rgba(96, 201, 180, 0.22);
+  --glow-hover: rgba(96, 201, 180, 0.10);
 }
 
-/* ---- light theme — cool laboratory ---- */
+/* ---- light theme — paper ---- */
 :root[data-theme='light'] {
-  --color-bg-primary: #f6f8fa;
-  --color-bg-secondary: #eef1f5;
-  --color-bg-tertiary: #e3e8ee;
+  --color-bg-primary: #f6f9f9;
+  --color-bg-secondary: #eef3f4;
+  --color-bg-tertiary: #e3ebeb;
   --color-bg-elevated: #ffffff;
-  --color-bg-hover: #e9eef4;
-  --color-bg-active: #dce4ec;
+  --color-bg-hover: #e5eded;
+  --color-bg-active: #d8e5e6;
   --color-bg-overlay: rgba(15, 23, 42, 0.45);
 
-  --color-text-primary: #0f172a;
-  --color-text-secondary: #475569;
-  /* FR-18: tertiary/disabled/border-strong nudged darker so hint text clears
-     4.5:1 and disabled text + input borders clear 3:1 on the light canvas. */
-  --color-text-tertiary: #626f84;
+  --color-text-primary: #162832;
+  --color-text-secondary: #435e68;
+  --color-text-tertiary: #526b76;
   --color-text-inverse: #ffffff;
-  --color-text-disabled: #77879d;
+  --color-text-disabled: #72878e;
 
-  --color-border: #d7dee6;
-  --color-border-hover: #bac6d2;
-  --color-border-strong: #7f8fa1;
+  --color-border: #d2dfe1;
+  --color-border-hover: #abbfc4;
+  --color-border-strong: #758b94;
 
-  /* FR-18: accent darkened one step so the white primary-button label
-     (#ffffff on --color-accent) clears 4.5:1. */
-  --color-accent: #0b7a6e;
-  --color-accent-hover: #0a6d62;
-  --color-accent-active: #0a5f56;
-  --color-accent-soft: rgba(14, 147, 132, 0.12);
-  --color-accent-text: #0b7a6e;
+  --color-accent: #08766b;
+  --color-accent-hover: #05665c;
+  --color-accent-active: #085d53;
+  --color-accent-soft: rgba(8, 118, 107, 0.12);
+  --color-accent-text: #08766b;
 
   /* Darker variants of the badge hues: the dark-theme cyan/pink/violet sit
      near 2:1 contrast on white. */
@@ -140,14 +131,14 @@
   --cat-utility-soft: rgba(109, 40, 217, 0.12);
 
   --color-success: #15803d;
-  --color-warning: #b45309;
-  --color-error: #dc2626;
+  --color-warning: #a04d0d;
+  --color-error: #c13131;
   --color-success-soft: rgba(21, 128, 61, 0.12);
   --color-warning-soft: rgba(180, 83, 9, 0.14);
   --color-error-soft: rgba(220, 38, 38, 0.12);
 
-  --color-canvas: #fbfcfe;
-  --color-scrollbar: #c3ccd6;
-  --color-glow: rgba(14, 147, 132, 0.18);
-  --glow-hover: rgba(14, 147, 132, 0.08);
+  --color-canvas: #ffffff;
+  --color-scrollbar: #bfcdcf;
+  --color-glow: rgba(8, 118, 107, 0.18);
+  --glow-hover: rgba(8, 118, 107, 0.08);
 }

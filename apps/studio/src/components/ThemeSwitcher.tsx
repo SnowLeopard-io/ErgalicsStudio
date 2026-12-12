@@ -1,6 +1,7 @@
 import { useT } from '@/i18n';
 import { useTheme, type ThemePreference } from '@/theme';
 import { Dropdown } from '@ergalics/ui';
+import { ThemeIcon } from './icons';
 
 export function ThemeSwitcher() {
   const { preference, setPreference } = useTheme();
@@ -18,12 +19,10 @@ export function ThemeSwitcher() {
     { key: 'system', label: labels.system },
   ];
 
-  const icon = preference === 'dark' ? '◐' : preference === 'light' ? '☀' : '◑';
-
   return (
     <Dropdown
       ariaLabel={t('settings.theme')}
-      trigger={<span title={t('settings.theme')}>{icon}</span>}
+      trigger={<span className="lang-icon" title={t('settings.theme')}><ThemeIcon mode={preference} /></span>}
       items={items.map((i) => ({
         key: i.key,
         label: i.label,

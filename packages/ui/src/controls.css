@@ -11,30 +11,25 @@
   background: var(--color-bg-elevated);
   color: var(--color-text-primary);
   font-size: var(--font-size-sm);
-  font-weight: 500;
+  line-height: 1.45;
+  font-weight: 550;
   cursor: pointer;
   white-space: nowrap;
   user-select: none;
-  /* Lift + press feedback. */
   transition:
     background var(--transition-fast),
     border-color var(--transition-fast),
     color var(--transition-fast),
-    box-shadow var(--transition-fast),
-    transform var(--transition-fast);
+    box-shadow var(--transition-fast);
 }
 
 .btn:hover:not(:disabled) {
   background: var(--color-bg-hover);
   border-color: var(--color-border-hover);
-  transform: translateY(-1px);
-  will-change: transform;
 }
 
 .btn:active:not(:disabled) {
   background: var(--color-bg-active);
-  transform: translateY(0) scale(0.97);
-  will-change: transform;
 }
 
 .btn:disabled {
@@ -44,17 +39,13 @@
 
 .btn-primary {
   background: var(--color-accent);
-  border-color: var(--color-accent);
+  border-color: transparent;
   color: var(--color-text-inverse);
-  box-shadow: 0 1px 8px var(--color-glow);
 }
 
 .btn-primary:hover:not(:disabled) {
   background: var(--color-accent-hover);
   border-color: var(--color-accent-hover);
-  /* Quieter hover glow: keeps the accent readable on dense surfaces without
-     every hover lighting up like a status indicator. */
-  box-shadow: 0 2px 12px var(--glow-hover);
 }
 
 /* Toggle "on" state (e.g. a running simulation) */
@@ -68,6 +59,11 @@
   background: var(--color-accent-soft);
   border-color: var(--color-accent-hover);
   color: var(--color-accent-hover);
+}
+
+.btn-primary:active:not(:disabled) {
+  background: var(--color-accent-active);
+  border-color: transparent;
 }
 
 .btn-ghost {
@@ -117,8 +113,7 @@
   color: var(--color-text-secondary);
   cursor: pointer;
   font-size: var(--font-size-md);
-  transition: background var(--transition-fast), color var(--transition-fast),
-    transform var(--transition-fast);
+  transition: background var(--transition-fast), color var(--transition-fast);
 }
 
 .icon-btn:hover {
@@ -127,7 +122,7 @@
 }
 
 .icon-btn:active:not(:disabled) {
-  transform: scale(0.9);
+  background: var(--color-bg-active);
 }
 
 /* ---- inputs ---- */
@@ -140,12 +135,13 @@
   border-radius: var(--radius-sm);
   background: var(--color-bg-elevated);
   color: var(--color-text-primary);
+  font-family: inherit;
   font-size: var(--font-size-sm);
   transition: border-color var(--transition-fast), box-shadow var(--transition-fast);
 }
 
 .input::placeholder {
-  color: var(--color-text-disabled);
+  color: var(--color-text-tertiary);
 }
 
 .input:focus,

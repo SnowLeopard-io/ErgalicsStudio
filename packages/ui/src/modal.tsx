@@ -8,6 +8,8 @@ export interface ModalProps {
   onClose: () => void;
   children: ReactNode;
   footer?: ReactNode;
+  /** Host-specific layout on the popup, scoped to this dialog. */
+  className?: string;
   /** Preferred width in px. The viewport width always wins (see `.modal`). */
   width?: number;
   /** A separate picker stacked above the dialog can own Escape. */
@@ -33,7 +35,7 @@ function ModalPortal({ children }: { children: ReactNode }) {
 }
 
 export function Modal({
-  open, title, onClose, children, footer, width, closeOnEscape = true, closeLabel, closeIcon,
+  open, title, onClose, children, footer, className, width, closeOnEscape = true, closeLabel, closeIcon,
 }: ModalProps) {
   const closeButton = useRef<HTMLButtonElement>(null);
   const pressedOverlay = useRef(false);
@@ -86,7 +88,7 @@ export function Modal({
           }}
         >
           <Dialog.Popup
-            className="modal"
+            className={className ? `modal ${className}` : 'modal'}
             style={size}
             aria-modal="true"
             aria-label={title}

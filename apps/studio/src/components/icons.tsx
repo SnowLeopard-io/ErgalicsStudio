@@ -446,6 +446,74 @@ export const SwapIcon = (p: IconProps) => (
   </Svg>
 );
 
+export const DatabaseIcon = (p: IconProps) => (
+  <Svg {...p}>
+    <ellipse cx="12" cy="5.5" rx="8.5" ry="3.5" />
+    <path d="M3.5 5.5v13c0 4.6 17 4.6 17 0v-13M3.5 12c0 4.6 17 4.6 17 0" />
+  </Svg>
+);
+
+export const SaveIcon = (p: IconProps) => (
+  <Svg {...p}>
+    <path d="M5 3h11l5 5v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2ZM7 3v6h9V3M7 21v-8h10v8" />
+  </Svg>
+);
+
+export const ShareIcon = (p: IconProps) => (
+  <Svg {...p}>
+    <circle cx="5" cy="12" r="3" />
+    <circle cx="18" cy="5" r="3" />
+    <circle cx="18" cy="19" r="3" />
+    <path d="m8 10.5 7-4m-7 7 7 4" />
+  </Svg>
+);
+
+export function ThemeIcon({ mode, ...props }: IconProps & { mode: 'dark' | 'light' | 'system' }) {
+  return (
+    <Svg {...props}>
+      {mode === 'dark' ? (
+        <path d="M21 13a9 9 0 1 1-10-10A7.2 7.2 0 0 0 21 13Z" />
+      ) : mode === 'light' ? (
+        <>
+          <circle cx="12" cy="12" r="4" />
+          <path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.4 1.4m11.2 11.2L19 19M5 19l1.4-1.4M17.6 6.4 19 5" />
+        </>
+      ) : (
+        <>
+          <circle cx="12" cy="12" r="9" />
+          <path fill="currentColor" d="M12 3a9 9 0 0 1 0 18Z" />
+        </>
+      )}
+    </Svg>
+  );
+}
+
+// Built-in plots use the same glyph in the navigator and the canvas tab.
+// Leave custom plugin artwork intact.
+const plotGlyphs: Record<string, string> = {
+  scatter: 'M3 3v18h18M7 15h.8M13 12h.8M8 8h.8M16 7h.8M18 15h.8',
+  timeseries: 'M3 3v18h18M6 15l5-6 4 3 6-7',
+  histogram: 'M3 3v18h18M7 17v-5m5 5V5m5 12V9',
+  boxplot: 'M3 3v18h18M8 4v3m0 7v3M6 7h4v7H6zM17 6v3m0 6v2M15 9h4v6h-4z',
+  heatmap: 'M3 3h18v18H3zM9 3v18m6-18v18M3 9h18M3 15h18',
+  contour: 'M3 13C3 2 21-1 21 9c0 7-9 13-13 12-4-1-5-4-5-8Zm4 0c0-6 11-9 10-3s-10 10-10 3Zm5-1h.4',
+  errorband: 'M3 3v18h18M6 16l5-6 4 3 6-8M9 5h4m-2 0v10m-2 0h4M17 3h4m-2 0v8m-2 0h4',
+  qqplot: 'M3 3v18h18M6 18 20 4M6 13h.5m5-5h.5m1 6h.5m3-4h.5',
+  bar_chart: 'M3 3v18h18M7 17v-5h3v5zM14 17V5h3v12z',
+  parallel: 'M4 3v18M12 3v18M20 3v18M4 7l8 9 8-8M4 14l8-7 8 10',
+  treemap: 'M3 3h18v18H3zM12 3v18M3 11h9m0 4h9m-4-12v12',
+  network: 'M12 3h4v4h-4zM3 17h5v4H3zm13 0h5v4h-5zM14 7v5H5.5v5m13 0v-5H14',
+  polar: 'M12 2v20M2 12h20M12 3l8 11-11 6-5-9zM12 8l4 5-6 3-2-5z',
+  bubble: 'M3 3v18h18M13 10a3 3 0 1 1 6 0 3 3 0 0 1-6 0M6 14a2 2 0 1 1 4 0 2 2 0 0 1-4 0M15 17h1',
+  'astro-transit': 'M8 3a10 10 0 0 0-4 14m12 4a10 10 0 0 0 4-14M9 12a3 3 0 1 0 6 0 3 3 0 0 0-6 0M12 3h1M11 21h1',
+};
+
+export function PluginIcon({ id, fallback }: { id: string; fallback?: string }) {
+  const path = id.startsWith('example.') ? plotGlyphs[id.slice(8)] : undefined;
+  if (typeof path !== 'string') return <span aria-hidden="true">{fallback ?? '◈'}</span>;
+  return <Svg size={17} strokeWidth={1.5}><path d={path} /></Svg>;
+}
+
 // ---- research tool glyphs -------------------------------------------------
 
 export type ToolIconKind =
