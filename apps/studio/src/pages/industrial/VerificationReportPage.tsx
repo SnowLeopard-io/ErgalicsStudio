@@ -6,6 +6,7 @@
 // with the reproducibility fingerprint.
 // ==========================================================================
 
+import { Button, Input } from '@ergalics/ui';
 import { useMemo, useState } from 'react';
 import { useT } from '@/i18n';
 import { Page, PageHead, NoStudy } from './shared';
@@ -95,8 +96,8 @@ export function VerificationReportPage() {
           <div className="ind-eng-row">
             <label className="ind-eng-field">
               <span>{t('industrial.v2.verify.levels')}</span>
-              <input
-                className="input input-sm"
+              <Input
+                className="input-sm"
                 type="number"
                 min={2}
                 max={6}
@@ -105,9 +106,9 @@ export function VerificationReportPage() {
               />
             </label>
             <div className="ind-eng-actions">
-              <button type="button" className="btn btn-sm btn-primary" onClick={runStudy} disabled={running}>
+              <Button size="sm" variant="primary" onClick={runStudy} disabled={running}>
                 {running ? t('industrial.v2.verify.running') : t('industrial.v2.run')}
-              </button>
+              </Button>
             </div>
           </div>
 
@@ -176,9 +177,9 @@ export function VerificationReportPage() {
               <h3>{t('industrial.v2.verify.report')}</h3>
               <p className="ind-eng-section-desc">{t('industrial.v2.verify.report.desc')}</p>
             </div>
-            <button type="button" className="btn btn-sm btn-primary" onClick={exportReport}>
+            <Button size="sm" variant="primary" onClick={exportReport}>
               {t('industrial.v2.verify.export')}
-            </button>
+            </Button>
           </div>
 
           {fingerprint && (

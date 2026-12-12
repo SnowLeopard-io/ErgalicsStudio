@@ -3,6 +3,7 @@
 // track over the frame sequence decoded from solver history fields.
 // ==========================================================================
 
+import { Button, Input, Select } from '@ergalics/ui';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useT } from '@/i18n';
 import { buildFrameSequence, selectFrameRange } from '@/core/engineering/frameSequence';
@@ -170,8 +171,8 @@ export function FramePanel({
       <div className="ind-toolbar analysis-row">
         <label className="ind-field">
           <span>{t('industrial.frames.start')}</span>
-          <input
-            className="input input-sm"
+          <Input
+            className="input-sm"
             type="number"
             min={0}
             max={last}
@@ -181,8 +182,8 @@ export function FramePanel({
         </label>
         <label className="ind-field">
           <span>{t('industrial.frames.end')}</span>
-          <input
-            className="input input-sm"
+          <Input
+            className="input-sm"
             type="number"
             min={0}
             max={last}
@@ -192,8 +193,8 @@ export function FramePanel({
         </label>
         <label className="ind-field">
           <span>{t('industrial.frames.stride')}</span>
-          <input
-            className="input input-sm"
+          <Input
+            className="input-sm"
             type="number"
             min={1}
             value={stride}
@@ -206,42 +207,42 @@ export function FramePanel({
       <div className="ind-toolbar analysis-row">
         <label className="ind-field">
           <span>{t('industrial.frames.format')}</span>
-          <select
-            className="input input-sm"
+          <Select
+            nativeArrow className="input-sm"
             value={format}
             onChange={(e) => setFormat(e.target.value as 'mp4' | 'gif')}
           >
             <option value="mp4">MP4 (H.264)</option>
             <option value="gif">GIF</option>
-          </select>
+          </Select>
         </label>
         <label className="ind-field">
           <span>{t('industrial.frames.fps')}</span>
-          <select
-            className="input input-sm"
+          <Select
+            nativeArrow className="input-sm"
             value={fps}
             onChange={(e) => setFps(Number(e.target.value))}
           >
             {[15, 30, 60].map((value) => <option key={value} value={value}>{value}</option>)}
-          </select>
+          </Select>
         </label>
         <label className="ind-field">
           <span>{t('industrial.frames.resolution')}</span>
-          <select
-            className="input input-sm"
+          <Select
+            nativeArrow className="input-sm"
             value={resolution}
             onChange={(e) => setResolution(e.target.value as ExportResolution)}
           >
             <option value="native">{t('industrial.frames.native')}</option>
             <option value="1080p">1080P</option>
             <option value="2160p">2160P</option>
-          </select>
+          </Select>
         </label>
         {format === 'mp4' && (
           <label className="ind-field">
             <span>{t('industrial.frames.bitrate')}</span>
-            <input
-              className="input input-sm"
+            <Input
+              className="input-sm"
               type="number"
               min={100000}
               step={100000}
@@ -250,29 +251,27 @@ export function FramePanel({
             />
           </label>
         )}
-        <button
-          type="button"
-          className="btn btn-sm btn-primary"
+        <Button
+          size="sm" variant="primary"
           disabled={exporting}
           onClick={startExport}
         >
           {t('industrial.frames.export')}
-        </button>
+        </Button>
         {progress && <span className="ind-hint">{progress}</span>}
       </div>
 
       <div className="ind-frame-track" role="group" aria-label={t('industrial.frames.title')}>
         {selected.map((frame, index) => (
-          <button
+          <Button
             key={frame.index}
-            type="button"
-            className={`btn btn-sm${index === activeIndex ? ' btn-primary' : ''}`}
+            size="sm" variant={index === activeIndex ? 'primary' : 'default'}
             aria-pressed={index === activeIndex}
             onClick={() => setActiveWanted(index)}
           >
             #{frame.index}
             <small>{frame.time.toFixed(3)}</small>
-          </button>
+          </Button>
         ))}
       </div>
 

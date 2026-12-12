@@ -9,6 +9,7 @@
 // pages rely on this shared surface instead of their own file inputs.
 // ==========================================================================
 
+import { Button, IconButton } from '@ergalics/ui';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { FilesManagerModal } from '@/components/FilesManagerModal';
 import {
@@ -297,24 +298,20 @@ export function EngineeringImportButton({ hint, label }: EngineeringImportButton
         title: file.path,
         actions: (
           <>
-            <button
-              type="button"
-              className="icon-btn"
+            <IconButton
               title={t('common.load')}
               aria-label={t('common.load')}
               onClick={() => guard(() => void loadProjectFile({ id: file.path, name: file.name }))}
             >
               <DownloadIcon size={13} />
-            </button>
-            <button
-              type="button"
-              className="icon-btn"
+            </IconButton>
+            <IconButton
               title={t('industrial.reveal_in_explorer')}
               aria-label={t('industrial.reveal_in_explorer')}
               onClick={() => revealProjectFile(file)}
             >
               <FolderOpenIcon size={13} />
-            </button>
+            </IconButton>
           </>
         ),
       })),
@@ -331,24 +328,20 @@ export function EngineeringImportButton({ hint, label }: EngineeringImportButton
         meta: example.format.toUpperCase(),
         actions: (
           <>
-            <button
-              type="button"
-              className="icon-btn"
+            <IconButton
               title={t('common.load')}
               aria-label={t('common.load')}
               onClick={() => guard(() => loadExample({ id: example.id, name: '' }))}
             >
               <DownloadIcon size={13} />
-            </button>
-            <button
-              type="button"
-              className="icon-btn"
+            </IconButton>
+            <IconButton
               title={t('industrial.example_save_project')}
               aria-label={t('industrial.example_save_project')}
               onClick={() => void saveExampleToProject({ id: example.id, name: '' })}
             >
               <PlusIcon size={13} />
-            </button>
+            </IconButton>
           </>
         ),
       })),
@@ -360,19 +353,17 @@ export function EngineeringImportButton({ hint, label }: EngineeringImportButton
       {/* Same inline field shape as the research suite's DataFilePickField so
           the import entry lives in one consistent place across both domains. */}
       {label ? (
-        <button
-          type="button"
-          className="btn btn-sm"
+        <Button
+          size="sm"
           title={hint ?? t('industrial.import_exts')}
           onClick={() => setOpen(true)}
         >
           {label}
-        </button>
+        </Button>
       ) : (
         <span className="data-file-field ind-import-field">
         <span className="analysis-label">{t('industrial.data_file')}</span>
-        <button
-          type="button"
+        <Button unstyled
           className="data-file-field-btn"
           title={studyName || (hint ?? t('industrial.import_exts'))}
           onClick={() => setOpen(true)}
@@ -381,7 +372,7 @@ export function EngineeringImportButton({ hint, label }: EngineeringImportButton
             {studyName ? <FileIcon size={13} /> : '▾'}
           </span>
           <span className="data-file-field-name">{studyName || t('industrial.select_file')}</span>
-        </button>
+        </Button>
         </span>
       )}
 
@@ -411,14 +402,13 @@ export function EngineeringImportButton({ hint, label }: EngineeringImportButton
         }}
       >
           <div className="project-files-toolbar">
-            <button
-              type="button"
-              className="btn btn-sm btn-primary"
+            <Button
+              size="sm" variant="primary"
               disabled={busy}
               onClick={() => inputRef.current?.click()}
             >
               {busy ? <span className="spinner" /> : t('industrial.import')}
-            </button>
+            </Button>
             <span className="project-files-hint">{t('industrial.import_drop')}</span>
           </div>
           <div className="project-files-hint">{t('industrial.import_exts')}</div>

@@ -8,6 +8,7 @@
 // All the math lives in ./doeAnalytics; this file is UI glue only.
 // ==========================================================================
 
+import { Button, Select } from '@ergalics/ui';
 import { useMemo, useState } from 'react';
 import { useT } from '@/i18n';
 import { Page, PageHead, NoStudy, SvgPlot } from './shared';
@@ -107,15 +108,14 @@ export function DoeComparePage() {
 
         <div className="ind-eng-seg" role="tablist" aria-label={t('tool.doe-compare.title')}>
           {VIEWS.map((entry) => (
-            <button
+            <Button unstyled
               key={entry.id}
-              type="button"
               role="tab"
               aria-selected={view === entry.id}
               onClick={() => setView(entry.id)}
             >
               {t(entry.labelKey)}
-            </button>
+            </Button>
           ))}
         </div>
 
@@ -130,15 +130,15 @@ export function DoeComparePage() {
             <div className="ind-eng-grid-2">
               <label className="ind-eng-field">
                 <span>{t('industrial.v2.doe.point_a')}</span>
-                <select className="input input-sm" value={left?.id ?? ''} onChange={(e) => setLeftId(e.target.value)}>
+                <Select nativeArrow className="input-sm" value={left?.id ?? ''} onChange={(e) => setLeftId(e.target.value)}>
                   {scan.map((row) => <option key={row.id} value={row.id}>{row.name}</option>)}
-                </select>
+                </Select>
               </label>
               <label className="ind-eng-field">
                 <span>{t('industrial.v2.doe.point_b')}</span>
-                <select className="input input-sm" value={right?.id ?? ''} onChange={(e) => setRightId(e.target.value)}>
+                <Select nativeArrow className="input-sm" value={right?.id ?? ''} onChange={(e) => setRightId(e.target.value)}>
                   {scan.map((row) => <option key={row.id} value={row.id}>{row.name}</option>)}
-                </select>
+                </Select>
               </label>
             </div>
             <div className="ind-eng-grid-2">
@@ -193,9 +193,9 @@ export function DoeComparePage() {
               </div>
               <label className="ind-eng-field">
                 <span>{t('industrial.v2.doe.metric')}</span>
-                <select className="input input-sm" value={activeMetric} onChange={(e) => setMetricKey(e.target.value)}>
+                <Select nativeArrow className="input-sm" value={activeMetric} onChange={(e) => setMetricKey(e.target.value)}>
                   {metricKeys.map((key) => <option key={key} value={key}>{key}</option>)}
-                </select>
+                </Select>
               </label>
             </div>
             <SvgPlot spec={scanMetricSpec(scan, activeMetric, { title: `${activeMetric} vs ${curveFamily.parameter || 'design point'}` })} />
@@ -214,25 +214,25 @@ export function DoeComparePage() {
               <div className="ind-eng-field">
                 <span>{t('industrial.v2.doe.objective_a')}</span>
                 <div className="ind-eng-row">
-                  <select className="input input-sm" value={objectiveA || metricKeys[0] || ''} onChange={(e) => setObjectiveA(e.target.value)}>
+                  <Select nativeArrow className="input-sm" value={objectiveA || metricKeys[0] || ''} onChange={(e) => setObjectiveA(e.target.value)}>
                     {metricKeys.map((key) => <option key={key} value={key}>{key}</option>)}
-                  </select>
-                  <select className="input input-sm" value={directionA} onChange={(e) => setDirectionA(e.target.value as ObjectiveDirection)}>
+                  </Select>
+                  <Select nativeArrow className="input-sm" value={directionA} onChange={(e) => setDirectionA(e.target.value as ObjectiveDirection)}>
                     <option value="min">{t('industrial.v2.doe.minimise')}</option>
                     <option value="max">{t('industrial.v2.doe.maximise')}</option>
-                  </select>
+                  </Select>
                 </div>
               </div>
               <div className="ind-eng-field">
                 <span>{t('industrial.v2.doe.objective_b')}</span>
                 <div className="ind-eng-row">
-                  <select className="input input-sm" value={objectiveB || metricKeys[1] || metricKeys[0] || ''} onChange={(e) => setObjectiveB(e.target.value)}>
+                  <Select nativeArrow className="input-sm" value={objectiveB || metricKeys[1] || metricKeys[0] || ''} onChange={(e) => setObjectiveB(e.target.value)}>
                     {metricKeys.map((key) => <option key={key} value={key}>{key}</option>)}
-                  </select>
-                  <select className="input input-sm" value={directionB} onChange={(e) => setDirectionB(e.target.value as ObjectiveDirection)}>
+                  </Select>
+                  <Select nativeArrow className="input-sm" value={directionB} onChange={(e) => setDirectionB(e.target.value as ObjectiveDirection)}>
                     <option value="min">{t('industrial.v2.doe.minimise')}</option>
                     <option value="max">{t('industrial.v2.doe.maximise')}</option>
-                  </select>
+                  </Select>
                 </div>
               </div>
             </div>

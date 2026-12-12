@@ -7,6 +7,7 @@
 // study summary strip, and the publication-grade plot renderer.
 // ==========================================================================
 
+import { Button, Select } from '@ergalics/ui';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { useLocation } from 'react-router-dom';
@@ -140,15 +141,14 @@ export function ExportGroups({ items }: { items: ExportItem[] }) {
         <span className="ind-export-label">{t('industrial.download')}</span>
         <div className="ind-export-row">
           {items.map((item) => (
-            <button
+            <Button
               key={item.label}
-              type="button"
-              className="btn btn-sm"
+              size="sm"
               disabled={item.disabled}
               onClick={item.onDownload}
             >
               {item.label}
-            </button>
+            </Button>
           ))}
         </div>
       </div>
@@ -156,15 +156,14 @@ export function ExportGroups({ items }: { items: ExportItem[] }) {
         <span className="ind-export-label">{t('industrial.save_to_workspace')}</span>
         <div className="ind-export-row">
           {items.map((item) => (
-            <button
+            <Button
               key={item.label}
-              type="button"
-              className="btn btn-sm"
+              size="sm"
               disabled={item.disabled}
               onClick={item.onSave}
             >
               {item.label}
-            </button>
+            </Button>
           ))}
         </div>
       </div>
@@ -254,21 +253,20 @@ export function NoStudy({
       />
       {children ?? (
         <div className="ind-toolbar analysis-row ind-empty-actions">
-          <button type="button" className="btn btn-sm btn-primary" onClick={loadExample}>
+          <Button size="sm" variant="primary" onClick={loadExample}>
             {t('industrial.load_example')}
-          </button>
+          </Button>
           {/* There are many examples and project files — open the shared
               industrial window so the user can pick instead of guessing. */}
           <EngineeringImportButton label={t('industrial.open_import_window')} />
           {/* On the mesh viewer itself this button would be a no-op. */}
           {toolId !== 'mesh-viewer' && (
-            <button
-              type="button"
-              className="btn btn-sm"
+            <Button
+              size="sm"
               onClick={() => useAppStore.getState().setEmbeddedTool('mesh-viewer')}
             >
               {t('industrial.open_mesh_viewer')}
-            </button>
+            </Button>
           )}
         </div>
       )}
@@ -303,13 +301,13 @@ export function FieldPicker({
   return (
     <label className="ind-field">
       <span>{t('industrial.field')}</span>
-      <select className="input input-sm" value={value} onChange={(e) => onChange(e.target.value)}>
+      <Select nativeArrow className="input-sm" value={value} onChange={(e) => onChange(e.target.value)}>
         {fields.map((field) => (
           <option key={field.name} value={field.name}>
             {fieldLabel(t, field.name)} {field.unit ? `(${field.unit})` : ''}
           </option>
         ))}
-      </select>
+      </Select>
     </label>
   );
 }
