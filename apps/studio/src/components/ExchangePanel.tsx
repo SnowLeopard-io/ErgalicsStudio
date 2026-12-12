@@ -132,6 +132,7 @@ export function ExchangePanel() {
           ref={inputRef}
           type="file"
           accept=".ergalics,.zip,.url,.txt"
+          aria-label={t('exchange.import')}
           hidden
           onChange={(e) => {
             const file = e.target.files?.[0];

@@ -10,6 +10,26 @@ All notable changes to Ergalics Studio are documented here. The format follows [
 
 ## [Unreleased]
 
+- v2.5 统一内核协议：Python、R、WASM、GPU 与 Julia 运行时共用 KernelAdapter 协议与 Jupyter 风格消息信封；Notebook 单元、代码编辑器、终端与 Agent 工具统一经适配器执行；逐单元内核选择器按任务推荐运行时，Arrow 表与平台量值可直接跨内核传递；浏览器内 Julia 不可用时降级为外部 runner
+
+- v2.5 unified kernel protocol: Python, R, WASM, GPU and Julia runtimes share a KernelAdapter protocol with Jupyter-style message envelopes; notebook cells, the code editor, terminal and agent tools execute through adapters; a per-cell selector recommends runtimes and Arrow tables / Quantity values cross kernels without manual export; Julia falls back to an external runner where browser WASM is not viable
+
+- v2.5 计算审计加固：结果指纹升级为 SHA-256 canonical 哈希并形成 Merkle 式父指纹链，篡改历史可在断裂点定位，旧记录保持只读兼容；Ed25519 会话签名与公钥指纹随 supplement 和复现包导出，导入即验证链与签名；可一键导出含步骤校验、内核版本、参数、seed 与复现指引的自包含 HTML 审计报告
+
+- v2.5 audit hardening: result fingerprints become SHA-256 canonical digests in a Merkle-style parent chain that pinpoints tampered history while legacy records stay readable; Ed25519 session signatures and public-key fingerprints travel with supplements and reproducibility bundles for independent verification; self-contained HTML audit reports include step validation, kernel versions, parameters, seeds and reproduction guidance
+
+- v2.6 Agent 科研编排：科研意图先生成可预览的步骤 DAG，确认后执行并支持暂停、继续、中止、人工接管与失败重试；扫描、收敛与报告步骤委托既有管线，同一设计的 Agent 扫描与手工 Sweep Studio 得到可比对的结果指纹；计划持久化到 `.agent-plan.json` 可跨会话续跑，并随 supplement 包导出且受完整性校验保护
+
+- v2.6 agentic research orchestration: research intents produce a previewable step DAG with confirm, pause, resume, abort, manual takeover and bounded retries; sweep, convergence and report steps delegate to existing pipelines, and an Agent sweep shares comparable result fingerprints with an equivalent manual Sweep Studio run; plans persist in `.agent-plan.json` for cross-session continuation and are exported inside supplements under integrity protection
+
+- v2.6 领域提示词包：系统提示拆为基础准则与声明式领域包，按当前插件学科注入结构、流体、化学、环境与材料的单位约定、典型流程和常见陷阱；用户可在 `.prompt-pack.json` 自定义包，市场包走 Ed25519 验签，多包冲突按优先级解析并显式提示
+
+- v2.6 domain prompt packs: the system prompt combines fixed base rules with declarative packs injected from the active plugin discipline (structures, fluids, chemistry, environment and materials) covering units, workflows and pitfalls; users can author `.prompt-pack.json` packs, marketplace packs are Ed25519-verified, and overlapping packs resolve by priority with visible conflict notices
+
+- v2.6 单文件交换与只读评审：`.ergalics` 单文件归档工作区、插件清单、Notebook、结果快照、审计链与复现锁文件，一键导入导出并校验完整性；小包可生成 URL 片段分享，大包走文件导出；评审包以只读方式打开，按 KernelAdapter 重放计算并比对指纹，批注附着在单元与图表并可随包导出
+
+- v2.6 single-file exchange and review: `.ergalics` archives the workspace, plugin inventory, notebook, result snapshots, audit chain and reproducibility lock with one-click import/export and full integrity verification; small packages produce URL-fragment links while larger ones use file export; review packages open read-only, replay cells through KernelAdapter with fingerprint comparison, and export annotations attached to cells and figures
+
 - LaTeX 编辑器可插入项目工作区里已有的图片：双栏文件选择器同时列出 Figure Studio 图表与工作区图片，图片以 `\includegraphics{\detokenize{路径}}` 插入；实时预览与 PDF 导出会解析这些图片，工作区保存保留原始路径，SVG 在嵌入前经过净化
 
 - LaTeX editor can insert images already stored in the project workspace: a two-column picker lists Figure Studio sheets alongside workspace image files, inserts them as `\includegraphics{\detokenize{path}}`, and resolves them in the live preview and PDF export while preserving workspace paths on save; SVGs are sanitized before inlining
