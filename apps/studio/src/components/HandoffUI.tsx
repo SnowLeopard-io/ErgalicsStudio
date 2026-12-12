@@ -4,6 +4,7 @@
 //   HandoffBanner— reception banner + artifact inbox for the open project
 // ==========================================================================
 
+import { Button } from '@ergalics/ui';
 import { useMemo, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { capabilityRegistry } from '@/core/capabilities/registry';
@@ -59,21 +60,20 @@ export function HandoffMenu({
 
   return (
     <span className="handoff-menu" style={{ position: 'relative' }}>
-      <button type="button" className="btn btn-sm" onClick={() => setOpen((v) => !v)}>
+      <Button size="sm" onClick={() => setOpen((v) => !v)}>
         {t('handoff.send_to')}
-      </button>
+      </Button>
       {open && (
         <span className="handoff-menu-list" role="menu" style={{ display: 'flex', flexDirection: 'column' }}>
           {targets.map((target) => (
-            <button
+            <Button
               key={target.id}
-              type="button"
               role="menuitem"
-              className="btn btn-sm"
+              size="sm"
               onClick={() => deliver(target.id)}
             >
               {target.name}
-            </button>
+            </Button>
           ))}
         </span>
       )}
@@ -109,12 +109,12 @@ export function HandoffBanner() {
         }}>
           <strong>{t('handoff.received', { producer: received.producer, name: received.name })}</strong>
           <span>{t('handoff.confirm_hint')}</span>
-          <button type="button" className="btn btn-sm btn-primary" onClick={() => advance(received)}>
+          <Button size="sm" variant="primary" onClick={() => advance(received)}>
             {t('handoff.confirm_apply')}
-          </button>
-          <button type="button" className="btn btn-sm" onClick={() => { deleteHandoff(received.id); refresh(); }}>
+          </Button>
+          <Button size="sm" onClick={() => { deleteHandoff(received.id); refresh(); }}>
             {t('handoff.clear')}
-          </button>
+          </Button>
         </div>
       )}
       {inbox.length > 0 && (
@@ -123,15 +123,15 @@ export function HandoffBanner() {
           {inbox.map((item) => (
             <span key={item.id} style={{ display: 'inline-flex', gap: 6, marginLeft: 10 }}>
               <code>{item.name}</code>
-              <button type="button" className="btn btn-sm" onClick={() => advance(item)}>
+              <Button size="sm" onClick={() => advance(item)}>
                 {t('handoff.send')}
-              </button>
-              <button type="button" className="btn btn-sm" onClick={() => { archiveHandoff(item.id); refresh(); }}>
+              </Button>
+              <Button size="sm" onClick={() => { archiveHandoff(item.id); refresh(); }}>
                 {t('handoff.archive')}
-              </button>
-              <button type="button" className="btn btn-sm" onClick={() => { deleteHandoff(item.id); refresh(); }}>
+              </Button>
+              <Button size="sm" onClick={() => { deleteHandoff(item.id); refresh(); }}>
                 {t('handoff.delete')}
-              </button>
+              </Button>
             </span>
           ))}
         </div>

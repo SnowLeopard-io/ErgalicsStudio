@@ -7,6 +7,7 @@
 // Language follows the active locale.
 // ==========================================================================
 
+import { Button, Textarea } from '@ergalics/ui';
 import { useEffect, useState } from 'react';
 import { useT, useLocale } from '@/i18n';
 import { useAppStore } from '@/stores/appStore';
@@ -77,9 +78,9 @@ export function NarrativePanel({ input }: NarrativePanelProps) {
   if (text === null) {
     return (
       <div className="analysis-row">
-        <button type="button" className="btn" onClick={generate}>
+        <Button onClick={generate}>
           {t('narrative.generate')}
-        </button>
+        </Button>
       </div>
     );
   }
@@ -87,14 +88,14 @@ export function NarrativePanel({ input }: NarrativePanelProps) {
   return (
     <div className="analysis-row" style={{ flexDirection: 'column', alignItems: 'stretch' }}>
       <h4 className="share-section-title">{t('narrative.title')}</h4>
-      <textarea className="input" rows={4} value={text} onChange={(e) => setText(e.target.value)} />
+      <Textarea aria-label={t('narrative.title')} rows={4} value={text} onChange={(e) => setText(e.target.value)} />
       <div className="analysis-actions">
-        <button type="button" className="btn" onClick={() => void copy()}>
+        <Button onClick={() => void copy()}>
           {t('narrative.copy')}
-        </button>
-        <button type="button" className="btn btn-primary" onClick={insert}>
+        </Button>
+        <Button variant="primary" onClick={insert}>
           {t('narrative.insert')}
-        </button>
+        </Button>
       </div>
     </div>
   );

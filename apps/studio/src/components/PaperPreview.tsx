@@ -13,6 +13,7 @@
 // of being clipped.
 // ==========================================================================
 
+import { Button } from '@ergalics/ui';
 import { useState } from 'react';
 import { useT } from '@/i18n';
 
@@ -55,23 +56,22 @@ export function PaperPreview({
     <div className="paper-preview">
       <div className="paper-preview-toolbar" role="toolbar" aria-label={ariaLabel}>
         <span className="paper-preview-zoom-label">{t('paper.zoom')}</span>
-        <button type="button" className="btn btn-sm" onClick={zoomOut} aria-label={t('paper.zoom_out')}>
+        <Button size="sm" onClick={zoomOut} aria-label={t('paper.zoom_out')}>
           −
-        </button>
+        </Button>
         <span className="paper-preview-zoom-value" aria-live="polite">
           {Math.round(zoom * 100)}%
         </span>
-        <button type="button" className="btn btn-sm" onClick={zoomIn} aria-label={t('paper.zoom_in')}>
+        <Button size="sm" onClick={zoomIn} aria-label={t('paper.zoom_in')}>
           +
-        </button>
-        <button
-          type="button"
-          className="btn btn-sm"
+        </Button>
+        <Button
+          size="sm"
           disabled={zoom === 1}
           onClick={() => setZoom(1)}
         >
           {t('paper.zoom_reset')}
-        </button>
+        </Button>
       </div>
       {srcDoc ? (
         <div className="paper-preview-scroll">

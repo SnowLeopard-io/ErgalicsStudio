@@ -1,3 +1,4 @@
+import { Button } from '@ergalics/ui';
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import {
@@ -247,14 +248,13 @@ export function ScienceOutputStrip() {
         <div className={`science-strip-popover${actionsOpen ? ' open' : ''}`}>
           <span className="science-strip-hint">{t('science.deep_link')}</span>
           {DEEP_LINKS.map(({ tool, titleKey }) => (
-            <button
+            <Button
               key={tool}
-              type="button"
-              className="btn btn-sm"
+              size="sm"
               onClick={() => void handoff(tool)}
             >
               {t(titleKey)}
-            </button>
+            </Button>
           ))}
         </div>
       )}
@@ -267,14 +267,13 @@ export function ScienceOutputStrip() {
       >
         <span className="science-strip-title">Σ</span>
         {entry?.resultId && (
-          <button
-            type="button"
+          <Button unstyled
             className="prov-chip"
             title={`${t('prov.open')} · ${entry.resultId}`}
             onClick={() => setProvenanceOpen(true)}
           >
             {entry.resultId.slice(0, 8)}
-          </button>
+          </Button>
         )}
         {entry?.resultId && origin && (
           <span

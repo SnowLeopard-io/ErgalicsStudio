@@ -1,3 +1,4 @@
+import { Button } from '@ergalics/ui';
 import { useState } from 'react';
 import { useT } from '@/i18n';
 import { useResultStore } from '@/stores/resultStore';
@@ -49,12 +50,12 @@ export function ProvenanceCard({ resultId, onClose }: Props) {
               <div className="prov-eyebrow">{t('prov.title')}</div>
               <div className="prov-head-sub">{t('prov.noRecord')}</div>
             </div>
-            <button type="button" className="prov-close" onClick={onClose} aria-label={t('prov.close')}>
+            <Button unstyled className="prov-close" onClick={onClose} aria-label={t('prov.close')}>
               ×
-            </button>
+            </Button>
           </div>
           <div className="modal-footer prov-footer">
-            <button type="button" className="btn" onClick={onClose}>{t('prov.close')}</button>
+            <Button onClick={onClose}>{t('prov.close')}</Button>
           </div>
         </div>
       </div>
@@ -84,9 +85,9 @@ export function ProvenanceCard({ resultId, onClose }: Props) {
             </div>
             <div className="prov-head-sub">{t('prov.subtitle')}</div>
           </div>
-          <button type="button" className="prov-close" onClick={onClose} aria-label={t('prov.close')}>
+          <Button unstyled className="prov-close" onClick={onClose} aria-label={t('prov.close')}>
             ×
-          </button>
+          </Button>
         </header>
 
         <div className="modal-body prov-body">
@@ -98,13 +99,12 @@ export function ProvenanceCard({ resultId, onClose }: Props) {
                 <code className="prov-row-value prov-mono prov-ellipsis" title={record.resultId}>
                   {record.resultId}
                 </code>
-                <button
-                  type="button"
+                <Button unstyled
                   className="prov-mini"
                   onClick={() => void copyText(record.resultId, 'id')}
                 >
                   {copied === 'id' ? t('prov.copiedShort') : t('prov.copy')}
-                </button>
+                </Button>
               </div>
               <div className="prov-row">
                 <span className="prov-row-label">{t('prov.createdAt')}</span>
@@ -132,13 +132,12 @@ export function ProvenanceCard({ resultId, onClose }: Props) {
                   {record.input.dataHash || '—'}
                 </code>
                 {record.input.dataHash && (
-                  <button
-                    type="button"
+                  <Button unstyled
                     className="prov-mini"
                     onClick={() => void copyText(record.input.dataHash, 'hash')}
                   >
                     {copied === 'hash' ? t('prov.copiedShort') : t('prov.copy')}
-                  </button>
+                  </Button>
                 )}
               </div>
               {record.input.sources.length > 0 && (
@@ -191,15 +190,14 @@ export function ProvenanceCard({ resultId, onClose }: Props) {
           </section>
 
           <section className="prov-section">
-            <button
-              type="button"
+            <Button unstyled
               className="prov-section-head prov-section-toggle"
               onClick={() => setParamsOpen((v) => !v)}
               aria-expanded={paramsOpen}
             >
               <span>{t('prov.params')}</span>
               <span className="prov-caret">{paramsOpen ? '▾' : '▸'}</span>
-            </button>
+            </Button>
             {paramsOpen && (
               <div className="prov-section-body">
                 <pre className="prov-pre">{JSON.stringify(record.params, null, 2)}</pre>
@@ -234,9 +232,9 @@ export function ProvenanceCard({ resultId, onClose }: Props) {
           <section className="prov-section">
             <div className="prov-section-head prov-section-head-row">
               <span>{t('prov.methods')}</span>
-              <button type="button" className="prov-mini" onClick={copyMethod}>
+              <Button unstyled className="prov-mini" onClick={copyMethod}>
                 {copied === 'method' ? t('prov.copiedShort') : t('prov.copy')}
-              </button>
+              </Button>
             </div>
             <div className="prov-section-body">
               <pre className="prov-pre prov-method">{bilingualMethodDescription(record)}</pre>
@@ -278,12 +276,12 @@ export function ProvenanceCard({ resultId, onClose }: Props) {
         </div>
 
         <div className="modal-footer prov-footer">
-          <button type="button" className="btn btn-primary" onClick={copyMethod}>
+          <Button variant="primary" onClick={copyMethod}>
             {copied === 'method' ? t('prov.copied') : t('prov.copyMethod')}
-          </button>
-          <button type="button" className="btn" onClick={reproduce}>{t('prov.reproduce')}</button>
-          <button type="button" className="btn" onClick={downloadScript}>{t('prov.downloadScript')}</button>
-          <button type="button" className="btn btn-ghost" onClick={onClose}>{t('prov.close')}</button>
+          </Button>
+          <Button onClick={reproduce}>{t('prov.reproduce')}</Button>
+          <Button onClick={downloadScript}>{t('prov.downloadScript')}</Button>
+          <Button variant="ghost" onClick={onClose}>{t('prov.close')}</Button>
         </div>
       </div>
     </div>
