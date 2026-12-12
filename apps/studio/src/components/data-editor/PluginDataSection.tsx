@@ -28,6 +28,7 @@ import { useDataEditorStore } from '@/stores/dataEditorStore';
 import { useProjectStore } from '@/stores/projectStore';
 import { useAppStore } from '@/stores/appStore';
 import { DataFilePickerModal } from '@/components/DataFilePickerModal';
+import { ChevronDownIcon, ChevronRightIcon, DatabaseIcon, DownloadIcon, LayersIcon, TableIcon, ToolIcon } from '@/components/icons';
 
 function formatTypeBadge(col: TabularColumnDescriptor, zh: boolean): string {
   switch (col.displayType) {
@@ -176,9 +177,14 @@ export function PluginDataSection({ pluginId, plugin }: PluginDataSectionProps) 
       ? '数据输入'
       : 'Data Input';
 
-  const descText = activeSchema
-    ? activeSchema.descriptionI18n?.[locale] ?? activeSchema.description
-    : undefined;
+  // The shared XY editor validates table shape, not the sample size
+  // required by the transit detector. Keep both requirements visible.
+  const transit = pluginId === 'example.astro-transit' && activeSchema?.kind === 'tabular';
+  const descText = transit
+    ? zh
+      ? '拟合至少需要 20 行有效数据。x 为时间（天），y 为流量，err 为测量误差。'
+      : 'Fitting requires 20 or more valid rows. Use x for time (days), y for flux and err for measurement error.'
+    : activeSchema?.descriptionI18n?.[locale] ?? activeSchema?.description;
 
   return (
     <section className="pds-card" aria-label={zh ? '插件数据契约' : 'Plugin data contract'}>
@@ -188,10 +194,10 @@ export function PluginDataSection({ pluginId, plugin }: PluginDataSectionProps) 
         aria-expanded={!collapsed}
       >
         <span className="pds-card-title">
-          <span className="pds-card-dot" aria-hidden="true" />
+          <TableIcon size={16} />
           <span>{titleText}</span>
         </span>
-        <span className="pds-card-chevron">{collapsed ? '▸' : '▾'}</span>
+        {collapsed ? <ChevronRightIcon size={14} /> : <ChevronDownIcon size={14} />}
       </Button>
 
       {!collapsed && (
@@ -262,7 +268,7 @@ export function PluginDataSection({ pluginId, plugin }: PluginDataSectionProps) 
 
           {/* Structured schema preview */}
           {activeSchema?.kind === 'tabular' && (
-            <TabularContractList schema={activeSchema} locale={locale} zh={zh} />
+            <TabularContractList schema={activeSchema} locale={locale} zh={zh} tableOnly={transit} />
           )}
 
           {activeSchema?.kind === 'json' && (
@@ -319,7 +325,7 @@ export function PluginDataSection({ pluginId, plugin }: PluginDataSectionProps) 
           <div className="pds-actions">
             {canOnlineEdit && (
               <Button
-                size="sm" variant="primary"
+                size="sm"
                 onClick={() =>
                   openEditor({
                     pluginId,
@@ -328,27 +334,27 @@ export function PluginDataSection({ pluginId, plugin }: PluginDataSectionProps) 
                   })
                 }
               >
-                {zh ? '✎ 在线编辑' : '✎ Edit Data'}
+                <ToolIcon kind="notebook" size={14} />{zh ? '在线编辑' : 'Edit Data'}
               </Button>
             )}
             <Button
               size="sm"
               onClick={() => setPickerOpen(true)}
             >
-              {zh ? '▦ 项目数据' : '▦ Project Data'}
+              <DatabaseIcon size={14} />{zh ? '项目数据' : 'Project Data'}
             </Button>
             <Button
               size="sm"
               onClick={() => fileInputRef.current?.click()}
             >
-              {zh ? '↑ 上传文件' : '↑ Upload'}
+              <DownloadIcon size={14} style={{ transform: 'rotate(180deg)' }} />{zh ? '上传文件' : 'Upload'}
             </Button>
             {activeSchema && activeSchema.kind !== 'binary' && (
               <Button
                 size="sm"
                 onClick={() => void loadTemplateForPlugin(pluginId, activeSchema)}
               >
-                {zh ? '✦ 载入模板' : '✦ Template'}
+                <LayersIcon size={14} />{zh ? '载入模板' : 'Template'}
               </Button>
             )}
           </div>
@@ -381,15 +387,18 @@ function TabularContractList({
   schema,
   locale,
   zh,
+  tableOnly,
 }: {
   schema: TabularDataSchema;
   locale: string;
   zh: boolean;
+  tableOnly: boolean;
 }) {
   const cols = useMemo(() => extractTabularColumns(schema), [schema]);
   const notes: string[] = [];
   if (schema.minRows !== undefined) {
-    notes.push(zh ? `至少 ${schema.minRows} 行` : `≥ ${schema.minRows} rows`);
+    const scope = tableOnly ? (zh ? '表格校验' : 'Table check ') : '';
+    notes.push(scope + (zh ? `至少 ${schema.minRows} 行` : `≥ ${schema.minRows} rows`));
   }
   if (schema.allowExtraColumns) {
     notes.push(zh ? '允许附加列' : 'extra cols allowed');

@@ -1,5 +1,6 @@
 import { Button, Checkbox, Input, NumField, Select, Slider } from '@ergalics/ui';
 import { useEffect, useRef, useState } from 'react';
+import { ClipboardIcon, DownloadIcon, PlayIcon, ToolIcon } from './icons';
 import {
   isParamVisible,
   type ParamDefinition,
@@ -49,8 +50,10 @@ export function ParamPanel({ params, api, onChange }: ParamPanelProps) {
   }
 
   const field = (def: ParamDefinition, key: string) => (
-    <div className={`field ${def.inline ? 'field-inline' : ''}`} key={key}>
-      <label className="field-label">{label(def)}</label>
+    <div className={`field ${def.inline ? 'field-inline' : ''}`} key={key} data-control={def.type}>
+      {def.type !== 'button' && def.type !== 'checkbox' && (
+        <span className="field-label">{label(def)}</span>
+      )}
       <Control def={def} api={api} onChange={onChange} />
       {def.hint && <span className="empty-hint">{def.hint}</span>}
     </div>
@@ -132,10 +135,12 @@ function RangeControl({
     setLocal(null);
   }, [def.value, def.min, def.max, def.step]);
   const value = local ?? Number(def.value);
+  const fraction = def.max > def.min ? Math.min(1, Math.max(0, (value - def.min) / (def.max - def.min))) : 0;
   const label = def.labelI18n?.[api.locale] ?? def.label;
   return (
     <div className="param-range">
       <Slider
+        style={{ '--range-progress': `${fraction * 100}%` } as React.CSSProperties}
         aria-label={label}
         min={def.min}
         max={def.max}
@@ -251,7 +256,7 @@ function Control({
             checked={def.value}
             onChange={(e) => emit(e.target.checked)}
           />
-          <span>{def.value ? t('common.yes') : t('common.no')}</span>
+          <span className="field-label">{label(def)}</span>
         </label>
       );
     case 'text':
@@ -295,6 +300,11 @@ function Control({
           variant={def.variant === 'danger' || def.variant === 'primary' ? def.variant : 'default'}
           onClick={() => emit({ action: def.action ?? def.key })}
         >
+          {def.key === 'detect' && <PlayIcon size={14} />}
+          {def.key === 'demo' && <ToolIcon kind="analysis" size={14} />}
+          {def.key === 'benchmark' && <ClipboardIcon size={14} />}
+          {def.key.startsWith('export') && <DownloadIcon size={14} />}
+          {def.key === 'sendToFigure' && <ToolIcon kind="figures" size={14} />}
           {label(def)}
         </Button>
       );
