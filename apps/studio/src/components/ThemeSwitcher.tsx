@@ -1,6 +1,6 @@
 import { useT } from '@/i18n';
 import { useTheme, type ThemePreference } from '@/theme';
-import { Dropdown } from './Dropdown';
+import { Dropdown } from '@ergalics/ui';
 
 export function ThemeSwitcher() {
   const { preference, setPreference } = useTheme();
