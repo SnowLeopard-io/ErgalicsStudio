@@ -4,7 +4,7 @@
 //
 // Orthogonality with light/dark: the app resolves its mode via
 // `:root[data-theme='light'|'dark']` (see src/theme/index.ts and
-// src/styles/global.css). A theme pack therefore injects up to three
+// packages/ui/src/tokens.css). A theme pack therefore injects up to three
 // selector layers keyed on `:root[data-cs-theme="<id>"]`:
 //
 //   :root[data-cs-theme="id"]                          → mode-agnostic tokens
@@ -33,10 +33,11 @@ export const DEFAULT_CHART_PALETTE: readonly string[] = Object.freeze([
   '#1f77b4', '#ff7f0e', '#2ca02c', '#d62728', '#9467bd', '#8c564b',
 ]);
 
-// Baseline design tokens from src/styles/global.css. The theme layer cannot
+// Baseline design tokens from packages/ui/src/tokens.css. The theme layer cannot
 // reference the stock values at runtime (CSS has no `inherit from :root`
 // arithmetic across rules), so font scaling and density compression are
-// computed against these constants. Keep in sync with global.css.
+// computed against these constants. Existing theme packs use a 21px large
+// type baseline for scaling, even though the unscaled default is 19px.
 const BASE_FONT_SIZES: Readonly<Record<string, number>> = {
   '--font-size-xs': 11,
   '--font-size-sm': 12,

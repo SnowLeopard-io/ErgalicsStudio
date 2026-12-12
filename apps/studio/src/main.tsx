@@ -10,6 +10,7 @@ import { initOrientationLock } from '@/core/orientation';
 import { restoreAppliedTheme } from '@/core/theme-pack/registry';
 import { registerPluginBridges } from '@/core/plugin-host/register-bridges';
 import './styles/global.css';
+import '@ergalics/ui/styles.css';
 import './styles/app.css';
 import './styles/industrial-workbench.css';
 import './styles/blocks.css';
