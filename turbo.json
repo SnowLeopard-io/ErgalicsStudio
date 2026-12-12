@@ -3,9 +3,13 @@
   "ui": "tui",
   "globalDependencies": ["tsconfig.base.json", "eslint.config.js"],
   "tasks": {
+    "//#build:wasm": {
+      "cache": false,
+      "passThroughEnv": ["CARGO_*", "RUST*"]
+    },
     "build": {
       "dependsOn": ["^build"],
-      "inputs": ["$TURBO_DEFAULT$", ".env*"],
+      "inputs": ["$TURBO_DEFAULT$", ".env*", "src/native/ergalics_core.js", "src/native/ergalics_core_bg.wasm"],
       "outputs": ["dist/**", ".vitepress/dist/**"],
       "env": ["DOCS_BASE", "ZENODO_DOI", "npm_package_version", "CI"]
     },
@@ -22,7 +26,13 @@
     },
     "dev": {
       "cache": false,
-      "persistent": true
+      "persistent": true,
+      "passThroughEnv": ["DOCS_BASE", "ZENODO_DOI"]
+    },
+    "preview": {
+      "cache": false,
+      "persistent": true,
+      "passThroughEnv": ["DOCS_BASE"]
     }
   }
 }

@@ -289,16 +289,29 @@ Workbench computation executes on your device and data stays in browser storage.
 
 ## Run it locally
 
-Ergalics Studio is a pnpm + Turborepo workspace. Requirements: **Node.js 22** and **pnpm 12**. Rust is only needed to rebuild the WASM core.
+Use **Node.js 22** (as in CI) and the pnpm version pinned in `package.json`.
+Run the following commands from the repository root. Turbo selects the
+workspace for each app. The **Rust toolchain** (`wasm32-unknown-unknown`
+target and `wasm-bindgen-cli`) is optional for `pnpm build:web`.
 
 ```bash
-pnpm install        # install all workspaces
-pnpm dev            # start the development server
+pnpm install
+pnpm dev           # Studio (same as pnpm dev:studio)
+pnpm dev:website   # official website
+pnpm dev:docs      # docs site
+pnpm dev:all       # all three dev servers
 
-pnpm run build      # WASM core → typecheck → web build → docs
-pnpm run build:web  # frontend only, no Rust required
-pnpm run build:wasm # rebuild the Rust core (wasm32-unknown-unknown)
+pnpm build:studio  # Studio only
+pnpm build:website # official website only
+pnpm build:docs    # docs only
+pnpm build:all     # standalone builds of all three apps
+pnpm build         # WASM → typecheck → Studio → embed docs
+pnpm build:web     # Studio with embedded docs, no Rust step
+pnpm build:wasm    # compile the Rust core
 ```
+
+Use `pnpm preview:studio`, `pnpm preview:website` or `pnpm preview:docs` to
+preview a standalone build. `pnpm preview` defaults to Studio.
 
 The production build is written to `apps/studio/dist/`. The desktop and mobile wrappers under `deploy/` keep their own npm lockfiles.
 

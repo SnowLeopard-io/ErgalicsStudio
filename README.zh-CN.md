@@ -288,16 +288,25 @@ WGSL 内核库——radix-2 FFT、稀疏 SpMV、矩阵乘、k-means、D2Q9 格�
 
 ## 本地运行
 
-Ergalics Studio 是一个 pnpm + Turborepo 工作区。依赖 **Node.js 22** 与 **pnpm 12**；只有重新构建 WASM 核心时才需要 Rust。
+建议使用与 CI 一致的 **Node.js 22** 和 `package.json` 指定版本的 pnpm。在仓库根目录运行以下命令，Turbo 会按应用名选择工作区。`pnpm build:web` 无需安装 **Rust 工具链**（`wasm32-unknown-unknown` 目标和 `wasm-bindgen-cli`）。
 
 ```bash
-pnpm install        # 安装全部工作区依赖
-pnpm dev            # 启动开发服务器
+pnpm install
+pnpm dev           # 工作台，等同于 pnpm dev:studio
+pnpm dev:website   # 官网
+pnpm dev:docs      # 文档站
+pnpm dev:all       # 同时启动三个开发服务器
 
-pnpm run build      # WASM 核心 → 类型检查 → Web 构建 → 文档
-pnpm run build:web  # 仅构建前端，无需 Rust
-pnpm run build:wasm # 重新编译 Rust 核心（wasm32-unknown-unknown）
+pnpm build:studio  # 单独构建工作台
+pnpm build:website # 单独构建官网
+pnpm build:docs    # 单独构建文档站
+pnpm build:all     # 分别构建三个应用
+pnpm build         # WASM → 类型检查 → 工作台 → 嵌入文档
+pnpm build:web     # 构建工作台并嵌入文档，跳过 Rust 编译
+pnpm build:wasm    # 编译 Rust 核心
 ```
+
+使用 `pnpm preview:studio`、`pnpm preview:website` 或 `pnpm preview:docs` 预览独立构建产物。`pnpm preview` 默认预览工作台。
 
 生产构建输出到 `apps/studio/dist/`。`deploy/` 下的桌面端与移动端包装保留各自的 npm lockfile。
 
