@@ -170,6 +170,16 @@ import {
   radarFingerprint,
   shapeDistortion,
 } from '../packages/plugins/src/builtin/charts/polarPlot/radar';
+import { QQPlotPlugin } from '../packages/plugins/src/builtin/charts/qqplot/plugin';
+import {
+  adTest,
+  distributionCdf,
+  distributionQuantile,
+  fitDistribution,
+  ksTest,
+  qqBand,
+  shapiroFranciaTest,
+} from '../packages/plugins/src/builtin/charts/qqplot/distributions';
 
 beforeAll(() => {
   (globalThis as { requestAnimationFrame?: unknown }).requestAnimationFrame = () => 1;
@@ -3134,6 +3144,163 @@ describe('radar chart · plugin', () => {
       const spec = panelCalls(host)[0]![1];
       expect(spec.series).toHaveLength(2);
       expect(spec.series[0]!.points![0]).toEqual(spec.series[0]!.points!.at(-1));
+    } finally {
+      setFigureSheetHost(null);
+    }
+  });
+});
+
+
+// ---- Q–Q plot (PDF 015) -------------------------------------------------------
+
+describe('Q–Q plot · distribution fitting', () => {
+  it('fits the normal, exponential, gamma and Weibull families', () => {
+    const normal = normalSample(200, 11);
+    const normalFit = fitDistribution(normal, 'normal', 'mle');
+    expect(normalFit.params[0]).toBeCloseTo(0, 0);
+    expect(normalFit.params[1]).toBeCloseTo(1, 0);
+    const exponential = Array.from({ length: 200 }, (_, i) => -Math.log(1 - (i + 0.5) / 200) * 2);
+    expect(fitDistribution(exponential, 'exponential', 'mle').params[0]).toBeCloseTo(0.5, 0);
+    // Gamma(2, 3) as a sum of two exponentials(3).
+    const rng = mulberry32(9);
+    const gammaSample = Array.from({ length: 400 }, () =>
+      -3 * Math.log(Math.max(rng(), 1e-12)) - 3 * Math.log(Math.max(rng(), 1e-12)),
+    );
+    const gammaFit = fitDistribution(gammaSample, 'gamma', 'mom');
+    expect(gammaFit.params[0]).toBeCloseTo(2, 0);
+    expect(gammaFit.params[1]).toBeCloseTo(3, 0);
+    const weibullSample = Array.from(
+      { length: 400 },
+      (_, i) => 3 * Math.pow(-Math.log(1 - (i + 0.5) / 400), 0.5),
+    );
+    const weibullFit = fitDistribution(weibullSample, 'weibull', 'mom');
+    expect(Math.abs(weibullFit.params[0]! - 2) / 2).toBeLessThan(0.15);
+  });
+
+  it('round-trips the quantiles through the CDF', () => {
+    const fits = [
+      fitDistribution(normalSample(50, 5), 'normal', 'mle'),
+      fitDistribution([1, 2, 3, 4, 5], 'exponential', 'mle'),
+      fitDistribution([1, 2, 3, 4, 5], 'gamma', 'mom'),
+      fitDistribution([1, 2, 3, 4, 5], 'weibull', 'mom'),
+    ];
+    for (const fit of fits) {
+      for (const p of [0.1, 0.5, 0.9]) {
+        expect(distributionCdf(fit, distributionQuantile(fit, p))).toBeCloseTo(p, 6);
+      }
+    }
+    expect(Number.isNaN(fitDistribution([-1, 1, 2], 'gamma', 'mle').params[0]!)).toBe(true);
+    expect(Number.isNaN(fitDistribution([2, 2, 2], 'normal', 'mle').params[0]!)).toBe(true);
+  });
+});
+
+describe('Q–Q plot · tests and band', () => {
+  it('KS and AD separate normal samples from exponential ones', () => {
+    const normal = normalSample(300, 21);
+    const normalFit = fitDistribution(normal, 'normal', 'mle');
+    expect(ksTest(normal, normalFit).pValue).toBeGreaterThan(0.05);
+    expect(adTest(normal, normalFit).pValue).toBeGreaterThan(0.05);
+    const exponential = Array.from({ length: 300 }, (_, i) => -Math.log(1 - (i + 0.5) / 300));
+    const asNormal = fitDistribution(exponential, 'normal', 'mle');
+    expect(ksTest(exponential, asNormal).pValue).toBeLessThan(0.01);
+    expect(adTest(exponential, asNormal).pValue).toBeLessThan(0.01);
+    expect(adTest([1, 2, 3], normalFit).pValue).toBeNaN(); // n < 8
+  });
+
+  it('Shapiro–Francia separates the same samples and is seeded', () => {
+    const normal = normalSample(100, 3);
+    const result = shapiroFranciaTest(normal, 42);
+    expect(result.pValue).toBeGreaterThan(0.05);
+    expect(shapiroFranciaTest(normal, 42)).toEqual(result);
+    const exponential = Array.from({ length: 100 }, (_, i) => -Math.log(1 - (i + 0.5) / 100));
+    expect(shapiroFranciaTest(exponential, 42).pValue).toBeLessThan(0.01);
+    expect(Number.isNaN(shapiroFranciaTest([2, 2, 2, 2], 42).pValue)).toBe(true);
+  });
+
+  it('builds a monotone delta-method band containing the quantiles', () => {
+    const fit = fitDistribution(normalSample(100, 4), 'normal', 'mle');
+    const band = qqBand(fit, 100, 0.05);
+    expect(band).toHaveLength(100);
+    for (const entry of band) {
+      expect(entry.low).toBeLessThanOrEqual(entry.theoretical);
+      expect(entry.theoretical).toBeLessThanOrEqual(entry.high);
+    }
+    const middle = band[50]!;
+    const tail = band[2]!;
+    expect(tail.high - tail.low).toBeGreaterThan(middle.high - middle.low);
+  });
+});
+
+async function startQQ(text: string) {
+  const out = fakeApi();
+  const plugin = new QQPlotPlugin();
+  await plugin.init(out.api);
+  await plugin.loadData?.(new File([text], 'sample.csv'));
+  return { plugin, ...out };
+}
+
+describe('Q–Q plot · plugin', () => {
+  it('declares the spec parameters and publishes the fit and the test', async () => {
+    const text = normalSample(100, 8).map(String).join('\n');
+    const { plugin } = await startQQ(text);
+    const defs = plugin.getParams();
+    const pick = (key: string) => defs.find((d: ParamDefinition) => d.key === key)!;
+    expect(pick('distribution')).toMatchObject({ type: 'select', value: 'normal' });
+    expect(pick('fitMethod')).toMatchObject({ type: 'select', value: 'mle' });
+    expect(pick('test')).toMatchObject({ type: 'select', value: 'shapiro' });
+    expect(pick('alpha')).toMatchObject({ type: 'number', value: 0.05 });
+    expect(pick('seed')).toMatchObject({ type: 'number', value: 42 });
+    const options = (key: string) => {
+      const def = pick(key);
+      return def.type === 'select' ? def.options.map((o) => o.value) : [];
+    };
+    expect(options('distribution')).toEqual(['normal', 'exponential', 'gamma', 'weibull']);
+    expect(options('fitMethod')).toEqual(['mle', 'mom']);
+    expect(options('test')).toEqual(['shapiro', 'ad', 'ks']);
+    for (const def of defs) {
+      expect(def.labelI18n?.['zh-CN'], def.key + ' zh').toBeTruthy();
+      expect(def.labelI18n?.['en-US'], def.key + ' en').toBeTruthy();
+    }
+    const byKey = published(plugin.manifest.id);
+    expect(byKey.n).toBe('100');
+    expect(byKey.distribution).toBe('normal · mle');
+    expect(byKey.test).toBe('shapiro');
+    expect(Number(byKey['param:0'])).toBeCloseTo(0, 0);
+    expect(byKey.pValue).toBeTruthy();
+    expect(Number(byKey.effectSize)).toBeGreaterThan(0.9);
+    expect(byKey.fitFingerprint).toMatch(/^[0-9a-f]{16}$/);
+    expect(byKey.dataHash).toMatch(/^[0-9a-f]{16}$/);
+    // A normal sample with negatives cannot be fitted as exponential.
+    plugin.updateParams({ distribution: 'exponential', fitMethod: 'mom', test: 'ks' });
+    expect(published(plugin.manifest.id).fit).toBe('undefined');
+  });
+
+  it('exports the plotted quantiles with the band and refuses before data', async () => {
+    const { plugin, exportFile } = await startQQ([1, 2, 3, 4, 5, 6, 7, 8, 9, 10].join('\n'));
+    plugin.updateParams({ distribution: 'normal', exportCsv: true });
+    const lines = (await (exportFile.mock.calls[0]![1] as Blob).text()).replace(/^\uFEFF/, '').split('\r\n');
+    expect(lines[0]).toBe('theoretical,sample,bandLow,bandHigh');
+    expect(lines).toHaveLength(11);
+    for (const line of lines.slice(1)) expect(line.split(',')).toHaveLength(4);
+    const fresh = new QQPlotPlugin();
+    const api = fakeApi();
+    await fresh.init(api.api);
+    fresh.updateParams({ exportCsv: true });
+    expect(api.exportFile).not.toHaveBeenCalled();
+    expect(api.notify).toHaveBeenCalledWith('warning', expect.any(String));
+  });
+
+  it('pushes the points, the reference and the band into Figure Studio', async () => {
+    const host = figureHost();
+    setFigureSheetHost(host);
+    try {
+      const { plugin } = await startQQ([1, 2, 3, 4, 5, 6, 7, 8].join('\n'));
+      plugin.updateParams({ sendToFigure: true });
+      await vi.waitFor(() => expect(host.addPanel).toHaveBeenCalledTimes(1));
+      const spec = panelCalls(host)[0]![1];
+      expect(spec.series.map((s) => s.kind)).toEqual(['scatter', 'line', 'line', 'line']);
+      expect(spec.series[1]!.name).toBe('reference');
+      expect(spec.title).toContain('normal');
     } finally {
       setFigureSheetHost(null);
     }

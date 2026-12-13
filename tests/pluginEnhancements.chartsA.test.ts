@@ -108,7 +108,8 @@ const COMPUTED_CASES: ComputedCaseDef[] = [
   {
     name: 'qqplot',
     base: 'qq-plot',
-    header: 'theoretical,sample',
+    // Research spec 015: the band bounds are appended to the quantile table.
+    header: 'theoretical,sample,bandLow,bandHigh',
     Ctor: QQPlotPlugin,
     file: CSV('sample.csv', '1\n2\n3\n4\n5\n6\n7\n8\n'),
   },

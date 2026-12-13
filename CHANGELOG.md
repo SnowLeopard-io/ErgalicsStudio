@@ -10,6 +10,10 @@ All notable changes to Ergalics Studio are documented here. The format follows [
 
 ## [Unreleased]
 
+- QQ 图科研化（需求清单 015）：理论分布可选正态 / 指数 / Gamma / Weibull，参数估计可选极大似然或矩估计（指数 / Gamma / Weibull 要求正样本，非正样本明确报告拟合未定义）；检验可选 Shapiro–Francia（固定种子蒙特卡洛 p 值，清单的 Shapiro–Wilk 需要 R 的系数表）/ Anderson–Darling / Kolmogorov–Smirnov；分位数绘制带 y = x 参考线与 delta 方法置信带；科学输出条发布样本量、拟合参数、对数似然、统计量、p 值、效应量（Q–Q 的 r²）、模型指纹与数据指纹；CSV 逐点对账；Figure Studio 导出散点、参考线与置信带
+
+- Research-grade Q–Q plot (spec 015): the theoretical distribution is normal / exponential / gamma / Weibull, fitted by MLE or moments (positive samples only for the latter three, with an explicit undefined fit otherwise); the test is Shapiro–Francia (seeded Monte Carlo p-value; the spec asks for Shapiro–Wilk, whose R coefficient tables are unavailable here), Anderson–Darling or Kolmogorov–Smirnov; the plot carries the y = x reference and a delta-method confidence band; the strip publishes n, the fitted parameters, the log likelihood, the statistic, the p-value, the effect size (Q–Q r²), the model fingerprint and the data fingerprint; the CSV reconciles every point; Figure Studio exports the points, the reference and the band
+
 - 雷达图科研化（需求清单 014）：归一化可选逐轴 / 全局 / 原值；缺失角可选置零（映射到中心）/ 环形插值（含首尾相接）/ 删除该轴；角范围可缩放（整圆到四分之一圆）；半径域 rMin/rMax 校验（下限不小于上限时回退 [0, 1] 并标注）；畸变指数（1 − 多边形面积 / 正 n 边形面积，按系列平均）与每个轴的取值进入科学输出条；CSV 导出预处理后的矩阵；Figure Studio 导出闭合折线
 
 - Research-grade radar chart (spec 014): normalisation is per axis / global / none; missing angles map to the centre, interpolate circularly (including the seam) or drop the axis; the angular scale runs from a full circle down to a quarter; the radial domain rMin/rMax is validated (a low bound not below the high one falls back to [0, 1] and says so); the distortion index (1 − polygon area / regular n-gon area, averaged over the series) and the per-axis values reach the strip; the CSV carries the prepared matrix; Figure Studio exports closed polylines
