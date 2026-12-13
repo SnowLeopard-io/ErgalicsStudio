@@ -79,6 +79,16 @@ import {
   type BubbleMark,
   type BubbleModel,
 } from '../packages/plugins/src/builtin/charts/bubbleChart/plugin';
+import {
+  ContourPlugin,
+  analyseGrid,
+  axisValue,
+  crossingParameter,
+  normalizeContourGrid,
+  normalizeGrid,
+  parseLevels,
+  traceContours,
+} from '../packages/plugins/src/builtin/charts/contour/plugin';
 
 beforeAll(() => {
   (globalThis as { requestAnimationFrame?: unknown }).requestAnimationFrame = () => 1;
@@ -1408,5 +1418,210 @@ describe('bubble chart · plugin', () => {
     const texts = rec.texts.map((call) => String(call[0]));
     expect(texts.some((text) => text.startsWith('radius ∝ size'))).toBe(true);
     expect(texts.some((text) => /overlap \d+ pairs/.test(text))).toBe(true);
+  });
+});
+
+// ---- contour plot (PDF 004) ---------------------------------------------------
+
+const gridOf = (rows: number, cols: number, f: (i: number, j: number) => number): number[][] =>
+  Array.from({ length: rows }, (_, j) => Array.from({ length: cols }, (_, i) => f(i, j)));
+
+describe('contour · grid validation and levels', () => {
+  it('accepts rectilinear coordinates and missing markers, rejects garbage', () => {
+    const grid = normalizeContourGrid({ values: [[0, 1], [2, null]], x: [0, 1], y: [0, 2] });
+    expect(grid.x).toEqual([0, 1]);
+    expect(grid.y).toEqual([0, 2]);
+    expect(Number.isNaN(grid.values[1]![1]!)).toBe(true);
+    // Missing markers become NaN; a non-numeric token invalidates the grid.
+    expect(Number.isNaN(normalizeGrid([[1, 'NA'], ['', 3]])[1]![0]!)).toBe(true);
+    expect(normalizeGrid([[1, 'x']])).toEqual([]);
+    expect(normalizeGrid([[1, Infinity]])).toEqual([]);
+    // Coordinates whose length does not match are dropped.
+    expect(normalizeContourGrid({ values: [[1, 2]], x: [0] }).x).toBeUndefined();
+    expect(parseLevels('0.5, 2, abc, 0.5; -1')).toEqual([-1, 0.5, 2]);
+  });
+
+  it('reports regular spacing, extremes and missing cells', () => {
+    const report = analyseGrid({ values: gridOf(3, 4, (i, j) => i + 10 * j) });
+    expect([report.cols, report.rows, report.cells]).toEqual([4, 3, 6]);
+    expect([report.low.x, report.low.y, report.low.value]).toEqual([0, 0, 0]);
+    expect([report.high.x, report.high.y, report.high.value]).toEqual([3, 2, 23]);
+    expect([report.xRegular, report.yRegular, report.missingCells, report.maskedCells]).toEqual([true, true, 0, 0]);
+    const irregular = analyseGrid({ values: [[0, 1, 2], [3, 4, 5]], x: [0, 1, 3], y: [0, 2] });
+    expect(irregular.xRegular).toBe(false);
+    expect(irregular.yRegular).toBe(true);
+    const holed = analyseGrid({ values: [[0, 1], [2, Number.NaN]] });
+    expect([holed.missingCells, holed.maskedCells]).toEqual([1, 1]);
+    expect(axisValue([0, 1, 3], 0.5)).toBeCloseTo(0.5, 12);
+    expect(axisValue([0, 1, 3], 1.5)).toBeCloseTo(2, 12);
+  });
+});
+
+describe('contour · interpolation and tracing', () => {
+  it('places crossings by value, by nearest node or with a cubic Hermite', () => {
+    expect(crossingParameter(1, 9, 5, 'linear')).toBeCloseTo(0.5, 12);
+    expect(crossingParameter(1, 9, 4, 'nearest')).toBe(0);
+    expect(crossingParameter(1, 9, 7, 'nearest')).toBe(1);
+    // An affine edge has equal end slopes, so Hermite reduces to the linear root.
+    expect(crossingParameter(1, 9, 5, 'cubic', 8, 8)).toBeCloseTo(0.5, 9);
+    expect(crossingParameter(1, 9, 5, 'cubic', 0, 0)).toBeCloseTo(0.5, 9);
+    // Zero slopes make an S-curve: it starts flat, so a low level is crossed
+    // later than the straight line would cross it.
+    expect(crossingParameter(1, 9, 2, 'cubic', 0, 0)).toBeGreaterThan(crossingParameter(1, 9, 2, 'linear'));
+  });
+
+  it('reproduces an affine field exactly with every linear crossing', () => {
+    const values = gridOf(21, 21, (i, j) => 2 * i + 3 * j);
+    const level = traceContours({ values }, { levels: [20.5] }).levels[0]!;
+    expect(level.skipped).toBe(false);
+    expect(level.segments).toBeGreaterThan(0);
+    for (const path of level.paths) {
+      for (const p of path.points) {
+        expect(Math.abs(2 * p.x + 3 * p.y - 20.5)).toBeLessThan(1e-9);
+      }
+    }
+    // A straight line across the grid: open, ending on the border.
+    expect(level.paths.every((path) => !path.closed)).toBe(true);
+  });
+
+  it('keeps analytic contours within one grid step of z = sin x cos y', () => {
+    const n = 51;
+    const h = (2 * Math.PI) / (n - 1);
+    const values = gridOf(n, n, (i, j) => Math.sin(i * h) * Math.cos(j * h));
+    for (const level of [-0.3, 0.3]) {
+      const traced = traceContours({ values }, { levels: [level] });
+      expect(traced.levels[0]!.paths.length).toBeGreaterThan(0);
+      for (const path of traced.levels[0]!.paths) {
+        for (const p of path.points) {
+          // |∇f| ≤ 1, so a residual below h places the point within one cell.
+          const residual = Math.abs(Math.sin(p.x * h) * Math.cos(p.y * h) - level);
+          expect(residual).toBeLessThan(h * 1.01);
+        }
+      }
+    }
+  });
+
+  it('separates closed contours from open ones', () => {
+    // A Gaussian bump fully inside the grid: one closed ring.
+    const bump = gridOf(41, 41, (i, j) => Math.exp(-((i - 20) ** 2 + (j - 20) ** 2) / 50));
+    const ring = traceContours({ values: bump }, { levels: [0.5] }).levels[0]!;
+    expect([ring.paths.length, ring.paths[0]!.closed]).toEqual([1, true]);
+    // A monotone ramp: one open line from border to border.
+    const ramp = gridOf(41, 41, (i) => i);
+    const line = traceContours({ values: ramp }, { levels: [20.5] }).levels[0]!;
+    expect([line.paths.length, line.paths[0]!.closed]).toEqual([1, false]);
+  });
+
+  it('cuts the contour at missing cells unless they are filled in', () => {
+    const holed = gridOf(5, 5, (i, j) => i + j);
+    holed[2]![2] = Number.NaN;
+    const cut = traceContours({ values: holed }, { levels: [4.5], clipToDomain: true });
+    const filled = traceContours({ values: holed }, { levels: [4.5], clipToDomain: false });
+    expect(cut.filledCells).toBe(0);
+    expect(filled.filledCells).toBe(4);
+    expect(cut.levels[0]!.segments).toBeGreaterThan(0);
+    expect(filled.levels[0]!.segments).toBeGreaterThan(cut.levels[0]!.segments);
+  });
+
+  it('skips levels outside the data range and is deterministic', () => {
+    const values = gridOf(11, 11, (i, j) => i - j);
+    const traced = traceContours({ values }, { levels: [-50, 0.5, 50] });
+    expect(traced.levels.map((level) => level.skipped)).toEqual([true, false, true]);
+    expect(traced.levels[1]!.paths.length).toBeGreaterThan(0);
+    expect(traceContours({ values }, { levels: [0.5] })).toEqual(traceContours({ values }, { levels: [0.5] }));
+    // A count without an explicit list places levels strictly inside [−10, 10].
+    const counted = traceContours({ values }, { count: 3 });
+    expect(counted.levels.map((level) => level.level)).toEqual([-5, 0, 5]);
+  });
+});
+
+async function startContour(parsed: unknown) {
+  const out = fakeApi();
+  const plugin = new ContourPlugin();
+  await plugin.init(out.api);
+  await plugin.loadData?.(new File([JSON.stringify(parsed)], 'grid.json'));
+  return { plugin, ...out };
+}
+
+describe('contour · plugin', () => {
+  it('declares the spec parameters with the documented defaults and bilingual labels', async () => {
+    const { plugin } = await startContour([[0, 1], [2, 3]]);
+    const defs = plugin.getParams();
+    const pick = (key: string) => defs.find((d: ParamDefinition) => d.key === key)!;
+    expect(pick('levels')).toMatchObject({ type: 'range', value: 10 });
+    expect(pick('interpolation')).toMatchObject({ type: 'select', value: 'linear' });
+    expect(pick('clipToDomain')).toMatchObject({ type: 'checkbox', value: true });
+    expect(pick('gridRegular')).toMatchObject({ type: 'checkbox', value: true });
+    expect(pick('seed')).toMatchObject({ type: 'number', value: 42 });
+    const options = (key: string) => {
+      const def = pick(key);
+      return def.type === 'select' ? def.options.map((o) => o.value) : [];
+    };
+    expect(options('interpolation')).toEqual(['linear', 'cubic', 'nearest']);
+    for (const def of defs) {
+      expect(def.labelI18n?.['zh-CN'], `${def.key} zh`).toBeTruthy();
+      expect(def.labelI18n?.['en-US'], `${def.key} en`).toBeTruthy();
+    }
+  });
+
+  it('publishes the mesh, extremes, topology and levels', async () => {
+    const bump = gridOf(21, 21, (i, j) => Math.exp(-((i - 10) ** 2 + (j - 10) ** 2) / 20));
+    const { plugin } = await startContour(bump);
+    const byKey = published(plugin.manifest.id);
+    expect(byKey.gridSize).toBe('21×21');
+    expect(Number(byKey.zMin)).toBeCloseTo(Math.exp(-10), 6);
+    expect(Number(byKey.zMax)).toBeCloseTo(1, 12);
+    expect(Number(byKey.closedContours)).toBeGreaterThan(0);
+    expect(byKey.interpolation).toBe('linear');
+    expect(byKey.gridRegular).toBe('regular');
+    expect(byKey.seed).toBe('42');
+    expect(byKey.dataHash).toMatch(/^[0-9a-f]{16}$/);
+    plugin.updateParams({ levelList: '0.5, 99' });
+    const after = published(plugin.manifest.id);
+    expect(after.levelsUsed).toBe('0.5');
+    expect(after.skippedLevels).toBe('1');
+    expect(getScienceOutputs()[plugin.manifest.id]!.metrics.find((m) => m.key === 'skippedLevels')!.severity).toBe('warn');
+    await plugin.destroy?.();
+    expect(getScienceOutputs()[plugin.manifest.id]).toBeUndefined();
+  });
+
+  it('exports the node table and refuses it before data', async () => {
+    const { plugin, exportFile } = await startContour([[0, 1], [2, null]]);
+    plugin.updateParams({ exportCsv: true });
+    const lines = (await (exportFile.mock.calls[0]![1] as Blob).text())
+      .replace(/^\uFEFF/, '')
+      .split('\r\n');
+    expect(lines[0]).toBe('i,j,x,y,value');
+    expect(lines.slice(1)).toEqual(['0,0,0,0,0', '1,0,1,0,1', '0,1,0,1,2', '1,1,1,1,']);
+    const fresh = new ContourPlugin();
+    const api = fakeApi();
+    await fresh.init(api.api);
+    fresh.updateParams({ exportCsv: true });
+    expect(api.exportFile).not.toHaveBeenCalled();
+    expect(api.notify).toHaveBeenCalledWith('warning', expect.any(String));
+  });
+
+  it('pushes the field and the traced contours into the Figure Studio panel', async () => {
+    const host = figureHost();
+    setFigureSheetHost(host);
+    try {
+      const bump = gridOf(21, 21, (i, j) => Math.exp(-((i - 10) ** 2 + (j - 10) ** 2) / 20));
+      const { plugin } = await startContour(bump);
+      plugin.updateParams({ levelList: '0.5', sendToFigure: true });
+      await vi.waitFor(() => expect(host.addPanel).toHaveBeenCalledTimes(1));
+      const spec = panelCalls(host)[0]![1];
+      expect(spec.series[0]!.kind).toBe('field');
+      const lines = spec.series.filter((s) => s.kind === 'line');
+      expect(lines).toHaveLength(1);
+      const points = lines[0]!.points!;
+      // Row 0 sits at the top: the panel flips the row index into y.
+      expect(Math.min(...points.map((p) => p.y))).toBeGreaterThanOrEqual(0);
+      expect(Math.max(...points.map((p) => p.y))).toBeLessThanOrEqual(20);
+      // The ring closes.
+      expect(points[0]).toEqual(points[points.length - 1]);
+      expect(String(sheetCalls(host)[0]![1].caption)).toContain('linear interpolation');
+    } finally {
+      setFigureSheetHost(null);
+    }
   });
 });

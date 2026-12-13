@@ -3,9 +3,9 @@
 //   - Export architecture: plugin-level PNG snapshot export was REMOVED from
 //     every plugin — a canvas-level unified export menu (CentralArea) owns
 //     PNG now. Among chart plugins, CSV export survives only on the
-//     computed-stat plugins (histogram, box plot, QQ plot); the passthrough
-//     charts (scatter, time series, heatmap, contour, error band) declare no
-//     export buttons at all.
+//     computed-stat plugins (histogram, box plot, QQ plot, research-grade
+//     contour); the passthrough charts (scatter, time series, heatmap, error
+//     band) declare no export buttons at all.
 //   - CSV export of the plugin's computed data (and no-op when empty)
 //   - New analytical toggles: scatter trend line, time-series rolling mean,
 //     histogram cumulative/density, box-plot mean marker
@@ -112,13 +112,20 @@ const COMPUTED_CASES: ComputedCaseDef[] = [
     Ctor: QQPlotPlugin,
     file: CSV('sample.csv', '1\n2\n3\n4\n5\n6\n7\n8\n'),
   },
+  {
+    // Research spec 004: the grid CSV reconciles the scalar field node by node.
+    name: 'contour',
+    base: 'contour',
+    header: 'i,j,x,y,value',
+    Ctor: ContourPlugin,
+    file: CSV('grid.json', JSON.stringify([[0, 1, 2], [3, 4, 5]])),
+  },
 ];
 
 const PASSTHROUGH_CASES: PassthroughCaseDef[] = [
   { name: 'scatter', Ctor: ScatterPlugin },
   { name: 'timeSeries', Ctor: TimeSeriesPlugin },
   { name: 'heatmap', Ctor: HeatmapPlugin },
-  { name: 'contour', Ctor: ContourPlugin },
   { name: 'errorband', Ctor: ErrorBandPlugin },
 ];
 
