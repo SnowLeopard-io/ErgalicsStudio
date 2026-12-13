@@ -89,6 +89,15 @@ import {
   parseLevels,
   traceContours,
 } from '../packages/plugins/src/builtin/charts/contour/plugin';
+import {
+  ErrorBandPlugin,
+  analyticHalfWidth,
+  bandEndpoints,
+  computeBands,
+  parseBandData,
+  parseBandSamples,
+  type BandModel,
+} from '../packages/plugins/src/builtin/charts/errorband/plugin';
 
 beforeAll(() => {
   (globalThis as { requestAnimationFrame?: unknown }).requestAnimationFrame = () => 1;
@@ -1620,6 +1629,210 @@ describe('contour · plugin', () => {
       // The ring closes.
       expect(points[0]).toEqual(points[points.length - 1]);
       expect(String(sheetCalls(host)[0]![1].caption)).toContain('linear interpolation');
+    } finally {
+      setFigureSheetHost(null);
+    }
+  });
+});
+
+// ---- error band (PDF 005) -----------------------------------------------------
+
+const BAND_MODEL: BandModel = { errorKind: 'ci', method: 'analytic', bootstrapN: 1000, alpha: 0.05, seed: 42 };
+
+/** Standard-normal draw from a seeded generator (Box–Muller). */
+function normalDraw(rng: () => number): number {
+  const radius = Math.sqrt(-2 * Math.log(Math.max(rng(), 1e-12)));
+  return radius * Math.cos(2 * Math.PI * rng());
+}
+
+describe('error band · analytic widths and coverage', () => {
+  it('matches the closed forms for SD, SE, CI and prediction widths', () => {
+    const values = [1, 2, 3, 4, 5];
+    const sd = Math.sqrt(2.5);
+    const t = 2.7764451051977987;
+    expect(analyticHalfWidth(values, 'sd', 0.05)).toBeCloseTo(sd, 12);
+    expect(analyticHalfWidth(values, 'se', 0.05)).toBeCloseTo(sd / Math.sqrt(5), 12);
+    expect(analyticHalfWidth(values, 'ci', 0.05)).toBeCloseTo((t * sd) / Math.sqrt(5), 9);
+    expect(analyticHalfWidth(values, 'prediction', 0.05)).toBeCloseTo(t * sd * Math.sqrt(1 + 1 / 5), 9);
+    expect(analyticHalfWidth([4], 'ci', 0.05)).toBeNaN();
+  });
+
+  it('the analytic CI covers the true mean about 95% of the time', () => {
+    // Spec 005 验证: the nominal 95% interval, checked on simulated normal samples.
+    const rng = mulberry32(20241213);
+    let covered = 0;
+    const reps = 500;
+    for (let r = 0; r < reps; r += 1) {
+      const values = Array.from({ length: 10 }, () => normalDraw(rng));
+      const mean = values.reduce((a, b) => a + b, 0) / values.length;
+      if (Math.abs(mean) <= analyticHalfWidth(values, 'ci', 0.05)) covered += 1;
+    }
+    expect(Math.abs(covered / reps - 0.95)).toBeLessThan(0.03);
+  });
+
+  it('the prediction interval covers a new observation about 95% of the time', () => {
+    const rng = mulberry32(7);
+    let covered = 0;
+    const reps = 500;
+    for (let r = 0; r < reps; r += 1) {
+      const values = Array.from({ length: 10 }, () => normalDraw(rng));
+      const mean = values.reduce((a, b) => a + b, 0) / values.length;
+      const next = normalDraw(rng);
+      if (Math.abs(next - mean) <= analyticHalfWidth(values, 'prediction', 0.05)) covered += 1;
+    }
+    expect(Math.abs(covered / reps - 0.95)).toBeLessThan(0.03);
+  });
+
+  it('the bootstrap stays within 5% of the analytic interval and is seeded', () => {
+    const values = Array.from({ length: 20 }, (_, i) => Math.sin(i) + i * 0.05);
+    const analytic = analyticHalfWidth(values, 'ci', 0.05);
+    const model = { ...BAND_MODEL, method: 'bootstrap' as const, bootstrapN: 2000 };
+    const first = bandEndpoints(values, model, mulberry32(11));
+    expect(first.fallback).toBe(false);
+    expect(Math.abs((first.hi - first.lo) / 2 - analytic) / analytic).toBeLessThan(0.05);
+    expect(bandEndpoints(values, model, mulberry32(11))).toEqual(first);
+    expect(bandEndpoints(values, model, mulberry32(12))).not.toEqual(first);
+  });
+
+  it('falls back to the analytic band when the bootstrap cannot run', () => {
+    const values = [1, 2, 3, 4, 5];
+    const boot = bandEndpoints(values, { ...BAND_MODEL, method: 'bootstrap', bootstrapN: 0 }, mulberry32(1));
+    expect(boot.fallback).toBe(true);
+    expect(boot.lo).toBeCloseTo(3 - analyticHalfWidth(values, 'ci', 0.05), 12);
+  });
+});
+
+describe('error band · parsing and band computation', () => {
+  it('keeps the legacy given-band formats', () => {
+    expect(parseBandData('x,y,err\n0,1,0.2\n1,2,0.3\n')[0]).toEqual({ x: 0, y: 1, lo: 0.8, hi: 1.2 });
+    const given = parseBandSamples('x,y,lo,hi\n5,10,8,12\n');
+    expect(given.source).toBe('given');
+    expect(given.samples[0]).toEqual({ x: 5, values: [10], given: { lo: 8, hi: 12 } });
+  });
+
+  it('treats repeated x values as replicates and derives the band from them', () => {
+    const parsed = parseBandSamples('0,1\n0,3\n1,2\n1,4\n2,5\n2,7\n');
+    expect(parsed.source).toBe('replicates');
+    expect(parsed.samples).toEqual([
+      { x: 0, values: [1, 3] },
+      { x: 1, values: [2, 4] },
+      { x: 2, values: [5, 7] },
+    ]);
+    const band = computeBands(parsed.samples, BAND_MODEL);
+    expect(band.points.map((p) => p.n)).toEqual([2, 2, 2]);
+    expect(band.points[0]!.y).toBe(2);
+    expect(band.points[0]!.lo).toBeLessThan(2);
+    expect(band.points[0]!.hi).toBeGreaterThan(2);
+    expect(band.coverage).toBe(1);
+    // A rerun with the same seed reproduces the bands bit for bit.
+    expect(computeBands(parsed.samples, { ...BAND_MODEL, method: 'bootstrap', bootstrapN: 500 })).toEqual(
+      computeBands(parsed.samples, { ...BAND_MODEL, method: 'bootstrap', bootstrapN: 500 }),
+    );
+  });
+
+  it('counts points without a band and skips malformed rows', () => {
+    const parsed = parseBandSamples('0,1\n0,3\n1,7\n');
+    const band = computeBands(parsed.samples, BAND_MODEL);
+    expect(band.uncovered).toBe(1);
+    expect(band.points[1]).toMatchObject({ x: 1, lo: 7, hi: 7, n: 1 });
+    expect(band.coverage).toBe(1); // the two observations at x = 0 are inside their band
+    expect(parseBandSamples('x,y\nbad\n0,1\n0,2\n').samples).toEqual([{ x: 0, values: [1, 2] }]);
+    expect(parseBandSamples('').samples).toEqual([]);
+  });
+});
+
+async function startBand(text: string) {
+  const out = fakeApi();
+  const plugin = new ErrorBandPlugin();
+  await plugin.init(out.api);
+  await plugin.loadData?.(new File([text], 'band.csv'));
+  return { plugin, ...out };
+}
+
+describe('error band · plugin', () => {
+  it('declares the spec parameters with the documented defaults and bilingual labels', async () => {
+    const { plugin } = await startBand('0,1,0.1\n1,2,0.2\n');
+    const defs = plugin.getParams();
+    const pick = (key: string) => defs.find((d: ParamDefinition) => d.key === key)!;
+    expect(pick('errorKind')).toMatchObject({ type: 'select', value: 'ci' });
+    expect(pick('method')).toMatchObject({ type: 'select', value: 'analytic' });
+    expect(pick('bootstrapN')).toMatchObject({ type: 'range', value: 1000 });
+    expect(pick('alpha')).toMatchObject({ type: 'number', value: 0.05 });
+    expect(pick('seed')).toMatchObject({ type: 'number', value: 42 });
+    const options = (key: string) => {
+      const def = pick(key);
+      return def.type === 'select' ? def.options.map((o) => o.value) : [];
+    };
+    expect(options('errorKind')).toEqual(['sd', 'se', 'ci', 'prediction']);
+    expect(options('method')).toEqual(['analytic', 'bootstrap']);
+    for (const def of defs) {
+      expect(def.labelI18n?.['zh-CN'], `${def.key} zh`).toBeTruthy();
+      expect(def.labelI18n?.['en-US'], `${def.key} en`).toBeTruthy();
+    }
+  });
+
+  it('applies updates, clamps the ranges and counts bootstrap fallbacks', async () => {
+    const { plugin } = await startBand('0,1\n0,3\n1,2\n1,4\n');
+    plugin.updateParams({ errorKind: 'prediction', method: 'bootstrap', bootstrapN: 9999, alpha: 9, seed: 3.9 });
+    const state = (plugin as unknown as { state: Record<string, unknown> }).state;
+    expect(state).toMatchObject({ errorKind: 'prediction', bootstrapN: 5000, alpha: 0.5, seed: 3 });
+    plugin.updateParams({ method: 'bootstrap', bootstrapN: 0 });
+    const byKey = published(plugin.manifest.id);
+    expect(byKey.fallbacks).toBe('2');
+    expect(getScienceOutputs()[plugin.manifest.id]!.metrics.find((m) => m.key === 'fallbacks')!.severity).toBe('warn');
+  });
+
+  it('publishes the band range, coverage, sample sizes and the model', async () => {
+    const { plugin } = await startBand('0,1\n0,2\n0,3\n1,2\n1,3\n1,4\n');
+    const byKey = published(plugin.manifest.id);
+    expect(byKey.points).toBe('2');
+    expect(byKey.n).toBe('6');
+    expect(byKey.repRange).toBeUndefined(); // equal replicate counts need no range
+    expect(Number(byKey.bandLow)).toBeLessThan(1);
+    expect(Number(byKey.bandHigh)).toBeGreaterThan(4);
+    expect(byKey.coverage).toBe('1');
+    expect(byKey.nominal).toBe('0.95');
+    expect(byKey.errorKind).toBe('ci');
+    expect(byKey.method).toBe('analytic');
+    expect(byKey.bootstrapN).toBe('1000');
+    expect(byKey.seed).toBe('42');
+    expect(byKey.dataHash).toMatch(/^[0-9a-f]{16}$/);
+    expect(byKey['lo:0']).toBeTruthy();
+    expect(byKey['hi:1']).toBeTruthy();
+    await plugin.destroy?.();
+    expect(getScienceOutputs()[plugin.manifest.id]).toBeUndefined();
+  });
+
+  it('exports the band table and refuses it before data', async () => {
+    const text = '0,1,0.1\n1,2,0.2\n';
+    const { plugin, exportFile } = await startBand(text);
+    plugin.updateParams({ exportCsv: true });
+    const lines = (await (exportFile.mock.calls[0]![1] as Blob).text())
+      .replace(/^\uFEFF/, '')
+      .split('\r\n');
+    expect(lines[0]).toBe('x,y,lo,hi,n,source,errorKind,method,alpha,bootstrapN');
+    expect(lines[1]).toBe('0,1,0.9,1.1,1,given,ci,analytic,0.05,1000');
+    expect(lines[2]).toBe('1,2,1.8,2.2,1,given,ci,analytic,0.05,1000');
+    const fresh = new ErrorBandPlugin();
+    const api = fakeApi();
+    await fresh.init(api.api);
+    fresh.updateParams({ exportCsv: true });
+    expect(api.exportFile).not.toHaveBeenCalled();
+    expect(api.notify).toHaveBeenCalledWith('warning', expect.any(String));
+  });
+
+  it('pushes the centre and both bounds into the Figure Studio panel', async () => {
+    const host = figureHost();
+    setFigureSheetHost(host);
+    try {
+      const { plugin } = await startBand('0,1,0.1\n1,2,0.2\n2,3,0.1\n');
+      plugin.updateParams({ sendToFigure: true });
+      await vi.waitFor(() => expect(host.addPanel).toHaveBeenCalledTimes(1));
+      const spec = panelCalls(host)[0]![1];
+      expect(spec.series.map((s) => s.name)).toEqual(['central value', 'upper bound', 'lower bound']);
+      expect(spec.series[1]!.dash).toEqual([4, 3]);
+      expect(spec.series[1]!.points).toHaveLength(3);
+      expect(String(sheetCalls(host)[0]![1].caption)).toContain('confidence interval');
     } finally {
       setFigureSheetHost(null);
     }

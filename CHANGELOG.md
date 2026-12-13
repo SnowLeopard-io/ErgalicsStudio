@@ -10,6 +10,10 @@ All notable changes to Ergalics Studio are documented here. The format follows [
 
 ## [Unreleased]
 
+- 误差带图科研化（需求清单 005）：误差类型可选标准差 / 标准误 / 置信区间 / 预测区间，方法可选解析法或自助法（对区间端点重抽样取分位数，重采样次数小于 2 时回退解析法并计数）；重复的 x 视为重复观测，逐点计算带宽，样本量标注在图下（带宽随 n 变化，SE ∝ 1/√n）；科学输出条发布带宽范围、实际覆盖率与名义 1 − α 的差、样本量、模型、seed 与数据指纹；CSV 逐点对账；Figure Studio 以中心线和上下虚线导出（不导出半透明填充）
+
+- Research-grade error band (spec 005): the error kind is SD / SE / confidence / prediction and the method analytic or bootstrap (resampling the endpoints and taking percentiles; fewer than two resamples fall back to the analytic rule and are counted); repeated x values are repeated observations, the band is computed per x and the sample size is annotated (the width follows n, SE ∝ 1/√n); the science strip publishes the band range, the observed coverage against the nominal 1 − α, the sample sizes, the model, the seed and the data fingerprint; the CSV reconciles every point; Figure Studio exports the centre line and the two bounds as dashed lines (no translucent fill)
+
 - 等值线图科研化（需求清单 004）：Marching Squares 追踪，边上等值点的定位可选线性 / 三次 Hermite / 最近节点；等值阈值可以是数量或逗号分隔的显式列表，超出数据范围的阈值只计数不绘制；网格合法性校验（矩形、缺行 / 非数值拒绝、NaN 格点计为缺失、可选的 x / y 坐标数组与规则性判定）；缺失格点可中断等值线或按其余角点补齐；闭合 / 开放等值线分量数、线段数与折线总长纳入科学输出条；极值标记与 argmin / argmax 坐标；网格 CSV 逐节点对账；Figure Studio 面板同时导出标量场与矢量等值线（每个分量一条折线，第 0 行在顶部）
 
 - Research-grade contour plot (spec 004): marching-squares tracing with a linear / cubic-Hermite / nearest-node crossing rule; levels come from a count or an explicit comma-separated list, and levels outside the data range are reported but not drawn; grid validation (rectangular, ragged or non-numeric rejected, NaN nodes counted as missing, optional x / y coordinate arrays and a regularity report); missing cells either cut the contour or are filled from the remaining corners; closed / open contour components, segment count and total polyline length reach the science strip; extremum markers with argmin / argmax coordinates; a node-by-node grid CSV; the Figure Studio panel exports the field together with the vector contours (one polyline per component, row 0 at the top)
