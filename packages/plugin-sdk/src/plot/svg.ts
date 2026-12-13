@@ -329,7 +329,11 @@ export function autoDomain(series: PlotSeries[], axis: 'x' | 'y'): [number, numb
           vals.push(b.x0, b.x1);
         }
       } else {
-        for (const b of s.bars ?? []) vals.push(b.y);
+        for (const b of s.bars ?? []) {
+          vals.push(b.y);
+          // Stacked / floating bars span y0 → y, so the baseline is data too.
+          if (b.y0 !== undefined) vals.push(b.y0);
+        }
       }
     } else {
       for (const p of s.points ?? []) vals.push(axis === 'x' ? p.x : p.y);
@@ -550,10 +554,20 @@ export function renderSVG(spec: PlotSpec): string {
         const x1 = x.toPixel(b.x1);
         const yTop = y.toPixel(b.y);
         const w = Math.max(0.5, Math.abs(x1 - x0) - 1);
-        const h = Math.max(0, topV + plotH - yTop);
-        parts.push(
-          `<rect x="${(Math.min(x0, x1) + 0.5).toFixed(1)}" y="${yTop.toFixed(1)}" width="${w.toFixed(1)}" height="${h.toFixed(1)}" fill="${escapeAttr(s.color)}"/>`,
-        );
+        // Without `y0` a bar keeps its legacy floor: it rises from the plot
+        // bottom. With `y0` (stacked segments, floating bars) it spans
+        // y0 → y in either direction, whatever the axis domain.
+        const base = b.y0 !== undefined && Number.isFinite(b.y0) ? y.toPixel(b.y0) : null;
+        if (base === null) {
+          const h = Math.max(0, topV + plotH - yTop);
+          parts.push(
+            `<rect x="${(Math.min(x0, x1) + 0.5).toFixed(1)}" y="${yTop.toFixed(1)}" width="${w.toFixed(1)}" height="${h.toFixed(1)}" fill="${escapeAttr(s.color)}"/>`,
+          );
+        } else {
+          parts.push(
+            `<rect x="${(Math.min(x0, x1) + 0.5).toFixed(1)}" y="${Math.min(yTop, base).toFixed(1)}" width="${w.toFixed(1)}" height="${Math.abs(base - yTop).toFixed(1)}" fill="${escapeAttr(s.color)}"/>`,
+          );
+        }
       }
     } else if (s.kind === 'line') {
       const pts = (s.points ?? []).filter((p) => Number.isFinite(p.x) && Number.isFinite(p.y));
