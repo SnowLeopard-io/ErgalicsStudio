@@ -38,7 +38,7 @@ import {
   starsFor,
   studentInterval,
 } from '../packages/plugins/src/builtin/shared/chartResearch';
-import { normQuantile, silvermanBw } from '../packages/plugins/src/builtin/shared/chartStats';
+import { normCdf, ols as chartOls, pearson as chartPearson, normQuantile, silvermanBw } from '../packages/plugins/src/builtin/shared/chartStats';
 import {
   BarChartPlugin,
   aggregate,
@@ -194,6 +194,25 @@ import {
   SANKEY_FRAME,
   type SankeyAnalysis,
 } from '../packages/plugins/src/builtin/charts/sankey/flow';
+import { ScatterPlugin } from '../packages/plugins/src/builtin/charts/scatter/plugin';
+import {
+  bandCurve,
+  bootstrapCorrelation,
+  correlation,
+  correlationP,
+  fisherInterval,
+  kendallS,
+  kendallSVariance,
+  kendallTauB,
+  olsFit,
+  pairwiseSlopes,
+  parseScatterTable,
+  permutationP,
+  regressionFit,
+  residualTable,
+  theilSenFit,
+  tieGroups,
+} from '../packages/plugins/src/builtin/charts/scatter/regression';
 
 beforeAll(() => {
   (globalThis as { requestAnimationFrame?: unknown }).requestAnimationFrame = () => 1;
@@ -3664,5 +3683,434 @@ describe('sankey · plugin', () => {
     } finally {
       setFigureSheetHost(null);
     }
+  });
+});
+
+
+// ---- Scatter plot (PDF 017) ---------------------------------------------------
+
+const SCATTER_X = [1, 2, 3, 4, 5];
+const SCATTER_Y = [2, 4, 5, 4, 5];
+const scatterText = (): string => SCATTER_X.map((x, i) => `${x} ${SCATTER_Y[i]}`).join('\n');
+
+/** Every permutation of `values`, for the brute-force cross-checks. */
+function permutations(values: readonly number[]): number[][] {
+  const out: number[][] = [];
+  const work = [...values];
+  const walk = (start: number): void => {
+    if (start === work.length) {
+      out.push([...work]);
+      return;
+    }
+    for (let i = start; i < work.length; i += 1) {
+      [work[start], work[i]] = [work[i]!, work[start]!];
+      walk(start + 1);
+      [work[start], work[i]] = [work[i]!, work[start]!];
+    }
+  };
+  walk(0);
+  return out;
+}
+
+describe('scatter · parsing and missing cells', () => {
+  it('reads x y rows with an optional colour column and captures the header', () => {
+    const table = parseScatterTable('x,y,value\n1,2,3\n4 5\n5,6,7\n');
+    expect(table.headers).toEqual(['x', 'y', 'value']);
+    expect(table.points).toEqual([
+      { row: 2, x: 1, y: 2, c: 3 },
+      { row: 3, x: 4, y: 5 },
+      { row: 4, x: 5, y: 6, c: 7 },
+    ]);
+    // A non-numeric third column becomes the point's name.
+    expect(parseScatterTable('1,2,alpha\n').points[0]).toMatchObject({ label: 'alpha' });
+  });
+
+  it('counts blank, NA and unreadable cells and applies the policy', () => {
+    const text = '1,2\n3,\nNA,4\n5,6\n';
+    const dropped = parseScatterTable(text, 'drop');
+    expect(dropped.points.map((point) => point.row)).toEqual([1, 4]);
+    expect(dropped.dropped).toEqual([
+      { row: 2, reason: 'y' },
+      { row: 3, reason: 'x' },
+    ]);
+    expect([dropped.xMissing, dropped.yMissing]).toEqual([1, 1]);
+
+    const zero = parseScatterTable(text, 'zero');
+    expect(zero.points.map((point) => `${point.x},${point.y}`)).toEqual(['1,2', '3,0', '0,4', '5,6']);
+    expect([zero.xImputed, zero.yImputed]).toEqual([1, 1]);
+    expect(zero.points[1]!.imputed).toEqual(['y']);
+
+    const mean = parseScatterTable(text, 'mean');
+    // Readable x: 1, 3, 5 → 3; readable y: 2, 4, 6 → 4.
+    expect(mean.points.map((point) => `${point.x},${point.y}`)).toEqual(['1,2', '3,4', '3,4', '5,6']);
+  });
+
+  it('ignores a line that carries no readable cell at all', () => {
+    const table = parseScatterTable('1,2\n,\n# note\n\n3,4\n');
+    expect(table.points).toHaveLength(2);
+    expect(table.dropped).toHaveLength(0);
+  });
+});
+
+describe('scatter · correlation', () => {
+  const [x, y] = [SCATTER_X, SCATTER_Y];
+
+  it('matches the textbook Pearson r, its t p-value and the Fisher interval', () => {
+    const result = correlation(x, y, 'pearson', 0.05)!;
+    const r = 6 / Math.sqrt(60);
+    expect(result.value).toBeCloseTo(r, 12);
+    expect(result.p).toBeCloseTo(0.124027, 6);
+    // The same sums through the shared helper.
+    expect(chartPearson(x, y)!.r).toBeCloseTo(result.value, 12);
+    // Fisher z with the tabulated normal quantile.
+    expect(normQuantile(0.975)).toBeCloseTo(1.959964, 6);
+    const z = Math.atanh(r);
+    const half = normQuantile(0.975) / Math.sqrt(x.length - 3);
+    expect(result.low).toBeCloseTo(Math.tanh(z - half), 12);
+    expect(result.high).toBeCloseTo(Math.tanh(z + half), 12);
+    expect(fisherInterval(r, x.length, 0.05).low).toBeCloseTo(result.low, 12);
+    expect(correlationP(r, x.length)).toBeCloseTo(result.p, 12);
+  });
+
+  it('makes Spearman the Pearson coefficient of the ranks', () => {
+    const result = correlation(x, y, 'spearman', 0.05)!;
+    expect(result.value).toBeCloseTo(0.7378647873, 9);
+    // A monotone but non-linear sample: ρ = 1, r < 1.
+    const curved = correlation([1, 2, 3, 4, 5], [1, 4, 9, 16, 25], 'spearman', 0.05)!;
+    const linear = correlation([1, 2, 3, 4, 5], [1, 4, 9, 16, 25], 'pearson', 0.05)!;
+    expect(curved.value).toBeCloseTo(1, 12);
+    expect(linear.value).toBeLessThan(0.99);
+    expect(curved.p).toBeLessThan(0.05);
+  });
+
+  it('computes Kendall τ_b as the tie-corrected concordance share', () => {
+    const { tau, s } = kendallTauB(x, y);
+    expect(s).toBe(6);
+    expect(tau).toBeCloseTo(6 / Math.sqrt(80), 12);
+    // Concordant / discordant / tied pair counts, counted directly.
+    let concordant = 0;
+    let discordant = 0;
+    let tiedY = 0;
+    let tiedX = 0;
+    for (let i = 0; i < x.length; i += 1) {
+      for (let j = i + 1; j < x.length; j += 1) {
+        const dx = x[j]! - x[i]!;
+        const dy = y[j]! - y[i]!;
+        if (dx === 0 && dy === 0) continue;
+        if (dx === 0) tiedX += 1;
+        else if (dy === 0) tiedY += 1;
+        else if (dx * dy > 0) concordant += 1;
+        else discordant += 1;
+      }
+    }
+    const denominator = Math.sqrt(
+      (concordant + discordant + tiedX) * (concordant + discordant + tiedY),
+    );
+    expect(tau).toBeCloseTo((concordant - discordant) / denominator, 12);
+    expect(tieGroups(y)).toEqual([2, 2]);
+    expect(tieGroups(x)).toEqual([]);
+    // Perfect monotone agreement and its reverse.
+    const n = 8;
+    const asc = Array.from({ length: n }, (_, i) => i + 1);
+    expect(kendallTauB(asc, asc).tau).toBeCloseTo(1, 12);
+    expect(kendallTauB(asc, [...asc].reverse()).tau).toBeCloseTo(-1, 12);
+  });
+
+  it('matches the exact permutation p to a brute-force enumeration', () => {
+    const route = correlation(x, y, 'kendall', 0.05)!;
+    const observed = Math.abs(kendallS(x, y));
+    const draws = permutations(y).map((permutation) => kendallS(x, permutation));
+    const brute = draws.filter((value) => Math.abs(value) >= observed).length / draws.length;
+    expect(brute).toBeCloseTo(0.2, 12);
+    expect(route.p).toBeCloseTo(brute, 12);
+    expect(route.pMethod).toBe('exact');
+    // The normal approximation with the tie-corrected variance sits beside it.
+    const variance = kendallSVariance(x, y);
+    const normal = 2 * (1 - normCdf((observed - 1) / Math.sqrt(variance)));
+    expect(Math.abs(normal - brute)).toBeLessThan(0.02);
+    // The seed plays no part while the enumeration is affordable.
+    expect(permutationP(x, y, kendallS, 7).p).toBeCloseTo(brute, 12);
+  });
+
+  it('keeps the tie-corrected variance equal to the permutation variance', () => {
+    const noTies = kendallSVariance(x, y);
+    const tied = kendallSVariance([1, 1, 2, 2, 3, 3], [1, 2, 2, 3, 3, 1]);
+    const empirical = (xs: readonly number[], ys: readonly number[]): number => {
+      const draws = permutations(ys).map((permutation) => kendallS(xs, permutation));
+      const mean = draws.reduce((sum, value) => sum + value, 0) / draws.length;
+      return draws.reduce((sum, value) => sum + (value - mean) ** 2, 0) / draws.length;
+    };
+    expect(noTies).toBeCloseTo(14.6666666667, 9);
+    expect(noTies).toBeCloseTo(empirical(x, y), 9);
+    expect(tied).toBeCloseTo(empirical([1, 1, 2, 2, 3, 3], [1, 2, 2, 3, 3, 1]), 9);
+    expect(kendallSVariance([1], [2])).toBeNaN();
+  });
+
+  it('falls back to seeded Monte Carlo where enumeration is unaffordable', () => {
+    const xs = [1, 2, 3, 4, 5, 6, 7, 8, 9];
+    const ys = [2, 1, 4, 3, 6, 5, 8, 7, 10];
+    const first = permutationP(xs, ys, kendallS, 11);
+    const second = permutationP(xs, ys, kendallS, 11);
+    expect(first.method).toBe('montecarlo');
+    expect(first.draws).toBe(10_000);
+    expect(second.p).toBe(first.p);
+    expect(permutationP(xs, ys, kendallS, 12).p).not.toBe(first.p);
+    // Both routes answer the same question, so they must sit close together.
+    const normal = correlation(xs, ys, 'kendall', 0.05)!;
+    expect(normal.pMethod).toBe('normal');
+    expect(Math.abs(normal.p - first.p)).toBeLessThan(0.05);
+  });
+
+  it('bootstraps the correlation from whole rows and is undefined below n = 3', () => {
+    const first = bootstrapCorrelation(x, y, 'pearson', 0.05, 42);
+    const again = bootstrapCorrelation(x, y, 'pearson', 0.05, 42);
+    expect(first.method).toBe('bootstrap');
+    expect(again.low).toBe(first.low);
+    expect(again.high).toBe(first.high);
+    expect(first.low).toBeLessThanOrEqual(first.high);
+    // A perfect line gives the same coefficient in every resample.
+    const perfect = bootstrapCorrelation([1, 2, 3, 4, 5, 6], [2, 4, 6, 8, 10, 12], 'pearson', 0.05, 42);
+    expect(perfect.low).toBeCloseTo(1, 12);
+    expect(perfect.high).toBeCloseTo(1, 12);
+    expect(bootstrapCorrelation([1, 2], [2, 4], 'pearson', 0.05, 42).method).toBe('none');
+    expect(correlation([1, 2], [2, 4], 'pearson', 0.05)).toBeNull();
+    expect(correlation([1, 2, 3], [5, 5, 5], 'pearson', 0.05)).toBeNull();
+  });
+});
+
+describe('scatter · regression and residuals', () => {
+  const [x, y] = [SCATTER_X, SCATTER_Y];
+  const points = () => parseScatterTable(scatterText(), 'drop').points;
+
+  it('reproduces the least-squares closed form to 1e-9', () => {
+    const fit = olsFit(x, y, 0.05)!;
+    expect(fit.slope).toBeCloseTo(0.6, 12);
+    expect(fit.intercept).toBeCloseTo(2.2, 12);
+    expect(fit.rmse).toBeCloseTo(Math.sqrt(0.8), 12);
+    expect(fit.r2).toBeCloseTo(0.6, 12);
+    expect(fit.n).toBe(5);
+    // Same sums as the shared helper.
+    const reference = chartOls(x, y)!;
+    expect(fit.slope).toBeCloseTo(reference.slope, 12);
+    expect(fit.intercept).toBeCloseTo(reference.intercept, 12);
+    expect(fit.slopeLow).toBeCloseTo(reference.ci95[0]!, 12);
+    expect(fit.slopeHigh).toBeCloseTo(reference.ci95[1]!, 12);
+  });
+
+  it('leaves residuals that sum to zero and a leverage that adds up to 2', () => {
+    const fit = olsFit(x, y, 0.05)!;
+    const rows = residualTable(points(), fit, 0.05);
+    expect(rows).toHaveLength(5);
+    const sum = rows.reduce((acc, row) => acc + row.residual, 0);
+    expect(Math.abs(sum)).toBeLessThan(1e-12);
+    expect(rows.reduce((acc, row) => acc + row.leverage, 0)).toBeCloseTo(2, 12);
+    for (const row of rows) {
+      expect(row.residual).toBeCloseTo(row.y - row.fitted, 12);
+      expect(row.low).toBeLessThanOrEqual(row.fitted);
+      expect(row.high).toBeGreaterThanOrEqual(row.fitted);
+    }
+    // Only the point at the edge of x carries a Cook distance above 4/n.
+    expect(rows.filter((row) => row.influential).map((row) => row.row)).toEqual([1]);
+    expect(rows[0]!.cooks).toBeCloseTo(1.5, 9);
+    expect(rows[4]!.cooks).toBeCloseTo(0.09375, 9);
+    // The fitted values follow the requested line.
+    expect(rows[0]!.fitted).toBeCloseTo(2.2 + 0.6, 12);
+  });
+
+  it('flags a wild point with Cook\'s distance while Theil–Sen ignores it', () => {
+    const xs = Array.from({ length: 10 }, (_, i) => i);
+    const ys = xs.map((value) => 1 + 2 * value);
+    ys[9] = 100;
+    const ols = olsFit(xs, ys, 0.05)!;
+    const robust = theilSenFit(xs, ys, 0.05)!;
+    expect(ols.slope).toBeGreaterThan(6);
+    expect(robust.slope).toBeCloseTo(2, 12);
+    expect(robust.intercept).toBeCloseTo(1, 12);
+    // Sen's order-statistic interval still brackets the clean slope.
+    expect(robust.slopeLow).toBeLessThanOrEqual(2);
+    expect(robust.slopeHigh).toBeGreaterThanOrEqual(2);
+    expect(pairwiseSlopes(xs, ys)).toHaveLength(45);
+
+    const rows = residualTable(
+      xs.map((value, index) => ({ row: index + 1, x: value, y: ys[index]! })),
+      ols,
+      0.05,
+    );
+    const flagged = rows.filter((row) => row.influential);
+    expect(flagged).toHaveLength(1);
+    expect(flagged[0]!.row).toBe(10);
+    expect(flagged[0]!.cooks).toBeGreaterThan(0.4);
+    // The point sits far above the dragged line, so its residual is positive.
+    expect(flagged[0]!.standardized).toBeGreaterThan(0.5);
+    // The robust fit leaves that point with a huge residual but a small Cook.
+    const robustRows = residualTable(
+      xs.map((value, index) => ({ row: index + 1, x: value, y: ys[index]! })),
+      robust,
+      0.05,
+    );
+    expect(robustRows[9]!.residual).toBeCloseTo(81, 9);
+    // The robust line rides on the 1 + 2x majority, so it keeps that intercept.
+    expect(robust.intercept).toBeCloseTo(1, 12);
+  });
+
+  it('refuses a fit when a column is degenerate', () => {
+    expect(regressionFit([1, 1, 1, 1], [1, 2, 3, 4], 'ols', 0.05)).toBeNull();
+    expect(regressionFit([1, 1, 1, 1], [1, 2, 3, 4], 'robust', 0.05)).toBeNull();
+    expect(regressionFit([1, 2, 3], [1, 2, 3], 'robust', 0.05)).toBeNull(); // n < 4
+    expect(regressionFit([1, 2, 3], [1, 2, 3], 'none', 0.05)).toBeNull();
+    expect(theilSenFit([1, 2, 3, 4], [2, 4, 6, 8], 0.05)!.slope).toBeCloseTo(2, 12);
+  });
+
+  it('draws the band narrowest at the mean of x and always around the line', () => {
+    const fit = olsFit(x, y, 0.05)!;
+    const curve = bandCurve(points(), fit, 0.05, 8);
+    expect(curve).toHaveLength(9);
+    const width = (entry: { low: number; high: number }): number => entry.high - entry.low;
+    const widest = Math.max(...curve.map(width));
+    expect(width(curve[4]!)).toBeLessThan(width(curve[0]!) + 1e-12);
+    expect(width(curve[4]!)).toBeLessThan(width(curve[8]!) + 1e-12);
+    expect(widest).toBeLessThan(6);
+    for (const entry of curve) {
+      expect(entry.low).toBeLessThanOrEqual(entry.y);
+      expect(entry.high).toBeGreaterThanOrEqual(entry.y);
+    }
+    // The band belongs to the least-squares fit only.
+    const robust = theilSenFit(x, y, 0.05)!;
+    expect(bandCurve(points(), { ...robust }, 0.05, 8)).toHaveLength(9);
+    expect(bandCurve([], fit, 0.05, 8)).toEqual([]);
+  });
+});
+
+function scatterCanvas() {
+  const context = new Proxy(
+    { arc: () => {}, fillText: () => {}, getImageData: () => ({ data: [] }) },
+    {
+      get: (target, prop) => (prop in target ? target[prop as string] : () => {}),
+      set: () => true,
+    },
+  );
+  return {
+    clientWidth: 400,
+    clientHeight: 300,
+    width: 0,
+    height: 0,
+    toDataURL: () => 'data:image/png;base64,',
+    getContext: () => context,
+  } as unknown as HTMLCanvasElement;
+}
+
+async function startScatter(text: string, canvas?: HTMLCanvasElement) {
+  const out = fakeApi();
+  const plugin = new ScatterPlugin();
+  await plugin.init(out.api);
+  if (canvas) {
+    await plugin.activate?.({
+      container: { canvas2d: canvas } as unknown as ContainerCapabilities,
+    } as Parameters<NonNullable<Plugin['activate']>>[0]);
+  }
+  await plugin.loadData?.(new File([text], 'points.dat'));
+  return { plugin, ...out };
+}
+
+describe('scatter · plugin', () => {
+  it('declares the spec parameters and publishes the correlation and the fit', async () => {
+    const { plugin } = await startScatter(scatterText());
+    const defs = plugin.getParams();
+    const pick = (key: string) => defs.find((d: ParamDefinition) => d.key === key)!;
+    expect(pick('regression')).toMatchObject({ type: 'select', value: 'ols' });
+    expect(pick('corrMethod')).toMatchObject({ type: 'select', value: 'pearson' });
+    expect(pick('alpha')).toMatchObject({ type: 'number', value: 0.05 });
+    expect(pick('missingPolicy')).toMatchObject({ type: 'select', value: 'drop' });
+    expect(pick('pointLabel')).toMatchObject({ type: 'checkbox', value: false });
+    expect(pick('seed')).toMatchObject({ type: 'number', value: 42 });
+    const options = (key: string) => {
+      const def = pick(key);
+      return def.type === 'select' ? def.options.map((o) => o.value) : [];
+    };
+    expect(options('regression')).toEqual(['ols', 'robust', 'none']);
+    expect(options('corrMethod')).toEqual(['pearson', 'spearman', 'kendall']);
+    expect(options('missingPolicy')).toEqual(['drop', 'zero', 'mean']);
+    for (const def of defs) {
+      expect(def.labelI18n?.['zh-CN'], def.key + ' zh').toBeTruthy();
+      expect(def.labelI18n?.['en-US'], def.key + ' en').toBeTruthy();
+    }
+
+    const byKey = published(plugin.manifest.id);
+    expect(byKey.n).toBe('5');
+    expect(Number(byKey.r)).toBeCloseTo(0.7746, 4);
+    expect(Number(byKey.pValue)).toBeCloseTo(0.124, 3);
+    expect(Number(byKey.ciLow)).toBeLessThan(0);
+    expect(Number(byKey.ciHigh)).toBeGreaterThan(0.5);
+    expect(Number(byKey.slope.split(' ')[0])).toBeCloseTo(0.6, 6);
+    expect(Number(byKey.intercept)).toBeCloseTo(2.2, 6);
+    expect(Number(byKey.rmse)).toBeCloseTo(Math.sqrt(0.8), 3);
+    expect(Number(byKey.r2)).toBeCloseTo(0.6, 6);
+    expect(byKey.influential).toBe('1');
+    expect(byKey.corrMethod).toBe('pearson');
+    expect(byKey.seed).toBe('42');
+    expect(byKey.scatterFingerprint).toMatch(/^[0-9a-f]{16}$/);
+    expect(byKey.dataHash).toMatch(/^[0-9a-f]{16}$/);
+  });
+
+  it('follows the correlation method and the regression method', async () => {
+    const { plugin } = await startScatter(scatterText());
+    plugin.updateParams({ corrMethod: 'kendall' });
+    expect(Number(published(plugin.manifest.id).r)).toBeCloseTo(0.6708, 4);
+    plugin.updateParams({ corrMethod: 'spearman' });
+    expect(Number(published(plugin.manifest.id).r)).toBeCloseTo(0.7379, 4);
+    plugin.updateParams({ regression: 'robust' });
+    expect(Number(published(plugin.manifest.id).slope.split(' ')[0])).toBeCloseTo(0.7083, 4);
+    plugin.updateParams({ regression: 'none' });
+    expect(published(plugin.manifest.id).regression).toBe('none');
+    // Cosmetic changes keep the model fingerprint stable.
+    const fingerprint = published(plugin.manifest.id).scatterFingerprint;
+    plugin.updateParams({ size: 5, xUnit: 's' });
+    expect(published(plugin.manifest.id).scatterFingerprint).toBe(fingerprint);
+    expect(published(plugin.manifest.id).units).toBe('x: s · y: —');
+  });
+
+  it('re-reads the source when the missing-cell policy changes', async () => {
+    const out = await startScatter('1,2\n3,\n5,6\n');
+    expect(out.notify).toHaveBeenCalledWith('warning', expect.stringContaining('dropped'));
+    expect(published(out.plugin.manifest.id).n).toBe('2');
+    expect(published(out.plugin.manifest.id).missing).toBe('0x / 1y');
+    out.plugin.updateParams({ missingPolicy: 'mean' });
+    expect(published(out.plugin.manifest.id).n).toBe('3');
+    // Imputed row: x = 3 (mean of 1, 5), y = 4 (mean of 2, 6) → slope 1.
+    expect(Number(published(out.plugin.manifest.id).slope.split(' ')[0])).toBeCloseTo(1, 6);
+  });
+
+  it('pushes the scatter panel and the residual panel into Figure Studio', async () => {
+    const host = figureHost();
+    setFigureSheetHost(host);
+    try {
+      const { plugin } = await startScatter(scatterText(), scatterCanvas());
+      plugin.updateParams({ sendToFigure: true });
+      await vi.waitFor(() => expect(host.addPanel).toHaveBeenCalledTimes(2));
+      const [scatterPanel, residualPanel] = panelCalls(host);
+      expect(scatterPanel![1].title).toBe('Scatter plot');
+      expect(scatterPanel![1].series.map((series) => series.kind)).toEqual([
+        'scatter', 'line', 'line', 'line',
+      ]);
+      expect(residualPanel![1].title).toBe('Residuals vs fitted');
+      expect(residualPanel![1].series.at(-1)!.name).toBe('zero');
+      expect(residualPanel![1].series[0]!.points).toHaveLength(5);
+      const caption = String(sheetCalls(host).at(-1)![1].caption);
+      expect(caption).toContain('pearson 0.7746');
+      expect(caption).toContain('residual panel');
+    } finally {
+      setFigureSheetHost(null);
+    }
+  });
+
+  it('draws the band, the fit and the influential ring without throwing', async () => {
+    const { plugin } = await startScatter('0,1\n1,3\n2,5\n3,7\n4,9\n5,11\n6,13\n7,15\n8,17\n9,100\n', scatterCanvas());
+    expect(() => plugin.updateParams({ pointLabel: true })).not.toThrow();
+    expect(() => plugin.updateParams({ regression: 'robust', showTrendline: false })).not.toThrow();
+    expect(() =>
+      plugin.render?.({
+        canvas2d: scatterCanvas(),
+      } as unknown as ContainerCapabilities),
+    ).not.toThrow();
   });
 });

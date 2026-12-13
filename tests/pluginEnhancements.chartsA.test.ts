@@ -140,7 +140,6 @@ const COMPUTED_CASES: ComputedCaseDef[] = [
 ];
 
 const PASSTHROUGH_CASES: PassthroughCaseDef[] = [
-  { name: 'scatter', Ctor: ScatterPlugin },
   { name: 'timeSeries', Ctor: TimeSeriesPlugin },
 ];
 
@@ -219,15 +218,62 @@ describe('scatter trend line', () => {
         ParamDefinition,
         { type: 'checkbox' }
       >;
-    expect(checkbox().value).toBe(false);
-
-    expect(() => plugin.updateParams({ showTrendline: true })).not.toThrow();
+    // Research spec 017: the fit and its mean-response band are the default.
     expect(checkbox().value).toBe(true);
-    const state = (plugin as unknown as { state: { showTrendline: boolean } }).state;
-    expect(state.showTrendline).toBe(true);
 
-    plugin.updateParams({ showTrendline: false });
+    expect(() => plugin.updateParams({ showTrendline: false })).not.toThrow();
     expect(checkbox().value).toBe(false);
+    const state = (plugin as unknown as { state: { showTrendline: boolean } }).state;
+    expect(state.showTrendline).toBe(false);
+
+    plugin.updateParams({ showTrendline: true });
+    expect(checkbox().value).toBe(true);
+  });
+});
+
+// ---- scatter: residual table (research-grade plugin) ------------------------
+//
+// Research spec 017 asks for a residual table that reconciles row by row with
+// the plotted points, so the scatter left the passthrough group above.
+
+describe('scatter residual CSV export (research-grade plugin)', () => {
+  it('declares exactly an exportCsv button and no PNG export', async () => {
+    const { plugin } = await make(ScatterPlugin, null);
+    const defs = plugin.getParams();
+    const csv = buttonDefs(defs).find((b) => b.key === 'exportCsv');
+    expect(csv).toBeDefined();
+    expect(csv!.action).toBe('exportCsv');
+    expect(defs.filter((d: ParamDefinition) => d.key.startsWith('export')).map((d: ParamDefinition) => d.key)).toEqual(['exportCsv']);
+  });
+
+  it('exports one diagnostic row per plotted point', async () => {
+    const { plugin, exportFile } = await make(
+      ScatterPlugin,
+      CSV('points.dat', '0 1\n1 2\n2 3\n3 5\n4 4\n'),
+    );
+    plugin.updateParams({ exportCsv: true });
+    expect(exportFile).toHaveBeenCalledTimes(1);
+    const fileName = exportFile.mock.calls[0]![0] as string;
+    expect(fileName.startsWith('scatter-residuals')).toBe(true);
+    const text = (await (exportFile.mock.calls[0]![1] as Blob).text()).replace(/^\uFEFF/, '');
+    const lines = text.split('\r\n').filter((line) => line !== '');
+    expect(lines[0]).toBe('row,x,y,fitted,residual,standardized,leverage,cooks,low,high,influential,label');
+    expect(lines).toHaveLength(6); // header + 5 points
+    const first = lines[1]!.split(',');
+    expect(first[0]).toBe('1');
+    // OLS of y = [1,2,3,5,4] on x = [0,1,2,3,4]: slope 0.9, intercept 1.2.
+    expect(Number(first[3])).toBeCloseTo(1.2, 9);
+    expect(Number(first[4])).toBeCloseTo(-0.2, 9);
+    // Every leverage adds up to the model's parameter count.
+    const leverage = lines.slice(1).reduce((sum, line) => sum + Number(line.split(',')[6]), 0);
+    expect(leverage).toBeCloseTo(2, 9);
+  });
+
+  it('refuses CSV export (no exportFile call) before data is loaded', async () => {
+    const { plugin, exportFile, notify } = await make(ScatterPlugin, null);
+    plugin.updateParams({ exportCsv: true });
+    expect(exportFile).not.toHaveBeenCalled();
+    expect(notify).toHaveBeenCalledWith('warning', expect.any(String));
   });
 });
 

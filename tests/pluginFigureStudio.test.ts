@@ -75,10 +75,12 @@ interface Case {
   name: string;
   Ctor: new () => Plugin;
   sample: () => File | null;
+  /** Panels the plugin pushes; research spec 017 sends the scatter + residuals. */
+  panels?: number;
 }
 
 const CASES: Case[] = [
-  { name: 'scatter', Ctor: ScatterPlugin, sample: () => file('s.csv', 'x,y\n1,2\n2,4\n3,6\n') },
+  { name: 'scatter', Ctor: ScatterPlugin, sample: () => file('s.csv', 'x,y\n1,2\n2,4\n3,6\n'), panels: 2 },
   { name: 'timeSeries', Ctor: TimeSeriesPlugin, sample: () => file('t.csv', 'time,a,b\n0,1,3\n1,2,4\n2,3,5\n') },
   { name: 'histogram', Ctor: HistogramPlugin, sample: () => file('h.csv', '1\n2\n3\n4\n5\n') },
   { name: 'heatmap', Ctor: HeatmapPlugin, sample: () => file('m.json', grid) },
@@ -101,7 +103,7 @@ function BubblePluginCtor(): new () => Plugin {
 afterEach(() => setFigureSheetHost(null));
 
 describe.each(CASES)('$name → Figure Studio', (c) => {
-  it('declares a bilingual send action and pushes one vector panel', async () => {
+  it('declares a bilingual send action and pushes its vector panels', async () => {
     const host = fakeHost();
     const { api, notify } = fakeApi();
     const plugin = new c.Ctor();
@@ -113,8 +115,9 @@ describe.each(CASES)('$name → Figure Studio', (c) => {
     expect(action).toBeDefined();
     expect(action?.labelI18n?.['zh-CN']).toContain('Figure Studio');
 
+    const panels = c.panels ?? 1;
     plugin.updateParams({ sendToFigure: { action: 'sendToFigure' } });
-    await vi.waitFor(() => expect(host.addPanel).toHaveBeenCalledTimes(1));
+    await vi.waitFor(() => expect(host.addPanel).toHaveBeenCalledTimes(panels));
     const spec = host.addPanel.mock.calls[0]![1];
     expect(spec.width).toBe(336);
     expect(spec.height).toBe(252);
