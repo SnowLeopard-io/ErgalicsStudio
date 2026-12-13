@@ -713,6 +713,9 @@ export interface NumericsBenchmark {
   detailEn: string;
   /** Unified relative error |computed − analytic|/|analytic|. */
   relErr: number;
+  /** Optional measured/reference values for convergence-order checks. */
+  measured?: number;
+  reference?: number;
   passed: boolean;
 }
 
