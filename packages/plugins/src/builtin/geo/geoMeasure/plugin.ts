@@ -25,6 +25,11 @@ import type { FigurePanelSpec, Bilingual } from '@ergalics/plugin-sdk/bridges';
 import { geoMeasureManifest } from './manifest';
 
 export { geoMeasureManifest } from './manifest';
+// WGS84 ellipsoidal geodesy (validated, pure) lives in kernel.ts.
+export {
+  WGS84, vincentyInverse, shoelaceAreaKm2, runMeasureBenchmarks,
+  type MeasureBenchmark,
+} from './kernel';
 
 // ---- Parsing (exported for tests) ------------------------------------------
 
