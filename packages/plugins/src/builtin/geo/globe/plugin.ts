@@ -29,6 +29,11 @@ import { globeManifest } from './manifest';
 import WORLD_LAND_RAW from '../../../assets/fixtures/geo-world-110m-land.json?raw';
 
 export { globeManifest } from './manifest';
+// Spherical geodesy (measurement basis) lives in kernel.ts (pure, validated).
+export {
+  GLOBE_RADIUS_KM, greatCircleKm, directGeodesic, initialBearing,
+  runGlobeBenchmarks, type GlobeBenchmark,
+} from './kernel';
 
 // ---- Sphere math lives in @/core/geo/spherical (shared, pure) --------------
 
