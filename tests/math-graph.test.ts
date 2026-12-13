@@ -12,6 +12,7 @@ import {
   detectHamilton,
   dijkstra,
   edgeKey,
+  edgeListChecksum,
   floydWarshall,
   getSampleGraph,
   isBipartite,
@@ -19,8 +20,10 @@ import {
   kruskal,
   layoutGraph,
   maxFlow,
+  measureTraversalComplexity,
   parseGraph,
   prim,
+  randomGraph,
   runGraphBenchmarks,
   serializeGraph,
   type Graph,
@@ -420,7 +423,7 @@ describe('embedded validation benchmarks', () => {
     expect(GRAPH_BENCHMARK_ID).toBe('graph-benchmarks');
   });
 
-  it('passes all five benchmarks with the unified relative error', () => {
+  it('passes all benchmarks with the unified relative error', () => {
     const bench = runGraphBenchmarks();
     expect(bench.map((b) => b.id)).toEqual([
       'sp-pairs-consistency',
@@ -428,6 +431,9 @@ describe('embedded validation benchmarks', () => {
       'maxflow-edmonds-karp',
       'bellman-ford-negative',
       'konig-bipartite',
+      'seeded-graph-reproducibility',
+      'traversal-complexity',
+      'negative-cycle-detection',
     ]);
     for (const b of bench) {
       expect(b.passed, b.id).toBe(true);
@@ -443,5 +449,34 @@ describe('embedded validation benchmarks', () => {
     expect(getSampleGraph('flow-directed')).toBeDefined();
     expect(getSampleGraph('missing-graph')).toBeUndefined();
     expect(SAMPLE_GRAPHS).toHaveLength(6);
+  });
+});
+
+describe('seeded graphs, checksums and measured complexity', () => {
+  it('generates identical graphs for identical seeds and different ones for different seeds', () => {
+    const a = randomGraph(12, 24, 20240517);
+    const b = randomGraph(12, 24, 20240517);
+    const c = randomGraph(12, 24, 20240518);
+    expect(a.edges).toEqual(b.edges);
+    expect(edgeListChecksum(a)).toBe(edgeListChecksum(b));
+    expect(edgeListChecksum(a)).not.toBe(edgeListChecksum(c));
+    expect(a.edges).toHaveLength(24);
+    // no self-loops and no duplicate undirected pairs
+    const keys = a.edges.map((e) => `${Math.min(e.u, e.v)}-${Math.max(e.u, e.v)}`);
+    expect(keys).toHaveLength(new Set(keys).size);
+    for (const e of a.edges) expect(e.u).not.toBe(e.v);
+  });
+
+  it('clamps the edge count to the simple-graph maximum', () => {
+    const g = randomGraph(4, 100, 1);
+    expect(g.edges).toHaveLength(6); // C(4,2)
+  });
+
+  it('keeps BFS traversal work within the O(V+E) budget', () => {
+    const g = randomGraph(20, 50, 42);
+    const m = measureTraversalComplexity(g, 0);
+    expect(m.work).toBeGreaterThan(0);
+    expect(m.work).toBeLessThanOrEqual(m.theoreticalBudget);
+    expect(m.ratio).toBeLessThanOrEqual(1);
   });
 });

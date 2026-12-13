@@ -1668,6 +1668,100 @@ export function getSampleGraph(id: string): SampleGraph | undefined {
 
 // ---- embedded validation benchmarks ------------------------------------------------------------
 
+// ---- reproducibility & measured complexity ------------------------------------------
+
+/**
+ * Deterministic random graph generator: fixed seed → identical graph. Samples
+ * `edgeCount` distinct edges (no self-loops, no duplicates) over `n` nodes,
+ * with integer weights in [1, maxWeight]. `directed` controls symmetry.
+ */
+export function randomGraph(
+  n: number,
+  edgeCount: number,
+  seed: number,
+  opts: { directed?: boolean; maxWeight?: number } = {},
+): Graph {
+  const nodes = Math.max(2, Math.floor(n));
+  const directed = opts.directed ?? false;
+  const maxW = Math.max(1, Math.floor(opts.maxWeight ?? 20));
+  const maxEdges = directed ? nodes * (nodes - 1) : (nodes * (nodes - 1)) / 2;
+  const count = Math.max(0, Math.min(edgeCount, maxEdges));
+  const rng = mulberry32(seed);
+  const pairs: Array<[number, number]> = [];
+  for (let u = 0; u < nodes; u += 1) {
+    for (let v = directed ? 0 : u + 1; v < nodes; v += 1) {
+      if (u !== v) pairs.push([u, v]);
+    }
+  }
+  // Fisher–Yates with the seeded RNG, then take the first `count` pairs.
+  for (let i = pairs.length - 1; i > 0; i -= 1) {
+    const j = Math.floor(rng() * (i + 1));
+    const tmp = pairs[i]!;
+    pairs[i] = pairs[j]!;
+    pairs[j] = tmp;
+  }
+  const edges = pairs.slice(0, count).map(([u, v]) => ({ u, v, w: 1 + Math.floor(rng() * maxW) }));
+  return {
+    n: nodes,
+    directed,
+    labels: Array.from({ length: nodes }, (_unused, i) => String.fromCharCode(65 + (i % 26))),
+    edges,
+  };
+}
+
+/** FNV-1a checksum over the canonical edge list — a compact reproducibility token. */
+export function edgeListChecksum(g: Graph): number {
+  let h = 0x811c9dc5;
+  const mix = (x: number): void => {
+    h ^= x >>> 0;
+    h = Math.imul(h, 0x01000193) >>> 0;
+  };
+  mix(g.n);
+  mix(g.directed ? 1 : 0);
+  for (const e of g.edges) {
+    mix(e.u);
+    mix(e.v);
+    mix(Math.round(e.w * 1e6));
+  }
+  return h >>> 0;
+}
+
+export interface ComplexityMeasurement {
+  /** Number of adjacency entries actually scanned by the traversal. */
+  work: number;
+  /** Theoretical operation budget O(V + E): nodes + adjacency entries. */
+  theoreticalBudget: number;
+  /** work / theoreticalBudget — should be ≤ 1 for a correct implementation. */
+  ratio: number;
+}
+
+/**
+ * Measured traversal complexity: count adjacency entries scanned by a BFS
+ * from `source` and compare against the O(V + E) budget. A correct BFS visits
+ * each node once and each adjacency entry at most once, so work ≤ V + E.
+ */
+export function measureTraversalComplexity(g: Graph, source = 0): ComplexityMeasurement {
+  const nb = adjacency(g);
+  const seen = new Array<boolean>(g.n).fill(false);
+  const queue: number[] = [clampIndex(source, g.n)];
+  seen[queue[0]!] = true;
+  let work = 0;
+  while (queue.length > 0) {
+    const u = queue.shift()!;
+    for (const entry of nb[u]!) {
+      work += 1;
+      if (!seen[entry.to]) {
+        seen[entry.to] = true;
+        queue.push(entry.to);
+      }
+    }
+  }
+  // adjacency() emits u→v for every edge, plus v→u for undirected edges.
+  const adjEntries = g.edges.reduce((s) => s + (g.directed ? 1 : 2), 0);
+  const budget = g.n + adjEntries;
+  return { work, theoreticalBudget: budget, ratio: budget > 0 ? work / budget : 0 };
+}
+
 export const GRAPH_BENCHMARK_ID = 'graph-benchmarks';
 
 export interface GraphBenchmark {
@@ -1678,6 +1772,9 @@ export interface GraphBenchmark {
   detailEn: string;
   /** Unified relative error |computed − analytic|/|analytic|. */
   relErr: number;
+  /** Optional measured/reference values for reproducibility checks. */
+  measured?: number;
+  reference?: number;
   passed: boolean;
 }
 
@@ -1811,6 +1908,70 @@ export function runGraphBenchmarks(): GraphBenchmark[] {
       detailEn: `maximum matching = ${m.size}, König vertex cover = ${cover.length} ({${cover.map((i) => bip.labels[i]).join(', ')}}), uncovered edges = ${uncovered}, analytic reference = 3`,
     });
   }
+
+  // (6) Fixed-seed random graph is reproducible: identical seed → identical
+  // edge-list checksum; a different seed changes it.
+  const rndA = randomGraph(12, 24, 20240517, { maxWeight: 9 });
+  const rndB = randomGraph(12, 24, 20240517, { maxWeight: 9 });
+  const rndC = randomGraph(12, 24, 20240518, { maxWeight: 9 });
+  const ckA = edgeListChecksum(rndA);
+  const ckC = edgeListChecksum(rndC);
+  const reproOk = ckA === edgeListChecksum(rndB) && ckA !== ckC && rndA.edges.length === 24;
+  out.push({
+    id: 'seeded-graph-reproducibility',
+    labelEn: 'Fixed-seed random graph is reproducible (checksum stable, seed-sensitive)',
+    labelZh: '固定种子随机图可复现（校验和稳定且随种子变化）',
+    relErr: reproOk ? 0 : 1,
+    measured: ckA,
+    reference: edgeListChecksum(rndB),
+    passed: reproOk,
+    detailEn: `seed 20240517 → checksum ${ckA} (repeat ${edgeListChecksum(rndB)}); seed 20240518 → ${ckC}; ${rndA.edges.length} edges`,
+    detailZh: `种子 20240517 → 校验和 ${ckA}（重跑 ${edgeListChecksum(rndB)}）；种子 20240518 → ${ckC}；${rndA.edges.length} 条边`,
+  });
+
+  // (7) Measured BFS traversal work stays within the O(V+E) budget on a
+  // seeded random graph (each adjacency entry scanned at most once).
+  const cxg = measureTraversalComplexity(rndA, 0);
+  const budgetOk = cxg.work <= cxg.theoreticalBudget && cxg.ratio <= 1 && cxg.work > 0;
+  out.push({
+    id: 'traversal-complexity',
+    labelEn: 'BFS traversal work ≤ O(V+E) budget on seeded random graph',
+    labelZh: '固定种子随机图上 BFS 遍历操作数 ≤ O(V+E) 预算',
+    relErr: budgetOk ? 0 : cxg.ratio - 1,
+    measured: cxg.work,
+    reference: cxg.theoreticalBudget,
+    passed: budgetOk,
+    detailEn: `scanned ${cxg.work} adjacency entries vs budget V+E = ${cxg.theoreticalBudget} (ratio ${cxg.ratio.toFixed(3)})`,
+    detailZh: `扫描 ${cxg.work} 个邻接条目，对照预算 V+E = ${cxg.theoreticalBudget}（比值 ${cxg.ratio.toFixed(3)}）`,
+  });
+
+  // (8) Bellman-Ford negative-cycle detection on a hand-built digraph with a
+  // reachable negative cycle (0→1:1, 1→2:−2, 2→1:−1) and an isolated node.
+  const negCycle: Graph = {
+    n: 4,
+    directed: true,
+    labels: ['A', 'B', 'C', 'D'],
+    edges: [
+      { u: 0, v: 1, w: 1 },
+      { u: 1, v: 2, w: -2 },
+      { u: 2, v: 1, w: -1 },
+    ],
+  };
+  const negDetected = bellmanFord(negCycle, 0).negativeCycle;
+  const cleanDigraph: Graph = { n: 3, directed: true, labels: ['A', 'B', 'C'], edges: [{ u: 0, v: 1, w: 2 }, { u: 1, v: 2, w: 3 }] };
+  const cleanNotDetected = !bellmanFord(cleanDigraph, 0).negativeCycle;
+  const negOk = negDetected && cleanNotDetected;
+  out.push({
+    id: 'negative-cycle-detection',
+    labelEn: 'Bellman-Ford detects a reachable negative cycle and no false positive',
+    labelZh: 'Bellman-Ford 正确检测可达负环且无误报',
+    relErr: negOk ? 0 : 1,
+    measured: negDetected ? 1 : 0,
+    reference: 1,
+    passed: negOk,
+    detailEn: `cycle A→B→C→B (weights 1,−2,−1) detected = ${negDetected}; acyclic digraph false positive = ${!cleanNotDetected}`,
+    detailZh: `环 A→B→C→B（权 1、−2、−1）检测 = ${negDetected}；无环图误报 = ${!cleanNotDetected}`,
+  });
 
   return out;
 }
