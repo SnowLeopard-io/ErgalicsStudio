@@ -10,6 +10,10 @@ All notable changes to Ergalics Studio are documented here. The format follows [
 
 ## [Unreleased]
 
+- 3D 模型查看器科研化（需求清单 009）：声明模型单位（m/cm/mm/µm/nm）与缩放系数，长度统一换算到米并给出可读单位；网格质量诊断（包围盒、边界边、非流形边、退化三角形、重复顶点与自交，自交按三角形两两检测并设 500 个三角形上限）；距离与三点角度测量按声明单位给出结果；相机方位角/仰角/距离随图发布；科学输出条发布 bbox、顶点/三角形数、网格问题、测量值、相机参数、seed 与文件字节指纹；损坏模型给出错误而不是崩溃
+
+- Research-grade 3-D model viewer (spec 009): the model unit (m/cm/mm/µm/nm) and scale factor are declared and every length is converted to metres with a readable unit; mesh quality diagnostics (bounding box, boundary edges, non-manifold edges, degenerate triangles, duplicate vertices and self-intersections — pairwise triangle tests capped at 500 triangles); distance and three-point angle measurements report in the declared unit; the camera azimuth/elevation/distance travel with the figure; the strip publishes the bbox, vertex/triangle counts, mesh issues, the measurement, the camera parameters, the seed and a file fingerprint; damaged models report an error instead of crashing
+
 - 图像查看器科研化（需求清单 008）：不依赖 DOM 直接解析栅格头部（PNG IHDR / JPEG SOFn / GIF / BMP / WebP），得到尺寸、位深、通道数与色彩空间；读取文件自带的物理标定（PNG pHYs、JPEG EXIF XResolution 与 ResolutionUnit）并计算物理尺寸，标尺按 1-2-5 选整齐长度、可手动指定；通道拆分与 256 分箱直方图在解码后统计（画布受限尺寸，避免大图开销）；科学输出条发布尺寸、位深、通道、色彩空间、有效 µm/px、物理尺寸、标尺、EXIF 方向、通道统计与文件字节指纹；损坏文件与无解算器的环境保留头部读取结果并如实降级
 
 - Research-grade image viewer (spec 008): the raster header is parsed without a DOM (PNG IHDR / JPEG SOFn / GIF / BMP / WebP) for dimensions, bit depth, channels and colour space; the physical calibration a file carries (PNG pHYs, JPEG EXIF XResolution and ResolutionUnit) gives the physical size, and the scale bar picks a 1-2-5 length (or a manual one); channel splitting and a 256-bin histogram are measured after decoding on a bounded preview canvas; the strip publishes the dimensions, bit depth, channels, colour space, effective µm/px, physical size, scale bar, EXIF orientation, channel statistics and a byte fingerprint; damaged files and decoder-less environments keep the header reading and degrade honestly

@@ -121,6 +121,17 @@ import {
   parseImageHeader,
   physicalSize,
 } from '../packages/plugins/src/builtin/charts/imageViewer/plugin';
+import {
+  ModelViewerPlugin,
+} from '../packages/plugins/src/builtin/charts/modelViewer/plugin';
+import {
+  analyseGeometry,
+  formatMetres,
+  measureAngle,
+  measureDistance,
+  mergeAnalyses,
+  toMetres,
+} from '../packages/plugins/src/builtin/charts/modelViewer/meshAnalysis';
 
 beforeAll(() => {
   (globalThis as { requestAnimationFrame?: unknown }).requestAnimationFrame = () => 1;
@@ -2353,5 +2364,117 @@ describe('image viewer · plugin', () => {
     expect(notify).not.toHaveBeenCalledWith('warning', expect.stringContaining('Not an image file'));
     const text = await startImage(new Uint8Array([0x68, 0x65, 0x6c, 0x6c, 0x6f]), 'notes.txt', 'text/plain');
     expect(text.notify).toHaveBeenCalledWith('warning', expect.stringContaining('Not an image file'));
+  });
+});
+
+// ---- 3-D model viewer (PDF 009) -----------------------------------------------
+
+describe('model viewer · mesh diagnostics', () => {
+  const unitCube = (): { positions: number[]; indices: number[] } => ({
+    positions: [0, 0, 0, 1, 0, 0, 1, 1, 0, 0, 1, 0, 0, 0, 1, 1, 0, 1, 1, 1, 1, 0, 1, 1],
+    indices: [
+      0, 2, 1, 0, 3, 2, 4, 5, 6, 4, 6, 7, 0, 1, 5, 0, 5, 4,
+      1, 2, 6, 1, 6, 5, 2, 3, 7, 2, 7, 6, 3, 0, 4, 3, 4, 7,
+    ],
+  });
+
+  it('measures a unit-cube STL to 1e-6 and finds no defects', () => {
+    const { positions, indices } = unitCube();
+    const analysis = analyseGeometry(positions, indices);
+    expect(analysis.min).toEqual([0, 0, 0]);
+    expect(analysis.max).toEqual([1, 1, 1]);
+    expect(analysis.diagonal).toBeCloseTo(Math.sqrt(3), 9);
+    expect([analysis.vertices, analysis.triangles]).toEqual([8, 12]);
+    expect(analysis.issues).toMatchObject({
+      boundaryEdges: 0,
+      nonManifoldEdges: 0,
+      degenerateTriangles: 0,
+      selfIntersections: 0,
+      selfIntersectionSkipped: false,
+    });
+    // Merging per-mesh analyses keeps the union bbox and the totals.
+    const merged = mergeAnalyses([analysis, analysis]);
+    expect(merged.vertices).toBe(16);
+    expect(merged.triangles).toBe(24);
+    expect(merged.diagonal).toBeCloseTo(Math.sqrt(3), 9);
+  });
+
+  it('flags open surfaces, non-manifold edges and degenerate triangles', () => {
+    const open = analyseGeometry([0, 0, 0, 1, 0, 0, 0, 1, 0], null);
+    expect(open.issues.boundaryEdges).toBe(3);
+    expect(open.triangles).toBe(1);
+    const nonManifold = analyseGeometry(
+      [0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -1, 0],
+      [0, 1, 2, 0, 1, 3, 0, 1, 4],
+    );
+    expect(nonManifold.issues.nonManifoldEdges).toBe(1);
+    const degenerate = analyseGeometry([0, 0, 0, 1, 0, 0, 2, 0, 0], null);
+    expect(degenerate.issues.degenerateTriangles).toBe(1);
+    // Duplicate positions are counted within the tolerance.
+    const duplicates = analyseGeometry([0, 0, 0, 0, 0, 0, 0, 1, 0], null, 1e-9);
+    expect(duplicates.issues.duplicateVertices).toBe(1);
+  });
+
+  it('detects crossing triangles and skips the scan for large meshes', () => {
+    const crossing = analyseGeometry(
+      [-1, 0, 0, 1, 0, 0, 0, 1, 0, 0, -1, -1, 0, 1, -1, 0, 0, 1],
+      null,
+    );
+    expect(crossing.issues.selfIntersections).toBeGreaterThanOrEqual(1);
+    const big = Array.from({ length: 501 }, () => [0, 0, 0, 1, 0, 0, 0, 1, 0]).flat();
+    const skipped = analyseGeometry(big, null);
+    expect(skipped.issues.selfIntersectionSkipped).toBe(true);
+    expect(Number.isNaN(skipped.issues.selfIntersections)).toBe(true);
+  });
+
+  it('converts units and measures distances and angles', () => {
+    expect(toMetres(1, 'mm')).toBeCloseTo(0.001, 12);
+    expect(toMetres(2, 'cm', 0.5)).toBeCloseTo(0.01, 12);
+    const distance = measureDistance([0, 0, 0], [3, 4, 0], 'mm');
+    expect(distance.model).toBe(5);
+    expect(distance.metres).toBeCloseTo(0.005, 12);
+    expect(distance.display).toBe('5.0000 mm');
+    expect(measureAngle([1, 0, 0], [0, 0, 0], [0, 1, 0])).toBeCloseTo(90, 12);
+    expect(measureAngle([1, 0, 0], [0, 0, 0], [2, 0, 0])).toBeCloseTo(0, 12);
+    expect(formatMetres(320)).toBe('320.0000 m');
+  });
+});
+
+describe('model viewer · plugin', () => {
+  it('publishes the mesh diagnostics for a loaded model', async () => {
+    const stl = `solid t
+facet normal 0 0 1
+  outer loop
+    vertex 0 0 0
+    vertex 1 0 0
+    vertex 0 1 0
+  endloop
+endfacet
+endsolid t
+`;
+    const out = fakeApi();
+    const plugin = new ModelViewerPlugin();
+    await plugin.init(out.api);
+    await plugin.loadData?.(new File([new TextEncoder().encode(stl)], 'tri.stl', { type: 'model/stl' }));
+    const byKey = published(plugin.manifest.id);
+    expect(byKey.triangles).toBe('1');
+    expect(byKey.vertices).toBe('3');
+    expect(byKey.boundaryEdges).toBe('3');
+    expect(byKey.bbox).toContain('m');
+    expect(byKey.modelFingerprint).toMatch(/^[0-9a-f]{16}$/);
+    plugin.updateParams({ unit: 'mm', scaleFactor: 2 });
+    const scaled = published(plugin.manifest.id);
+    expect(scaled.bbox).toContain('mm');
+    expect(scaled.unit).toContain('mm');
+  });
+
+  it('reports a damaged model instead of crashing', async () => {
+    clearScienceOutputs('example.model3d');
+    const out = fakeApi();
+    const plugin = new ModelViewerPlugin();
+    await plugin.init(out.api);
+    await plugin.loadData?.(new File([new Uint8Array([1, 2, 3, 4])], 'bad.stl', { type: 'model/stl' }));
+    expect(out.notify).toHaveBeenCalledWith('error', expect.stringContaining('Model parse failed'));
+    expect(getScienceOutputs()[plugin.manifest.id]).toBeUndefined();
   });
 });
