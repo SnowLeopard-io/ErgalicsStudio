@@ -28,106 +28,12 @@ export { climographManifest } from './manifest';
 
 // ---- Parsing & climate reading (exported for tests) ------------------------
 
-export interface ClimateMonth {
-  month: number; // 1-12
-  temp: number; // °C
-  precip: number; // mm
-}
-
-export interface ClimateStation {
-  station: string;
-  months: ClimateMonth[];
-}
-
-const MONTH_KEYS = /^(month|月份|m)$/i;
-const TEMP_KEYS = /^(temp|temperature|气温|气温℃|temp_c|tavg|t)$/i;
-const PRCP_KEYS = /^(precip|precipitation|降水|降水量|prcp|p|rain)$/i;
-
-/** Parse a month/temp/precip CSV (header optional; `# station:` names it). */
-export function parseClimateCsv(text: string): ClimateStation | null {
-  // parseDelimited drops `#` comment lines, so pull the station name from
-  // the raw text first.
-  let station = '';
-  const st = /^#\s*station\s*[:=]\s*(.+)$/im.exec(text);
-  if (st) station = st[1]!.trim();
-
-  const dataRows = parseDelimited(text);
-  if (dataRows.length < 6) return null;
-
-  // Detect a header row by looking for a known month/temp/precip keyword.
-  let mCol = 0;
-  let tCol = 1;
-  let pCol = 2;
-  let body = dataRows;
-  const head = dataRows[0]!.map((c) => c.toLowerCase());
-  const headerHit = head.some((c) => MONTH_KEYS.test(c) || TEMP_KEYS.test(c) || PRCP_KEYS.test(c));
-  if (headerHit) {
-    const findCol = (re: RegExp, fallback: number): number => {
-      const i = head.findIndex((c) => re.test(c));
-      return i >= 0 ? i : fallback;
-    };
-    mCol = findCol(MONTH_KEYS, 0);
-    tCol = findCol(TEMP_KEYS, 1);
-    pCol = findCol(PRCP_KEYS, 2);
-    body = dataRows.slice(1);
-  }
-
-  const months: ClimateMonth[] = [];
-  for (const row of body) {
-    const month = Number(row[mCol]);
-    const temp = Number(row[tCol]);
-    const precip = Number(row[pCol]);
-    if (!Number.isFinite(month) || !Number.isFinite(temp) || !Number.isFinite(precip)) continue;
-    if (month < 1 || month > 12) continue;
-    months.push({ month: Math.round(month), temp, precip: Math.max(0, precip) });
-  }
-  if (months.length < 6) return null;
-  months.sort((a, b) => a.month - b.month);
-  return { station, months };
-}
-
-export interface ClimateSummary {
-  coldest: number;
-  warmest: number;
-  annualTemp: number;
-  annualPrecip: number;
-  range: number;
-  /** Wet-season placement: 'summer' | 'winter' | 'year-round' | 'arid'. */
-  regime: 'summer' | 'winter' | 'year-round' | 'arid';
-  /** Köppen-style first guess from coldest-month / warmest-month temps. */
-  group: 'A' | 'B' | 'C' | 'D' | 'E';
-}
-
-/**
- * Compact classroom Köppen-style reading. Group thresholds follow the
- * standard scheme (A >18 °C coldest month; B arid via precipitation;
- * E <10 °C warmest month; C vs D by the −3 °C coldest-month line).
- */
-export function summarizeClimate(months: ClimateMonth[]): ClimateSummary {
-  const temps = months.map((m) => m.temp);
-  const precip = months.map((m) => m.precip);
-  const coldest = Math.min(...temps);
-  const warmest = Math.max(...temps);
-  const annualTemp = temps.reduce((a, b) => a + b, 0) / temps.length;
-  const annualPrecip = precip.reduce((a, b) => a + b, 0);
-
-  const total = Math.max(annualPrecip, 1e-9);
-  const winter = precip[11]! + precip[0]! + precip[1]!; // DJF
-  const summer = precip[5]! + precip[6]! + precip[7]!; // JJA
-  let regime: ClimateSummary['regime'] = 'year-round';
-  if (annualPrecip < 250) regime = 'arid';
-  else if (summer / total > 0.4) regime = 'summer';
-  else if (winter / total > 0.4) regime = 'winter';
-
-  let group: ClimateSummary['group'];
-  if (coldest >= 18) group = 'A';
-  else if (warmest < 10) group = 'E';
-  else if (annualPrecip < 250) group = 'B';
-  else if (coldest < -3) group = 'D';
-  else group = 'C';
-
-  return { coldest, warmest, annualTemp, annualPrecip, range: warmest - coldest, regime, group };
-}
+// Climate parsing & Köppen reading live in kernel.ts (pure, validated).
+export {
+  parseClimateCsv, summarizeClimate, runClimographBenchmarks,
+  type ClimateMonth, type ClimateStation, type ClimateSummary, type ClimographBenchmark,
+} from './kernel';
+import { parseClimateCsv, summarizeClimate, type ClimateStation } from './kernel';
 
 // ---- Figure Studio panels (exported for tests) ------------------------------
 
