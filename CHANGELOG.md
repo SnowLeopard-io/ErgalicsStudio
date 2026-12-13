@@ -10,6 +10,10 @@ All notable changes to Ergalics Studio are documented here. The format follows [
 
 ## [Unreleased]
 
+- 3D 点云科研化（需求清单 013）：在点云查看器上新增相机参数导出（方位角 / 仰角 / 视场角）与相机指纹，同一组参数在球面上复现同一视角；轴切片（x/y/z）与范围统计（点数、极值、均值）随图发布，切片范围可留空表示整个轴向；坐标指纹与源数据指纹使截图与点云同源可核；相机参数越界时钳制并标注
+
+- Research-grade 3-D point cloud (spec 013): the camera parameters (azimuth / elevation / fov) and a camera fingerprint make a view reproducible on the sphere; axis slices (x/y/z) with slab statistics (count, extremes, mean) reach the strip, the range may be left empty for the full axis; the coordinate and source fingerprints tie a screenshot back to the same points; out-of-range camera values are clamped and published
+
 - 点云查看器科研化（需求清单 012）：解析 `x,y[,z]` 与标准 XYZ 分子行（元素 x y z），发布精确三维包围盒（1e-9 级）、点密度、稳健离群点计数（距质心 > 3×中位距离）；抽样策略可选不抽样 / 固定种子随机抽稀 / 体素中心下采样（点数等于占用体素数，与输入顺序无关）；单位（mm/cm/m/µm/nm）与坐标系（笛卡尔/柱/球）为声明并随图记录；体素尺寸非正时回退不抽样并标注；CSV 导出实际绘制的点；Figure Studio 导出 x–y 投影
 
 - Research-grade point cloud viewer (spec 012): parses `x,y[,z]` rows and standard XYZ molecular rows (element x y z) and publishes the exact 3-D bbox, the point density and a robust outlier count (beyond 3× the median distance from the centroid); the sampling strategy is all points / seeded random subsample / voxel-centroid downsample (the count equals the occupied voxels and does not depend on the input order); the unit (mm/cm/m/µm/nm) and coordinate system (Cartesian/cylindrical/spherical) are declared and recorded; a non-positive voxel size falls back to no sampling and says so; the CSV carries the drawn points; Figure Studio exports the x–y projection

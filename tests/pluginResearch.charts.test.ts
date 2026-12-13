@@ -155,6 +155,14 @@ import {
   sampleCloud,
   voxelize,
 } from '../packages/plugins/src/builtin/charts/pointCloud/cloud';
+import { PointCloud3DPlugin } from '../packages/plugins/src/builtin/charts/pointCloud3D/plugin';
+import {
+  cameraFingerprint,
+  cameraPosition,
+  parseSliceRange,
+  positionsFingerprint,
+  sliceCloud,
+} from '../packages/plugins/src/builtin/charts/pointCloud3D/camera';
 
 beforeAll(() => {
   (globalThis as { requestAnimationFrame?: unknown }).requestAnimationFrame = () => 1;
@@ -2924,5 +2932,81 @@ describe('point cloud · plugin', () => {
     } finally {
       setFigureSheetHost(null);
     }
+  });
+});
+
+// ---- 3-D point cloud (PDF 013) ------------------------------------------------
+
+describe('3-D point cloud · camera and slices', () => {
+  it('places the camera on the declared sphere and fingerprints it', () => {
+    expect(cameraPosition(0, 0, 10, [0, 0, 0])).toEqual([0, 0, 10]);
+    const east = cameraPosition(90, 0, 10, [1, 2, 3]);
+    expect(east[0]).toBeCloseTo(11, 12);
+    expect(east[1]).toBeCloseTo(2, 12);
+    expect(east[2]).toBeCloseTo(3, 12);
+    expect(cameraPosition(0, 90, 5, [0, 0, 0])[1]).toBeCloseTo(5, 12);
+    expect(cameraFingerprint(30, 20, 50)).toMatch(/^[0-9a-f]{16}$/);
+    expect(cameraFingerprint(30, 20, 50)).toBe(cameraFingerprint(30, 20, 50));
+    expect(cameraFingerprint(30, 20, 50)).not.toBe(cameraFingerprint(31, 20, 50));
+  });
+
+  it('slices along an axis and reports the slab statistics', () => {
+    const positions = [0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 2];
+    const slab = sliceCloud(positions, 'z', 0, 1);
+    expect(slab.count).toBe(3);
+    expect(slab.indices).toEqual([0, 1, 2]);
+    expect([slab.min, slab.max]).toEqual([0, 1]);
+    expect(slab.mean).toBeCloseTo(1 / 3, 12);
+    const empty = sliceCloud(positions, 'x', 5, 6);
+    expect(empty.count).toBe(0);
+    expect(Number.isNaN(empty.mean)).toBe(true);
+    expect(parseSliceRange('1,2')).toEqual([1, 2]);
+    expect(parseSliceRange('2,1')).toEqual([1, 2]);
+    expect(parseSliceRange('')).toBeNull();
+    expect(parseSliceRange('1')).toBeNull();
+  });
+
+  it('fingerprints the loaded coordinates', () => {
+    expect(positionsFingerprint([0, 0, 0, 1, 1, 1])).toMatch(/^[0-9a-f]{16}$/);
+    expect(positionsFingerprint([0, 0, 0, 1, 1, 1])).toBe(positionsFingerprint([0, 0, 0, 1, 1, 1]));
+    expect(positionsFingerprint([0, 0, 0, 1, 1, 1])).not.toBe(positionsFingerprint([0, 0, 0, 1, 1, 2]));
+  });
+});
+
+async function startCloud3D(text: string) {
+  const out = fakeApi();
+  const plugin = new PointCloud3DPlugin();
+  await plugin.init(out.api);
+  await plugin.loadData?.(new File([text], 'cloud.xyz'));
+  return { plugin, ...out };
+}
+
+describe('3-D point cloud · plugin', () => {
+  it('publishes the camera, the slice and the fingerprints', async () => {
+    const { plugin } = await startCloud3D('0 0 0\n1 0 0\n0 0 1\n0 0 2\n');
+    const defs = plugin.getParams();
+    const pick = (key: string) => defs.find((d: ParamDefinition) => d.key === key)!;
+    expect(pick('cameraAzimuth')).toMatchObject({ type: 'range', value: 37 });
+    expect(pick('cameraElevation')).toMatchObject({ type: 'range', value: 29 });
+    expect(pick('fov')).toMatchObject({ type: 'range', value: 50 });
+    expect(pick('sliceAxis')).toMatchObject({ type: 'select', value: 'z' });
+    expect(pick('seed')).toMatchObject({ type: 'number', value: 42 });
+    const byKey = published(plugin.manifest.id);
+    expect(byKey.pointCount).toBe('4/4');
+    expect(byKey.cameraFingerprint).toMatch(/^[0-9a-f]{16}$/);
+    expect(byKey.sliceAxis).toBe('z');
+    expect(byKey.sliceCount).toBe('4');
+    expect(byKey.positionsHash).toMatch(/^[0-9a-f]{16}$/);
+    plugin.updateParams({ sliceRange: '0,1' });
+    expect(published(plugin.manifest.id).sliceCount).toBe('3');
+    plugin.updateParams({ cameraAzimuth: 200, fov: 200 });
+    const clamped = published(plugin.manifest.id);
+    expect(clamped.cameraAzimuth).toContain('180');
+    expect(clamped.fov).toContain('100');
+  });
+
+  it('warns on empty input without a 3-D scene', async () => {
+    const { notify } = await startCloud3D('');
+    expect(notify).toHaveBeenCalledWith('warning', expect.stringContaining('Parsed 0 points'));
   });
 });

@@ -28,6 +28,18 @@ import {
   actionButton,
   exportRowsCsv,
 } from '@ergalics/plugin-sdk/tools';
+import { setScienceOutputs, clearScienceOutputs, fmtMetric, type ScienceMetric } from '@ergalics/plugin-sdk/bridges';
+import { bi } from '../../shared/chartStats';
+import { clampNumber, dataFingerprint, readSeed, seedParam } from '../../shared/chartResearch';
+import {
+  cameraFingerprint,
+  cameraPosition,
+  parseSliceRange,
+  positionsFingerprint,
+  sliceCloud,
+  type SliceAxis,
+  type SliceStats,
+} from './camera';
 
 export { pointCloud3DManifest } from './manifest';
 import { pointCloud3DManifest } from './manifest';
@@ -44,6 +56,13 @@ interface State {
   total: number;
   /** True when the cloud exceeded the active budget and was downsampled. */
   downsampled: boolean;
+  /** Declared camera and slice, recorded for reproducibility. */
+  cameraAzimuth: number;
+  cameraElevation: number;
+  fov: number;
+  sliceAxis: SliceAxis;
+  sliceRange: string;
+  seed: number;
 }
 
 interface Bounds {
@@ -69,7 +88,18 @@ export class PointCloud3DPlugin implements Plugin {
     hasData: false,
     total: 0,
     downsampled: false,
+    cameraAzimuth: 37,
+    cameraElevation: 29,
+    fov: 50,
+    sliceAxis: 'z',
+    sliceRange: '',
+    seed: 42,
   };
+  /** The fitted camera distance and target, reused by the spherical camera. */
+  private cameraDistance = 1;
+  private cameraTarget: [number, number, number] = [0, 0, 0];
+  private slice: SliceStats | null = null;
+  private source = '';
 
   async init(api: PluginApi) {
     this.api = api;
@@ -92,6 +122,8 @@ export class PointCloud3DPlugin implements Plugin {
     this.clearMesh();
     this.ctx = null;
     this.three = null;
+    this.slice = null;
+    clearScienceOutputs(this.manifest.id);
   }
 
   async activate(context: { container: ContainerCapabilities }) {
@@ -137,6 +169,21 @@ export class PointCloud3DPlugin implements Plugin {
         this.rebuildMesh();
       }
     }
+    if (params.cameraAzimuth !== undefined) {
+      this.state.cameraAzimuth = clampNumber(params.cameraAzimuth, -180, 180, this.state.cameraAzimuth);
+    }
+    if (params.cameraElevation !== undefined) {
+      this.state.cameraElevation = clampNumber(params.cameraElevation, -89, 89, this.state.cameraElevation);
+    }
+    if (params.fov !== undefined) this.state.fov = clampNumber(params.fov, 20, 100, this.state.fov);
+    if (params.sliceAxis === 'x' || params.sliceAxis === 'y' || params.sliceAxis === 'z') {
+      this.state.sliceAxis = params.sliceAxis;
+    }
+    if (typeof params.sliceRange === 'string') this.state.sliceRange = params.sliceRange;
+    if (params.seed !== undefined) this.state.seed = readSeed(params.seed, this.state.seed);
+    this.applyCamera();
+    this.refreshSlice();
+    this.publish();
     this.draw();
   }
 
@@ -153,6 +200,57 @@ export class PointCloud3DPlugin implements Plugin {
         ],
         value: this.state.colorMode,
       },
+      {
+        key: 'cameraAzimuth',
+        label: 'Camera azimuth',
+        labelI18n: { 'zh-CN': '相机方位角', 'en-US': 'Camera azimuth' },
+        type: 'range',
+        min: -180,
+        max: 180,
+        step: 1,
+        value: this.state.cameraAzimuth,
+      },
+      {
+        key: 'cameraElevation',
+        label: 'Camera elevation',
+        labelI18n: { 'zh-CN': '相机仰角', 'en-US': 'Camera elevation' },
+        type: 'range',
+        min: -89,
+        max: 89,
+        step: 1,
+        value: this.state.cameraElevation,
+      },
+      {
+        key: 'fov',
+        label: 'Field of view',
+        labelI18n: { 'zh-CN': '视场角', 'en-US': 'Field of view' },
+        type: 'range',
+        min: 20,
+        max: 100,
+        step: 1,
+        value: this.state.fov,
+      },
+      {
+        key: 'sliceAxis',
+        label: 'Slice axis',
+        labelI18n: { 'zh-CN': '切片轴向', 'en-US': 'Slice axis' },
+        type: 'select',
+        value: this.state.sliceAxis,
+        options: [
+          { value: 'x', label: 'X' },
+          { value: 'y', label: 'Y' },
+          { value: 'z', label: 'Z' },
+        ],
+      },
+      {
+        key: 'sliceRange',
+        label: 'Slice range',
+        labelI18n: { 'zh-CN': '切片范围', 'en-US': 'Slice range' },
+        type: 'text',
+        value: this.state.sliceRange,
+        hint: bi(this.api, 'Empty keeps the full axis; "min,max" restricts the slab.', '留空为整个轴向；"min,max" 限定切片范围。'),
+      },
+      seedParam(this.state.seed, this.api.locale === 'zh-CN'),
       actionButton('exportCsv', 'Export Points CSV', '导出点云 CSV'),
     ];
   }
@@ -177,6 +275,7 @@ export class PointCloud3DPlugin implements Plugin {
 
   async loadData(file: File) {
     const text = await file.text();
+    this.source = text;
     const parsed = this.parse(text);
     // FR-15 budget policy: keep the full cloud (≤ 1M points) when WebGPU is
     // available; otherwise downsample to the CPU budget and tell the user.
@@ -204,6 +303,8 @@ export class PointCloud3DPlugin implements Plugin {
     }
     this.rebuildMesh();
     this.fitCamera();
+    this.refreshSlice();
+    this.publish();
     this.draw();
   }
 
@@ -350,12 +451,81 @@ export class PointCloud3DPlugin implements Plugin {
     );
     controls.target.set(cx, cy, cz);
     const dist = radius * 2.6 + 1;
-    camera.position.set(cx + dist * 0.75, cy + dist * 0.55, cz + dist);
+    this.cameraDistance = dist;
+    this.cameraTarget = [cx, cy, cz];
     camera.near = Math.max(radius / 100, 1e-4);
     camera.far = Math.max(radius * 200, 100);
     camera.updateProjectionMatrix();
-    controls.update();
-    this.three.render();
+    this.applyCamera();
+  }
+
+  /** Place the camera on the declared sphere around the fitted target. */
+  private applyCamera() {
+    const three = this.three;
+    if (!three) return;
+    const [x, y, z] = cameraPosition(
+      this.state.cameraAzimuth,
+      this.state.cameraElevation,
+      this.cameraDistance,
+      this.cameraTarget,
+    );
+    three.camera.position.set(x, y, z);
+    three.camera.fov = this.state.fov;
+    three.camera.updateProjectionMatrix();
+    three.controls.target.set(this.cameraTarget[0], this.cameraTarget[1], this.cameraTarget[2]);
+    three.controls.update();
+    three.render();
+  }
+
+  /** Slab statistics for the declared axis and range. */
+  private refreshSlice(): void {
+    if (!this.state.hasData || this.state.count === 0) {
+      this.slice = null;
+      return;
+    }
+    const bounds = this.bounds();
+    const axisIndex = this.state.sliceAxis === 'x' ? 0 : this.state.sliceAxis === 'y' ? 1 : 2;
+    const range = parseSliceRange(this.state.sliceRange);
+    const mins = bounds ? [bounds.minX, bounds.minY, bounds.minZ] : [Number.NEGATIVE_INFINITY, Number.NEGATIVE_INFINITY, Number.NEGATIVE_INFINITY];
+    const maxs = bounds ? [bounds.maxX, bounds.maxY, bounds.maxZ] : [Number.POSITIVE_INFINITY, Number.POSITIVE_INFINITY, Number.POSITIVE_INFINITY];
+    const from = range ? range[0] : mins[axisIndex]!;
+    const to = range ? range[1] : maxs[axisIndex]!;
+    this.slice = sliceCloud(this.positions, this.state.sliceAxis, from, to);
+  }
+
+  /** Publish the camera, the slice statistics and the fingerprints. */
+  private publish(): void {
+    if (!this.state.hasData || this.state.count === 0) {
+      clearScienceOutputs(this.manifest.id);
+      return;
+    }
+    const api = this.api;
+    const s = this.state;
+    const metrics: ScienceMetric[] = [];
+    const push = (key: string, label: string, value: string, severity: ScienceMetric['severity'], hint?: string) =>
+      metrics.push({ key, label, value, severity, ...(hint ? { hint } : {}) });
+    push('pointCount', 'points', `${s.count}/${s.total}`, s.downsampled ? 'warn' : 'info', bi(api, 'Drawn / parsed points.', '绘制 / 解析点数。'));
+    push('cameraAzimuth', 'azimuth', `${fmtMetric(s.cameraAzimuth)}°`, 'info');
+    push('cameraElevation', 'elevation', `${fmtMetric(s.cameraElevation)}°`, 'info');
+    push('fov', 'fov', `${fmtMetric(s.fov)}°`, 'info');
+    push('cameraFingerprint', 'camera fingerprint', cameraFingerprint(s.cameraAzimuth, s.cameraElevation, s.fov), 'info', bi(api, 'Hash of the camera parameters; the same values reproduce the view.', '相机参数的哈希；相同参数可复现同一视角。'));
+    if (this.slice) {
+      const slice = this.slice;
+      push('sliceAxis', 'slice axis', slice.axis, 'info');
+      push('sliceRange', 'slice range', `${fmtMetric(slice.from)} … ${fmtMetric(slice.to)}`, 'info');
+      push('sliceCount', 'slice points', String(slice.count), slice.count === 0 ? 'warn' : 'info', bi(api, 'Points inside the slab.', '落在切片内的点数。'));
+      if (slice.count > 0) {
+        push('sliceMin', 'slice min', fmtMetric(slice.min), 'info');
+        push('sliceMax', 'slice max', fmtMetric(slice.max), 'info');
+        push('sliceMean', 'slice mean', fmtMetric(slice.mean), 'info');
+      }
+    }
+    push('seed', 'seed', String(s.seed), 'info');
+    push('positionsHash', 'coordinates fingerprint', positionsFingerprint(this.positions), 'info', bi(api, 'Hash of the loaded coordinates; a screenshot and these points share the source.', '已载入坐标的哈希；截图与这些点同源。'));
+    if (this.source) {
+      push('dataHash', 'data fingerprint', dataFingerprint(this.source), 'info', bi(api, 'FNV-1a ×2 of the source text.', '源文本的双重 FNV-1a 指纹。'));
+    }
+    setScienceOutputs(this.manifest.id, metrics);
   }
 
   private draw() {
