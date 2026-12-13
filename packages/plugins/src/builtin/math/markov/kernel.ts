@@ -387,6 +387,105 @@ export function simulateChain(P: number[][], initial: ArrayLike<number>, steps: 
   return out;
 }
 
+// ---- mixing & MCMC diagnostics -----------------------------------------------------
+
+/** Total variation distance ½·Σ|p−q|. */
+export function totalVariation(p: ArrayLike<number>, q: ArrayLike<number>): number {
+  let s = 0;
+  for (let i = 0; i < p.length; i += 1) s += Math.abs(p[i]! - q[i]!);
+  return s / 2;
+}
+
+/**
+ * Mixing time: smallest t with TV distance ‖π₀Pᵗ − π‖ ≤ tol, capped at
+ * `maxSteps`. Returns `null` when the chain never mixes within the budget
+ * (e.g. periodic or reducible chains).
+ */
+export function mixingTime(
+  P: number[][],
+  pi: ArrayLike<number>,
+  initial: ArrayLike<number>,
+  tol = 1e-3,
+  maxSteps = 10000,
+): number | null {
+  let dist = Array.from(initial);
+  for (let t = 0; t <= maxSteps; t += 1) {
+    if (totalVariation(dist, pi) <= tol) return t;
+    dist = stepDistribution(dist, P);
+  }
+  return null;
+}
+
+/**
+ * Integrated autocorrelation time τ = 1 + 2·Σ_{k=1}^{L} ρ_k, with ρ_k the lag-k
+ * autocorrelation of a scalar observable. Truncates when ρ_k ≤ 0 (Geyer rule).
+ */
+export function autocorrTime(values: ArrayLike<number>, maxLag = 100): number {
+  const n = values.length;
+  if (n < 2) return NaN;
+  let mean = 0;
+  for (let i = 0; i < n; i += 1) mean += values[i]!;
+  mean /= n;
+  let c0 = 0;
+  for (let i = 0; i < n; i += 1) c0 += (values[i]! - mean) ** 2;
+  c0 /= n;
+  if (c0 === 0) return 1;
+  let tau = 1;
+  for (let k = 1; k <= Math.min(maxLag, n - 2); k += 1) {
+    let ck = 0;
+    for (let i = 0; i + k < n; i += 1) ck += (values[i]! - mean) * (values[i + k]! - mean);
+    ck /= n;
+    const rho = ck / c0;
+    if (rho <= 0) break;
+    tau += 2 * rho;
+  }
+  return tau;
+}
+
+export interface RhatResult {
+  /** Gelman–Rubin potential scale reduction factor (should be < 1.01 when mixed). */
+  rhat: number;
+  /** Effective sample size across all chains after autocorrelation correction. */
+  ess: number;
+}
+
+/**
+ * Gelman–Rubin R-hat and effective sample size for `chains` parallel traces of
+ * a scalar observable. R-hat = sqrt(((n−1)/n·W + B/n)/W) with W the within-chain
+ * variance and B the between-chain variance; ESS = M·N/τ with τ the mean
+ * integrated autocorrelation time. Returns NaN for degenerate inputs.
+ */
+export function mcmcDiagnostics(chains: number[][], burnIn = 0): RhatResult {
+  const m = chains.length;
+  if (m < 2) return { rhat: NaN, ess: NaN };
+  const kept = chains.map((c) => c.slice(burnIn));
+  const n = Math.min(...kept.map((c) => c.length));
+  if (n < 2) return { rhat: NaN, ess: NaN };
+  const means = kept.map((c) => {
+    let s = 0;
+    for (let i = 0; i < n; i += 1) s += c[i]!;
+    return s / n;
+  });
+  const grand = means.reduce((s, v) => s + v, 0) / m;
+  let W = 0;
+  for (let j = 0; j < m; j += 1) {
+    let v = 0;
+    for (let i = 0; i < n; i += 1) v += (kept[j]![i]! - means[j]!) ** 2;
+    W += v / (n - 1);
+  }
+  W /= m;
+  let B = 0;
+  for (let j = 0; j < m; j += 1) B += n * (means[j]! - grand) ** 2;
+  B /= m - 1;
+  const varPlus = ((n - 1) / n) * W + B / n;
+  const rhat = W > 0 ? Math.sqrt(varPlus / W) : 1;
+  let tauSum = 0;
+  for (const c of kept) tauSum += autocorrTime(c);
+  const tau = tauSum / m;
+  const ess = tau > 0 ? (m * n) / tau : m * n;
+  return { rhat, ess };
+}
+
 // ---- embedded benchmarks -----------------------------------------------------
 
 export interface MarkovBenchmark {
@@ -401,6 +500,11 @@ export interface MarkovBenchmark {
   /** PageRank damped 2-cycle -> uniform + fixed-point residual on a web graph. */
   pagerankUniformMaxAbsErr: number;
   pagerankFixedPointResidual: number;
+  /** MCMC diagnostics: weather-chain mixing time, R-hat & ESS from 4 seeded chains. */
+  mixingTimeSteps: number;
+  rhat: number;
+  ess: number;
+  totalSamples: number;
   pass: boolean;
 }
 
@@ -486,13 +590,23 @@ export function runMarkovBenchmark(): MarkovBenchmark {
   const G = WEB5_MATRIX.map((row) => row.map((v) => d * v + (1 - d) / n));
   const pagerankFixedPointResidual = l1Distance(stepDistribution(prWeb.pi, G), prWeb.pi);
 
+  // (5) MCMC diagnostics: weather-chain mixing time (TV ≤ 1e-3) is finite;
+  // four seeded chains must agree (R-hat < 1.01) and ESS ≤ total samples.
+  const mixSteps = mixingTime(weather, wExact, [1, 0], 1e-3, 10000);
+  const chains = [1, 2, 3, 4].map((s) => simulateChain(weather, [0.5, 0.5], 3000, s * 7919));
+  const diag = mcmcDiagnostics(chains, 200);
+  const totalSamples = 4 * (3000 - 200);
+  const mcmcOk = mixSteps !== null && mixSteps > 0 && diag.rhat < 1.01 &&
+    diag.ess > 0 && diag.ess <= totalSamples;
+
   const pass =
     weatherMaxAbsErr < 1e-10 &&
     doublyStochasticMaxAbsErr < 1e-12 &&
     ruinStepsMaxAbsErr < 1e-9 &&
     ruinProbMaxAbsErr < 1e-9 &&
     pagerankUniformMaxAbsErr < 1e-12 &&
-    pagerankFixedPointResidual < 1e-12;
+    pagerankFixedPointResidual < 1e-12 &&
+    mcmcOk;
 
   return {
     weatherMaxAbsErr,
@@ -502,6 +616,10 @@ export function runMarkovBenchmark(): MarkovBenchmark {
     ruinProbMaxAbsErr,
     pagerankUniformMaxAbsErr,
     pagerankFixedPointResidual,
+    mixingTimeSteps: mixSteps ?? -1,
+    rhat: diag.rhat,
+    ess: diag.ess,
+    totalSamples,
     pass,
   };
 }

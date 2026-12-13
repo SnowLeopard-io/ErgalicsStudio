@@ -3,9 +3,12 @@ import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import {
   absorbingAnalysis,
+  autocorrTime,
   chainPeriod,
   isIrreducible,
   matrixInverse,
+  mcmcDiagnostics,
+  mixingTime,
   pageRank,
   parseInitial,
   parseMatrixText,
@@ -16,6 +19,7 @@ import {
   steadyStateByPower,
   stepDistribution,
   stochasticize,
+  totalVariation,
   WEB5_MATRIX,
 } from '../packages/plugins/src/builtin/math/markov/kernel';
 
@@ -222,7 +226,7 @@ describe('stats-markov trajectory simulation', () => {
 });
 
 describe('stats-markov embedded benchmark suite', () => {
-  it('passes all four acceptance scenarios against closed-form ground truth', () => {
+  it('passes all acceptance scenarios against closed-form ground truth', () => {
     const bench = runMarkovBenchmark();
     expect(bench.weatherMaxAbsErr).toBeLessThan(1e-10);
     expect(bench.doublyStochasticMaxAbsErr).toBeLessThan(1e-12);
@@ -230,6 +234,10 @@ describe('stats-markov embedded benchmark suite', () => {
     expect(bench.ruinProbMaxAbsErr).toBeLessThan(1e-9);
     expect(bench.pagerankUniformMaxAbsErr).toBeLessThan(1e-12);
     expect(bench.pagerankFixedPointResidual).toBeLessThan(1e-12);
+    expect(bench.mixingTimeSteps).toBeGreaterThan(0);
+    expect(bench.rhat).toBeLessThan(1.01);
+    expect(bench.ess).toBeGreaterThan(0);
+    expect(bench.ess).toBeLessThanOrEqual(bench.totalSamples);
     expect(bench.pass).toBe(true);
   });
 
@@ -255,5 +263,40 @@ describe('stats-markov shipped example data', () => {
     // row sums are exactly 1 after stochasticization
     const st = stochasticize(parsed!.rows)!;
     for (const row of st.P) expect(row.reduce((a, v) => a + v, 0)).toBeCloseTo(1, 12);
+  });
+});
+
+describe('stats-markov mixing & MCMC diagnostics', () => {
+  it('total variation is a proper metric on distributions', () => {
+    expect(totalVariation([1, 0], [1, 0])).toBe(0);
+    expect(totalVariation([1, 0], [0, 1])).toBe(1);
+    expect(totalVariation([0.5, 0.5], [0, 1])).toBeCloseTo(0.5, 12);
+  });
+
+  it('weather chain mixes in a finite number of steps and a periodic chain never does', () => {
+    const pi = steadyStateByPower(WEATHER).pi;
+    const mix = mixingTime(WEATHER, pi, [1, 0], 1e-3, 10000);
+    expect(mix).not.toBeNull();
+    expect(mix!).toBeGreaterThan(0);
+    expect(mix!).toBeLessThan(20);
+    // 2-cycle from a non-stationary start never converges in TV < 1e-3.
+    const cycle = [[0, 1], [1, 0]];
+    expect(mixingTime(cycle, [0.5, 0.5], [1, 0], 1e-3, 200)).toBeNull();
+  });
+
+  it('integrated autocorrelation time exceeds 1 for a correlated chain', () => {
+    const trace = simulateChain(WEATHER, [0.5, 0.5], 5000, 11);
+    expect(autocorrTime(trace)).toBeGreaterThan(1);
+    expect(autocorrTime([1, 1, 1, 1])).toBe(1); // zero variance
+  });
+
+  it('R-hat < 1.01 and ESS ≤ total for agreeing seeded chains', () => {
+    const chains = [1, 2, 3, 4].map((s) => simulateChain(WEATHER, [0.5, 0.5], 3000, s * 7919));
+    const d = mcmcDiagnostics(chains, 200);
+    expect(d.rhat).toBeLessThan(1.01);
+    expect(d.ess).toBeGreaterThan(0);
+    expect(d.ess).toBeLessThanOrEqual(4 * 2800);
+    // single chain is degenerate
+    expect(Number.isNaN(mcmcDiagnostics([chains[0]!]).rhat)).toBe(true);
   });
 });

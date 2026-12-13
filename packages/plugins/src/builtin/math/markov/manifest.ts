@@ -28,21 +28,22 @@ export const statsMarkovManifest: PluginManifest = {
   entry: 'example.stats-markov',
   category: 'scientific',
   research: {
-    tier: 'quasi-research',
+    tier: 'research',
     benchmarks: [
       'markov-weather-steady',
       'markov-doubly-stochastic',
       'markov-absorbing-ruin',
       'markov-pagerank-fixedpoint',
+      'markov-mcmc-diagnostics',
     ],
     reproducible: true,
     notes:
-      'Benchmarks vs analytic ground truth: (1) weather P=[[0.9,0.1],[0.45,0.55]] steady state (9/11, 2/11), error < 1e-10; (2) doubly stochastic matrix -> uniform stationary distribution; (3) gambler\'s ruin with $1/$2 transient states: expected absorption time 2 and ruin probability 2/3, error < 1e-9; (4) PageRank fixed-point residual < 1e-12 with damping 0.85 (Page & Brin 1998). Uniform relative-error convention for the scale benchmarks, absolute error for the linear solves.',
+      'Benchmarks vs analytic ground truth: (1) weather P=[[0.9,0.1],[0.45,0.55]] steady state (9/11, 2/11), error < 1e-10; (2) doubly stochastic matrix -> uniform stationary distribution; (3) gambler\'s ruin with $1/$2 transient states: expected absorption time 2 and ruin probability 2/3, error < 1e-9; (4) PageRank fixed-point residual < 1e-12 with damping 0.85 (Page & Brin 1998); (5) MCMC diagnostics on the weather chain: finite mixing time (TV ≤ 1e-3), Gelman–Rubin R-hat < 1.01 over four seeded chains and ESS ≤ total samples after autocorrelation correction. Uniform relative-error convention for the scale benchmarks, absolute error for the linear solves.',
     notesI18n: {
       'zh-CN':
-        '基准对照解析真值：① 天气模型 P=[[0.9,0.1],[0.45,0.55]] 稳态 = (9/11, 2/11)，误差 < 1e-10；② 双随机矩阵稳态 = 均匀分布；③ 赌徒破产链（$1/$2 瞬态）：期望吸收步数 2、破产概率 2/3，误差 < 1e-9；④ 阻尼 0.85 的 PageRank 不动点残差 < 1e-12（Page & Brin 1998）。线性求解采用绝对误差口径。',
+        '基准对照解析真值：① 天气模型 P=[[0.9,0.1],[0.45,0.55]] 稳态 = (9/11, 2/11)，误差 < 1e-10；② 双随机矩阵稳态 = 均匀分布；③ 赌徒破产链（$1/$2 瞬态）：期望吸收步数 2、破产概率 2/3，误差 < 1e-9；④ 阻尼 0.85 的 PageRank 不动点残差 < 1e-12（Page & Brin 1998）；⑤ 天气链 MCMC 诊断：有限混合时间（TV ≤ 1e-3）、四条固定种子链的 Gelman–Rubin R-hat < 1.01、自相关校正后 ESS ≤ 总样本数。线性求解采用绝对误差口径。',
       'en-US':
-        "Benchmarks vs analytic ground truth: (1) weather P=[[0.9,0.1],[0.45,0.55]] steady state (9/11, 2/11), error < 1e-10; (2) doubly stochastic matrix -> uniform stationary distribution; (3) gambler's ruin with $1/$2 transient states: expected absorption time 2 and ruin probability 2/3, error < 1e-9; (4) PageRank fixed-point residual < 1e-12 with damping 0.85 (Page & Brin 1998). Uniform relative-error convention for the scale benchmarks, absolute error for the linear solves.",
+        "Benchmarks vs analytic ground truth: (1) weather P=[[0.9,0.1],[0.45,0.55]] steady state (9/11, 2/11), error < 1e-10; (2) doubly stochastic matrix -> uniform stationary distribution; (3) gambler's ruin with $1/$2 transient states: expected absorption time 2 and ruin probability 2/3, error < 1e-9; (4) PageRank fixed-point residual < 1e-12 with damping 0.85 (Page & Brin 1998); (5) MCMC diagnostics on the weather chain: finite mixing time (TV ≤ 1e-3), Gelman–Rubin R-hat < 1.01 over four seeded chains and ESS ≤ total samples after autocorrelation correction. Uniform relative-error convention for the scale benchmarks, absolute error for the linear solves.",
     },
   },
   formats: [
