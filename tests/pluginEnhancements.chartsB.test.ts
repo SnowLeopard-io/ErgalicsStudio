@@ -152,7 +152,7 @@ describe('violin CSV export (computed-stat plugin)', () => {
     expect(defs.filter((d) => d.key.startsWith('export')).map((d) => d.key)).toEqual(['exportCsv']);
   });
 
-  it('exports name,min,q1,median,q3,max,n per group after loadData', async () => {
+  it('exports the five-number summary plus the density and test columns', async () => {
     const { api, exportFile } = fakeApi();
     const plugin = new ViolinPlotPlugin();
     await startWith(plugin, api, VIOLIN_SAMPLE());
@@ -161,9 +161,14 @@ describe('violin CSV export (computed-stat plugin)', () => {
     expect(exportFile.mock.calls[0]![0]).toMatch(/\.csv$/);
     const text = await csvText(exportFile);
     const lines = text.split('\r\n');
-    expect(lines[0]).toBe('name,min,q1,median,q3,max,n');
-    expect(lines).toContain('A,1,2,3,4,4,4');
-    expect(lines).toContain('B,10,10,20,20,20,2');
+    expect(lines[0]).toBe(
+      'name,min,q1,median,q3,max,n,bw,bwMethod,tail,supportLow,supportHigh,coveredMass,mean,sd,pValue',
+    );
+    // Research spec 021: the quartiles are the type-7 quantiles the box plot
+    // plugin uses (A = [1,2,3,4] → q1 1.75, median 2.5, q3 3.25).
+    expect(lines[1]!.startsWith('A,1,1.75,2.5,3.25,4,4,')).toBe(true);
+    expect(lines[2]!.startsWith('B,10,12.5,15,17.5,20,2,')).toBe(true);
+    expect(lines).toHaveLength(3); // header + 2 groups
   });
 
   it('refuses CSV export (no exportFile call) before data is loaded', async () => {

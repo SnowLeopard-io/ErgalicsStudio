@@ -267,6 +267,20 @@ import {
   resolveParentChains,
   type TreemapLayout,
 } from '../packages/plugins/src/builtin/charts/treemap/tree';
+import { ViolinPlotPlugin } from '../packages/plugins/src/builtin/charts/violinPlot/plugin';
+import {
+  bootstrapBandwidth,
+  compareGroups,
+  densityFingerprint,
+  gaussianKernel,
+  integrate,
+  kde,
+  kdeAt,
+  resolveBandwidth,
+  scottBandwidth,
+  silvermanBandwidth,
+  summarizeGroup,
+} from '../packages/plugins/src/builtin/charts/violinPlot/density';
 
 beforeAll(() => {
   (globalThis as { requestAnimationFrame?: unknown }).requestAnimationFrame = () => 1;
@@ -5199,6 +5213,299 @@ describe('treemap · plugin', () => {
       const caption = String(sheetCalls(host).at(-1)![1].caption);
       expect(caption).toContain('area conservation PASS');
       expect(caption).toContain('tree fingerprint');
+    } finally {
+      setFigureSheetHost(null);
+    }
+  });
+});
+
+
+// ---- Violin plot (PDF 021) ----------------------------------------------------
+
+const VIOLIN_A = [1, 2, 3, 4];
+const VIOLIN_B = [10, 20];
+
+describe('violin · bandwidth rules and density', () => {
+  it('reproduces the SciPy bandwidth rules', () => {
+    const values = [1, 2, 3, 4, 5, 6, 7, 8, 9, 100];
+    const n = values.length;
+    const mean = values.reduce((sum, value) => sum + value, 0) / n;
+    const sd = Math.sqrt(values.reduce((sum, value) => sum + (value - mean) ** 2, 0) / (n - 1));
+    const sorted = [...values].sort((a, b) => a - b);
+    const quantile = (p: number): number => {
+      const index = p * (sorted.length - 1);
+      const low = Math.floor(index);
+      const high = Math.ceil(index);
+      return sorted[low]! + (sorted[high]! - sorted[low]!) * (index - low);
+    };
+    const iqr = quantile(0.75) - quantile(0.25);
+    // Scott = σ·n^(−1/5); Silverman = 0.9·min(σ, IQR/1.34)·n^(−1/5) (SciPy).
+    expect(scottBandwidth(values)).toBeCloseTo(sd * n ** -0.2, 12);
+    expect(silvermanBandwidth(values)).toBeCloseTo(0.9 * Math.min(sd, iqr / 1.34) * n ** -0.2, 12);
+    expect(silvermanBandwidth(values)).toBeLessThan(scottBandwidth(values));
+    expect(resolveBandwidth(values, 'manual', 0.5)).toEqual({ bw: 0.5, method: 'manual', fallback: false });
+    expect(resolveBandwidth(values, 'manual', 0)).toMatchObject({ bw: 1, fallback: true });
+  });
+
+  it('falls back when the rule degenerates and reports a single observation', () => {
+    const identical = [5, 5, 5, 5, 5];
+    expect(Number.isNaN(silvermanBandwidth(identical))).toBe(true);
+    // Scott has no IQR term: with σ = 0 it returns 0, which the resolver turns
+    // into the same fallback.
+    expect(scottBandwidth(identical)).toBe(0);
+    expect(resolveBandwidth(identical, 'scott').fallback).toBe(true);
+    const fallback = resolveBandwidth(identical, 'silverman');
+    expect(fallback.fallback).toBe(true);
+    expect(fallback.bw).toBeGreaterThan(0);
+    const density = kde(identical, { method: 'silverman', tail: 'none' });
+    expect(density.fallback).toBe(true);
+    expect(density.degenerate).toBe(false); // five identical points still have a density
+    expect(Math.max(...density.y)).toBeGreaterThan(0);
+    // A single observation cannot carry a density.
+    const single = kde([7], { method: 'scott', tail: 'none' });
+    expect(single.degenerate).toBe(true);
+    const empty = kde([], { method: 'scott', tail: 'none' });
+    expect(empty.degenerate).toBe(true);
+    expect(empty.n).toBe(0);
+  });
+
+  it('normalises the density to one and reports the mass a cut tail loses', () => {
+    const values = [1, 2, 3, 4, 5, 6, 7, 8];
+    const full = kde(values, { method: 'silverman', tail: 'none', points: 512 });
+    // KDE 积分为 1（误差 < 1e-6）: the density is a probability density over
+    // the whole line, checked here on a grid ten bandwidths wide.
+    const reach = 10 * full.bw;
+    const wideX: number[] = [];
+    const wideY: number[] = [];
+    for (let i = 0; i < 4000; i += 1) {
+      const x = values[0]! - reach + ((2 * reach + (values.at(-1)! - values[0]!)) * i) / 3999;
+      wideX.push(x);
+      wideY.push(kdeAt(values, x, full.bw));
+    }
+    expect(Math.abs(integrate(wideX, wideY) - 1)).toBeLessThan(1e-6);
+    // The evaluated support keeps almost all of it, and says how much.
+    expect(full.covered).toBeGreaterThan(0.99);
+    expect(full.covered).toBeCloseTo(integrate(full.x, full.y), 12);
+    const exact = kde(values, { method: 'silverman', tail: '0', points: 512 });
+    expect(exact.support).toEqual([1, 8]);
+    expect(exact.covered).toBeLessThan(1);
+    expect(exact.covered).toBeCloseTo(integrate(exact.x, exact.y), 12);
+    const oneBw = kde(values, { method: 'silverman', tail: 'max', points: 512 });
+    expect(oneBw.support[0]).toBeCloseTo(1 - oneBw.bw, 12);
+    expect(oneBw.support[1]).toBeCloseTo(8 + oneBw.bw, 12);
+    expect(oneBw.covered).toBeGreaterThan(exact.covered);
+    expect(full.support[0]).toBeCloseTo(1 - 3 * full.bw, 12);
+    // The density is the mean of the kernels, evaluated by an independent sum.
+    const x0 = 4.5;
+    const direct = values.reduce((sum, value) => sum + gaussianKernel((x0 - value) / full.bw), 0) / (values.length * full.bw);
+    expect(kdeAt(values, x0, full.bw)).toBeCloseTo(direct, 12);
+    // The density peaks near the middle of the data and decays at the edge.
+    expect(kdeAt(values, 4.5, full.bw)).toBeGreaterThan(kdeAt(values, 1, full.bw));
+  });
+
+  it('summarises a group with the shared type-7 quantiles', () => {
+    const summary = summarizeGroup('A', VIOLIN_A);
+    expect(summary).toMatchObject({ name: 'A', n: 4, min: 1, max: 4 });
+    expect(summary.q1).toBeCloseTo(1.75, 12);
+    expect(summary.median).toBeCloseTo(2.5, 12);
+    expect(summary.q3).toBeCloseTo(3.25, 12);
+    expect(summary.mean).toBeCloseTo(2.5, 12);
+    expect(summary.sd).toBeCloseTo(Math.sqrt(5 / 3), 12);
+    expect(summarizeGroup('empty', []).n).toBe(0);
+    expect(Number.isNaN(summarizeGroup('empty', []).median)).toBe(true);
+  });
+});
+
+describe('violin · bandwidth interval and group tests', () => {
+  it('bootstraps the bandwidth reproducibly under the seed', () => {
+    const values = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12];
+    const first = bootstrapBandwidth(values, 'silverman', 42);
+    const again = bootstrapBandwidth(values, 'silverman', 42);
+    expect(first.method).toBe('bootstrap');
+    expect(again.low).toBe(first.low);
+    expect(again.high).toBe(first.high);
+    const point = resolveBandwidth(values, 'silverman').bw;
+    expect(first.low).toBeLessThanOrEqual(point + 1e-12);
+    expect(first.high).toBeGreaterThanOrEqual(point - 1e-12);
+    expect(bootstrapBandwidth([1, 2], 'silverman', 42)).toMatchObject({ method: 'none' });
+    expect(bootstrapBandwidth(values, 'manual', 42)).toMatchObject({ method: 'none' });
+  });
+
+  it('compares two groups with the exact Mann–Whitney p', () => {
+    const groups = [
+      { name: 'A', values: VIOLIN_A },
+      { name: 'B', values: VIOLIN_B },
+    ];
+    const result = compareGroups(groups, 'mannwhitney', { seed: 42 })!;
+    expect(result.test).toBe('mannwhitney');
+    // Fully separated samples, n = 4 vs 2: the exact two-sided p is 2/15.
+    expect(result.p).toBeCloseTo(2 / 15, 12);
+    expect(result.pairs).toHaveLength(1);
+    expect(result.pairs[0]).toMatchObject({ a: 'A', b: 'B' });
+    expect(result.pairs[0]!.deltaMedian).toBeCloseTo(2.5 - 15, 12);
+    expect(result.kruskal).toBeNull();
+    expect(result.n).toBe(6);
+    // Overlapping samples are not significant.
+    const overlapping = compareGroups(
+      [
+        { name: 'A', values: [1, 2, 3, 4, 5] },
+        { name: 'B', values: [2, 3, 4, 5, 6] },
+      ],
+      'mannwhitney',
+      {},
+    )!;
+    expect(overlapping.p).toBeGreaterThan(0.4);
+    expect(overlapping.p).toBeGreaterThan(0.05); // overlapping samples are not significant
+    expect(compareGroups(groups, 'none')).toBeNull();
+    expect(compareGroups([{ name: 'A', values: [] }], 'kruskal')).toBeNull();
+  });
+
+  it('Holm-adjusts every pair and reports the Kruskal–Wallis omnibus p', () => {
+    const groups = [
+      { name: 'A', values: [1, 2, 3, 4] },
+      { name: 'B', values: [10, 11, 12, 13] },
+      { name: 'C', values: [40, 41, 42, 43] },
+    ];
+    const pairs = compareGroups(groups, 'mannwhitney', { seed: 7 })!;
+    expect(pairs.pairs).toHaveLength(3);
+    for (const pair of pairs.pairs) {
+      expect(pair.adjusted).toBeGreaterThanOrEqual(pair.p);
+      expect(pair.adjusted).toBeLessThanOrEqual(1);
+    }
+    expect(pairs.pairs[0]!.adjusted).toBeCloseTo(Math.min(1, 3 * pairs.pairs[0]!.p), 12);
+    // The headline p is the smallest adjusted p.
+    expect(pairs.p).toBe(Math.min(...pairs.pairs.map((pair) => pair.adjusted)));
+
+    const omnibus = compareGroups(groups, 'kruskal', {})!;
+    expect(omnibus.test).toBe('kruskal');
+    expect(omnibus.kruskal!.df).toBe(2);
+    expect(omnibus.kruskal!.h).toBeGreaterThan(0);
+    expect(omnibus.p).toBeCloseTo(omnibus.kruskal!.p, 12);
+    expect(omnibus.p).toBeLessThan(0.05);
+  });
+
+  it('fingerprints the groups and the density parameters', () => {
+    const groups = [
+      { name: 'A', values: VIOLIN_A },
+      { name: 'B', values: VIOLIN_B },
+    ];
+    const first = densityFingerprint(groups, 'silverman|none');
+    expect(first).toMatch(/^[0-9a-f]{16}$/);
+    expect(densityFingerprint(groups, 'silverman|none')).toBe(first);
+    expect(densityFingerprint(groups, 'scott|none')).not.toBe(first);
+    expect(densityFingerprint([{ name: 'A', values: [1, 2, 3, 5] }, groups[1]!], 'silverman|none')).not.toBe(first);
+  });
+});
+
+async function startViolin(text: string) {
+  const out = fakeApi();
+  const plugin = new ViolinPlotPlugin();
+  await plugin.init(out.api);
+  await plugin.loadData?.(new File([text], 'violin.csv'));
+  return { plugin, ...out };
+}
+
+describe('violin · plugin', () => {
+  const sample = 'A,1\nA,2\nA,3\nA,4\nB,10\nB,20\n';
+
+  it('declares the spec parameters and publishes the summary with the bandwidth', async () => {
+    const { plugin } = await startViolin(sample);
+    const defs = plugin.getParams();
+    const pick = (key: string) => defs.find((d: ParamDefinition) => d.key === key)!;
+    expect(pick('bwMethod')).toMatchObject({ type: 'select', value: 'silverman' });
+    expect(pick('bandwidth')).toMatchObject({ type: 'number', value: 1 });
+    expect(pick('cut')).toMatchObject({ type: 'select', value: 'none' });
+    expect(pick('test')).toMatchObject({ type: 'select', value: 'none' });
+    expect(pick('alpha')).toMatchObject({ type: 'number', value: 0.05 });
+    expect(pick('seed')).toMatchObject({ type: 'number', value: 42 });
+    const options = (key: string) => {
+      const def = pick(key);
+      return def.type === 'select' ? def.options.map((o) => o.value) : [];
+    };
+    expect(options('bwMethod')).toEqual(['silverman', 'scott', 'manual']);
+    expect(options('cut')).toEqual(['none', 'max', '0']);
+    expect(options('test')).toEqual(['none', 'mannwhitney', 'kruskal']);
+    for (const def of defs) {
+      expect(def.labelI18n?.['zh-CN'], def.key + ' zh').toBeTruthy();
+      expect(def.labelI18n?.['en-US'], def.key + ' en').toBeTruthy();
+    }
+
+    const byKey = published(plugin.manifest.id);
+    expect(byKey['median:A']).toBe('2.5');
+    expect(byKey['q1:A']).toBe('1.75');
+    expect(byKey['q3:A']).toBe('3.25');
+    expect(byKey['n:A']).toBe('4');
+    expect(byKey['n:B']).toBe('2');
+    expect(byKey.bwMethod).toBe('silverman');
+    expect(Number(byKey.covered)).toBeGreaterThan(0.99);
+    expect(byKey.seed).toBe('42');
+    expect(byKey.densityFingerprint).toMatch(/^[0-9a-f]{16}$/);
+    expect(byKey.dataHash).toMatch(/^[0-9a-f]{16}$/);
+    expect(byKey.pValue).toBeUndefined();
+  });
+
+  it('follows the bandwidth rule, the tail rule and the manual value', async () => {
+    const { plugin } = await startViolin(sample);
+    const bwOf = (key: string): number => Number(published(plugin.manifest.id)[key]);
+    const silverman = bwOf('bw:A');
+    // The published number is formatted to four significant digits.
+    expect(silverman).toBeCloseTo(resolveBandwidth(VIOLIN_A, 'silverman').bw, 3);
+    plugin.updateParams({ bwMethod: 'scott' });
+    expect(bwOf('bw:A')).toBeCloseTo(resolveBandwidth(VIOLIN_A, 'scott').bw, 3);
+    expect(bwOf('bw:A')).toBeGreaterThan(silverman);
+    plugin.updateParams({ bwMethod: 'manual', bandwidth: 0.25 });
+    expect(bwOf('bw:A')).toBeCloseTo(0.25, 12);
+    // The tail rule moves the support and the covered mass.
+    plugin.updateParams({ bwMethod: 'silverman', cut: '0' });
+    expect(Number(published(plugin.manifest.id).covered)).toBeLessThan(1);
+    plugin.updateParams({ cut: 'none' });
+    expect(Number(published(plugin.manifest.id).covered)).toBeGreaterThan(0.99);
+  });
+
+  it('runs the group test when asked and reports the p-value', async () => {
+    const { plugin } = await startViolin(sample);
+    plugin.updateParams({ test: 'mannwhitney' });
+    const byKey = published(plugin.manifest.id);
+    expect(byKey.test).toBe('mannwhitney');
+    expect(byKey.pValue).toBe('0.1333'); // 2/15, the exact Mann–Whitney p
+    expect(byKey['pair:A-B']).toContain('p 0.1333');
+    plugin.updateParams({ test: 'kruskal' });
+    const kruskal = published(plugin.manifest.id);
+    expect(kruskal.test).toBe('kruskal');
+    expect(Number(kruskal.kruskalH)).toBeGreaterThan(0);
+    plugin.updateParams({ test: 'none' });
+    expect(published(plugin.manifest.id).pValue).toBeUndefined();
+  });
+
+  it('warns and degrades gracefully for a single-observation group', async () => {
+    const { plugin } = await startViolin('A,5\nB,1\nB,2\nB,3\n');
+    const byKey = published(plugin.manifest.id);
+    expect(byKey['n:A']).toBe('1');
+    expect(byKey.degenerate).toBe('yes');
+    expect(() => plugin.updateParams({ bwMethod: 'scott' })).not.toThrow();
+  });
+
+  it('pushes the silhouettes and the box overlay into Figure Studio', async () => {
+    const host = figureHost();
+    setFigureSheetHost(host);
+    try {
+      const { plugin } = await startViolin(sample);
+      plugin.updateParams({ sendToFigure: true });
+      await vi.waitFor(() => expect(host.addPanel).toHaveBeenCalledTimes(1));
+      const spec = panelCalls(host)[0]![1];
+      expect(spec.title).toBe('Violin plot');
+      const silhouette = spec.series[0]!;
+      expect(silhouette.name).toBe('A');
+      expect(silhouette.points![0]).toEqual(silhouette.points!.at(-1));
+      expect(silhouette.points!.length).toBeGreaterThan(100);
+      // The IQR box and the median line follow the type-7 quantiles.
+      const iqr = spec.series.find((series) => series.name === 'A · IQR')!;
+      expect(iqr.points!.map((point) => point.y)).toEqual([1.75, 1.75, 3.25, 3.25, 1.75]);
+      const median = spec.series.find((series) => series.name === 'A · median')!;
+      expect(median.points!.every((point) => point.y === 2.5)).toBe(true);
+      const caption = String(sheetCalls(host).at(-1)![1].caption);
+      expect(caption).toContain('bandwidth');
+      expect(caption).toContain('density fingerprint');
     } finally {
       setFigureSheetHost(null);
     }
