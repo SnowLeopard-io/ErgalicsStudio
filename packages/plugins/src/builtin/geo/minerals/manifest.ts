@@ -19,7 +19,7 @@ export const mineralsManifest: PluginManifest = {
   category: 'scientific',
   sandbox: 'trusted',
   research: {
-    tier: 'research',
+    tier: 'quasi-research',
     units: { hardness: 'Mohs', density: 'g/cm³', birefringence: 'dimensionless', retardation: 'nm' },
     benchmarks: ['cell-cubic', 'cell-hexagonal', 'retardation-calcite', 'identify-quartz', 'database-sanity'],
     reproducible: true,

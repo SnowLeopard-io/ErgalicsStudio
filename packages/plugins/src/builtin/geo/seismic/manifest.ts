@@ -19,7 +19,7 @@ export const seismicManifest: PluginManifest = {
   category: 'scientific',
   sandbox: 'trusted',
   research: {
-    tier: 'research',
+    tier: 'quasi-research',
     units: { depth: 'km', velocity: 'km/s', time: 's', magnitude: 'Mw', energy: 'J' },
     benchmarks: ['travel-time-monotonic', 'shadow-zone', 'magnitude-energy', 'cfl-stability'],
     reproducible: true,
