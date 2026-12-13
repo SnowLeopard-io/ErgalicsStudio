@@ -5,9 +5,10 @@
 //     PNG now. Among chart plugins, CSV export survives on the computed-stat
 //     violin plot and on the research-grade bar chart (research spec 001: the
 //     CSV must agree row by row with the plotted bars); the passthrough charts
-//     (network, parallel coordinates, polar, sankey, treemap) declare no export
+//     (parallel coordinates, polar, sankey, treemap) declare no export
 //     buttons at all. The research-grade bubble chart (spec 003) also keeps a
-//     CSV so every source row reconciles with the drawn bubble.
+//     CSV so every source row reconciles with the drawn bubble, and the
+//     network graph (spec 010) exports its edge table.
 //   - bar chart gains a Sort select; violin gains Show Points jitter
 //
 // Node environment: no real canvas — a recording canvas whose 2-D context
@@ -128,7 +129,6 @@ interface PassthroughCaseDef {
 }
 
 const PASSTHROUGH_CASES: PassthroughCaseDef[] = [
-  { id: 'network', make: () => new NetworkGraphPlugin() },
   { id: 'parallel', make: () => new ParallelCoordinatesPlugin() },
   { id: 'polar', make: () => new PolarPlotPlugin() },
   { id: 'sankey', make: () => new SankeyPlugin() },
@@ -293,6 +293,44 @@ describe('bubble chart CSV export (research-grade plugin)', () => {
   it('refuses CSV export (no exportFile call) before data is loaded', async () => {
     const { api, exportFile, notify } = fakeApi();
     const plugin = new BubbleChartPlugin();
+    await plugin.init(api);
+    plugin.updateParams!({ exportCsv: true });
+    expect(exportFile).not.toHaveBeenCalled();
+    expect(notify).toHaveBeenCalledWith('warning', expect.any(String));
+  });
+});
+
+// ---- network graph CSV export (research-grade plugin) ----------------------
+//
+// Research spec 010 requires the edge table to reconcile with the drawn graph,
+// so the network graph left the passthrough group above.
+
+describe('network graph CSV export (research-grade plugin)', () => {
+  it('declares exactly an exportCsv button and no PNG export', async () => {
+    const { api } = fakeApi();
+    const plugin = new NetworkGraphPlugin();
+    await plugin.init(api);
+    const defs = await Promise.resolve(plugin.getParams());
+    const csv = buttonDef(defs, 'exportCsv');
+    expect(csv.type).toBe('button');
+    if (csv.type !== 'button') throw new Error('exportCsv is not a button');
+    expect(csv.action).toBe('exportCsv');
+    expect(defs.filter((d) => d.key.startsWith('export')).map((d) => d.key)).toEqual(['exportCsv']);
+  });
+
+  it('exports one row per edge with the endpoint degrees', async () => {
+    const { api, exportFile } = fakeApi();
+    const plugin = new NetworkGraphPlugin();
+    await startWith(plugin, api, new File(['A,B,1\nB,C,2\n'], 'net.csv'));
+    plugin.updateParams!({ exportCsv: true });
+    const lines = (await csvText(exportFile)).split('\r\n');
+    expect(lines[0]).toBe('source,target,weight,sourceDegree,targetDegree,directed');
+    expect(lines.slice(1)).toEqual(['A,B,1,1,2,no', 'B,C,2,2,1,no']);
+  });
+
+  it('refuses CSV export before data is loaded', async () => {
+    const { api, exportFile, notify } = fakeApi();
+    const plugin = new NetworkGraphPlugin();
     await plugin.init(api);
     plugin.updateParams!({ exportCsv: true });
     expect(exportFile).not.toHaveBeenCalled();

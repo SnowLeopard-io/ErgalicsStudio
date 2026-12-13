@@ -10,6 +10,10 @@ All notable changes to Ergalics Studio are documented here. The format follows [
 
 ## [Unreleased]
 
+- 网络图科研化（需求清单 010）：布局算法可选 ForceAtlas2 风格 / Fruchterman–Reingold / 环形，初始位置由 seed 决定，同一组参数与种子逐坐标一致并发布布局指纹；边权可开关（负权在弹簧模型中表现为排斥并计数）；有向图绘制箭头并统计强连通分量；结构指标发布节点/边数、平均与最大度、平均局部聚类系数、弱连通分量数、最大分量、孤立节点数；孤立节点可剔除；边表 CSV 逐边对账；Figure Studio 导出边线段与节点散点
+
+- Research-grade network graph (spec 010): the layout is ForceAtlas2-style / Fruchterman–Reingold / circular with seeded initial positions — the same parameters and seed reproduce the layout coordinate by coordinate and publish a layout fingerprint; edge weights can be switched (a negative weight repels in the spring model and is counted); directed graphs draw arrowheads and report strongly connected components; the strip publishes node/edge counts, average and maximum degree, the average local clustering coefficient, weakly connected components, the largest component and isolated nodes; isolated nodes can be pruned; the edge table exports as CSV; Figure Studio exports the edge segments and node points
+
 - 3D 模型查看器科研化（需求清单 009）：声明模型单位（m/cm/mm/µm/nm）与缩放系数，长度统一换算到米并给出可读单位；网格质量诊断（包围盒、边界边、非流形边、退化三角形、重复顶点与自交，自交按三角形两两检测并设 500 个三角形上限）；距离与三点角度测量按声明单位给出结果；相机方位角/仰角/距离随图发布；科学输出条发布 bbox、顶点/三角形数、网格问题、测量值、相机参数、seed 与文件字节指纹；损坏模型给出错误而不是崩溃
 
 - Research-grade 3-D model viewer (spec 009): the model unit (m/cm/mm/µm/nm) and scale factor are declared and every length is converted to metres with a readable unit; mesh quality diagnostics (bounding box, boundary edges, non-manifold edges, degenerate triangles, duplicate vertices and self-intersections — pairwise triangle tests capped at 500 triangles); distance and three-point angle measurements report in the declared unit; the camera azimuth/elevation/distance travel with the figure; the strip publishes the bbox, vertex/triangle counts, mesh issues, the measurement, the camera parameters, the seed and a file fingerprint; damaged models report an error instead of crashing

@@ -132,6 +132,12 @@ import {
   mergeAnalyses,
   toMetres,
 } from '../packages/plugins/src/builtin/charts/modelViewer/meshAnalysis';
+import { NetworkGraphPlugin } from '../packages/plugins/src/builtin/charts/networkGraph/plugin';
+import {
+  analyseGraph,
+  layoutFingerprint,
+  layoutGraph,
+} from '../packages/plugins/src/builtin/charts/networkGraph/graph';
 
 beforeAll(() => {
   (globalThis as { requestAnimationFrame?: unknown }).requestAnimationFrame = () => 1;
@@ -2476,5 +2482,141 @@ endsolid t
     await plugin.loadData?.(new File([new Uint8Array([1, 2, 3, 4])], 'bad.stl', { type: 'model/stl' }));
     expect(out.notify).toHaveBeenCalledWith('error', expect.stringContaining('Model parse failed'));
     expect(getScienceOutputs()[plugin.manifest.id]).toBeUndefined();
+  });
+});
+
+// ---- network graph (PDF 010) --------------------------------------------------
+
+describe('network graph · metrics and layout', () => {
+  const triangle = [
+    { source: 'a', target: 'b', weight: 1 },
+    { source: 'b', target: 'c', weight: 1 },
+    { source: 'c', target: 'a', weight: 1 },
+  ];
+
+  it('computes degrees, clustering and components', () => {
+    const analysis = analyseGraph(['a', 'b', 'c', 'd'], triangle, false, false);
+    expect([analysis.nodeCount, analysis.edgeCount]).toEqual([4, 3]);
+    expect(analysis.avgDegree).toBeCloseTo(1.5, 12);
+    expect(analysis.maxDegree).toBe(2);
+    expect(analysis.avgClustering).toBeCloseTo(0.75, 12);
+    expect([analysis.components, analysis.largestComponent]).toEqual([2, 3]);
+    expect(analysis.isolated).toBe(1);
+    expect(analysis.strongComponents).toBeNull();
+    const pruned = analyseGraph(['a', 'b', 'c', 'd'], triangle, false, true);
+    expect([pruned.nodeCount, pruned.edgeCount, pruned.components]).toEqual([3, 3, 1]);
+    expect(pruned.isolated).toBe(1);
+  });
+
+  it('counts strongly connected components and negative weights', () => {
+    const edges = [
+      { source: 'a', target: 'b', weight: 1 },
+      { source: 'b', target: 'a', weight: -2 },
+      { source: 'b', target: 'c', weight: 1 },
+    ];
+    const analysis = analyseGraph(['a', 'b', 'c'], edges, true, false);
+    expect(analysis.strongComponents).toBe(2);
+    expect(analysis.negativeWeights).toBe(1);
+    // Undirected degrees 1, 2, 1 → mean 4/3 (the direction does not double-count).
+    expect(analysis.avgDegree).toBeCloseTo(4 / 3, 12);
+  });
+
+  it('lays out deterministically and fingerprints the coordinates', () => {
+    const nodes = ['a', 'b', 'c', 'd'];
+    const options = {
+      layout: 'circular' as const,
+      seed: 42,
+      iterations: 100,
+      width: 800,
+      height: 600,
+      idealLength: 240,
+      repulsion: 4000,
+      edgeWeighted: true,
+    };
+    const circle = layoutGraph(nodes, triangle, options);
+    expect(circle.map((p) => p.id)).toEqual(['a', 'b', 'c', 'd']);
+    expect(circle[0]!.x).toBeCloseTo(400 + 240, 9); // radius = min(800, 600) · 0.4
+    expect(circle[0]!.y).toBeCloseTo(300, 9);
+    const force = (seed: number) => layoutGraph(nodes, triangle, { ...options, layout: 'force', seed });
+    expect(force(42)).toEqual(force(42));
+    expect(layoutFingerprint(force(42))).toBe(layoutFingerprint(force(42)));
+    expect(layoutFingerprint(force(42))).not.toBe(layoutFingerprint(force(7)));
+    expect(layoutFingerprint(circle)).toMatch(/^[0-9a-f]{16}$/);
+    for (const p of force(42)) {
+      expect(p.x).toBeGreaterThanOrEqual(8);
+      expect(p.x).toBeLessThanOrEqual(792);
+      expect(p.y).toBeGreaterThanOrEqual(8);
+      expect(p.y).toBeLessThanOrEqual(592);
+    }
+  });
+});
+
+async function startNetwork(text: string) {
+  const out = fakeApi();
+  const plugin = new NetworkGraphPlugin();
+  await plugin.init(out.api);
+  await plugin.loadData?.(new File([text], 'net.csv'));
+  return { plugin, ...out };
+}
+
+describe('network graph · plugin', () => {
+  it('declares the spec parameters with the documented defaults and bilingual labels', async () => {
+    const { plugin } = await startNetwork('A,B,1\nB,C,1\nC,A,1\n');
+    const defs = plugin.getParams();
+    const pick = (key: string) => defs.find((d: ParamDefinition) => d.key === key)!;
+    expect(pick('layout')).toMatchObject({ type: 'select', value: 'force' });
+    expect(pick('seed')).toMatchObject({ type: 'number', value: 42 });
+    expect(pick('iterations')).toMatchObject({ type: 'range', value: 200 });
+    expect(pick('edgeWeighted')).toMatchObject({ type: 'checkbox', value: true });
+    expect(pick('directed')).toMatchObject({ type: 'checkbox', value: false });
+    expect(pick('pruneIsolated')).toMatchObject({ type: 'checkbox', value: false });
+    const options = (key: string) => {
+      const def = pick(key);
+      return def.type === 'select' ? def.options.map((o) => o.value) : [];
+    };
+    expect(options('layout')).toEqual(['force', 'fr', 'circular']);
+    for (const def of defs) {
+      expect(def.labelI18n?.['zh-CN'], `${def.key} zh`).toBeTruthy();
+      expect(def.labelI18n?.['en-US'], `${def.key} en`).toBeTruthy();
+    }
+  });
+
+  it('publishes the metrics and a stable layout fingerprint', async () => {
+    const { plugin } = await startNetwork('A,B,1\nB,C,1\nC,A,1\n');
+    const byKey = published(plugin.manifest.id);
+    expect(byKey.nodeCount).toBe('3');
+    expect(byKey.edgeCount).toBe('3');
+    expect(Number(byKey.avgDegree)).toBeCloseTo(2, 6);
+    expect(Number(byKey.avgClustering)).toBeCloseTo(1, 6);
+    expect(byKey.components).toBe('1');
+    expect(byKey.layout).toBe('force · 200 it');
+    expect(byKey.seed).toBe('42');
+    expect(byKey.layoutFingerprint).toMatch(/^[0-9a-f]{16}$/);
+    expect(byKey.dataHash).toMatch(/^[0-9a-f]{16}$/);
+    const before = byKey.layoutFingerprint;
+    plugin.updateParams({ seed: 7 });
+    expect(published(plugin.manifest.id).layoutFingerprint).not.toBe(before);
+    plugin.updateParams({ seed: 42 });
+    expect(published(plugin.manifest.id).layoutFingerprint).toBe(before);
+    plugin.updateParams({ directed: true });
+    expect(published(plugin.manifest.id).strongComponents).toBe('1');
+  });
+
+  it('warns on empty data and pushes the layout into Figure Studio', async () => {
+    const { notify } = await startNetwork('A\n');
+    expect(notify).toHaveBeenCalledWith('warning', expect.stringContaining('No valid network data'));
+    const host = figureHost();
+    setFigureSheetHost(host);
+    try {
+      const { plugin } = await startNetwork('A,B,1\nB,C,1\nC,A,1\n');
+      plugin.updateParams({ sendToFigure: true, layout: 'circular' });
+      await vi.waitFor(() => expect(host.addPanel).toHaveBeenCalledTimes(1));
+      const spec = panelCalls(host)[0]![1];
+      expect(spec.series.filter((s) => s.kind === 'line')).toHaveLength(3);
+      expect(spec.series.some((s) => s.kind === 'scatter')).toBe(true);
+      expect(String(sheetCalls(host)[0]![1].caption)).toContain('layout fingerprint');
+    } finally {
+      setFigureSheetHost(null);
+    }
   });
 });
