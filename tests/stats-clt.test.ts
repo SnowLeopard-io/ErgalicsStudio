@@ -1,9 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import {
   BIMODAL_SIGMA,
+  berryEsseenBound,
   clampParam,
+  cltConvergence,
   histogram,
   jarqueBera,
+  ksConvergenceRate,
+  ksDistanceToNormal,
+  normalCdf,
   normalPdf,
   paramRange,
   relErr,
@@ -167,6 +172,12 @@ describe('stats-clt embedded benchmarks (research acceptance)', () => {
     expect(bench.exponentialRelErr).toBeLessThan(0.10);
   });
 
+  it('④ exponential KS distance decays with n at ≈ 1/√n rate', () => {
+    expect(bench.ksFirst).toBeGreaterThan(bench.ksLast);
+    expect(bench.ksRate).toBeGreaterThan(0.3);
+    expect(bench.ksRate).toBeLessThan(0.7);
+  });
+
   it('benchmark is deterministic for the default seed', () => {
     const again = runCltBenchmark();
     expect(again.uniformRelErrMean).toBe(bench.uniformRelErrMean);
@@ -180,5 +191,50 @@ describe('stats-clt truncated Pareto empirical moments', () => {
     const res = runClt(spec, 1, 200000, 777);
     expect(relErr(res.stats.mean, res.theory.mean)).toBeLessThan(0.02);
     expect(relErr(res.stats.variance, res.theory.variance)).toBeLessThan(0.04);
+  });
+});
+
+describe('stats-clt KS distance & Berry–Esseen', () => {
+  it('normal CDF matches known quantiles', () => {
+    expect(normalCdf(0)).toBeCloseTo(0.5, 6);
+    expect(normalCdf(1.96)).toBeCloseTo(0.975, 3);
+    expect(normalCdf(-1.96)).toBeCloseTo(0.025, 3);
+  });
+
+  it('KS distance is small for a normal quantile grid and large for a shifted sample', () => {
+    // Equal-probability quantile grid: x_i = Φ⁻¹((i+0.5)/m) via a coarse lookup.
+    // Use symmetric z values from a fine grid so empirical CDF tracks Φ closely.
+    const m = 2000;
+    const grid = new Float64Array(m);
+    for (let i = 0; i < m; i += 1) {
+      // inverse normal via bisection on normalCdf
+      const target = (i + 0.5) / m;
+      let lo = -8, hi = 8;
+      for (let k = 0; k < 60; k += 1) {
+        const mid = (lo + hi) / 2;
+        if (normalCdf(mid) < target) lo = mid; else hi = mid;
+      }
+      grid[i] = (lo + hi) / 2;
+    }
+    expect(ksDistanceToNormal(grid)).toBeLessThan(0.01);
+    const shifted = Float64Array.from([2, 3, 4, 5, 6]);
+    expect(ksDistanceToNormal(shifted)).toBeGreaterThan(0.5);
+    expect(Number.isNaN(ksDistanceToNormal(new Float64Array(0)))).toBe(true);
+  });
+
+  it('Berry–Esseen bound scales as 1/√n and vanishes for symmetric populations', () => {
+    const b5 = berryEsseenBound(2, 5);
+    const b20 = berryEsseenBound(2, 20);
+    expect(b5 / b20).toBeCloseTo(2, 6); // sqrt(20/5)
+    expect(berryEsseenBound(0, 10)).toBe(0);
+  });
+
+  it('CLT convergence ladder is reproducible for a fixed seed', () => {
+    const spec: PopulationSpec = { kind: 'exponential', param: 1 };
+    const a = cltConvergence(spec, [10, 40], 5000, 12345);
+    const b = cltConvergence(spec, [10, 40], 5000, 12345);
+    expect(a.map((p) => p.ksDistance)).toEqual(b.map((p) => p.ksDistance));
+    expect(a[0]!.n).toBe(10);
+    expect(a[0]!.berryEsseen).toBeGreaterThan(a[1]!.berryEsseen);
   });
 });

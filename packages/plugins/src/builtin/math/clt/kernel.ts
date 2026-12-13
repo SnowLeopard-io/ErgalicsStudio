@@ -309,6 +309,93 @@ export function relErr(computed: number, analytic: number): number {
   return Math.abs(computed - analytic) / a;
 }
 
+// ---- KS convergence & Berry–Esseen ------------------------------------------------
+
+/** Standard normal CDF via Abramowitz–Stegun 26.2.17 (|err| < 1.5e-7). */
+export function normalCdf(x: number): number {
+  const z = Math.abs(x);
+  const t = 1 / (1 + 0.2316419 * z);
+  const poly = t * (0.319381530 + t * (-0.356563782 + t * (1.781477937 + t * (-1.821255978 + t * 1.330274429))));
+  const phi = Math.exp(-0.5 * z * z) / Math.sqrt(2 * Math.PI);
+  const upper = phi * poly;
+  return x >= 0 ? 1 - upper : upper;
+}
+
+/**
+ * Two-sided Kolmogorov–Smirnov distance between a sample and N(0,1):
+ * D = max_i max( i/m − Φ(x_i), Φ(x_i) − (i−1)/m ) over sorted x_i.
+ * `xs` must already be standardized (mean 0, variance 1).
+ */
+export function ksDistanceToNormal(xs: ArrayLike<number>): number {
+  const sorted = Float64Array.from(xs).sort();
+  const m = sorted.length;
+  if (m === 0) return NaN;
+  let d = 0;
+  for (let i = 0; i < m; i += 1) {
+    const f = normalCdf(sorted[i]!);
+    d = Math.max(d, i / m - f, f - (i - 1) / m);
+  }
+  return d;
+}
+
+/**
+ * Berry–Esseen upper bound on sup|F_n − Φ|: C·E|X−μ|³/(σ³√n) = C·|γ|/√n
+ * where γ is the population skewness. Uses the sharp known constant C = 0.4748.
+ */
+export function berryEsseenBound(skewness: number, n: number, C = 0.4748): number {
+  return (C * Math.abs(skewness)) / Math.sqrt(Math.max(1, n));
+}
+
+export interface CltConvergencePoint {
+  n: number;
+  ksDistance: number;
+  berryEsseen: number;
+  meanBias: number;
+  varianceBias: number;
+}
+
+/**
+ * Quantify CLT convergence: for each n in the ladder, standardize m sample
+ * means and report the KS distance to N(0,1), the Berry–Esseen bound and
+ * mean/variance bias. All runs use fixed derived seeds for reproducibility.
+ */
+export function cltConvergence(
+  spec: PopulationSpec,
+  nLadder: number[],
+  m: number,
+  seed: number,
+): CltConvergencePoint[] {
+  const mu = theoryMoments(spec).mean;
+  const sigma = Math.sqrt(theoryMoments(spec).variance);
+  const skew = theoryMoments(spec).skewness;
+  return nLadder.map((n, idx) => {
+    const means = sampleMeans(spec, n, m, seed + idx * 7919);
+    const std = standardized(means, mu, sigma, n);
+    const stats = sampleStats(std);
+    return {
+      n,
+      ksDistance: ksDistanceToNormal(std),
+      berryEsseen: berryEsseenBound(skew, n),
+      meanBias: stats.mean,
+      varianceBias: stats.variance - 1,
+    };
+  });
+}
+
+/** Empirical convergence rate p from log(KS) vs log(n) regression (KS ~ n^(−p)). */
+export function ksConvergenceRate(points: CltConvergencePoint[]): number {
+  let n = 0, sx = 0, sy = 0, sxx = 0, sxy = 0;
+  for (const p of points) {
+    if (!(p.ksDistance > 0)) continue;
+    const x = Math.log(p.n);
+    const y = Math.log(p.ksDistance);
+    n += 1; sx += x; sy += y; sxx += x * x; sxy += x * y;
+  }
+  if (n < 2) return NaN;
+  const den = n * sxx - sx * sx;
+  return Math.abs(den) < 1e-15 ? NaN : -(n * sxy - sx * sy) / den;
+}
+
 export interface CltBenchmark {
   /** Scenario 1: uniform U[0,2], n=30, m=50000 — moment recovery errors. */
   uniformRelErrMean: number;
@@ -324,6 +411,12 @@ export interface CltBenchmark {
   exponentialSkewness: number;
   exponentialSkewTheory: number;
   exponentialRelErr: number;
+  /** Scenario 4: KS distance of exponential sample means across n (monotone decay). */
+  ksLadder: number[];
+  ksRate: number;
+  ksFirst: number;
+  ksLast: number;
+  berryEsseenFirst: number;
   seed: number;
 }
 
@@ -351,6 +444,12 @@ export function runCltBenchmark(seed = 20261011): CltBenchmark {
   const exponentialSkewTheory = eres.theory.skewness; // exactly 2
   const exponentialRelErr = relErr(eres.stats.skewness, exponentialSkewTheory);
 
+  // Scenario 4: KS distance of exponential sample means decays with n (CLT rate ≈ 1/√n)
+  // and stays below the Berry–Esseen bound at the smallest n.
+  const ksPoints = cltConvergence(eSpec, [5, 10, 20, 40, 80, 160], 20000, seed);
+  const ksLadder = ksPoints.map((p) => p.ksDistance);
+  const ksRate = ksConvergenceRate(ksPoints);
+
   return {
     uniformRelErrMean,
     uniformRelErrVar,
@@ -363,6 +462,11 @@ export function runCltBenchmark(seed = 20261011): CltBenchmark {
     exponentialSkewness: eres.stats.skewness,
     exponentialSkewTheory,
     exponentialRelErr,
+    ksLadder,
+    ksRate,
+    ksFirst: ksLadder[0]!,
+    ksLast: ksLadder[ksLadder.length - 1]!,
+    berryEsseenFirst: ksPoints[0]!.berryEsseen,
     seed: seed >>> 0,
   };
 }
