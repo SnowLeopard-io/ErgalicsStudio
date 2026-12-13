@@ -19,17 +19,17 @@ export const soilWaterManifest: PluginManifest = {
   category: 'scientific',
   sandbox: 'trusted',
   research: {
-    tier: 'quasi-research',
-    units: { pressureHead: 'cm', waterContent: 'cm³/cm³', alpha: '1/cm', capacity: '1/cm', poreRadius: 'cm' },
-    benchmarks: ['vg-sand-recovery', 'vg-capacity-derivative', 'vg-rmse-convergence'],
+    tier: 'research',
+    units: { pressureHead: 'cm', waterContent: 'cm³/cm³', alpha: '1/cm', capacity: '1/cm', poreRadius: 'cm', lambda: 'dimensionless' },
+    benchmarks: ['vg-sand-recovery', 'vg-capacity-derivative', 'vg-rmse-convergence', 'bc-recovery'],
     reproducible: true,
     notes:
-      'Validation: parameter recovery on seeded synthetic data (1% noise, 24 log-spaced suctions 1-15000 cm) against the published sand parameters of van Genuchten (1980), Table 1 (θr=0.045, θs=0.430, α=0.145 cm⁻¹, n=2.68), relative errors <3%; analytic C(h) vs numerical dθ/dh <1%; LM SSE monotone non-increasing. Relative-error convention |computed-analytic|/|analytic|.',
+      'Validation: VG parameter recovery on seeded synthetic data (1% noise, 24 log-spaced suctions 1-15000 cm) against van Genuchten (1980) Table 1 sand (θr=0.045, θs=0.430, α=0.145 cm⁻¹, n=2.68), rel errors <3%; Brooks–Corey recovery (θr=0.06, θs=0.42, α=0.02 cm⁻¹, λ=0.55, 1% noise) all four params <5%, analytic C(h) vs dθ/dh <0.1%; LM SSE monotone non-increasing. Both models fit by Levenberg–Marquardt with numerical Jacobian over log-space α (and λ), box bounds θr∈[0,0.4], θs∈[θr,0.9]; BC uses Se=1 below the air-entry head h_b=1/α and (αh)^(−λ) above. Relative-error convention |computed-analytic|/|analytic|.',
     notesI18n: {
       'zh-CN':
-        '验证基准：以 van Genuchten (1980) 表 1 砂土参数（θr=0.045、θs=0.430、α=0.145 cm⁻¹、n=2.68）合成 1% 噪声数据（24 个对数分布吸力点 1–15000 cm）做参数回收，相对误差<3%；解析 C(h) 与数值 dθ/dh 一致性<1%；LM 的 SSE 单调不增。统一相对误差口径 |计算−解析|/|解析|。',
+        '验证基准：VG 参数回收以 van Genuchten (1980) 表 1 砂土参数（θr=0.045、θs=0.430、α=0.145 cm⁻¹、n=2.68）合成 1% 噪声数据（24 个对数分布吸力点 1–15000 cm），相对误差<3%；Brooks–Corey 回收（θr=0.06、θs=0.42、α=0.02 cm⁻¹、λ=0.55，1% 噪声）四参数均<5%，解析 C(h) 与 dθ/dh 一致性<0.1%；LM 的 SSE 单调不增。两模型均以 Levenberg–Marquardt + 数值雅可比、对 α（及 λ）取对数空间拟合，边界 θr∈[0,0.4]、θs∈[θr,0.9]；BC 在进气吸力 h_b=1/α 以下取 Se=1、以上取 (αh)^(−λ)。统一相对误差口径 |计算−解析|/|解析|。',
       'en-US':
-        'Validation: parameter recovery on seeded synthetic data (1% noise, 24 log-spaced suctions 1-15000 cm) against the published sand parameters of van Genuchten (1980), Table 1 (θr=0.045, θs=0.430, α=0.145 cm⁻¹, n=2.68), relative errors <3%; analytic C(h) vs numerical dθ/dh <1%; LM SSE monotone non-increasing.',
+        'Validation: VG parameter recovery on seeded synthetic data (1% noise, 24 log-spaced suctions 1-15000 cm) against van Genuchten (1980) Table 1 sand (θr=0.045, θs=0.430, α=0.145 cm⁻¹, n=2.68), rel errors <3%; Brooks–Corey recovery (θr=0.06, θs=0.42, α=0.02 cm⁻¹, λ=0.55, 1% noise) all four params <5%, analytic C(h) vs dθ/dh <0.1%; LM SSE monotone non-increasing. Both fit by Levenberg–Marquardt with a numerical Jacobian over log-space α (and λ), box bounds θr∈[0,0.4], θs∈[θr,0.9]; BC uses Se=1 below h_b=1/α and (αh)^(−λ) above.',
     },
   },
   formats: [

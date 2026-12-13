@@ -388,6 +388,180 @@ export function fitVanGenuchten(data: RetentionPoint[], opts?: VGFitOptions): VG
   };
 }
 
+// ---- Brooks–Corey (1964) model ---------------------------------------------------
+
+/** Brooks–Corey parameters (conventional α = 1/h_b, λ pore-size index). */
+export interface BCParams {
+  /** Residual water content (cm³/cm³). */
+  thr: number;
+  /** Saturated water content (cm³/cm³). */
+  ths: number;
+  /** Air-entry suction reciprocal α = 1/h_b (1/cm). */
+  alpha: number;
+  /** Pore-size distribution index λ (> 0). */
+  lambda: number;
+}
+
+/**
+ * Brooks–Corey effective saturation:
+ *   Se = 1                        for |h| ≤ h_b = 1/α
+ *   Se = (α|h|)^(−λ)              for |h| > h_b
+ */
+export function bcSe(h: number, p: BCParams): number {
+  const hAbs = Math.abs(h);
+  const hb = 1 / p.alpha;
+  if (hAbs <= hb) return 1;
+  return Math.pow(p.alpha * hAbs, -p.lambda);
+}
+
+/** Brooks–Corey water content θ = θr + (θs − θr)·Se. */
+export function bcTheta(h: number, p: BCParams): number {
+  return p.thr + (p.ths - p.thr) * bcSe(h, p);
+}
+
+/**
+ * Analytic moisture capacity magnitude |dθ/dh| = (θs−θr)·λ·α·(α|h|)^(−λ−1)
+ * for |h| > h_b; zero inside the air-entry range.
+ */
+export function bcCapacity(h: number, p: BCParams): number {
+  const hAbs = Math.abs(h);
+  if (hAbs <= 1 / p.alpha) return 0;
+  return (p.ths - p.thr) * p.lambda * p.alpha * Math.pow(p.alpha * hAbs, -p.lambda - 1);
+}
+
+export interface BCFitOptions {
+  init?: Partial<BCParams>;
+  maxIter?: number;
+}
+
+export interface BCFitResult {
+  params: BCParams;
+  rmse: number;
+  converged: boolean;
+  iterations: number;
+  residuals: number[];
+}
+
+/**
+ * Fit Brooks–Corey by Levenberg–Marquardt over all four parameters with the
+ * same box constraints / numerical-Jacobian machinery as the VG fit. θr/θs
+ * are clamped to [0,1] and ordered θr<θs, α and λ stay positive via log-space
+ * updates inside the step.
+ */
+export function fitBrooksCorey(data: RetentionPoint[], opts?: BCFitOptions): BCFitResult | null {
+  const pts = data.filter((d) => Number.isFinite(d.h) && Number.isFinite(d.theta) && d.h > 0);
+  if (pts.length < 5) return null;
+  const hs = pts.map((d) => Math.abs(d.h));
+  const obs = pts.map((d) => d.theta);
+  const init = opts?.init ?? {};
+  const maxIter = opts?.maxIter ?? 200;
+
+  // Parameter vector x = [thr, ths, ln α, ln λ]. α, λ are fitted in log space
+  // so they stay positive without box projection on the step.
+  const clampX = (x: number[]): number[] => [
+    Math.min(0.4, Math.max(0, x[0]!)),
+    Math.min(0.9, Math.max(x[0]! + 1e-3, x[1]!)),
+    Math.min(Math.log(10), Math.max(Math.log(1e-5), x[2]!)),
+    Math.min(Math.log(5), Math.max(Math.log(0.05), x[3]!)),
+  ];
+  const fromX = (x: number[]): BCParams => ({
+    thr: x[0]!,
+    ths: x[1]!,
+    alpha: Math.exp(x[2]!),
+    lambda: Math.exp(x[3]!),
+  });
+  const predictX = (x: number[]): number[] => {
+    const p = fromX(x);
+    return hs.map((h) => bcTheta(h, p));
+  };
+  const sseOf = (x: number[]): number => {
+    const pred = predictX(x);
+    let s = 0;
+    for (let i = 0; i < obs.length; i += 1) {
+      const r = obs[i]! - pred[i]!;
+      s += r * r;
+    }
+    return s;
+  };
+
+  let x = clampX([
+    init.thr ?? 0.05,
+    init.ths ?? 0.42,
+    Math.log(init.alpha && init.alpha > 0 ? init.alpha : 0.02),
+    Math.log(init.lambda && init.lambda > 0 ? init.lambda : 0.5),
+  ]);
+  let sse = sseOf(x);
+  let lambda = 1e-3;
+  let converged = false;
+  let iter = 0;
+
+  for (; iter < maxIter; iter += 1) {
+    // Central-difference Jacobian ∂pred/∂x (same sign convention as the VG fit).
+    const J: number[][] = [];
+    for (let i = 0; i < hs.length; i += 1) J.push([0, 0, 0, 0]);
+    const step = 1e-5;
+    for (let a = 0; a < 4; a += 1) {
+      const plus = [...x];
+      const minus = [...x];
+      plus[a]! += step;
+      minus[a]! -= step;
+      const pj = predictX(plus);
+      const mj = predictX(minus);
+      for (let i = 0; i < hs.length; i += 1) J[i]![a]! = (pj[i]! - mj[i]!) / (2 * step);
+    }
+    const pred = predictX(x);
+    const A = Array.from({ length: 4 }, () => [0, 0, 0, 0]);
+    const g = [0, 0, 0, 0];
+    for (let i = 0; i < hs.length; i += 1) {
+      const r = obs[i]! - pred[i]!;
+      for (let a = 0; a < 4; a += 1) {
+        g[a]! += J[i]![a]! * r;
+        for (let b = 0; b < 4; b += 1) A[a]![b]! += J[i]![a]! * J[i]![b]!;
+      }
+    }
+    let accepted = false;
+    let xNew = x;
+    let sseNew = sse;
+    for (let trial = 0; trial < 40; trial += 1) {
+      const damped = A.map((row, a) => row.map((v, b) => (a === b ? v * (1 + lambda) : v)));
+      const delta = solveLinear(damped, g);
+      if (delta && delta.every((v) => Number.isFinite(v))) {
+        xNew = clampX([x[0]! + delta[0]!, x[1]! + delta[1]!, x[2]! + delta[2]!, x[3]! + delta[3]!]);
+        sseNew = sseOf(xNew);
+        if (sseNew < sse) {
+          accepted = true;
+          break;
+        }
+      }
+      lambda *= 4;
+      if (lambda > 1e12) break;
+    }
+    if (!accepted) {
+      converged = true;
+      break;
+    }
+    const relChange = Math.abs(sse - sseNew) / Math.max(sse, 1e-30);
+    x = xNew;
+    sse = sseNew;
+    lambda = Math.max(lambda / 3, 1e-12);
+    if (relChange < 1e-13) {
+      converged = true;
+      break;
+    }
+  }
+
+  const params = fromX(x);
+  const fitted = predictX(x);
+  const residuals = obs.map((o, i) => o - fitted[i]!);
+  return {
+    params,
+    rmse: Math.sqrt(sse / obs.length),
+    converged,
+    iterations: iter + 1,
+    residuals,
+  };
+}
+
 // ---- seeded synthetic data + validation benchmarks ------------------------------
 
 /**
@@ -525,5 +699,52 @@ export function benchmarkRmseConvergence(): BenchmarkOutcome {
     passed: monotone && fit.converged,
     relErr: monotone ? 0 : 1,
     detail: `${fit.iterations} accepted steps, SSE ${first.toExponential(3)} → ${last.toExponential(3)} (drop ${(drop * 100).toFixed(1)}%), RMSE=${fit.rmse.toFixed(5)}`,
+  };
+}
+
+/**
+ * Benchmark: Brooks–Corey air-entry/λ parameter recovery on seeded synthetic
+ * data. A log-spaced suction sweep spanning the air-entry head exercises both
+ * the plateau (|h|≤h_b) and the power-law tail; recovered relative errors
+ * must stay under 5% and the analytic capacity must track dθ/dh.
+ */
+export function benchmarkBrooksCoreyRecovery(): BenchmarkOutcome & { recovered?: BCParams; truth?: BCParams } {
+  const truth: BCParams = { thr: 0.06, ths: 0.42, alpha: 0.02, lambda: 0.55 };
+  const heads = logSpacedHeads(40, 15000, 28);
+  const rand = mulberry32(20261213);
+  const data: RetentionPoint[] = heads.map((h) => {
+    let u = 0;
+    do {
+      u = rand();
+    } while (u <= 1e-12);
+    const z = Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * rand());
+    return { h, theta: bcTheta(h, truth) * (1 + 0.01 * z) };
+  });
+  const fit = fitBrooksCorey(data, { init: { thr: 0.1, ths: 0.4, alpha: 0.03, lambda: 0.4 } });
+  if (!fit) {
+    return { name: 'bc-recovery', passed: false, relErr: null, detail: 'fit failed' };
+  }
+  const errs = {
+    thr: relErr(fit.params.thr, truth.thr),
+    ths: relErr(fit.params.ths, truth.ths),
+    alpha: relErr(fit.params.alpha, truth.alpha),
+    lambda: relErr(fit.params.lambda, truth.lambda),
+  };
+  const worst = Math.max(errs.thr, errs.ths, errs.alpha, errs.lambda);
+  // Analytic C(h) vs numeric dθ/dh at a mid-tail suction.
+  const h = 500;
+  const d = h * 1e-5;
+  const numC = Math.abs((bcTheta(h + d, fit.params) - bcTheta(h - d, fit.params)) / (2 * d));
+  const anaC = bcCapacity(h, fit.params);
+  const capErr = Math.abs(numC - anaC) / anaC;
+  return {
+    name: 'bc-recovery',
+    passed: worst < 0.05 && capErr < 1e-3 && fit.converged,
+    relErr: worst,
+    detail:
+      `rel err θr=${(errs.thr * 100).toFixed(2)}% θs=${(errs.ths * 100).toFixed(2)}% ` +
+      `α=${(errs.alpha * 100).toFixed(2)}% λ=${(errs.lambda * 100).toFixed(2)}%, C(h) err=${capErr.toExponential(2)}`,
+    recovered: fit.params,
+    truth,
   };
 }

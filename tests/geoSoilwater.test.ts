@@ -2,10 +2,15 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import {
   VG_SAND_1980,
+  bcCapacity,
+  bcSe,
+  bcTheta,
+  benchmarkBrooksCoreyRecovery,
   benchmarkCapacityDerivative,
   benchmarkParameterRecovery,
   benchmarkRmseConvergence,
   equivalentPoreRadiusCm,
+  fitBrooksCorey,
   fitVanGenuchten,
   logSpacedHeads,
   parseRetentionData,
@@ -13,6 +18,7 @@ import {
   vgCapacity,
   vgSe,
   vgTheta,
+  type BCParams,
   type VGParams,
 } from '../packages/plugins/src/builtin/geo/soilwater/kernel';
 
@@ -131,10 +137,45 @@ describe('geo-soilwater · shipped example data (vg-sand-retention.csv)', () => 
   });
 });
 
+describe('geo-soilwater · Brooks–Corey model', () => {
+  const p: BCParams = { thr: 0.05, ths: 0.45, alpha: 0.02, lambda: 0.5 };
+
+  it('Se = 1 inside the air-entry range and decays as (αh)^(−λ) beyond it', () => {
+    expect(bcSe(10, p)).toBe(1); // |h| ≤ 1/α = 50 cm
+    expect(bcSe(50, p)).toBe(1);
+    expect(bcSe(500, p)).toBeCloseTo(Math.pow(10, -0.5), 12);
+    expect(bcTheta(500, p)).toBeCloseTo(p.thr + (p.ths - p.thr) * Math.pow(10, -0.5), 12);
+  });
+
+  it('analytic C(h) matches dθ/dh and vanishes in the plateau', () => {
+    expect(bcCapacity(10, p)).toBe(0);
+    for (const h of [100, 500, 5000]) {
+      const d = h * 1e-5;
+      const num = Math.abs((bcTheta(h + d, p) - bcTheta(h - d, p)) / (2 * d));
+      expect(rel(num, bcCapacity(h, p))).toBeLessThan(1e-6);
+    }
+  });
+
+  it('fit recovers all four parameters from clean synthetic data', () => {
+    const heads = logSpacedHeads(30, 15000, 30);
+    const data = heads.map((h) => ({ h, theta: bcTheta(h, p) }));
+    const fit = fitBrooksCorey(data)!;
+    expect(fit).not.toBeNull();
+    expect(rel(fit.params.thr, p.thr)).toBeLessThan(0.02);
+    expect(rel(fit.params.ths, p.ths)).toBeLessThan(0.02);
+    expect(rel(fit.params.alpha, p.alpha)).toBeLessThan(0.02);
+    expect(rel(fit.params.lambda, p.lambda)).toBeLessThan(0.02);
+  });
+});
+
 describe('geo-soilwater · validation benchmarks', () => {
   it('parameter recovery, C(h) derivative and RMSE convergence all pass', () => {
     expect(benchmarkParameterRecovery().passed).toBe(true);
     expect(benchmarkCapacityDerivative().passed).toBe(true);
     expect(benchmarkRmseConvergence().passed).toBe(true);
+  });
+
+  it('Brooks–Corey recovery + capacity benchmark passes', () => {
+    expect(benchmarkBrooksCoreyRecovery().passed).toBe(true);
   });
 });
