@@ -28,125 +28,13 @@ import { popPyramidManifest } from './manifest';
 
 export { popPyramidManifest } from './manifest';
 
-// ---- Parsing & demographic reading (exported for tests) --------------------
-
-export interface PyramidRow {
-  label: string;
-  ageLo: number;
-  ageHi: number; // Infinity for "95+"
-  male: number;
-  female: number;
-}
-
-export interface PyramidData {
-  title: string;
-  rows: PyramidRow[];
-}
-
-const AGE_RANGE = /^(\d+)\s*[-–—~到]\s*(\d+)$/;
-const AGE_PLUS = /^(\d+)\s*\+$/;
-
-export function parseAgeLabel(label: string): { lo: number; hi: number } | null {
-  const s = label.trim();
-  let m = AGE_RANGE.exec(s);
-  if (m) return { lo: Number(m[1]), hi: Number(m[2]) };
-  m = AGE_PLUS.exec(s);
-  if (m) return { lo: Number(m[1]), hi: Infinity };
-  const n = Number(s);
-  if (Number.isFinite(n)) return { lo: n, hi: n + 4 };
-  return null;
-}
-
-/** Parse an age/male/female CSV (header optional; `# station:` names it). */
-export function parsePyramidCsv(text: string): PyramidData | null {
-  // parseDelimited drops `#` comment lines, so pull the title from the raw
-  // text first (accepted keys: station | title | name).
-  let title = '';
-  const st = /^#\s*(?:station|title|name)\s*[:=]\s*(.+)$/im.exec(text);
-  if (st) title = st[1]!.trim();
-
-  const dataRows = parseDelimited(text);
-  if (dataRows.length < 3) return null;
-
-  // Header detection: if any cell in the first row matches known keywords.
-  const head = dataRows[0]!.map((c) => c.toLowerCase());
-  const isHeader = head.some((c) => /^(age|年龄|age_group|group)$/.test(c)) || /^male/.test(head[1] ?? '');
-  const body = isHeader ? dataRows.slice(1) : dataRows;
-
-  const out: PyramidRow[] = [];
-  for (const row of body) {
-    const label = row[0] ?? '';
-    const male = Number(row[1]);
-    const female = Number(row[2]);
-    const ages = parseAgeLabel(label);
-    if (!ages || !Number.isFinite(male) || !Number.isFinite(female)) continue;
-    if (male < 0 || female < 0) continue;
-    out.push({ label: label.trim(), ageLo: ages.lo, ageHi: ages.hi, male, female });
-  }
-  if (out.length < 3) return null;
-  out.sort((a, b) => a.ageLo - b.ageLo);
-  return { title, rows: out };
-}
-
-export type PyramidShape = 'expansive' | 'stable' | 'contractive';
-
-export interface PyramidSummary {
-  total: number;
-  male: number;
-  female: number;
-  /** Overall sex ratio: males per 100 females. */
-  sexRatio: number;
-  youngPct: number; // 0-14
-  workingPct: number; // 15-64
-  oldPct: number; // 65+
-  shape: PyramidShape;
-}
-
-/** Population in a band [lo, hi) using the parsed age ranges. */
-function bandPop(rows: PyramidRow[], lo: number, hi: number): number {
-  let sum = 0;
-  for (const r of rows) {
-    if (r.ageHi > lo && r.ageLo < hi) sum += r.male + r.female;
-  }
-  return sum;
-}
-
-/**
- * Classroom shape reading: expansive when the base is broad (young ≥ 25 %
- * and ≥ 2× the elderly), contractive when the top outweighs the base
- * (elderly ≥ young or young < 15 %), stable otherwise.
- */
-export function summarizePyramid(rows: PyramidRow[]): PyramidSummary {
-  let male = 0;
-  let female = 0;
-  for (const r of rows) {
-    male += r.male;
-    female += r.female;
-  }
-  const total = male + female || 1;
-  const young = bandPop(rows, 0, 15);
-  const working = bandPop(rows, 15, 65);
-  const old = bandPop(rows, 65, Infinity);
-  const youngPct = (young / total) * 100;
-  const workingPct = (working / total) * 100;
-  const oldPct = (old / total) * 100;
-
-  let shape: PyramidShape;
-  if (youngPct >= 25 && young >= 2 * old) shape = 'expansive';
-  else if (old >= young * 1.1 || youngPct < 15) shape = 'contractive';
-  else shape = 'stable';
-
-  return {
-    total,
-    male,
-    female,
-    sexRatio: (male / (female || 1)) * 100,
-    youngPct,
-    workingPct,
-    oldPct,
-    shape,
-  };
-}
+// Age parsing & demographic reading live in kernel.ts (pure, validated).
+export {
+  parseAgeLabel, parsePyramidCsv, summarizePyramid, dependencyRatio, medianAge,
+  runPyramidBenchmarks,
+  type PyramidRow, type PyramidData, type PyramidSummary, type PyramidShape, type PyramidBenchmark,
+} from './kernel';
+import { parsePyramidCsv, summarizePyramid, type PyramidData } from './kernel';
 
 // ---- Figure Studio panels (exported for tests) ------------------------------
 
