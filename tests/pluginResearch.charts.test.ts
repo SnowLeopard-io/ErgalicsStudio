@@ -213,6 +213,27 @@ import {
   theilSenFit,
   tieGroups,
 } from '../packages/plugins/src/builtin/charts/scatter/regression';
+import {
+  Surface3DPlugin,
+  parseHeightGrid,
+} from '../packages/plugins/src/builtin/charts/surface3D/plugin';
+import {
+  analyseGrid as analyseSurfaceGrid,
+  buildAnalyticGrid,
+  computeNormals,
+  gridFingerprint,
+  measureSurface,
+  normalNormStats,
+  normalsFingerprint,
+  parseGridNode,
+  physicalX,
+  physicalY,
+  resampleGrid,
+  sampleGridAt,
+  sliceSurface,
+  surfaceGradient,
+  surfaceHeight,
+} from '../packages/plugins/src/builtin/charts/surface3D/surface';
 
 beforeAll(() => {
   (globalThis as { requestAnimationFrame?: unknown }).requestAnimationFrame = () => 1;
@@ -4112,5 +4133,406 @@ describe('scatter · plugin', () => {
         canvas2d: scatterCanvas(),
       } as unknown as ContainerCapabilities),
     ).not.toThrow();
+  });
+});
+
+
+// ---- 3-D surface plot (PDF 018) ------------------------------------------------
+
+/** z = row + col on a 5×5 physical grid (spacing 0.5 in x and y). */
+const RAMP_GRID = (): number[][] => Array.from({ length: 5 }, (_, row) =>
+  Array.from({ length: 5 }, (_, col) => row + col));
+
+describe('surface · grid sources and interpolation', () => {
+  it('samples the analytic surface at the declared nodes', () => {
+    const grid = buildAnalyticGrid('gaussian', 9, 1.5);
+    expect(grid).toHaveLength(9);
+    const value = (row: number, col: number): number =>
+      1.5 * Math.exp(-(physicalX(col, 9) ** 2 + physicalY(row, 9) ** 2) * 3);
+    for (const [row, col] of [[0, 0], [4, 4], [8, 8], [2, 7]] as const) {
+      expect(grid[row]![col]!).toBeCloseTo(value(row, col), 6);
+    }
+    // The centre is the peak of the Gaussian.
+    expect(grid[4]![4]!).toBeCloseTo(1.5, 12);
+    // The analytic derivatives match a numeric difference of the same function.
+    const h = 1e-6;
+    for (const fn of ['sine', 'gaussian', 'saddle', 'ripple', 'paraboloid'] as const) {
+      const [gx, gy] = surfaceGradient(fn, 0.3, -0.7, 1.5);
+      const dx = (surfaceHeight(fn, 0.3 + h, -0.7, 1.5) - surfaceHeight(fn, 0.3 - h, -0.7, 1.5)) / (2 * h);
+      const dy = (surfaceHeight(fn, 0.3, -0.7 + h, 1.5) - surfaceHeight(fn, 0.3, -0.7 - h, 1.5)) / (2 * h);
+      expect(gx).toBeCloseTo(dx, 5);
+      expect(gy).toBeCloseTo(dy, 5);
+    }
+  });
+
+  it('interpolates a linear ramp exactly with bilinear and bicubic', () => {
+    const ramp = RAMP_GRID();
+    for (const interpolation of ['bilinear', 'bicubic'] as const) {
+      // z = row + col is linear in the index space, so both schemes are exact.
+      expect(sampleGridAt(ramp, 1.5, 2.25, interpolation)).toBeCloseTo(3.75, 12);
+      expect(sampleGridAt(ramp, 0, 0, interpolation)).toBeCloseTo(0, 12);
+      expect(sampleGridAt(ramp, 4, 4, interpolation)).toBeCloseTo(8, 12);
+    }
+    expect(sampleGridAt(ramp, 1.4, 2.4, 'nearest')).toBe(1 + 2);
+    expect(sampleGridAt(ramp, 1.6, 2.6, 'nearest')).toBe(2 + 3);
+    // Positions outside the grid clamp onto its border (row 0, col 4).
+    expect(sampleGridAt(ramp, -5, 99, 'bilinear')).toBeCloseTo(4, 12);
+  });
+
+  it('resamples to the requested resolution and reproduces the source nodes', () => {
+    const source = buildAnalyticGrid('saddle', 5, 1.5);
+    const same = resampleGrid(source, 5, 'bilinear');
+    for (let row = 0; row < 5; row += 1) {
+      for (let col = 0; col < 5; col += 1) {
+        expect(same[row]![col]!).toBeCloseTo(source[row]![col]!, 9);
+      }
+    }
+    const finer = resampleGrid(source, 13, 'bilinear');
+    expect(finer).toHaveLength(13);
+    expect(finer[0]).toHaveLength(13);
+    // The quadric is reproduced to the bilinear error of the finer grid.
+    for (const [row, col] of [[0, 0], [6, 6], [12, 3]] as const) {
+      const expected = surfaceHeight('saddle', physicalX(col, 13), physicalY(row, 13), 1.5);
+      expect(finer[row]![col]!).toBeCloseTo(expected, 2);
+    }
+  });
+
+  it('pads a ragged grid and counts the cells that are not finite', () => {
+    const ragged = parseHeightGrid('[[0,1,2],[3,4],[5,6,7]]');
+    expect(ragged).toHaveLength(3);
+    expect(ragged[1]).toHaveLength(3);
+    const stats = analyseSurfaceGrid(ragged);
+    expect([stats.rows, stats.cols, stats.vertices, stats.badCells]).toEqual([3, 3, 9, 1]);
+    expect(stats.zMin).toBe(0);
+    expect(stats.zMax).toBe(7);
+    expect(stats.spacingX).toBeCloseTo(1, 12);
+    expect(stats.zMean).toBeCloseTo((0 + 1 + 2 + 3 + 4 + 5 + 6 + 7) / 8, 12);
+
+    const holed = parseHeightGrid('[[1,"x",3],[4,5,6],[7,8,9]]');
+    expect(analyseSurfaceGrid(holed).badCells).toBe(1);
+    const empty: number[][] = [[Number.NaN, Number.NaN]];
+    const emptyStats = analyseSurfaceGrid(empty);
+    expect(Number.isNaN(emptyStats.zMin)).toBe(true);
+    expect(emptyStats.badCells).toBe(2);
+    // A lone finite cell has no usable stencil.
+    const lone = [[Number.NaN, Number.NaN, Number.NaN], [Number.NaN, 5, Number.NaN], [Number.NaN, Number.NaN, Number.NaN]];
+    // The centre plus the four corners are surrounded by missing cells.
+    expect(analyseSurfaceGrid(lone).isolatedCells).toBe(5);
+  });
+});
+
+describe('surface · normals', () => {
+  const grid = (): number[][] => buildAnalyticGrid('saddle', 9, 1.5);
+  const spacing = { x: 2 / 8, y: 2 / 8 };
+
+  it('normalises every normal to unit length within 1e-9', () => {
+    for (const method of ['analytic', 'finite-diff'] as const) {
+      const field = computeNormals(grid(), { method, fn: 'saddle', extent: 1.5, spacing });
+      const stats = normalNormStats(field);
+      expect(stats.count).toBe(81);
+      expect(stats.maxDeviation).toBeLessThan(1e-9);
+      expect(stats.min).toBeCloseTo(1, 9);
+      expect(stats.max).toBeCloseTo(1, 9);
+      expect(stats.mean).toBeCloseTo(1, 9);
+      expect(field.degenerate).toBe(0);
+    }
+    // A flat surface still has unit normals, all pointing straight up.
+    const flat = computeNormals([[1, 1], [1, 1]], { method: 'finite-diff', spacing: { x: 1, y: 1 } });
+    for (const [k, expected] of [0, 0, 1].entries()) expect(flat.normals[k]!).toBeCloseTo(expected, 12);
+    expect(normalNormStats(flat).maxDeviation).toBeLessThan(1e-9);
+  });
+
+  it('reproduces the analytic derivatives with central differences on a quadric', () => {
+    const analytic = computeNormals(grid(), { method: 'analytic', fn: 'saddle', extent: 1.5, spacing });
+    const finite = computeNormals(grid(), { method: 'finite-diff', spacing });
+    expect(analytic.method).toBe('analytic');
+    expect(finite.method).toBe('finite-diff');
+    // Central differences are exact for a quadratic; the border uses a
+    // one-sided difference, so only the interior is compared.
+    for (let row = 1; row < 8; row += 1) {
+      for (let col = 1; col < 8; col += 1) {
+        const i = (row * 9 + col) * 3;
+        for (let k = 0; k < 3; k += 1) {
+          expect(finite.normals[i + k]!).toBeCloseTo(analytic.normals[i + k]!, 9);
+        }
+      }
+    }
+    // The normal leans away from the slope: at (row 3, col 6) the quadric
+    // rises in x and falls in y, so n points to -x and -y.
+    const slope = analytic.normals.slice((3 * 9 + 6) * 3, (3 * 9 + 6) * 3 + 3);
+    expect(slope[0]!).toBeLessThan(0);
+    expect(slope[1]!).toBeLessThan(0);
+    expect(slope[2]!).toBeGreaterThan(0);
+  });
+
+  it('falls back to finite differences without an analytic source and reports it', () => {
+    const field = computeNormals(RAMP_GRID(), { method: 'analytic', spacing: { x: 0.5, y: 0.5 } });
+    expect(field.method).toBe('finite-diff');
+    expect(field.fellBack).toBe(true);
+    const explicit = computeNormals(RAMP_GRID(), { method: 'finite-diff', spacing: { x: 0.5, y: 0.5 } });
+    expect(explicit.normals).toEqual(field.normals);
+  });
+
+  it('marks the cells whose stencil carries no finite height', () => {
+    const holed: number[][] = [
+      [1, 2, 3],
+      [4, Number.NaN, 6],
+      [7, 8, 9],
+    ];
+    const field = computeNormals(holed, { method: 'finite-diff', spacing: { x: 1, y: 1 } });
+    // The hole itself still gets a normal from the heights around it, but the
+    // four cells orthogonally next to it lose one difference direction.
+    expect(field.degenerate).toBe(4);
+    expect(normalNormStats(field).maxDeviation).toBeLessThan(1e-9);
+
+    const lone = [[Number.NaN, Number.NaN, Number.NaN], [Number.NaN, 5, Number.NaN], [Number.NaN, Number.NaN, Number.NaN]];
+    const isolated = computeNormals(lone, { method: 'finite-diff', spacing: { x: 1, y: 1 } });
+    expect(isolated.degenerate).toBe(9);
+    expect(isolated.normals.slice(4 * 3, 4 * 3 + 3)).toEqual([0, 0, 1]);
+  });
+});
+
+describe('surface · slicing, measurement and fingerprints', () => {
+  it('slices along x, y and z with statistics that reconcile', () => {
+    const ramp = RAMP_GRID();
+    const columns = sliceSurface(ramp, 'x', -0.5, 0.5);
+    expect(columns.cells).toBe(15);
+    expect(columns.outside).toBe(10);
+    expect(columns.profile.map((entry) => entry.p)).toEqual([-0.5, 0, 0.5]);
+    // The column mean of row + col is 2 + col.
+    expect(columns.profile[0]!.z).toBeCloseTo(3, 12);
+    expect(columns.zMean).toBeCloseTo(4, 12);
+    expect(columns.zMin).toBe(1);
+    expect(columns.zMax).toBe(7);
+
+    const rows = sliceSurface(ramp, 'y', 0, 0.5);
+    expect(rows.cells).toBe(10); // rows 2 and 3
+    expect(rows.profile.map((entry) => entry.p)).toEqual([0, 0.5]);
+
+    const heights = sliceSurface(ramp, 'z', 2, 3);
+    expect(heights.cells).toBe(7);
+    expect(heights.zMin).toBe(2);
+    expect(heights.zMax).toBe(3);
+    expect(heights.profile).toHaveLength(4); // rows 1..4 carry a value in range
+
+    const empty = sliceSurface(ramp, 'z', 100, 200);
+    expect(empty.cells).toBe(0);
+    expect(Number.isNaN(empty.zMin)).toBe(true);
+    expect(empty.outside).toBe(25);
+  });
+
+  it('measures the distance and the rise between two grid nodes', () => {
+    const ramp = RAMP_GRID();
+    const diagonal = measureSurface(ramp, [0, 0], [4, 4])!;
+    expect(diagonal.dx).toBeCloseTo(2, 12);
+    expect(diagonal.dy).toBeCloseTo(2, 12);
+    expect(diagonal.dz).toBeCloseTo(8, 12);
+    expect(diagonal.length).toBeCloseTo(Math.sqrt(72), 12);
+    expect(diagonal.slope).toBeCloseTo(8 / Math.sqrt(8), 12);
+    const straight = measureSurface(ramp, [2, 2], [2, 4])!;
+    expect(straight.dy).toBe(0);
+    expect(straight.slope).toBeCloseTo(2, 12);
+    expect(measureSurface(ramp, [0, 0], [9, 9])).toBeNull();
+    expect(measureSurface([[1, Number.NaN], [3, 4]], [0, 0], [0, 1])).toBeNull();
+    expect(parseGridNode('2,3')).toEqual([2, 3]);
+    expect(parseGridNode('2 3')).toEqual([2, 3]);
+    expect(parseGridNode('2;x')).toBeNull();
+  });
+
+  it('fingerprints the grid and the normal field deterministically', () => {
+    const ramp = RAMP_GRID();
+    expect(gridFingerprint(ramp)).toBe(gridFingerprint(RAMP_GRID()));
+    expect(gridFingerprint(ramp)).toMatch(/^[0-9a-f]{16}$/);
+    const other = RAMP_GRID();
+    other[0]![0] = 0.5;
+    expect(gridFingerprint(other)).not.toBe(gridFingerprint(ramp));
+    const field = computeNormals(ramp, { method: 'finite-diff', spacing: { x: 0.5, y: 0.5 } });
+    expect(normalsFingerprint(field)).toBe(normalsFingerprint(computeNormals(RAMP_GRID(), { method: 'finite-diff', spacing: { x: 0.5, y: 0.5 } })));
+    expect(normalsFingerprint(field)).toMatch(/^[0-9a-f]{16}$/);
+  });
+});
+
+function surfaceScene() {
+  const added: unknown[] = [];
+  const removed: unknown[] = [];
+  const handle = {
+    scene: {
+      add: (object: unknown) => added.push(object),
+      remove: (object: unknown) => removed.push(object),
+    },
+    camera: {
+      position: { set: (...args: number[]) => position.push(args) },
+      near: 0.1,
+      far: 2000,
+      fov: 45,
+      updateProjectionMatrix: () => {},
+    },
+    controls: { target: { set: () => {}, copy: () => {} }, update: () => {} },
+    render: () => {},
+  };
+  const position: number[][] = [];
+  return { handle, added, removed, position };
+}
+
+async function startSurface(text?: string) {
+  const out = fakeApi();
+  const plugin = new Surface3DPlugin();
+  await plugin.init(out.api);
+  const scene = surfaceScene();
+  (plugin as unknown as { three: unknown }).three = scene.handle;
+  if (text !== undefined) await plugin.loadData?.(new File([text], 'grid.json'));
+  return { plugin, scene, ...out };
+}
+
+describe('surface · plugin', () => {
+  it('stays blank until a grid arrives, then publishes the analysis', async () => {
+    const { plugin, scene } = await startSurface();
+    plugin.updateParams({});
+    expect(scene.added).toHaveLength(0);
+    expect(() => published(plugin.manifest.id)).toThrow();
+
+    await plugin.loadData?.(new File(['[[0,1,2],[3,4,5],[6,7,8]]'], 'grid.json'));
+    expect(scene.added).toHaveLength(1);
+    const mesh = scene.added[0] as {
+      geometry: { attributes: Record<string, { count: number }>; index: { count: number } | null };
+    };
+    expect(mesh.geometry.attributes.position!.count).toBe(9);
+    expect(mesh.geometry.attributes.normal!.count).toBe(9);
+    expect(mesh.geometry.attributes.color!.count).toBe(9);
+    expect(mesh.geometry.index!.count).toBe(24);
+
+    const byKey = published(plugin.manifest.id);
+    expect(byKey.source).toBe('file');
+    expect(byKey.gridSize).toBe('3 × 3');
+    expect(byKey.vertices).toBe('9');
+    expect(byKey.zMin).toBe('0');
+    expect(byKey.zMax).toBe('8');
+    expect(byKey.zMean).toBe('4');
+    expect(byKey.badCells).toBe('0');
+    expect(byKey.normalMethod).toBe('finite-diff');
+    expect(Number(byKey.normalDeviation)).toBeLessThan(1e-9);
+    expect(byKey.normalNormStats).toContain('min 1');
+    expect(byKey.camera).toContain('az 35');
+    expect(byKey.cameraFingerprint).toMatch(/^[0-9a-f]{16}$/);
+    expect(byKey.gridFingerprint).toMatch(/^[0-9a-f]{16}$/);
+    expect(byKey.normalsFingerprint).toMatch(/^[0-9a-f]{16}$/);
+    expect(byKey.dataHash).toMatch(/^[0-9a-f]{16}$/);
+    expect(byKey.seed).toBe('42');
+    expect(byKey.slice).toContain('9 cells');
+  });
+
+  it('drives the camera from its declared parameters and clamps them', async () => {
+    const { plugin, scene } = await startSurface('[[0,1,2],[3,4,5],[6,7,8]]');
+    const before = published(plugin.manifest.id).cameraFingerprint;
+    plugin.updateParams({ cameraAzimuth: 90 });
+    expect(scene.position.at(-1)).toBeTruthy();
+    expect(published(plugin.manifest.id).cameraFingerprint).not.toBe(before);
+    expect(published(plugin.manifest.id).camera).toContain('az 90');
+
+    const state = (plugin as unknown as { state: { cameraAzimuth: number; cameraElevation: number; cameraFov: number; cameraDistance: number } }).state;
+    plugin.updateParams({ cameraAzimuth: 999, cameraElevation: -100, cameraFov: 5, cameraDistance: 99 });
+    expect(state.cameraAzimuth).toBe(360);
+    expect(state.cameraElevation).toBe(-89);
+    expect(state.cameraFov).toBe(15);
+    expect(state.cameraDistance).toBe(6);
+    const eye = scene.position.at(-1)!;
+    expect(eye).toHaveLength(3);
+    expect(eye.every((value) => Number.isFinite(value))).toBe(true);
+  });
+
+  it('resamples the file grid to the declared resolution and interpolation', async () => {
+    const { plugin } = await startSurface('[[0,1,2],[3,4,5],[6,7,8]]');
+    expect(published(plugin.manifest.id).gridSize).toBe('3 × 3');
+    plugin.updateParams({ gridResolution: 8 });
+    expect(published(plugin.manifest.id).gridSize).toBe('8 × 8');
+    expect(published(plugin.manifest.id).vertices).toBe('64');
+    plugin.updateParams({ gridResolution: 0 });
+    expect(published(plugin.manifest.id).gridSize).toBe('3 × 3');
+    plugin.updateParams({ interpolation: 'nearest' });
+    expect(published(plugin.manifest.id).interpolation).toBe('nearest');
+  });
+
+  it('switches to the analytic source and reports the normal route honestly', async () => {
+    const { plugin } = await startSurface('[[0,1,2],[3,4,5],[6,7,8]]');
+    plugin.updateParams({ source: 'analytic', fn: 'gaussian' });
+    const byKey = published(plugin.manifest.id);
+    expect(byKey.source).toBe('analytic · gaussian');
+    expect(byKey.gridSize).toBe('96 × 96');
+    // 96 samples miss the exact centre, so the sampled peak sits just below 1.5.
+    expect(Number(byKey.zMax)).toBeCloseTo(1.5, 2);
+    // The default route is finite differences; the analytic one needs the source.
+    expect(byKey.normalMethod).toBe('finite-diff');
+    plugin.updateParams({ normalMethod: 'analytic' });
+    expect(published(plugin.manifest.id).normalMethod).toBe('analytic');
+    // A file grid has no derivatives, so the field falls back and says so.
+    plugin.updateParams({ source: 'file', fn: 'saddle', normalMethod: 'analytic' });
+    const fallback = published(plugin.manifest.id);
+    expect(fallback.normalMethod).toBe('analytic → finite-diff');
+    plugin.updateParams({ normalMethod: 'finite-diff' });
+    expect(published(plugin.manifest.id).normalMethod).toBe('finite-diff');
+  });
+
+  it('slices, measures and exports the analysed grid', async () => {
+    const { plugin, exportFile } = await startSurface('[[0,1,2],[3,4,5],[6,7,8]]');
+    plugin.updateParams({ sliceAxis: 'z', sliceRange: '4,5' });
+    const byKey = published(plugin.manifest.id);
+    expect(byKey.slice).toContain('2 cells'); // the heights 4 and 5
+    expect(byKey.sliceZ).toContain('4 … 5');
+
+    plugin.updateParams({ measureFrom: '0,0', measureTo: '2,2' });
+    expect(published(plugin.manifest.id).measurement).toContain('Δz 8');
+    plugin.updateParams({ measureTo: '' });
+    expect(published(plugin.manifest.id).measurement).toBeUndefined();
+
+    plugin.updateParams({ sliceRange: '', exportCsv: true });
+    expect(exportFile).toHaveBeenCalledTimes(1);
+    expect(exportFile.mock.calls[0]![0]).toBe('surface3d.csv');
+    const text = await (exportFile.mock.calls[0]![1] as Blob).text();
+    const lines = text.replace(/^\uFEFF/, '').split('\r\n').filter((line) => line !== '');
+    expect(lines[0]).toBe('x,y,z,nx,ny,nz,slice');
+    expect(lines).toHaveLength(10);
+    expect(lines[1]!.split(',').slice(0, 3).map(Number)).toEqual([-1, -1, 0]);
+    expect(Number(lines[1]!.split(',')[6] ? 1 : 0)).toBe(1);
+  });
+
+  it('publishes the degenerate normals of an isolated cell', async () => {
+    const { plugin } = await startSurface('[[1,2,3],[4,"x",6],[7,8,9]]');
+    const byKey = published(plugin.manifest.id);
+    expect(byKey.badCells).toBe('1');
+    expect(Number(byKey.degenerateNormals)).toBeGreaterThan(0);
+    // The padded cell has finite neighbours, so it is a hole, not an island.
+    expect(byKey.isolatedCells).toBeUndefined();
+  });
+
+  it('pushes the shaded surface and the slice profile into Figure Studio', async () => {
+    const host = figureHost();
+    setFigureSheetHost(host);
+    try {
+      const { plugin } = await startSurface('[[0,1,2,3],[1,2,3,4],[2,3,4,5],[3,4,5,6]]');
+      plugin.updateParams({ sendToFigure: true });
+      await vi.waitFor(() => expect(host.addPanel).toHaveBeenCalledTimes(2));
+      const [surfacePanel, slicePanel] = panelCalls(host);
+      expect(surfacePanel![1].series[0]!.kind).toBe('field');
+      expect(surfacePanel![1].series[0]!.field!.surface).toBe(true);
+      expect(surfacePanel![1].series[0]!.field!.rows).toBe(4);
+      expect(slicePanel![1].title).toBe('Slice along x');
+      expect(slicePanel![1].series[0]!.points!.length).toBe(4);
+      const caption = String(sheetCalls(host).at(-1)![1].caption);
+      expect(caption).toContain('grid 4 × 4');
+      expect(caption).toContain('camera fingerprint');
+    } finally {
+      setFigureSheetHost(null);
+    }
+  });
+
+  it('keeps the fingerprints stable across a cosmetic redraw', async () => {
+    const { plugin } = await startSurface('[[0,1,2],[3,4,5],[6,7,8]]');
+    const before = { ...published(plugin.manifest.id) };
+    plugin.updateParams({ wireframe: true, cameraAzimuth: 120 });
+    const after = published(plugin.manifest.id);
+    expect(after.gridFingerprint).toBe(before.gridFingerprint);
+    expect(after.normalsFingerprint).toBe(before.normalsFingerprint);
+    // The camera is part of the repro lock, so its fingerprint does move.
+    expect(after.cameraFingerprint).not.toBe(before.cameraFingerprint);
   });
 });
