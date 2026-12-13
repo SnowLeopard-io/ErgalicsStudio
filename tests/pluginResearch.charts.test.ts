@@ -38,7 +38,7 @@ import {
   starsFor,
   studentInterval,
 } from '../packages/plugins/src/builtin/shared/chartResearch';
-import { normCdf, ols as chartOls, pearson as chartPearson, normQuantile, silvermanBw } from '../packages/plugins/src/builtin/shared/chartStats';
+import { normCdf, ols as chartOls, pearson as chartPearson, mannKendall, normQuantile, silvermanBw } from '../packages/plugins/src/builtin/shared/chartStats';
 import {
   BarChartPlugin,
   aggregate,
@@ -234,6 +234,29 @@ import {
   surfaceGradient,
   surfaceHeight,
 } from '../packages/plugins/src/builtin/charts/surface3D/surface';
+import {
+  TimeSeriesPlugin,
+  parseSeriesTable,
+} from '../packages/plugins/src/builtin/charts/timeSeries/plugin';
+import {
+  applyMissingPolicy as applySeriesMissingPolicy,
+  applyOutlierPolicy as applySeriesOutlierPolicy,
+  centredMovingAverage,
+  classicalDecompose,
+  loessSmooth,
+  movingAverage,
+  outlierFences,
+  parseTimeColumn,
+  parseTimeToken,
+  residualStatsOf,
+  savitzkyGolay,
+  senSlope,
+  seriesFingerprint,
+  sortByTime,
+  stlDecompose,
+  timeLabel,
+  timeRangeOf,
+} from '../packages/plugins/src/builtin/charts/timeSeries/series';
 
 beforeAll(() => {
   (globalThis as { requestAnimationFrame?: unknown }).requestAnimationFrame = () => 1;
@@ -4534,5 +4557,351 @@ describe('surface · plugin', () => {
     expect(after.normalsFingerprint).toBe(before.normalsFingerprint);
     // The camera is part of the repro lock, so its fingerprint does move.
     expect(after.cameraFingerprint).not.toBe(before.cameraFingerprint);
+  });
+});
+
+
+// ---- Time series (PDF 019) -----------------------------------------------------
+
+const TS_PERIOD = 12;
+const tsSeason = (t: number): number => 3 * Math.sin((2 * Math.PI * t) / TS_PERIOD);
+const tsTrend = (t: number): number => 5 + 0.5 * t + 0.01 * t * t;
+
+/** A seasonal series without noise, so a correct decomposition is exact. */
+function seasonalCsv(rows = 120, value: (t: number) => number = (t) => tsTrend(t) + tsSeason(t)): string {
+  const lines = ['time,value'];
+  for (let t = 0; t < rows; t += 1) lines.push(`${t},${value(t).toFixed(9)}`);
+  return lines.join('\n');
+}
+
+/** Largest interior error of a component against the truth it should recover. */
+function worstInterior(component: readonly number[], truth: (t: number) => number, period = TS_PERIOD): number {
+  let worst = 0;
+  for (let i = period; i < component.length - period; i += 1) {
+    const value = component[i];
+    if (value === undefined || !Number.isFinite(value)) continue;
+    worst = Math.max(worst, Math.abs(value - truth(i)));
+  }
+  return worst;
+}
+
+describe('time series · time semantics', () => {
+  it('reads a numeric cell in the declared unit and an ISO timestamp as one', () => {
+    expect(parseTimeToken('12', 's', 'relative')).toBe(12);
+    expect(parseTimeToken('2024-01-01T01:00:00Z', 'h', 'timestamp')).toBe(473353);
+    expect(parseTimeToken('2024-01-01', 'd', 'timestamp')).toBe(19723);
+    expect(parseTimeToken('not a time', 's', 'relative')).toBeNull();
+    expect(parseTimeToken('not a time', 's', 'timestamp')).toBeNull();
+    expect(parseTimeToken('', 's', 'timestamp')).toBeNull();
+    expect(timeLabel(473353, 'h', 'timestamp')).toBe('2024-01-01T01:00:00.000Z');
+    expect(timeLabel(90, 's', 'relative')).toBe('90s');
+  });
+
+  it('reports unreadable, missing, duplicate and out-of-order rows', () => {
+    const parsed = parseTimeColumn(['0', '1', 'x', '', '1', '5', '4'], 's', 'relative');
+    expect(parsed.values).toEqual([0, 1, 1, 5, 4]);
+    expect([parsed.unparsable, parsed.missing, parsed.duplicates, parsed.outOfOrder]).toEqual([1, 1, 1, 1]);
+    const range = timeRangeOf([...parsed.values].sort((a, b) => a - b), 's', 'relative');
+    expect(range).toMatchObject({ start: 0, end: 5, span: 5 });
+    expect(range.cadence).toBeCloseTo(1, 12);
+    expect(range.label).toBe('0s → 5s');
+  });
+
+  it('sorts the time axis and its series together', () => {
+    const sorted = sortByTime([2, 0, 1], [
+      [20, 0, 10],
+      [0, 1, 2],
+    ]);
+    expect(sorted.time).toEqual([0, 1, 2]);
+    expect(sorted.series).toEqual([
+      [0, 10, 20],
+      [1, 2, 0],
+    ]);
+  });
+
+  it('splits the file into the time column and the series, keeping a bare file usable', () => {
+    const table = parseSeriesTable('# comment\ntime,a,b\n0,1,3\n1,2,4\n');
+    expect(table.timeTokens).toEqual(['0', '1']);
+    expect(table.columns.map((column) => column.name)).toEqual(['a', 'b']);
+    expect(table.columns[0]!.tokens).toEqual(['1', '2']);
+    // A single-column file keeps the legacy reading: the row index is the axis.
+    const single = parseSeriesTable('value\n5\n7\n');
+    expect(single.timeTokens).toEqual(['0', '1']);
+    expect(single.columns.map((column) => column.name)).toEqual(['value']);
+    expect(single.columns[0]!.tokens).toEqual(['5', '7']);
+    // A column with no numeric cell at all is not a series.
+    expect(parseSeriesTable('time,a\n0,NA\n1,\n').columns).toEqual([]);
+  });
+});
+
+describe('time series · cleaning, smoothing and decomposition', () => {
+  it('applies the missing-value policy and counts what it filled', () => {
+    const values = [1, Number.NaN, Number.NaN, 4];
+    const skip = applySeriesMissingPolicy(values, 'skip');
+    expect(skip.missing).toBe(2);
+    expect(skip.imputed).toBe(0);
+    expect(skip.values[1]).toBeNaN();
+    const interpolate = applySeriesMissingPolicy([1, Number.NaN, 3], 'interpolate');
+    expect(interpolate.values).toEqual([1, 2, 3]);
+    expect(interpolate.imputed).toBe(1);
+    const hold = applySeriesMissingPolicy(values, 'hold');
+    expect(hold.values).toEqual([1, 1, 1, 4]);
+    expect(hold.imputed).toBe(2);
+    // A leading gap has nothing to interpolate from and stays a gap.
+    expect(applySeriesMissingPolicy([Number.NaN, 2, 3], 'interpolate').values[0]).toBeNaN();
+    expect(applySeriesMissingPolicy([Number.NaN, 2], 'hold').values[0]).toBeNaN();
+  });
+
+  it('flags outliers with the 3×IQR fences and clips or drops them', () => {
+    const values = [1, 2, 3, 4, 5, 1000];
+    const [low, high] = outlierFences(values);
+    expect(low).toBeCloseTo(-5.25, 12);
+    expect(high).toBeCloseTo(12.25, 12);
+    const keep = applySeriesOutlierPolicy(values, 'keep');
+    expect(keep.outliers).toBe(1);
+    expect(keep.outlierIndices).toEqual([5]);
+    expect(keep.values[5]).toBe(1000);
+    expect(applySeriesOutlierPolicy(values, 'clip').values[5]).toBeCloseTo(12.25, 12);
+    expect(applySeriesOutlierPolicy(values, 'drop').values[5]).toBeNaN();
+    // Fewer than four points cannot define fenced outliers.
+    expect(outlierFences([1, 2, 3])).toEqual([Number.NEGATIVE_INFINITY, Number.POSITIVE_INFINITY]);
+  });
+
+  it('smooths with a moving average or a Savitzky–Golay filter', () => {
+    const line = Array.from({ length: 21 }, (_, i) => 2 + 0.75 * i);
+    expect(loessSmooth(line, 7).every((value, i) => Math.abs(value - line[i]!) < 1e-9)).toBe(true);
+    // Moving average: (2 + 2.75 + 3.5) / 3 at the shrunken left edge.
+    expect(movingAverage(line, 5)[0]).toBeCloseTo(2.75, 12);
+    expect(movingAverage(line, 5)[10]).toBeCloseTo(line[10]!, 12);
+
+    const quadratic = Array.from({ length: 21 }, (_, i) => 3 - 2 * i + 0.5 * i * i);
+    const sg = savitzkyGolay(quadratic, 7);
+    // A quadratic filter reproduces a quadratic exactly — a moving average does not.
+    expect(Math.max(...sg.map((value, i) => Math.abs(value - quadratic[i]!)))).toBeLessThan(1e-9);
+    expect(Math.max(...movingAverage(quadratic, 7).map((value, i) => Math.abs(value - quadratic[i]!)))).toBeGreaterThan(1);
+    expect(savitzkyGolay(quadratic, 7)).toHaveLength(21);
+  });
+
+  it('cancels an integer-period season with a centred moving average', () => {
+    const values = Array.from({ length: 24 }, (_, t) => 2 * Math.cos((2 * Math.PI * t) / 6));
+    const trend = centredMovingAverage(values, 6);
+    expect(Number.isNaN(trend[0]!)).toBe(true);
+    for (let i = 3; i < 21; i += 1) expect(Math.abs(trend[i]!)).toBeLessThan(1e-9);
+    const odd = centredMovingAverage(Array.from({ length: 15 }, (_, t) => 2 * Math.cos((2 * Math.PI * t) / 5)), 5);
+    for (let i = 2; i < 13; i += 1) expect(Math.abs(odd[i]!)).toBeLessThan(1e-9);
+  });
+
+  it('decomposes exactly: y = trend + seasonal + residual', () => {
+    const values = Array.from({ length: 240 }, (_, t) => tsTrend(t) + tsSeason(t));
+    const classical = classicalDecompose(values, TS_PERIOD)!;
+    expect(classical.reconstructionError).toBeLessThan(1e-9);
+    // With no noise the classical components are the truth itself.
+    expect(worstInterior(classical.seasonal, tsSeason)).toBeLessThan(0.01);
+    // The centred mean of a quadratic carries its own smoothing bias (~0.12).
+    expect(worstInterior(classical.trend, tsTrend)).toBeLessThan(0.2);
+    expect(residualStatsOf(classical.residual).sd).toBeLessThan(1e-6);
+
+    const stl = stlDecompose(values, TS_PERIOD)!;
+    expect(stl.reconstructionError).toBeLessThan(1e-9);
+    expect(worstInterior(stl.seasonal, tsSeason)).toBeLessThan(0.25);
+    expect(worstInterior(stl.trend, tsTrend)).toBeLessThan(0.25);
+    expect(stl.period).toBe(TS_PERIOD);
+
+    const noisy = Array.from({ length: 240 }, (_, t) => tsTrend(t) + tsSeason(t) + 0.2 * Math.cos(t * 2.3));
+    const noisyStl = stlDecompose(noisy, TS_PERIOD)!;
+    expect(noisyStl.reconstructionError).toBeLessThan(1e-9);
+    expect(worstInterior(noisyStl.seasonal, tsSeason)).toBeLessThan(0.25);
+    // More inner loops keep improving the seasonal component.
+    const twoPasses = stlDecompose(noisy, TS_PERIOD, { iterations: 2 })!;
+    expect(worstInterior(twoPasses.seasonal, tsSeason)).toBeGreaterThan(worstInterior(noisyStl.seasonal, tsSeason));
+    expect(worstInterior(twoPasses.seasonal, tsSeason)).toBeLessThan(0.75);
+    // The decomposition refuses a period it cannot support.
+    expect(classicalDecompose([1, 2, 3], 12)).toBeNull();
+    expect(stlDecompose([1, 2, 3], 12)).toBeNull();
+  });
+
+  it('measures the trend with Sen\'s slope and the residuals next to it', () => {
+    // Reproduces the Mann–Kendall p of R's Kendall package for 1:5.
+    const mk = mannKendall([1, 2, 3, 4, 5])!;
+    expect(mk.s).toBe(10);
+    expect(mk.p).toBeCloseTo(0.0274862, 6);
+    expect(senSlope([0, 1, 2, 3, 4], [1, 2, 3, 4, 5])).toBeCloseTo(1, 12);
+    // One wild point does not move the median slope.
+    expect(senSlope([0, 1, 2, 3, 4], [1, 2, 3, 4, 100])).toBeCloseTo(1, 12);
+    expect(senSlope([0, 0], [1, 2])).toBeNull();
+
+    const residual = [0, 1, -1, 0, 1, -1];
+    const stats = residualStatsOf(residual);
+    expect(stats.n).toBe(6);
+    expect(stats.mean).toBeCloseTo(0, 12);
+    expect(stats.min).toBe(-1);
+    expect(stats.max).toBe(1);
+    expect(stats.lag1).toBeLessThan(0);
+    expect(residualStatsOf([Number.NaN]).n).toBe(0);
+    expect(residualStatsOf([2, 2, 2]).lag1).toBeNull();
+  });
+
+  it('fingerprints the time axis and the processed values', () => {
+    const time = [0, 1, 2];
+    const columns = [{ name: 'a', values: [1, 2, 3] }];
+    const first = seriesFingerprint(time, columns, 'relative|s');
+    expect(first).toMatch(/^[0-9a-f]{16}$/);
+    expect(seriesFingerprint(time, [{ name: 'a', values: [1, 2, 4] }], 'relative|s')).not.toBe(first);
+    expect(seriesFingerprint(time, columns, 'timestamp|ms')).not.toBe(first);
+  });
+});
+
+async function startSeries(text: string) {
+  const out = fakeApi();
+  const plugin = new TimeSeriesPlugin();
+  await plugin.init(out.api);
+  await plugin.loadData?.(new File([text], 'series.csv'));
+  return { plugin, ...out };
+}
+
+describe('time series · plugin', () => {
+  it('declares the spec parameters and publishes the time contract', async () => {
+    const { plugin } = await startSeries(seasonalCsv());
+    const defs = plugin.getParams();
+    const pick = (key: string) => defs.find((d: ParamDefinition) => d.key === key)!;
+    expect(pick('timeKind')).toMatchObject({ type: 'select', value: 'relative' });
+    expect(pick('timeUnit')).toMatchObject({ type: 'select', value: 's' });
+    expect(pick('missingPolicy')).toMatchObject({ type: 'select', value: 'skip' });
+    expect(pick('outlierPolicy')).toMatchObject({ type: 'select', value: 'keep' });
+    expect(pick('smooth')).toMatchObject({ type: 'select', value: 'none' });
+    expect(pick('decompose')).toMatchObject({ type: 'select', value: 'none' });
+    expect(pick('period')).toMatchObject({ type: 'number', value: 12 });
+    expect(pick('trendTest')).toMatchObject({ type: 'select', value: 'mann-kendall' });
+    expect(pick('alpha')).toMatchObject({ type: 'number', value: 0.05 });
+    expect(pick('seed')).toMatchObject({ type: 'number', value: 42 });
+    const options = (key: string) => {
+      const def = pick(key);
+      return def.type === 'select' ? def.options.map((o) => o.value) : [];
+    };
+    expect(options('timeKind')).toEqual(['relative', 'timestamp', 'period']);
+    expect(options('timeUnit')).toEqual(['ms', 's', 'min', 'h', 'd']);
+    expect(options('missingPolicy')).toEqual(['skip', 'interpolate', 'hold']);
+    expect(options('outlierPolicy')).toEqual(['keep', 'clip', 'drop']);
+    expect(options('smooth')).toEqual(['none', 'moving', 'savitzky-golay']);
+    expect(options('decompose')).toEqual(['none', 'classical', 'stl']);
+    for (const def of defs) {
+      expect(def.labelI18n?.['zh-CN'], def.key + ' zh').toBeTruthy();
+      expect(def.labelI18n?.['en-US'], def.key + ' en').toBeTruthy();
+    }
+
+    const byKey = published(plugin.manifest.id);
+    expect(byKey.n).toBe('120');
+    expect(byKey.timeSemantics).toBe('relative · s');
+    expect(byKey.timeRange).toBe('0s → 119s');
+    expect(byKey.cadence).toBe('1 s');
+    expect(Number(byKey.slope.split(' ')[0])).toBeGreaterThan(0.5);
+    expect(byKey.trendP).toBe('<1e-4');
+    expect(byKey.smoothing).toBe('none');
+    expect(byKey.seed).toBe('42');
+    expect(byKey.seriesFingerprint).toMatch(/^[0-9a-f]{16}$/);
+    expect(byKey.dataHash).toMatch(/^[0-9a-f]{16}$/);
+    expect(byKey.decompose).toBeUndefined();
+  });
+
+  it('reports the time-quality census and puts the rows in order', async () => {
+    const { plugin, notify } = await startSeries('time,value\n0,1\n10,2\n5,3\n5,4\n');
+    const byKey = published(plugin.manifest.id);
+    expect(byKey.timeQuality).toContain('1 unordered');
+    expect(byKey.timeQuality).toContain('1 duplicate');
+    expect(byKey.timeRange).toBe('0s → 10s');
+    expect(notify.mock.calls.every((call) => call[0] !== 'warning')).toBe(true);
+    // A row whose time does not parse cannot be placed and is dropped.
+    const dropped = await startSeries('time,value\n0,1\nx,2\n2,3\n');
+    expect(published(dropped.plugin.manifest.id).n).toBe('2');
+    expect(published(dropped.plugin.manifest.id).timeQuality).toContain('1 unreadable');
+  });
+
+  it('warns when no column carries a number at all', async () => {
+    const { notify } = await startSeries('time,a\n0,NA\n1,\n');
+    expect(notify).toHaveBeenCalledWith('warning', expect.stringContaining('numeric'));
+  });
+
+  it('cleans the values with the declared policies', async () => {
+    const { plugin } = await startSeries('time,value\n0,1\n1,\n2,3\n');
+    expect(published(plugin.manifest.id).cleaning).toBeUndefined();
+    plugin.updateParams({ missingPolicy: 'interpolate' });
+    expect(published(plugin.manifest.id).cleaning).toContain('1 imputed');
+    const hold = await startSeries('time,value\n0,1\n1,NA\n2,NA\n3,4\n');
+    hold.plugin.updateParams({ missingPolicy: 'hold' });
+    expect(published(hold.plugin.manifest.id).cleaning).toContain('2 imputed');
+
+    const outlier = await startSeries('time,value\n0,1\n1,2\n2,3\n3,4\n4,5\n5,100\n');
+    expect(published(outlier.plugin.manifest.id).cleaning).toContain('1 outliers');
+    outlier.plugin.updateParams({ outlierPolicy: 'clip' });
+    expect(published(outlier.plugin.manifest.id).cleaning).toContain('1 outliers');
+    expect(Number(published(outlier.plugin.manifest.id).slope.split(' ')[0])).toBeLessThan(5);
+  });
+
+  it('discloses the smoothing method and uses it for the trend test', async () => {
+    const { plugin } = await startSeries(seasonalCsv(60, (t) => t + 0.5 * Math.sin(t)));
+    plugin.updateParams({ smooth: 'savitzky-golay', smoothWindow: 7 });
+    expect(published(plugin.manifest.id).smoothing).toBe('savitzky-golay (7)');
+    plugin.updateParams({ smooth: 'moving' });
+    expect(published(plugin.manifest.id).smoothing).toBe('moving (7)');
+    plugin.updateParams({ smooth: 'none' });
+    expect(published(plugin.manifest.id).smoothing).toBe('none');
+  });
+
+  it('publishes the decomposition, its residual statistics and the identity error', async () => {
+    const { plugin } = await startSeries(seasonalCsv(240));
+    plugin.updateParams({ decompose: 'classical', period: TS_PERIOD });
+    const classical = published(plugin.manifest.id);
+    expect(classical.decompose).toBe('classical · period 12');
+    expect(Number(classical.reconstructionError)).toBeLessThan(1e-9);
+    expect(Number(classical.seasonalAmplitude)).toBeCloseTo(6, 1);
+    expect(classical.residualStats).toContain('sd');
+    const residual = Number(classical.residualStats.split(' ')[1]);
+    expect(residual).toBeLessThan(1e-6);
+
+    plugin.updateParams({ decompose: 'stl' });
+    const stl = published(plugin.manifest.id);
+    expect(stl.decompose).toBe('stl · period 12');
+    expect(Number(stl.reconstructionError)).toBeLessThan(1e-9);
+    expect(Number(stl.seasonalAmplitude)).toBeCloseTo(6, 0);
+
+    plugin.updateParams({ decompose: 'none' });
+    expect(published(plugin.manifest.id).decompose).toBeUndefined();
+    plugin.updateParams({ trendTest: 'none' });
+    expect(published(plugin.manifest.id).trendP).toBeUndefined();
+    // The strip survives a parameter sweep without throwing.
+    expect(() => plugin.updateParams({ period: 2, decompose: 'classical' })).not.toThrow();
+    expect(published(plugin.manifest.id).decompose).toBe('classical · period 2');
+  });
+
+  it('pushes the traces and the decomposition panels into Figure Studio', async () => {
+    const host = figureHost();
+    setFigureSheetHost(host);
+    try {
+      const { plugin } = await startSeries(seasonalCsv(240));
+      plugin.updateParams({ sendToFigure: true });
+      await vi.waitFor(() => expect(host.addPanel).toHaveBeenCalledTimes(1));
+      plugin.updateParams({ decompose: 'classical', period: TS_PERIOD, sendToFigure: true });
+      await vi.waitFor(() => expect(host.addPanel).toHaveBeenCalledTimes(3));
+      const panels = panelCalls(host);
+      expect(panels[0]![1].title).toBe('Time series');
+      expect(panels[0]![1].series[0]!.points!.length).toBe(240);
+      const decomposition = panels[2]![1];
+      expect(decomposition.title).toBe('classical decomposition (period 12)');
+      expect(decomposition.series.map((series) => series.name)).toEqual(['trend', 'seasonal', 'residual']);
+      const caption = String(sheetCalls(host).at(-1)![1].caption);
+      expect(caption).toContain('classical decomposition');
+      expect(caption).toContain('identity error');
+    } finally {
+      setFigureSheetHost(null);
+    }
+  });
+
+  it('keeps the series fingerprint stable across a cosmetic redraw', async () => {
+    const { plugin } = await startSeries(seasonalCsv());
+    const before = published(plugin.manifest.id).seriesFingerprint;
+    plugin.updateParams({ palette: 'amber', width: 3, grid: false, rollWindow: 10 });
+    expect(published(plugin.manifest.id).seriesFingerprint).toBe(before);
+    plugin.updateParams({ outlierPolicy: 'clip' });
+    expect(published(plugin.manifest.id).seriesFingerprint).not.toBe(before);
   });
 });

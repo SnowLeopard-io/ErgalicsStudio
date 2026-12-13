@@ -139,9 +139,7 @@ const COMPUTED_CASES: ComputedCaseDef[] = [
   },
 ];
 
-const PASSTHROUGH_CASES: PassthroughCaseDef[] = [
-  { name: 'timeSeries', Ctor: TimeSeriesPlugin },
-];
+const PASSTHROUGH_CASES: PassthroughCaseDef[] = [];
 
 describe.each(COMPUTED_CASES)('$name CSV export', (c) => {
   it('declares exactly an exportCsv button and no PNG export', async () => {
@@ -297,6 +295,44 @@ describe('time series rolling mean', () => {
     expect(range().value).toBe(40);
     plugin.updateParams({ rollWindow: -5 });
     expect(range().value).toBe(0);
+  });
+});
+
+// ---- time series: processed table (research-grade plugin) -------------------
+//
+// Research spec 019 exports the processed table — time, value, smoothing and
+// the decomposition components — so the panel and the CSV agree.
+
+describe('time series CSV export (research-grade plugin)', () => {
+  it('declares exactly an exportCsv button and no PNG export', async () => {
+    const { plugin } = await make(TimeSeriesPlugin, null);
+    const defs = plugin.getParams();
+    const csv = buttonDefs(defs).find((b) => b.key === 'exportCsv');
+    expect(csv).toBeDefined();
+    expect(csv!.action).toBe('exportCsv');
+    expect(defs.filter((d: ParamDefinition) => d.key.startsWith('export')).map((d: ParamDefinition) => d.key)).toEqual(['exportCsv']);
+  });
+
+  it('exports the processed table after data is loaded', async () => {
+    const { plugin, exportFile } = await make(
+      TimeSeriesPlugin,
+      CSV('s.csv', 'time,a,b\n0,1,3\n1,2,4\n2,3,5\n'),
+    );
+    plugin.updateParams({ exportCsv: true });
+    expect(exportFile).toHaveBeenCalledTimes(1);
+    expect(String(exportFile.mock.calls[0]![0]).startsWith('timeseries')).toBe(true);
+    const text = (await (exportFile.mock.calls[0]![1] as Blob).text()).replace(/^\uFEFF/, '');
+    const lines = text.split('\r\n').filter((line) => line !== '');
+    expect(lines[0]).toBe('t,series,value,smoothed,trend,seasonal,residual,missing,outlier');
+    expect(lines).toHaveLength(7); // header + 2 series × 3 rows
+    expect(lines[1]!.split(',')[1]).toBe('a');
+  });
+
+  it('refuses CSV export before data is loaded', async () => {
+    const { plugin, exportFile, notify } = await make(TimeSeriesPlugin, null);
+    plugin.updateParams({ exportCsv: true });
+    expect(exportFile).not.toHaveBeenCalled();
+    expect(notify).toHaveBeenCalledWith('warning', expect.any(String));
   });
 });
 
