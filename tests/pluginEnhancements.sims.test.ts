@@ -497,7 +497,7 @@ describe('point cloud 2-D export buttons', () => {
     assertActionButton(plugin, 'exportCsv');
   });
 
-  it('exports x/y rows (no z column) and accepts both emission shapes', async () => {
+  it('exports the drawn points and accepts both emission shapes', async () => {
     const empty = await fresh(PointCloudPlugin);
     empty.plugin.updateParams({ exportCsv: true });
     expect(empty.exportFile).not.toHaveBeenCalled();
@@ -506,8 +506,9 @@ describe('point cloud 2-D export buttons', () => {
     await h.plugin.loadData(pointsFile());
     h.plugin.updateParams({ exportCsv: { action: 'exportCsv' } });
     const text = await expectCsvExported(h.exportFile);
-    expect(text).toContain('x,y');
-    expect(text).not.toContain('x,y,z');
+    // Research spec 012: the CSV carries the analysed triple x,y[,z] — a 2-D
+    // cloud sits on z = 0 — so the export matches the drawing pipeline.
+    expect(text).toContain('x,y,z');
     expect(text).toContain('1,1');
     expect(text.split(/\r?\n/)).toHaveLength(4);
   });
