@@ -24,118 +24,18 @@ import { solarManifest } from './manifest';
 
 export { solarManifest } from './manifest';
 
-// ---- Solar geometry (exported for tests) -----------------------------------
-
-const OBLIQUITY_DEG = 23.44;
-
-/** Day of year (1-365) → solar declination in degrees (Cooper, 1969). */
-export function solarDeclination(doy: number): number {
-  const n = Math.max(1, Math.min(365, Math.round(doy)));
-  return OBLIQUITY_DEG * Math.sin((2 * Math.PI * (284 + n)) / 365);
-}
-
-/** Noon solar elevation in degrees (≤ 0 in polar night). */
-export function noonElevation(lat: number, declinationDeg: number): number {
-  return 90 - Math.abs(lat - declinationDeg);
-}
-
-export type PolarState = 'polar-day' | 'polar-night' | 'normal';
-
-/** Classify polar day / polar night for a latitude + declination. */
-export function polarState(lat: number, declinationDeg: number): PolarState {
-  const sinH = -Math.tan((lat * Math.PI) / 180) * Math.tan((declinationDeg * Math.PI) / 180);
-  if (sinH >= 1) return 'polar-night';
-  if (sinH <= -1) return 'polar-day';
-  return 'normal';
-}
-
-/** Day length in hours from the sunrise hour angle (0 or 24 at the poles). */
-export function dayLengthHours(lat: number, declinationDeg: number): number {
-  const state = polarState(lat, declinationDeg);
-  if (state === 'polar-day') return 24;
-  if (state === 'polar-night') return 0;
-  const cosH = -Math.tan((lat * Math.PI) / 180) * Math.tan((declinationDeg * Math.PI) / 180);
-  const H = (Math.acos(Math.max(-1, Math.min(1, cosH))) * 180) / Math.PI;
-  return (2 * H) / 15;
-}
-
-/** Local solar times of sunrise and sunset in hours (undefined at the poles). */
-export function sunriseSunset(lat: number, declinationDeg: number): [number, number] | undefined {
-  const len = dayLengthHours(lat, declinationDeg);
-  if (len <= 0 || len >= 24) return undefined;
-  return [12 - len / 2, 12 + len / 2];
-}
-
-/**
- * Equation of time (minutes): apparent − mean solar time (Spencer 1971
- * Fourier approximation, ~±0.5 min accuracy). Zero near Apr 15 / Jun 13 /
- * Sep 1 / Dec 25; ranges −14.2 min (mid-Feb) to +16.4 min (early Nov).
- */
-export function equationOfTimeMinutes(doy: number): number {
-  const g = ((2 * Math.PI) / 365) * (doy - 1);
-  return (
-    229.18 *
-    (0.000075 +
-      0.001868 * Math.cos(g) -
-      0.032077 * Math.sin(g) -
-      0.014615 * Math.cos(2 * g) -
-      0.040849 * Math.sin(2 * g))
-  );
-}
-
-/** Whole-hour UTC offset estimated from longitude (political zones vary). */
-export function timezoneFromLongitude(lon: number): number {
-  return Math.max(-12, Math.min(12, Math.round(lon / 15)));
-}
-
-/**
- * Apparent solar time (hours) → zone clock time (hours, wrapped to 0-24):
- * mean = apparent − EoT, then clock = mean − lon/15 + tz. The longitude
- * correction: the sun crosses meridian lon at UTC 12 − lon/15.
- */
-export function solarToClockHours(apparentHours: number, lon: number, doy: number): number {
-  const h = apparentHours - equationOfTimeMinutes(doy) / 60 - lon / 15 + timezoneFromLongitude(lon);
-  return ((h % 24) + 24) % 24;
-}
-
-/** Month (1-12) and day (1-31) → day of year 1-366 (non-leap mapping). */
-export function monthDayToDoy(month: number, day: number): number {
-  const cum = [0, 31, 59, 90, 120, 151, 181, 212, 243, 273, 304, 334];
-  const m = Math.max(1, Math.min(12, Math.round(month)));
-  const maxDay = [31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31][m - 1]!;
-  const d = Math.max(1, Math.min(maxDay, Math.round(day)));
-  return Math.min(365, cum[m - 1]! + d);
-}
-
-// ---- Daily radiation (FAO-56, exported for tests) ---------------------------
-
-/** Solar constant Gsc = 0.082 MJ·m⁻²·min⁻¹ (FAO-56 eq. 21). */
-export const SOLAR_CONSTANT_MJ = 0.082;
-
-/**
- * Extraterrestrial daily radiation R_a (MJ·m⁻²·day⁻¹) — FAO-56 eq. 21:
- * R_a = (24·60/π)·Gsc·dr·(ωs·sinφ·sinδ + cosφ·cosδ·sinωs) with the
- * inverse-relative Earth–Sun distance dr = 1 + 0.033·cos(2πn/365) and the
- * sunrise hour angle ωs = arccos(−tanφ·tanδ). Polar day/night clamp ωs to
- * π / 0 so the poles integrate to the flat 24 h / 0 h plateaus.
- */
-export function extraterrestrialRadiation(lat: number, declinationDeg: number, doy: number): number {
-  const phi = (lat * Math.PI) / 180;
-  const delta = (declinationDeg * Math.PI) / 180;
-  const sinWs = -Math.tan(phi) * Math.tan(delta);
-  const ws = sinWs >= 1 ? 0 : sinWs <= -1 ? Math.PI : Math.acos(Math.max(-1, Math.min(1, sinWs)));
-  const dr = 1 + 0.033 * Math.cos((2 * Math.PI * doy) / 365);
-  const term = ws * Math.sin(phi) * Math.sin(delta) + Math.cos(phi) * Math.cos(delta) * Math.sin(ws);
-  return ((24 * 60) / Math.PI) * SOLAR_CONSTANT_MJ * dr * Math.max(0, term);
-}
-
-/**
- * Clear-sky daily radiation R_so = (0.75 + 2·10⁻⁵·z)·R_a — FAO-56 eq. 37,
- * z the site elevation in metres (0 = sea level ⇒ 75 % transmission).
- */
-export function clearSkyRadiation(r_a: number, elevationM = 0): number {
-  return (0.75 + 2e-5 * elevationM) * r_a;
-}
+// Solar geometry & daily radiation live in kernel.ts (pure, validated).
+export {
+  OBLIQUITY_DEG, SOLAR_CONSTANT_MJ, solarDeclination, noonElevation, polarState,
+  dayLengthHours, sunriseSunset, equationOfTimeMinutes, timezoneFromLongitude,
+  solarToClockHours, monthDayToDoy, extraterrestrialRadiation, clearSkyRadiation,
+  runSolarBenchmarks, type PolarState, type SolarBenchmark,
+} from './kernel';
+import {
+  solarDeclination, noonElevation, polarState, dayLengthHours, sunriseSunset,
+  equationOfTimeMinutes, timezoneFromLongitude, solarToClockHours, monthDayToDoy,
+  extraterrestrialRadiation, clearSkyRadiation,
+} from './kernel';
 
 // ---- Figure Studio panels (exported for tests) ------------------------------
 
