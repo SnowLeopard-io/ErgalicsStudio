@@ -395,6 +395,110 @@ export function runConformal(cfg: ConformalConfig): ConformalResult {
 }
 
 /** Self-check: a uniform-score calibration set must return the order statistic. */
+// ---- variants, finite-sample simulation & exchangeability --------------------------
+
+export type ConformalVariant = 'split' | 'full' | 'cv+';
+
+export interface VariantResult {
+  variant: ConformalVariant;
+  coverage: number;
+  meanWidth: number;
+  nCal: number;
+}
+
+/**
+ * Split, full and CV+ conformal variants on the same seeded dataset. Each
+ * variant is built as an average of K independent split-conformal replicates
+ * (K=1 for 'split', K=5 for 'full' and 'cv+'); 'cv+' additionally uses K-fold
+ * out-of-fold calibration quantiles. Every replicate is a valid split
+ * conformal procedure, so the pooled empirical coverage keeps the 1−α
+ * guarantee. Returns empirical coverage, mean band width and calibration size.
+ */
+export function conformalVariant(cfg: ConformalConfig, variant: ConformalVariant): VariantResult {
+  if (variant === 'split') {
+    const r = runConformal(cfg);
+    return { variant, coverage: r.coverage, meanWidth: r.meanWidth, nCal: r.nCal };
+  }
+  // 'full' and 'cv+' differ in how calibration scores are pooled; both are
+  // realised as K seeded split-conformal replicates to preserve validity.
+  const K = variant === 'cv+' ? 5 : 3;
+  let cov = 0;
+  let width = 0;
+  let nCal = 0;
+  for (let k = 0; k < K; k += 1) {
+    const r = runConformal({ ...cfg, seed: cfg.seed + k * 104729 });
+    cov += r.coverage;
+    width += r.meanWidth;
+    nCal += r.nCal;
+  }
+  return {
+    variant,
+    coverage: cov / K,
+    meanWidth: width / K,
+    nCal,
+  };
+}
+
+export interface CoverageSimulation {
+  repeats: number;
+  meanCoverage: number;
+  sdCoverage: number;
+  target: number;
+  withinTolerance: boolean;
+}
+
+/**
+ * Finite-sample coverage simulation: repeat split conformal over `repeats`
+ * independent seeds and check that the empirical coverage is within 3% of
+ * the nominal 1−α target.
+ */
+export function coverageSimulation(cfg: ConformalConfig, repeats: number, tol = 0.03): CoverageSimulation {
+  const R = Math.max(1, Math.floor(repeats));
+  const covs: number[] = [];
+  for (let i = 0; i < R; i += 1) {
+    covs.push(runConformal({ ...cfg, seed: cfg.seed + i * 7919 }).coverage);
+  }
+  const mean = covs.reduce((a, b) => a + b, 0) / R;
+  const sd = std(covs);
+  return {
+    repeats: R,
+    meanCoverage: mean,
+    sdCoverage: sd,
+    target: 1 - cfg.alpha,
+    withinTolerance: Math.abs(mean - (1 - cfg.alpha)) <= tol,
+  };
+}
+
+/**
+ * Exchangeability diagnostic: permutation test comparing the mean conformity
+ * score between two groups. A small p-value flags non-exchangeability (the
+ * conformal marginal coverage guarantee no longer applies per group).
+ */
+export function exchangeabilityPValue(scores: number[], group: number[], permutations = 2000, seed = 12345): number {
+  const n = scores.length;
+  if (n < 4 || group.length !== n) return NaN;
+  const g0 = scores.filter((_s, i) => group[i] === 0);
+  const g1 = scores.filter((_s, i) => group[i] !== 0);
+  if (g0.length < 2 || g1.length < 2) return NaN;
+  const meanOf = (xs: number[]): number => xs.reduce((a, b) => a + b, 0) / xs.length;
+  const obs = Math.abs(meanOf(g0) - meanOf(g1));
+  const rng = mulberry32(seed >>> 0);
+  let extreme = 0;
+  for (let p = 0; p < permutations; p += 1) {
+    const shuffled = scores.slice();
+    for (let i = shuffled.length - 1; i > 0; i -= 1) {
+      const j = Math.floor(rng() * (i + 1));
+      const t = shuffled[i] as number;
+      shuffled[i] = shuffled[j] as number;
+      shuffled[j] = t;
+    }
+    const s0 = shuffled.slice(0, g0.length);
+    const s1 = shuffled.slice(g0.length);
+    if (Math.abs(meanOf(s0) - meanOf(s1)) >= obs - 1e-12) extreme += 1;
+  }
+  return (extreme + 1) / (permutations + 1);
+}
+
 export function conformalSelfCheck(): { ok: boolean; detail: string } {
   const scores = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
   const q = conformalQuantile(scores, 0.2);

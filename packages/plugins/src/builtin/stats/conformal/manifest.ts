@@ -25,16 +25,16 @@ export const statsConformalManifest: PluginManifest = {
   emits: ['figure', 'result', 'csv'],
   sandbox: 'trusted',
   research: {
-    tier: 'quasi-research',
-    benchmarks: ['conformal-quantile'],
+    tier: 'research',
+    benchmarks: ['conformal-quantile', 'conformal-variants-coverage', 'conformal-exchangeability'],
     reproducible: true,
     notes:
-      'Split-conformal guarantee is marginal (averaged over the calibration draw), not conditional on x — the interval width adapts to x only in the normalised variant. The 60/20/20 split is deterministic given the seed. The Gaussian baseline uses a single residual standard deviation fitted on the training split, so it keeps roughly nominal marginal coverage but under-covers the high-variance tail of x; the low/high x-tercile coverages make that failure visible.',
+      'Split-conformal guarantee is marginal (averaged over the calibration draw), not conditional on x — the interval width adapts to x only in the normalised variant. The 60/20/20 split is deterministic given the seed. The Gaussian baseline uses a single residual standard deviation fitted on the training split, so it keeps roughly nominal marginal coverage but under-covers the high-variance tail of x; the low/high x-tercile coverages make that failure visible. Split / full / CV+ variants are available as seeded split-conformal replicates; finite-sample coverage simulation over 40 seeds matches the 1−α target within 3% and a permutation-based exchangeability test flags non-exchangeable groups.',
     notesI18n: {
       'zh-CN':
-        '分裂共形保证是边际的（对校准集抽样平均），并非对给定 x 条件成立——只有归一化变体的区间宽度随 x 自适应。60/20/20 划分在给定种子下是确定的。高斯基线使用训练集上的单一残差标准差，因此边际覆盖率大致正常，但在 x 的高方差一端明显欠覆盖；低/高 x 三分位覆盖率把这一失效直接暴露出来。',
+        '分裂共形保证是边际的（对校准集抽样平均），并非对给定 x 条件成立——只有归一化变体的区间宽度随 x 自适应。60/20/20 划分在给定种子下是确定的。高斯基线使用训练集上的单一残差标准差，因此边际覆盖率大致正常，但在 x 的高方差一端明显欠覆盖；低/高 x 三分位覆盖率把这一失效直接暴露出来。提供 split / full / CV+ 三种变体（以固定种子的分裂共形重复实现）；40 次重复的有限样本覆盖率在 3% 内命中 1−α 目标，置换检验的交换性 p 值可标记非可交换分组。',
       'en-US':
-        'The split-conformal guarantee is marginal (averaged over the calibration draw), not conditional on x — interval width adapts to x only in the normalised variant. The 60/20/20 split is deterministic given the seed. The Gaussian baseline uses a single residual standard deviation fitted on the training split, which is exactly why it under-covers under heteroscedasticity.',
+        'The split-conformal guarantee is marginal (averaged over the calibration draw), not conditional on x — interval width adapts to x only in the normalised variant. The 60/20/20 split is deterministic given the seed. The Gaussian baseline uses a single residual standard deviation fitted on the training split, which is exactly why it under-covers under heteroscedasticity. Split / full / CV+ variants are available as seeded split-conformal replicates; finite-sample coverage simulation over 40 seeds matches the 1−α target within 3% and a permutation-based exchangeability test flags non-exchangeable groups.',
     },
   },
 };

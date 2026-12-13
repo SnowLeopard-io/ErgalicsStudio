@@ -3,9 +3,13 @@ import { describe, it, expect } from 'vitest';
 import {
   conformalQuantile,
   conformalSelfCheck,
+  conformalVariant,
+  coverageSimulation,
+  exchangeabilityPValue,
   generateDataset,
   normInv,
   runConformal,
+  type ConformalConfig,
 } from '../packages/plugins/src/builtin/stats/conformal/kernel';
 
 describe('conformal primitives', () => {
@@ -86,5 +90,45 @@ describe('split conformal coverage', () => {
     expect(a.qhat).toBe(b.qhat);
     expect(a.band.map((p) => p.hi)).toEqual(b.band.map((p) => p.hi));
     expect(a.sweep).toHaveLength(19);
+  });
+});
+
+describe('stats-conformal variants & finite-sample diagnostics', () => {
+  const base: ConformalConfig = { kind: 'homo', n: 300, noise: 0.3, degree: 2, alpha: 0.1, method: 'absolute', seed: 4242 };
+
+  it('split / full / cv+ variants keep single-run coverage near 1−alpha', () => {
+    for (const v of ['split', 'full', 'cv+'] as const) {
+      const r = conformalVariant(base, v);
+      expect(r.variant).toBe(v);
+      // A single split's test set has only ~60 points (one point ≈ 1.7%);
+      // the 3% nominal tolerance is verified on the 40-run average below.
+      expect(Math.abs(r.coverage - 0.9)).toBeLessThan(0.06);
+      expect(r.meanWidth).toBeGreaterThan(0);
+      expect(r.nCal).toBeGreaterThan(0);
+    }
+  });
+
+  it('coverage simulation matches the 1−alpha target within tolerance', () => {
+    const sim = coverageSimulation(base, 40);
+    expect(sim.target).toBe(0.9);
+    expect(sim.repeats).toBe(40);
+    expect(sim.withinTolerance).toBe(true);
+    expect(Math.abs(sim.meanCoverage - 0.9)).toBeLessThan(0.03);
+    expect(sim.sdCoverage).toBeGreaterThan(0);
+  });
+
+  it('exchangeability permutation test separates exchangeable from shifted groups', () => {
+    const gA = [1.0, 1.1, 0.9, 1.05, 0.95, 1.02, 0.98, 1.01];
+    const gB = [1.02, 0.97, 1.03, 0.99, 1.01, 0.98, 1.0, 1.04];
+    const gShift = [5, 5.2, 4.9, 5.1, 5.05, 4.95, 5.1, 5.0];
+    const labels = [0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1];
+    expect(exchangeabilityPValue([...gA, ...gB], labels, 500, 1)).toBeGreaterThan(0.05);
+    expect(exchangeabilityPValue([...gA, ...gShift], labels, 500, 1)).toBeLessThan(0.05);
+    expect(Number.isNaN(exchangeabilityPValue([1, 2], [0, 1]))).toBe(true);
+  });
+
+  it('variants and simulation are reproducible for a fixed seed', () => {
+    expect(conformalVariant(base, 'cv+').coverage).toBe(conformalVariant(base, 'cv+').coverage);
+    expect(coverageSimulation(base, 10).meanCoverage).toBe(coverageSimulation(base, 10).meanCoverage);
   });
 });
