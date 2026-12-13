@@ -33,7 +33,7 @@ export {
 } from './kernel';
 import {
   solarDeclination, noonElevation, polarState, dayLengthHours, sunriseSunset,
-  equationOfTimeMinutes, timezoneFromLongitude, solarToClockHours, monthDayToDoy,
+  timezoneFromLongitude, solarToClockHours, monthDayToDoy,
   extraterrestrialRadiation, clearSkyRadiation,
 } from './kernel';
 

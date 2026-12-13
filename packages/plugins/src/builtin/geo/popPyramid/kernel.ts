@@ -196,8 +196,8 @@ export function runPyramidBenchmarks(): PyramidBenchmark[] {
   const med = medianAge(rows);
   out.push({
     id: 'median-age',
-    pass: Math.abs(med - expectedMedian) < 1e-9,
-    detail: `median=${med.toFixed(4)} (expected ${expectedMedian.toFixed(4)})`,
+    pass: med !== null && Math.abs(med - expectedMedian) < 1e-9,
+    detail: med !== null ? `median=${med.toFixed(4)} (expected ${expectedMedian.toFixed(4)})` : 'no population',
   });
 
   // 4. Sex ratio: males per 100 females.

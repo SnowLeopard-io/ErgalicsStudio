@@ -18,7 +18,6 @@ import {
   notify,
 } from '@ergalics/plugin-sdk/tools';
 import { isZh } from '@ergalics/plugin-sdk/tools';
-import { parseDelimited } from '@ergalics/plugin-sdk/tools';
 import { pushPanelsToFigure, panelTag, panelPlace, FIGURE_PANEL_WIDTH, FIGURE_PANEL_HEIGHT } from '@ergalics/plugin-sdk/bridges';
 import type { FigurePanelSpec, Bilingual } from '@ergalics/plugin-sdk/bridges';
 import type { CategoricalTicks } from '@ergalics/plugin-sdk/plot';
@@ -33,7 +32,7 @@ export {
   parseClimateCsv, summarizeClimate, runClimographBenchmarks,
   type ClimateMonth, type ClimateStation, type ClimateSummary, type ClimographBenchmark,
 } from './kernel';
-import { parseClimateCsv, summarizeClimate, type ClimateStation } from './kernel';
+import { parseClimateCsv, summarizeClimate, type ClimateStation, type ClimateSummary } from './kernel';
 
 // ---- Figure Studio panels (exported for tests) ------------------------------
 

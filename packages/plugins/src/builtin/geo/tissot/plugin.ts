@@ -39,7 +39,10 @@ export {
   runTissotBenchmarks,
   type ProjId, type ProjFn, type ProjInfo, type DistortionMetrics, type TissotBenchmark,
 } from './kernel';
-import { projectionFn, distortionProfiles, type ProjId } from './kernel';
+import {
+  PROJECTIONS, projectOrthographicRot, projectionFn, distortionProfiles,
+  type ProjId, type ProjFn,
+} from './kernel';
 
 // ---- Figure Studio panels (exported for tests) ------------------------------
 

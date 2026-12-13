@@ -20,7 +20,6 @@ import {
   notify,
 } from '@ergalics/plugin-sdk/tools';
 import { isZh } from '@ergalics/plugin-sdk/tools';
-import { parseDelimited } from '@ergalics/plugin-sdk/tools';
 import { pushPanelsToFigure, panelTag, panelPlace, FIGURE_PANEL_WIDTH, FIGURE_PANEL_HEIGHT } from '@ergalics/plugin-sdk/bridges';
 import type { FigurePanelSpec, Bilingual } from '@ergalics/plugin-sdk/bridges';
 import type { CategoricalTicks } from '@ergalics/plugin-sdk/plot';

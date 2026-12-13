@@ -54,9 +54,9 @@ export {
   type SlopeAspect, type SlopeErrorBand, type WatershedStats, type AnalyticSurfaceBenchmark,
 } from './kernel';
 import {
-  hornSlopeAspect, fillDepressions, d8FlowDirections, flowAccumulation,
-  watershedStats, slopeErrorBand, analyticParaboloidDem,
-  runAnalyticSurfaceBenchmark,
+  parseAsciiGrid, hornSlopeAspect, fillDepressions, d8FlowDirections,
+  flowAccumulation, watershedStats, slopeErrorBand, hillshadeFromSlope,
+  zevenbergenThorneSlope, ANALYTIC_BENCH_TAG, runAnalyticSurfaceBenchmark,
 } from './kernel';
 
 // ---- Figure Studio panels (exported for tests) ------------------------------
