@@ -65,10 +65,56 @@ function categoryTicks(names: readonly string[]): Array<{ pos: number; label: st
   return names.map((name, i) => ({ pos: i, label: name }));
 }
 
-/** Box-and-whisker with Tukey outliers. */
-export function boxPlotSpec(groups: readonly GroupSample[], options: StatChartOptions = {}): PlotSpec {
+/** Precomputed box-and-whisker summary of one group (see boxPlotSpecFromStats). */
+export interface BoxSummary {
+  name: string;
+  q1: number;
+  median: number;
+  q3: number;
+  /** Whisker ends, in data units. */
+  whiskerLow: number;
+  whiskerHigh: number;
+  outliers?: readonly number[];
+}
+
+/**
+ * Box-and-whisker chart from summaries the caller computed with its own
+ * quartile and whisker rules. The geometry is identical to boxPlotSpec.
+ */
+export function boxPlotSpecFromStats(boxes: readonly BoxSummary[], options: StatChartOptions = {}): PlotSpec {
   const series: PlotSeries[] = [];
-  groups.forEach((group, i) => {
+  boxes.forEach((box, i) => {
+    const color = COLOURS[i % COLOURS.length]!;
+    const outline = [
+      { x: i - 0.3, y: box.q1 }, { x: i + 0.3, y: box.q1 },
+      { x: i + 0.3, y: box.q3 }, { x: i - 0.3, y: box.q3 }, { x: i - 0.3, y: box.q1 },
+    ];
+    series.push({ name: `${box.name} · box`, kind: 'line', color, points: outline });
+    series.push({
+      name: `${box.name} · median`, kind: 'line', color,
+      points: [{ x: i - 0.3, y: box.median }, { x: i + 0.3, y: box.median }],
+    });
+    series.push({
+      name: `${box.name} · whisker`, kind: 'line', color,
+      points: [
+        { x: i, y: box.whiskerLow }, { x: i, y: box.q1 },
+        { x: i, y: box.q3 }, { x: i, y: box.whiskerHigh },
+      ],
+    });
+    series.push({
+      name: `${box.name} · outlier`, kind: 'scatter', color,
+      points: (box.outliers ?? []).map((v) => ({ x: i, y: v })),
+    });
+  });
+  const spec = baseSpec(options, series);
+  spec.xTicksOverride = categoryTicks(boxes.map((b) => b.name));
+  return spec;
+}
+
+/** Box-and-whisker with Tukey fences (1.5 × IQR) — the default R-style summary. */
+export function boxPlotSpec(groups: readonly GroupSample[], options: StatChartOptions = {}): PlotSpec {
+  const boxes: BoxSummary[] = [];
+  groups.forEach((group) => {
     const sorted = group.values.filter(Number.isFinite).slice().sort((a, b) => a - b);
     if (sorted.length === 0) return;
     const q1 = quantile(sorted, 0.25);
@@ -77,32 +123,17 @@ export function boxPlotSpec(groups: readonly GroupSample[], options: StatChartOp
     const iqr = q3 - q1;
     const lower = q1 - 1.5 * iqr;
     const upper = q3 + 1.5 * iqr;
-    const whiskerLow = sorted.find((v) => v >= lower) ?? q1;
-    const whiskerHigh = sorted.filter((v) => v <= upper).at(-1) ?? q3;
-    const outline = [
-      { x: i - 0.3, y: q1 }, { x: i + 0.3, y: q1 },
-      { x: i + 0.3, y: q3 }, { x: i - 0.3, y: q3 }, { x: i - 0.3, y: q1 },
-    ];
-    series.push({ name: `${group.name} · box`, kind: 'line', color: COLOURS[i % COLOURS.length]!, points: outline });
-    series.push({
-      name: `${group.name} · median`, kind: 'line', color: COLOURS[i % COLOURS.length]!,
-      points: [{ x: i - 0.3, y: median }, { x: i + 0.3, y: median }],
-    });
-    series.push({
-      name: `${group.name} · whisker`, kind: 'line', color: COLOURS[i % COLOURS.length]!,
-      points: [
-        { x: i, y: whiskerLow }, { x: i, y: q1 },
-        { x: i, y: q3 }, { x: i, y: whiskerHigh },
-      ],
-    });
-    series.push({
-      name: `${group.name} · outlier`, kind: 'scatter', color: COLOURS[i % COLOURS.length]!,
-      points: sorted.filter((v) => v < lower || v > upper).map((v) => ({ x: i, y: v })),
+    boxes.push({
+      name: group.name,
+      q1,
+      median,
+      q3,
+      whiskerLow: sorted.find((v) => v >= lower) ?? q1,
+      whiskerHigh: sorted.filter((v) => v <= upper).at(-1) ?? q3,
+      outliers: sorted.filter((v) => v < lower || v > upper),
     });
   });
-  const spec = baseSpec(options, series);
-  spec.xTicksOverride = categoryTicks(groups.map((g) => g.name));
-  return spec;
+  return boxPlotSpecFromStats(boxes, options);
 }
 
 /** Gaussian-kernel violin silhouettes mirrored around each category. */

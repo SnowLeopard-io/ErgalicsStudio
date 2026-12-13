@@ -25,6 +25,20 @@ export interface FieldData {
   surface?: boolean;
 }
 
+/** One bar of a bar / histogram series, in data space. */
+export interface BarRect {
+  x0: number;
+  x1: number;
+  /** Top edge (data units). */
+  y: number;
+  /**
+   * Bottom edge (data units). Omitted = the legacy behaviour: the bar rises
+   * from the plot floor. Set it for stacked segments and floating bars so the
+   * bar spans `y0` → `y` whatever the axis domain.
+   */
+  y0?: number;
+}
+
 /** One drawable series in a plot. Coordinates are in *data* space. */
 export interface PlotSeries {
   /** Legend label. */
@@ -36,9 +50,9 @@ export interface PlotSeries {
   points?: Array<{ x: number; y: number }>;
   /**
    * Bars for bar / histogram. `x0`/`x1` are the bin edges (data space),
-   * `y` the height. Bars ignore `points`.
+   * `y` the top edge. Bars ignore `points`.
    */
-  bars?: Array<{ x0: number; x1: number; y: number }>;
+  bars?: BarRect[];
   /** Line dash array (CSS) for line series, e.g. [4, 2] for dashed. */
   dash?: number[];
   /** Grid payload for `field` series (mode fields, densities, …). */
