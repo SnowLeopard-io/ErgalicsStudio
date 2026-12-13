@@ -21,7 +21,7 @@
     "@ergalics/plugin-signing": "workspace:*",
     "@ergalics/sci-kernels": "workspace:*",
     "@tensorflow/tfjs": "^4.22.0",
-    "fflate": "^0.8.2",
+    "fflate": "^0.8.4",
     "pyodide": "^314.0.8",
     "three": "^0.187.0"
   },
