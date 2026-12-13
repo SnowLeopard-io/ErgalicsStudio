@@ -163,6 +163,13 @@ import {
   positionsFingerprint,
   sliceCloud,
 } from '../packages/plugins/src/builtin/charts/pointCloud3D/camera';
+import { PolarPlotPlugin } from '../packages/plugins/src/builtin/charts/polarPlot/plugin';
+import {
+  prepareRadar,
+  radarArea,
+  radarFingerprint,
+  shapeDistortion,
+} from '../packages/plugins/src/builtin/charts/polarPlot/radar';
 
 beforeAll(() => {
   (globalThis as { requestAnimationFrame?: unknown }).requestAnimationFrame = () => 1;
@@ -3008,5 +3015,127 @@ describe('3-D point cloud · plugin', () => {
   it('warns on empty input without a 3-D scene', async () => {
     const { notify } = await startCloud3D('');
     expect(notify).toHaveBeenCalledWith('warning', expect.stringContaining('Parsed 0 points'));
+  });
+});
+
+// ---- radar chart (PDF 014) ----------------------------------------------------
+
+describe('radar chart · normalisation and missing angles', () => {
+  const input = () => ({
+    labels: ['a', 'b', 'c'],
+    series: [
+      { name: 's1', values: [1, 2, 3] },
+      { name: 's2', values: [3, 6, 9] },
+    ],
+  });
+  const options = (patch: Record<string, unknown> = {}) => ({
+    normalize: 'perAxis' as const,
+    missingAngle: 'zero' as const,
+    rMin: 0,
+    rMax: 1,
+    seed: 42,
+    ...patch,
+  });
+
+  it('normalises per axis, globally or not at all', () => {
+    const perAxis = prepareRadar(input(), options());
+    expect(perAxis.series[0]!.values).toEqual([0, 0, 0]);
+    expect(perAxis.series[1]!.values).toEqual([1, 1, 1]);
+    const global = prepareRadar(input(), options({ normalize: 'global' }));
+    expect(global.series[0]!.values[1]).toBeCloseTo(0.125, 12);
+    expect(global.series[1]!.values[2]).toBeCloseTo(1, 12);
+    expect(prepareRadar(input(), options({ normalize: 'none' })).series[0]!.values).toEqual([1, 2, 3]);
+  });
+
+  it('handles missing angles with zero, circular interpolation or a dropped axis', () => {
+    const holed = { labels: ['a', 'b', 'c', 'd'], series: [{ name: 's', values: [1, Number.NaN, 3, 5] }] };
+    const zero = prepareRadar(holed, options({ normalize: 'none', missingAngle: 'zero' }));
+    expect(zero.series[0]!.values).toEqual([1, 0, 3, 5]);
+    expect([zero.missingCount, zero.filled]).toEqual([1, 1]);
+    const interpolated = prepareRadar(holed, options({ normalize: 'none', missingAngle: 'interpolate' }));
+    expect(interpolated.series[0]!.values).toEqual([1, 2, 3, 5]);
+    // A gap at the seam interpolates between the last and the first value.
+    const wrapped = prepareRadar(
+      { labels: ['a', 'b', 'c', 'd'], series: [{ name: 's', values: [Number.NaN, 2, 4, 6] }] },
+      options({ normalize: 'none', missingAngle: 'interpolate' }),
+    );
+    expect(wrapped.series[0]!.values[0]).toBeCloseTo(4, 12);
+    const dropped = prepareRadar(
+      { labels: ['a', 'b', 'c'], series: [{ name: 's1', values: [1, Number.NaN, 3] }, { name: 's2', values: [2, 4, 6] }] },
+      options({ missingAngle: 'drop', normalize: 'none' }),
+    );
+    expect(dropped.labels).toEqual(['a', 'c']);
+    expect(dropped.droppedAxes).toBe(1);
+    expect(dropped.series[1]!.values).toEqual([2, 6]);
+  });
+
+  it('computes the distortion index and the radial-domain fallback', () => {
+    expect(shapeDistortion([1, 1, 1, 1])).toBeCloseTo(0, 12);
+    expect(shapeDistortion([0, 0, 0, 0])).toBeCloseTo(1, 12);
+    expect(radarArea([1, 1, 1, 1])).toBeCloseTo(2, 12);
+    const single = prepareRadar(
+      { labels: ['a', 'b', 'c'], series: [{ name: 's', values: [1, 1, 1] }] },
+      options({ normalize: 'none' }),
+    );
+    expect(single.distortionIndex).toBeCloseTo(0, 12);
+    const invalid = prepareRadar(input(), options({ rMin: 1, rMax: 1 }));
+    expect([invalid.invalidDomain, invalid.rMin, invalid.rMax]).toEqual([true, 0, 1]);
+    expect(radarFingerprint(invalid)).toMatch(/^[0-9a-f]{16}$/);
+  });
+});
+
+async function startRadar(text: string) {
+  const out = fakeApi();
+  const plugin = new PolarPlotPlugin();
+  await plugin.init(out.api);
+  await plugin.loadData?.(new File([text], 'radar.csv'));
+  return { plugin, ...out };
+}
+
+describe('radar chart · plugin', () => {
+  it('declares the spec parameters and publishes the distortion and axis values', async () => {
+    const { plugin } = await startRadar('axis,a,b,c\ns1,1,2,3\ns2,3,6,9\n');
+    const defs = plugin.getParams();
+    const pick = (key: string) => defs.find((d: ParamDefinition) => d.key === key)!;
+    expect(pick('normalize')).toMatchObject({ type: 'select', value: 'perAxis' });
+    expect(pick('missingAngle')).toMatchObject({ type: 'select', value: 'zero' });
+    expect(pick('thetaScale')).toMatchObject({ type: 'range', value: 1 });
+    expect(pick('rMin')).toMatchObject({ type: 'number', value: 0 });
+    expect(pick('rMax')).toMatchObject({ type: 'number', value: 1 });
+    expect(pick('seed')).toMatchObject({ type: 'number', value: 42 });
+    const options = (key: string) => {
+      const def = pick(key);
+      return def.type === 'select' ? def.options.map((o) => o.value) : [];
+    };
+    expect(options('normalize')).toEqual(['perAxis', 'global', 'none']);
+    expect(options('missingAngle')).toEqual(['zero', 'interpolate', 'drop']);
+    for (const def of defs) {
+      expect(def.labelI18n?.['zh-CN'], def.key + ' zh').toBeTruthy();
+      expect(def.labelI18n?.['en-US'], def.key + ' en').toBeTruthy();
+    }
+    const byKey = published(plugin.manifest.id);
+    expect(byKey.axes).toBe('3');
+    expect(byKey.series).toBe('2');
+    expect(Number(byKey['axis:a'])).toBe(0);
+    expect(Number(byKey.distortionIndex)).toBeCloseTo(0.5, 6);
+    expect(byKey.radarFingerprint).toMatch(/^[0-9a-f]{16}$/);
+    expect(byKey.dataHash).toMatch(/^[0-9a-f]{16}$/);
+    plugin.updateParams({ rMin: 2, rMax: 2 });
+    expect(published(plugin.manifest.id).invalidDomain).toBe('fallback [0, 1]');
+  });
+
+  it('pushes closed polylines into the Figure Studio panel', async () => {
+    const host = figureHost();
+    setFigureSheetHost(host);
+    try {
+      const { plugin } = await startRadar('axis,a,b,c\ns1,1,2,3\ns2,3,6,9\n');
+      plugin.updateParams({ sendToFigure: true });
+      await vi.waitFor(() => expect(host.addPanel).toHaveBeenCalledTimes(1));
+      const spec = panelCalls(host)[0]![1];
+      expect(spec.series).toHaveLength(2);
+      expect(spec.series[0]!.points![0]).toEqual(spec.series[0]!.points!.at(-1));
+    } finally {
+      setFigureSheetHost(null);
+    }
   });
 });

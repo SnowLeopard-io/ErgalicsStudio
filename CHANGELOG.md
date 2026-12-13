@@ -10,6 +10,10 @@ All notable changes to Ergalics Studio are documented here. The format follows [
 
 ## [Unreleased]
 
+- 雷达图科研化（需求清单 014）：归一化可选逐轴 / 全局 / 原值；缺失角可选置零（映射到中心）/ 环形插值（含首尾相接）/ 删除该轴；角范围可缩放（整圆到四分之一圆）；半径域 rMin/rMax 校验（下限不小于上限时回退 [0, 1] 并标注）；畸变指数（1 − 多边形面积 / 正 n 边形面积，按系列平均）与每个轴的取值进入科学输出条；CSV 导出预处理后的矩阵；Figure Studio 导出闭合折线
+
+- Research-grade radar chart (spec 014): normalisation is per axis / global / none; missing angles map to the centre, interpolate circularly (including the seam) or drop the axis; the angular scale runs from a full circle down to a quarter; the radial domain rMin/rMax is validated (a low bound not below the high one falls back to [0, 1] and says so); the distortion index (1 − polygon area / regular n-gon area, averaged over the series) and the per-axis values reach the strip; the CSV carries the prepared matrix; Figure Studio exports closed polylines
+
 - 3D 点云科研化（需求清单 013）：在点云查看器上新增相机参数导出（方位角 / 仰角 / 视场角）与相机指纹，同一组参数在球面上复现同一视角；轴切片（x/y/z）与范围统计（点数、极值、均值）随图发布，切片范围可留空表示整个轴向；坐标指纹与源数据指纹使截图与点云同源可核；相机参数越界时钳制并标注
 
 - Research-grade 3-D point cloud (spec 013): the camera parameters (azimuth / elevation / fov) and a camera fingerprint make a view reproducible on the sphere; axis slices (x/y/z) with slab statistics (count, extremes, mean) reach the strip, the range may be left empty for the full axis; the coordinate and source fingerprints tie a screenshot back to the same points; out-of-range camera values are clamped and published

@@ -5,10 +5,10 @@
 //     PNG now. Among chart plugins, CSV export survives on the computed-stat
 //     violin plot and on the research-grade bar chart (research spec 001: the
 //     CSV must agree row by row with the plotted bars); the passthrough charts
-//     (polar, sankey, treemap) declare no export buttons at all. The
-//     research-grade bubble chart (spec 003) also keeps a CSV so every source
-//     row reconciles with the drawn bubble, and the network graph (spec 010)
-//     and parallel coordinates (spec 011) export their tables.
+//     (sankey, treemap) declare no export buttons at all. The research-grade
+//     bubble chart (spec 003) also keeps a CSV so every source row reconciles
+//     with the drawn bubble, and the network graph (spec 010), parallel
+//     coordinates (spec 011) and radar chart (spec 014) export their tables.
 //   - bar chart gains a Sort select; violin gains Show Points jitter
 //
 // Node environment: no real canvas — a recording canvas whose 2-D context
@@ -129,7 +129,6 @@ interface PassthroughCaseDef {
 }
 
 const PASSTHROUGH_CASES: PassthroughCaseDef[] = [
-  { id: 'polar', make: () => new PolarPlotPlugin() },
   { id: 'sankey', make: () => new SankeyPlugin() },
   { id: 'treemap', make: () => new TreemapPlugin() },
 ];
@@ -369,6 +368,44 @@ describe('parallel coordinates CSV export (research-grade plugin)', () => {
   it('refuses CSV export before data is loaded', async () => {
     const { api, exportFile, notify } = fakeApi();
     const plugin = new ParallelCoordinatesPlugin();
+    await plugin.init(api);
+    plugin.updateParams!({ exportCsv: true });
+    expect(exportFile).not.toHaveBeenCalled();
+    expect(notify).toHaveBeenCalledWith('warning', expect.any(String));
+  });
+});
+
+// ---- radar chart CSV export (research-grade plugin) ------------------------
+//
+// Research spec 014 exports the prepared (normalised, missing-policy applied)
+// matrix so the drawing and the table agree.
+
+describe('radar chart CSV export (research-grade plugin)', () => {
+  it('declares exactly an exportCsv button and no PNG export', async () => {
+    const { api } = fakeApi();
+    const plugin = new PolarPlotPlugin();
+    await plugin.init(api);
+    const defs = await Promise.resolve(plugin.getParams());
+    const csv = buttonDef(defs, 'exportCsv');
+    expect(csv.type).toBe('button');
+    if (csv.type !== 'button') throw new Error('exportCsv is not a button');
+    expect(csv.action).toBe('exportCsv');
+    expect(defs.filter((d) => d.key.startsWith('export')).map((d) => d.key)).toEqual(['exportCsv']);
+  });
+
+  it('exports the normalised matrix row by axis', async () => {
+    const { api, exportFile } = fakeApi();
+    const plugin = new PolarPlotPlugin();
+    await startWith(plugin, api, new File(['axis,a,b,c\ns1,1,2,3\ns2,3,6,9\n'], 'radar.csv'));
+    plugin.updateParams!({ exportCsv: true });
+    const lines = (await csvText(exportFile)).split('\r\n');
+    expect(lines[0]).toBe('axis,s1,s2');
+    expect(lines.slice(1)).toEqual(['a,0,1', 'b,0,1', 'c,0,1']);
+  });
+
+  it('refuses CSV export before data is loaded', async () => {
+    const { api, exportFile, notify } = fakeApi();
+    const plugin = new PolarPlotPlugin();
     await plugin.init(api);
     plugin.updateParams!({ exportCsv: true });
     expect(exportFile).not.toHaveBeenCalled();
