@@ -113,6 +113,14 @@ import {
   normalityP,
   scottWidth,
 } from '../packages/plugins/src/builtin/charts/histogram/plugin';
+import {
+  ImageViewerPlugin,
+  bytesFingerprint,
+  channelStats,
+  niceScaleBar,
+  parseImageHeader,
+  physicalSize,
+} from '../packages/plugins/src/builtin/charts/imageViewer/plugin';
 
 beforeAll(() => {
   (globalThis as { requestAnimationFrame?: unknown }).requestAnimationFrame = () => 1;
@@ -2175,5 +2183,175 @@ describe('histogram · plugin', () => {
     } finally {
       setFigureSheetHost(null);
     }
+  });
+});
+
+// ---- image viewer (PDF 008) ---------------------------------------------------
+
+const u32beBytes = (v: number): number[] => [(v >>> 24) & 255, (v >>> 16) & 255, (v >>> 8) & 255, v & 255];
+const u32leBytes = (v: number): number[] => [v & 255, (v >>> 8) & 255, (v >>> 16) & 255, (v >>> 24) & 255];
+const u16beBytes = (v: number): number[] => [(v >>> 8) & 255, v & 255];
+const u16leBytes = (v: number): number[] => [v & 255, (v >>> 8) & 255];
+
+function pngFile(width: number, height: number, bitDepth: number, colorType: number, ppm?: number): Uint8Array {
+  const chunk = (type: string, payload: number[]): number[] => [
+    ...u32beBytes(payload.length),
+    ...[...type].map((c) => c.charCodeAt(0)),
+    ...payload,
+    0, 0, 0, 0, // the parser does not verify the CRC
+  ];
+  return new Uint8Array([
+    137, 80, 78, 71, 13, 10, 26, 10,
+    ...chunk('IHDR', [...u32beBytes(width), ...u32beBytes(height), bitDepth, colorType, 0, 0, 0]),
+    ...(ppm ? chunk('pHYs', [...u32beBytes(ppm), ...u32beBytes(ppm), 1]) : []),
+    ...chunk('IEND', []),
+  ]);
+}
+
+function jpegFile(width: number, height: number, precision: number, components: number, app1?: number[]): Uint8Array {
+  const segment = (marker: number, payload: number[]): number[] => [0xff, marker, ...u16beBytes(payload.length + 2), ...payload];
+  const sof = segment(0xc0, [
+    precision, ...u16beBytes(height), ...u16beBytes(width), components,
+    ...Array.from({ length: components * 3 }, () => 1),
+  ]);
+  return new Uint8Array([0xff, 0xd8, ...(app1 ? segment(0xe1, app1) : []), ...sof, 0xff, 0xd9]);
+}
+
+/** EXIF APP1 with XResolution and ResolutionUnit (little-endian TIFF). */
+function exifApp1(resolution: number, unit: number): number[] {
+  const entries = 2;
+  const ifdOffset = 8;
+  const dataOffset = ifdOffset + 2 + entries * 12 + 4;
+  const tiff = [
+    0x49, 0x49, 0x2a, 0x00, ...u32leBytes(ifdOffset),
+    ...u16leBytes(entries),
+    0x1a, 0x01, 5, 0x00, ...u32leBytes(1), ...u32leBytes(dataOffset),
+    0x28, 0x01, 3, 0x00, ...u32leBytes(1), ...u16leBytes(unit), 0, 0,
+    ...u32leBytes(0),
+    ...u32leBytes(resolution), ...u32leBytes(1),
+  ];
+  return [0x45, 0x78, 0x69, 0x66, 0, 0, ...tiff];
+}
+
+const gifFile = (width: number, height: number): Uint8Array =>
+  new Uint8Array([
+    ...[...'GIF89a'].map((c) => c.charCodeAt(0)),
+    ...u16leBytes(width),
+    ...u16leBytes(height),
+    0, 0, 0,
+  ]);
+
+function bmpFile(width: number, height: number, bitCount: number): Uint8Array {
+  const bytes = new Array(54).fill(0);
+  bytes[0] = 0x42;
+  bytes[1] = 0x4d;
+  u32leBytes(40).forEach((b, i) => (bytes[14 + i] = b));
+  u32leBytes(width).forEach((b, i) => (bytes[18 + i] = b));
+  u32leBytes(height).forEach((b, i) => (bytes[22 + i] = b));
+  u16leBytes(1).forEach((b, i) => (bytes[26 + i] = b));
+  u16leBytes(bitCount).forEach((b, i) => (bytes[28 + i] = b));
+  return new Uint8Array(bytes);
+}
+
+describe('image viewer · header parsing', () => {
+  it('reads PNG dimensions, precision, colour type and the pHYs calibration', () => {
+    const header = parseImageHeader(pngFile(640, 480, 16, 2, 2000))!;
+    expect(header).toMatchObject({ format: 'png', width: 640, height: 480, bitDepth: 16, channels: 3, colorSpace: 'rgb' });
+    expect(header.micronsPerPixel).toBeCloseTo(500, 9);
+    expect(header.calibration).toBe('pHYs');
+    expect(parseImageHeader(pngFile(8, 8, 8, 6))).toMatchObject({ channels: 4, colorSpace: 'rgba', hasAlpha: true });
+    expect(parseImageHeader(pngFile(8, 8, 8, 0))).toMatchObject({ colorSpace: 'gray', channels: 1 });
+  });
+
+  it('reads JPEG SOFn dimensions and the EXIF resolution', () => {
+    const plain = parseImageHeader(jpegFile(400, 300, 8, 3))!;
+    expect(plain).toMatchObject({ format: 'jpeg', width: 400, height: 300, bitDepth: 8, channels: 3, colorSpace: 'rgb', calibration: 'none' });
+    const measured = parseImageHeader(jpegFile(400, 300, 8, 3, exifApp1(300, 2)))!;
+    expect(measured.calibration).toBe('EXIF');
+    expect(measured.micronsPerPixel).toBeCloseTo(25400 / 300, 9);
+    expect(parseImageHeader(jpegFile(64, 32, 12, 1))!.colorSpace).toBe('gray');
+  });
+
+  it('reads GIF and BMP headers and rejects damaged files', () => {
+    expect(parseImageHeader(gifFile(100, 50))).toMatchObject({ format: 'gif', width: 100, height: 50, colorSpace: 'palette' });
+    expect(parseImageHeader(bmpFile(128, 64, 32))).toMatchObject({ format: 'bmp', width: 128, height: 64, channels: 4, hasAlpha: true });
+    expect(parseImageHeader(bmpFile(128, 64, 24))!.channels).toBe(3);
+    expect(parseImageHeader(new Uint8Array([1, 2, 3]))).toBeNull();
+    expect(parseImageHeader(new Uint8Array(0))).toBeNull();
+    expect(parseImageHeader(pngFile(640, 480, 8, 2).slice(0, 20))).toBeNull();
+  });
+});
+
+describe('image viewer · calibration and channels', () => {
+  it('converts pixels to physical sizes and picks 1-2-5 scale bars', () => {
+    const size = physicalSize(640, 480, 0.5)!;
+    expect([size.widthUm, size.heightUm]).toEqual([320, 240]);
+    expect(size.widthMm).toBeCloseTo(0.32, 12);
+    expect(niceScaleBar(0.5, 100)).toEqual({ microns: 50, pixels: 100 });
+    expect(niceScaleBar(0.3, 100)!.microns).toBe(20);
+    expect(niceScaleBar(0.3, 100)!.pixels).toBeCloseTo(20 / 0.3, 12);
+    expect(physicalSize(640, 480, 0)).toBeNull();
+    expect(niceScaleBar(-1, 100)).toBeNull();
+  });
+
+  it('summarises a channel with a 256-bin histogram', () => {
+    const rgba = new Uint8Array([255, 0, 0, 255, 0, 255, 0, 255, 0, 0, 255, 255, 255, 255, 255, 255]);
+    const red = channelStats(rgba, 'r');
+    expect([red.min, red.max, red.mean]).toEqual([0, 255, 127.5]);
+    expect(red.histogram.reduce((a, b) => a + b, 0)).toBe(4);
+    expect(red.histogram[255]).toBe(2);
+    const gray = channelStats(rgba, 'gray');
+    expect(gray.histogram[76]).toBe(1); // 0.299·255
+    expect(gray.histogram[150]).toBe(1); // 0.587·255
+    expect(gray.histogram[29]).toBe(1); // 0.114·255
+    expect(gray.histogram[255]).toBe(1);
+    expect(channelStats(rgba, 'rgb').histogram.reduce((a, b) => a + b, 0)).toBe(12);
+    // Two passes over the bytes give 16 hex digits and react to the order.
+    expect(bytesFingerprint(rgba)).toMatch(/^[0-9a-f]{16}$/);
+    expect(bytesFingerprint(rgba)).not.toBe(bytesFingerprint(rgba.slice().reverse()));
+  });
+});
+
+async function startImage(bytes: Uint8Array, name = 'image.png', type = 'image/png') {
+  const out = fakeApi();
+  const plugin = new ImageViewerPlugin();
+  await plugin.init(out.api);
+  await plugin.loadData?.(new File([bytes], name, { type }));
+  return { plugin, ...out };
+}
+
+describe('image viewer · plugin', () => {
+  it('reads the header without a decoder and publishes the metadata', async () => {
+    const { plugin } = await startImage(pngFile(640, 480, 16, 2, 2000));
+    const byKey = published(plugin.manifest.id);
+    expect(byKey.width).toBe('640');
+    expect(byKey.height).toBe('480');
+    expect(byKey.bitDepth).toBe('16 bit');
+    expect(byKey.format).toBe('PNG');
+    expect(Number(byKey.micronsPerPixel)).toBeCloseTo(500, 6);
+    expect(parseFloat(byKey.physicalWidth!)).toBeCloseTo(320000, 3);
+    expect(byKey.scaleBar).toContain('µm');
+    expect(byKey.imageFingerprint).toMatch(/^[0-9a-f]{16}$/);
+  });
+
+  it('applies a manual calibration and falls back from an invalid one', async () => {
+    const { plugin } = await startImage(pngFile(100, 50, 8, 0, 100));
+    expect(Number(published(plugin.manifest.id).micronsPerPixel)).toBeCloseTo(10000, 6); // 1e6 / 100 ppm
+    plugin.updateParams({ micronsPerPixel: 2 });
+    expect(Number(published(plugin.manifest.id).micronsPerPixel)).toBe(2);
+    plugin.updateParams({ micronsPerPixel: -5 }); // clamps to 0 → the file value
+    expect(Number(published(plugin.manifest.id).micronsPerPixel)).toBeCloseTo(10000, 6);
+    plugin.updateParams({ channel: 'g', colorSpace: 'srgb', scaleBarLength: 25 });
+    expect(published(plugin.manifest.id).colorSpace).toBe('srgb');
+    expect(published(plugin.manifest.id).scaleBar).toContain('25');
+  });
+
+  it('warns when a file carries no calibration and rejects non-images', async () => {
+    const { plugin } = await startImage(gifFile(10, 10), 'image.gif');
+    expect(published(plugin.manifest.id).micronsPerPixel).toBe('—');
+    const { notify } = await startImage(new Uint8Array([1, 2, 3, 4, 5, 6, 7, 8]), 'broken.png');
+    expect(notify).not.toHaveBeenCalledWith('warning', expect.stringContaining('Not an image file'));
+    const text = await startImage(new Uint8Array([0x68, 0x65, 0x6c, 0x6c, 0x6f]), 'notes.txt', 'text/plain');
+    expect(text.notify).toHaveBeenCalledWith('warning', expect.stringContaining('Not an image file'));
   });
 });
