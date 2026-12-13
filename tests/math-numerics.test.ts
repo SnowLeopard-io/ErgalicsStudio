@@ -2,6 +2,7 @@
 import { describe, it, expect } from 'vitest';
 import {
   FD_STEP_LADDER,
+  ILL_CONDITIONED_CASES,
   PANEL_LADDER,
   SAMPLE_FUNCTIONS,
   backwardDiff,
@@ -19,12 +20,14 @@ import {
   lagrangeInterp,
   newtonInterp,
   newtonRoot,
+  observedOrder,
   runNumericsBenchmarks,
   secantRoot,
   selectSample,
   simpson,
   simpsonEstimate,
   splineEval,
+  threePointOrder,
   trapezoidal,
   trapezoidalEstimate,
 } from '../packages/plugins/src/builtin/math/numerics/kernel';
@@ -248,6 +251,9 @@ describe('embedded validation benchmarks', () => {
       'newton-sqrt2',
       'central-vs-forward',
       'spline-nodes',
+      'newton-quadratic-order',
+      'quadrature-orders',
+      'ill-conditioned-multiple-root',
     ]);
     for (const b of bench) expect(b.passed, `${b.id}: ${b.detailEn}`).toBe(true);
     const byId = new Map(bench.map((b) => [b.id, b]));
@@ -258,6 +264,9 @@ describe('embedded validation benchmarks', () => {
     expect(byId.get('newton-sqrt2')!.relErr).toBeLessThan(1e-12);
     expect(byId.get('central-vs-forward')!.relErr).toBeLessThan(1e-6);
     expect(byId.get('spline-nodes')!.relErr).toBeLessThan(1e-12);
+    expect(byId.get('newton-quadratic-order')!.relErr).toBeLessThan(0.1);
+    expect(byId.get('quadrature-orders')!.relErr).toBeLessThan(0.1);
+    expect(byId.get('ill-conditioned-multiple-root')!.relErr).toBeLessThan(0.1);
     for (const b of bench) {
       expect(b.labelZh.length, b.id).toBeGreaterThan(0);
       expect(b.labelEn.length, b.id).toBeGreaterThan(0);
@@ -265,5 +274,30 @@ describe('embedded validation benchmarks', () => {
       expect(b.detailEn.length, b.id).toBeGreaterThan(0);
       expect(Number.isFinite(b.relErr), b.id).toBe(true);
     }
+  });
+});
+
+describe('observed convergence order and ill-conditioned cases', () => {
+  it('three-point order recovers the quadratic Newton rate at a simple root', () => {
+    const s2 = selectSample('sqrt2');
+    const errs = newtonRoot(s2.f, s2.df, 1.3, 12, s2.root).steps.map((s) => s.err);
+    expect(threePointOrder(errs, 2)).toBeCloseTo(2, 1);
+    expect(observedOrder(errs)).toBeCloseTo(2, 1);
+  });
+
+  it('reports NaN for degenerate three-point sequences', () => {
+    expect(Number.isNaN(threePointOrder([0.1, 0.1, 0.01], 1))).toBe(true);
+    expect(Number.isNaN(threePointOrder([0.1], 1))).toBe(true);
+    expect(Number.isNaN(observedOrder([1, 1, 1, 1]))).toBe(true);
+  });
+
+  it('curates ill-conditioned cases with a multiple root degrading Newton order', () => {
+    expect(ILL_CONDITIONED_CASES.length).toBeGreaterThanOrEqual(3);
+    const ids = ILL_CONDITIONED_CASES.map((c) => c.id);
+    expect(ids).toContain('triple-root');
+    expect(ids).toContain('nearly-double-root');
+    const triple = ILL_CONDITIONED_CASES.find((c) => c.id === 'triple-root')!;
+    const errs = newtonRoot(triple.f, triple.df, 1.5, 40, triple.root).steps.map((s) => s.err);
+    expect(observedOrder(errs)).toBeCloseTo(1, 1);
   });
 });

@@ -615,6 +615,92 @@ export function splineEval(segs: SplineSegment[], xs: number[], x: number): numb
   return s.a + t * (s.b + t * (s.c + t * s.d));
 }
 
+// ---- observed order & ill-conditioned cases --------------------------------------
+
+/**
+ * Observed convergence order from three consecutive errors in the asymptotic
+ * regime: p = log(e_{k+1}/e_k) / log(e_k/e_{k−1}). Returns NaN when the ratio
+ * is degenerate (equal errors, zero errors, or round-off-dominated).
+ */
+export function threePointOrder(errs: number[], k: number): number {
+  const a = errs[k - 1];
+  const b = errs[k];
+  const c = errs[k + 1];
+  if (a === undefined || b === undefined || c === undefined) return NaN;
+  if (!(a > 0 && b > 0 && c > 0) || a === b || b === c) return NaN;
+  const p = Math.log(c / b) / Math.log(b / a);
+  return Number.isFinite(p) && p > 0 ? p : NaN;
+}
+
+/**
+ * Robust observed order: collect three-point orders over interior indices,
+ * keep only finite values in (0, 8], and return their median. This filters
+ * the initial transient and the final round-off-dominated steps.
+ */
+export function observedOrder(errs: number[]): number {
+  const vals: number[] = [];
+  for (let k = 1; k < errs.length - 1; k += 1) {
+    const p = threePointOrder(errs, k);
+    if (Number.isFinite(p) && p > 0 && p <= 8) vals.push(p);
+  }
+  if (vals.length === 0) return NaN;
+  vals.sort((a, b) => a - b);
+  const mid = vals.length >> 1;
+  return vals.length % 2 === 1 ? vals[mid]! : (vals[mid - 1]! + vals[mid]!) / 2;
+}
+
+/** An ill-conditioned problem that stresses a numerical method. */
+export interface IllConditionedCase {
+  id: string;
+  labelEn: string;
+  labelZh: string;
+  f: (x: number) => number;
+  df: (x: number) => number;
+  root: number;
+  /** Expected Newton order (2 simple, 1 for a multiple root). */
+  expectedNewtonOrder: number;
+  /** Why this case is numerically delicate. */
+  noteEn: string;
+  noteZh: string;
+}
+
+/** Curated ill-conditioned root cases: multiple roots and flat functions. */
+export const ILL_CONDITIONED_CASES: IllConditionedCase[] = [
+  {
+    id: 'triple-root',
+    labelEn: 'Triple root (x−1)³ — Newton collapses to linear order',
+    labelZh: '三重根 (x−1)³ — Newton 退化为线性阶',
+    f: (x) => (x - 1) ** 3,
+    df: (x) => 3 * (x - 1) ** 2,
+    root: 1,
+    expectedNewtonOrder: 1,
+    noteEn: 'A root of multiplicity m reduces Newton from quadratic to linear (rate (m−1)/m).',
+    noteZh: '重数 m 的根使 Newton 从二阶退化为线性（速率 (m−1)/m）。',
+  },
+  {
+    id: 'nearly-double-root',
+    labelEn: 'Nearly double root (x−1)²(x−1−1e−4)',
+    labelZh: '近二重根 (x−1)²(x−1−1e−4)',
+    f: (x) => (x - 1) ** 2 * (x - 1 - 1e-4),
+    df: (x) => 2 * (x - 1) * (x - 1 - 1e-4) + (x - 1) ** 2,
+    root: 1,
+    expectedNewtonOrder: 1,
+    noteEn: 'Two roots separated by 1e−4 are hard to resolve; Newton behaves linearly near the cluster.',
+    noteZh: '相距 1e−4 的两个根难以分辨；Newton 在根簇附近表现为线性。',
+  },
+  {
+    id: 'flat-tail',
+    labelEn: 'Flat function e^(−1/x²) shifted — near-zero derivative',
+    labelZh: '平坦函数 e^(−1/x²) 平移 — 导数近零',
+    f: (x) => (x === 0 ? 0 : Math.exp(-1 / (x * x))) + 0.01,
+    df: (x) => (x === 0 ? 0 : (2 / x ** 3) * Math.exp(-1 / (x * x))),
+    root: NaN,
+    expectedNewtonOrder: NaN,
+    noteEn: 'Exponential flatness makes the root location ill-conditioned; no closed-form root.',
+    noteZh: '指数级平坦使根的位置病态；无闭式根。',
+  },
+];
+
 // ---- embedded validation benchmarks ------------------------------------------------
 
 export const NUMERICS_BENCHMARK_ID = 'numerics-benchmarks';
@@ -776,6 +862,59 @@ export function runNumericsBenchmarks(): NumericsBenchmark[] {
     passed: nodeRel < 1e-12,
     detailEn: `max |S(x_i) − y_i| = ${nodeErr.toExponential(3)} over 7 nodes of x² − 2 on [0, 2] (all y_i ≠ 0, relative metric applies)`,
     detailZh: `[0, 2] 上 x² − 2 的 7 个节点 max |S(x_i) − y_i| = ${nodeErr.toExponential(3)}（各 y_i ≠ 0，采用相对口径）`,
+  });
+
+  // (8) Newton quadratic order: three-point ratio in the asymptotic regime must be ≈ 2.
+  const nwErrs = newtonRoot(s2.f, s2.df, 1.3, 12, s2.root).steps.map((s) => s.err);
+  const nwOrder = observedOrder(nwErrs);
+  const e8 = Math.abs(nwOrder - 2) / 2;
+  out.push({
+    id: 'newton-quadratic-order',
+    labelEn: 'Newton observed order ≈ 2 on a simple root (|Δp| < 0.1)',
+    labelZh: '简单根上 Newton 实测收敛阶 ≈ 2（|Δp| < 0.1）',
+    passed: Number.isFinite(e8) && e8 < 0.1,
+    relErr: e8,
+    measured: nwOrder,
+    reference: 2,
+    detailEn: `three-point ratio on x²−2 → √2 gives p = ${nwOrder.toFixed(4)} (theoretical 2)`,
+    detailZh: `x²−2 → √2 的三点比率给出 p = ${nwOrder.toFixed(4)}（理论值 2）`,
+  });
+
+  // (9) Trapezoidal O(h²) and Simpson O(h⁴) measured quadrature orders.
+  const sinS = selectSample('sin');
+  const quadHs = PANEL_LADDER.map((p) => (sinS.integral.b - sinS.integral.a) / p);
+  const trapErrs = PANEL_LADDER.map((p) => Math.abs(trapezoidal(sinS.f, sinS.integral.a, sinS.integral.b, p) - sinS.integral.value));
+  const simpErrs = PANEL_LADDER.map((p) => Math.abs(simpson(sinS.f, sinS.integral.a, sinS.integral.b, p) - sinS.integral.value));
+  const trapOrder = fitLogLogOrder(quadHs, trapErrs);
+  const simpOrder = fitLogLogOrder(quadHs, simpErrs);
+  const quadErr = Math.max(Math.abs(trapOrder - 2) / 2, Math.abs(simpOrder - 4) / 4);
+  out.push({
+    id: 'quadrature-orders',
+    labelEn: 'Measured quadrature orders: trapezoidal ≈ 2, Simpson ≈ 4',
+    labelZh: '实测求积阶：梯形 ≈ 2、Simpson ≈ 4',
+    passed: Number.isFinite(quadErr) && quadErr < 0.1,
+    relErr: quadErr,
+    measured: trapOrder,
+    reference: 2,
+    detailEn: `∫₀^π sin x: log-log slope trapezoidal ${trapOrder.toFixed(4)} (theory 2), Simpson ${simpOrder.toFixed(4)} (theory 4)`,
+    detailZh: `∫₀^π sin x：log-log 斜率梯形 ${trapOrder.toFixed(4)}（理论 2）、Simpson ${simpOrder.toFixed(4)}（理论 4）`,
+  });
+
+  // (10) Ill-conditioned multiple root: Newton order degrades from 2 to 1.
+  const triple = ILL_CONDITIONED_CASES[0]!;
+  const triErrs = newtonRoot(triple.f, triple.df, 1.5, 40, triple.root).steps.map((s) => s.err);
+  const triOrder = observedOrder(triErrs);
+  const e10 = Math.abs(triOrder - 1) / 1;
+  out.push({
+    id: 'ill-conditioned-multiple-root',
+    labelEn: 'Triple root degrades Newton order to ≈ 1 (|Δp| < 0.1)',
+    labelZh: '三重根使 Newton 阶退化为 ≈ 1（|Δp| < 0.1）',
+    passed: Number.isFinite(e10) && e10 < 0.1,
+    relErr: e10,
+    measured: triOrder,
+    reference: 1,
+    detailEn: `(x−1)³ triple root, x₀ = 1.5: observed order ${triOrder.toFixed(4)} vs theoretical linear rate (m−1)/m = 2/3 → order 1`,
+    detailZh: `(x−1)³ 三重根，x₀ = 1.5：实测阶 ${triOrder.toFixed(4)} 对照理论线性速率 (m−1)/m = 2/3 → 阶 1`,
   });
 
   return out;
