@@ -281,6 +281,24 @@ import {
   silvermanBandwidth,
   summarizeGroup,
 } from '../packages/plugins/src/builtin/charts/violinPlot/density';
+import { voxelIsosurface } from '@ergalics/sci-kernels/gpu/mesh3d';
+import {
+  Voxel3DPlugin,
+  parseVoxelField,
+} from '../packages/plugins/src/builtin/charts/voxel3D/plugin';
+import {
+  cellCentre,
+  isCubic,
+  meshFingerprint,
+  meshMetrics,
+  opacityOf,
+  parseVoxelSize,
+  scalePositions,
+  solidFraction,
+  triangleArea,
+  voxelFingerprint,
+  voxelVolume,
+} from '../packages/plugins/src/builtin/charts/voxel3D/volume';
 
 beforeAll(() => {
   (globalThis as { requestAnimationFrame?: unknown }).requestAnimationFrame = () => 1;
@@ -5506,6 +5524,323 @@ describe('violin · plugin', () => {
       const caption = String(sheetCalls(host).at(-1)![1].caption);
       expect(caption).toContain('bandwidth');
       expect(caption).toContain('density fingerprint');
+    } finally {
+      setFigureSheetHost(null);
+    }
+  });
+});
+
+
+// ---- 3-D voxel renderer (PDF 022) ----------------------------------------------
+
+/** A fully solid n × n × n field: every cell sits above any level ≤ 1. */
+const solidField = (n = 3, value = 1): { nx: number; ny: number; nz: number; values: Float32Array } => ({
+  nx: n,
+  ny: n,
+  nz: n,
+  values: Float32Array.from({ length: n * n * n }, () => value),
+});
+
+function voxelJson(n = 3, value = 1): string {
+  const plane = Array.from({ length: n }, () => Array.from({ length: n }, () => value));
+  return JSON.stringify(Array.from({ length: n }, () => plane));
+}
+
+/**
+ * A radial field: 1 at the centre falling to 0 at the lattice corners, so the
+ * mid-range isosurface is a closed ball and the metrics have something to
+ * measure (a constant field has no iso-crossing for the smooth extraction).
+ */
+function radialJson(n = 8): string {
+  const centre = (n - 1) / 2;
+  const corner = Math.sqrt(3) * centre;
+  const plane: number[][] = [];
+  for (let i = 0; i < n; i += 1) {
+    const rows: number[][] = [];
+    for (let j = 0; j < n; j += 1) {
+      const row: number[] = [];
+      for (let k = 0; k < n; k += 1) {
+        const distance = Math.hypot(i - centre, j - centre, k - centre);
+        row.push(Number((1 - distance / corner).toFixed(6)));
+      }
+      rows.push(row);
+    }
+    plane.push(rows);
+  }
+  return JSON.stringify(plane);
+}
+
+describe('voxel · physical declaration', () => {
+  it('parses a cubic or anisotropic voxel size', () => {
+    expect(parseVoxelSize('1')).toEqual([1, 1, 1]);
+    expect(parseVoxelSize('0.5')).toEqual([0.5, 0.5, 0.5]);
+    expect(parseVoxelSize('0.5,0.5,2')).toEqual([0.5, 0.5, 2]);
+    expect(parseVoxelSize('1, 2')).toEqual([1, 2, 2]);
+    expect(parseVoxelSize('0')).toBeNull();
+    expect(parseVoxelSize('-1')).toBeNull();
+    expect(parseVoxelSize('')).toBeNull();
+    expect(parseVoxelSize('abc')).toBeNull();
+    expect(isCubic([2, 2, 2])).toBe(true);
+    expect(isCubic([2, 2, 3])).toBe(false);
+  });
+
+  it('scales the lattice and reports the cell centre in the declared unit', () => {
+    const size = parseVoxelSize('0.5,1,2')!;
+    const scaled = scalePositions([1, 1, 1, 2, 0, -1], size);
+    expect(Array.from(scaled)).toEqual([0.5, 1, 2, 1, 0, -2]);
+    expect(cellCentre(1, 2, 3, size)).toEqual([0.75, 2.5, 7]);
+    expect(cellCentre(0, 0, 0, size, false)).toEqual([0, 0, 0]);
+  });
+
+  it('maps opacity monotonically under every declared map', () => {
+    expect(opacityOf(0.5, 0, 1, 'linear')).toBeCloseTo(0.5, 12);
+    expect(opacityOf(0.25, 0, 1, 'sqrt')).toBeCloseTo(0.5, 12);
+    expect(opacityOf(0.5, 0, 1, 'constant')).toBe(1);
+    expect(opacityOf(0.9, 0, 1, 'log')).toBeGreaterThan(opacityOf(0.2, 0, 1, 'log'));
+    expect(opacityOf(5, 0, 1, 'linear')).toBe(1);
+    expect(opacityOf(-5, 0, 1, 'linear')).toBe(0);
+    // A constant field has no span to map onto.
+    expect(opacityOf(3, 3, 3, 'linear')).toBe(1);
+  });
+});
+
+describe('voxel · isosurface metrics', () => {
+  it('measures a hand-made mesh and reports no volume for an open one', () => {
+    // Two triangles forming a unit square in the z = 0 plane.
+    const positions = new Float32Array([0, 0, 0, 1, 0, 0, 1, 1, 0, 0, 0, 0, 1, 1, 0, 0, 1, 0]);
+    const metrics = meshMetrics(positions, null);
+    expect(metrics.triangles).toBe(2);
+    expect(metrics.area).toBeCloseTo(1, 12);
+    expect(metrics.volume).toBeCloseTo(0, 12);
+    expect(metrics.min).toEqual([0, 0, 0]);
+    expect(metrics.max).toEqual([1, 1, 0]);
+    expect(triangleArea([0, 0, 0], [3, 0, 0], [0, 4, 0])).toBeCloseTo(6, 12);
+    expect(meshMetrics(new Float32Array(0), null).triangles).toBe(0);
+  });
+
+  it('matches the analytic volume and area of a unit cube built from voxels', () => {
+    // 3 × 3 × 3 solid cells of size 1/3 span exactly one unit cube.
+    const field = solidField(3);
+    const size = parseVoxelSize(String(1 / 3))!;
+    const mesh = voxelIsosurface(field, 0.5);
+    const metrics = meshMetrics(scalePositions(mesh.positions, size), mesh.indices);
+    // 单位立方体体数据体积误差 < 1e-6
+    expect(Math.abs(metrics.volume)).toBeCloseTo(1, 6);
+    expect(Math.abs(Math.abs(metrics.volume) - 1)).toBeLessThan(1e-6);
+    // 表面积与解析值对拍: six faces of one square unit each.
+    expect(metrics.area).toBeCloseTo(6, 6);
+    expect(metrics.triangles).toBe(108); // 54 exposed faces × 2 triangles
+    expect(voxelVolume(27, size)).toBeCloseTo(1, 12);
+    expect(solidFraction(27, field)).toBeCloseTo(1, 12);
+    // The bounds are the unit cube itself.
+    expect(metrics.min.map((value) => Number(value.toFixed(6)))).toEqual([0, 0, 0]);
+    expect(metrics.max.map((value) => Number(value.toFixed(6)))).toEqual([1, 1, 1]);
+  });
+
+  it('keeps the analytic values for an anisotropic lattice', () => {
+    const field = solidField(3);
+    const size = parseVoxelSize('1,1,0.5')!;
+    const mesh = voxelIsosurface(field, 0.5);
+    const metrics = meshMetrics(scalePositions(mesh.positions, size), mesh.indices);
+    // The block spans 3 × 3 × 1.5.
+    expect(Math.abs(metrics.volume)).toBeCloseTo(13.5, 9);
+    expect(voxelVolume(27, size)).toBeCloseTo(13.5, 12);
+    // 2·(3·3) + 2·(3·1.5) + 2·(3·1.5) = 36
+    expect(metrics.area).toBeCloseTo(36, 9);
+    expect(Number(metrics.max[2]!.toFixed(6))).toBe(1.5);
+  });
+
+  it('fingerprints the field and the mesh deterministically', () => {
+    const field = solidField(2);
+    const size = parseVoxelSize('1')!;
+    const first = voxelFingerprint(field, 0.5, size, 'mm');
+    expect(first).toMatch(/^[0-9a-f]{16}$/);
+    expect(voxelFingerprint(solidField(2), 0.5, size, 'mm')).toBe(first);
+    expect(voxelFingerprint(field, 0.6, size, 'mm')).not.toBe(first);
+    expect(voxelFingerprint(field, 0.5, size, 'cm')).not.toBe(first);
+    const metrics = meshMetrics(scalePositions(voxelIsosurface(field, 0.5).positions, size), null);
+    expect(meshFingerprint(metrics)).toMatch(/^[0-9a-f]{16}$/);
+    expect(meshFingerprint(metrics)).toBe(meshFingerprint(metrics));
+  });
+});
+
+function voxelScene() {
+  const added: unknown[] = [];
+  const removed: unknown[] = [];
+  const handle = {
+    scene: { add: (object: unknown) => added.push(object), remove: (object: unknown) => removed.push(object) },
+    camera: {
+      position: { set: (...args: number[]) => position.push(args), copy: () => {} },
+      near: 0.1,
+      far: 2000,
+      fov: 45,
+      updateProjectionMatrix: () => {},
+    },
+    controls: { target: { set: () => {}, copy: () => {} }, update: () => {} },
+    render: () => {},
+  };
+  const position: number[][] = [];
+  return { handle, added, removed, position };
+}
+
+async function startVoxel(text: string) {
+  const out = fakeApi();
+  const plugin = new Voxel3DPlugin();
+  await plugin.init(out.api);
+  const scene = voxelScene();
+  (plugin as unknown as { three: unknown }).three = scene.handle;
+  await plugin.loadData?.(new File([text], 'field.json'));
+  return { plugin, scene, ...out };
+}
+
+describe('voxel · plugin', () => {
+  it('declares the spec parameters and publishes the unit-aware metrics', async () => {
+    const { plugin } = await startVoxel(radialJson(8));
+    const defs = plugin.getParams();
+    const pick = (key: string) => defs.find((d: ParamDefinition) => d.key === key)!;
+    expect(pick('voxelSize')).toMatchObject({ type: 'text', value: '1' });
+    expect(pick('unit')).toMatchObject({ type: 'select', value: 'mm' });
+    expect(pick('isoValue')).toMatchObject({ type: 'text', value: 'auto' });
+    expect(pick('opacityMap')).toMatchObject({ type: 'select', value: 'linear' });
+    expect(pick('isosurface')).toMatchObject({ type: 'select', value: 'marching-cubes' });
+    expect(pick('seed')).toMatchObject({ type: 'number', value: 42 });
+    const options = (key: string) => {
+      const def = pick(key);
+      return def.type === 'select' ? def.options.map((o) => o.value) : [];
+    };
+    expect(options('isosurface')).toEqual(['marching-cubes', 'direct']);
+    expect(options('opacityMap')).toEqual(['linear', 'sqrt', 'log', 'constant']);
+    expect(options('unit')).toEqual(['m', 'cm', 'mm', 'um', 'nm']);
+    for (const def of defs) {
+      expect(def.labelI18n?.['zh-CN'], def.key + ' zh').toBeTruthy();
+      expect(def.labelI18n?.['en-US'], def.key + ' en').toBeTruthy();
+    }
+
+    const byKey = published(plugin.manifest.id);
+    const voxels = Number(byKey.voxelCount);
+    expect(voxels).toBeGreaterThan(0);
+    expect(voxels).toBeLessThan(512);
+    expect(byKey.unit).toBe('mm');
+    expect(byKey.voxelSize).toBe('1 mm');
+    expect(byKey.isosurface).toBe('smooth (marching tets)');
+    expect(byKey.opacityMap).toBe('linear');
+    // The isotropic lattice ties the three volumes together exactly.
+    expect(Number(byKey.voxelVolume)).toBeCloseTo(voxels, 9);
+    // The interpolated surface cuts through the boundary cells, so it encloses
+    // a little more than the blocky cell count — within one cell layer.
+    const enclosed = Number(byKey.volume);
+    expect(Math.abs(enclosed - Number(byKey.voxelVolume)) / Number(byKey.voxelVolume)).toBeLessThan(0.1);
+    expect(Number(byKey.surfaceArea)).toBeGreaterThan(0);
+    expect(byKey.cameraFingerprint).toMatch(/^[0-9a-f]{16}$/);
+    expect(byKey.meshFingerprint).toMatch(/^[0-9a-f]{16}$/);
+    expect(byKey.fieldFingerprint).toMatch(/^[0-9a-f]{16}$/);
+    expect(byKey.dataHash).toMatch(/^[0-9a-f]{16}$/);
+  });
+
+  it('scales the drawn geometry and the metrics with the declared voxel size', async () => {
+    const { plugin, scene } = await startVoxel(radialJson(8));
+    const objectOf = () => scene.added.at(-1) as { scale: { x: number; y: number; z: number }; position: { x: number } };
+    expect(objectOf().scale.x).toBe(1);
+    const voxels = Number(published(plugin.manifest.id).voxelCount);
+    plugin.updateParams({ voxelSize: '0.25' });
+    expect(objectOf().scale.x).toBeCloseTo(0.25, 12);
+    const byKey = published(plugin.manifest.id);
+    expect(byKey.voxelSize).toBe('0.25 mm');
+    expect(Number(byKey.voxelVolume)).toBeCloseTo(voxels * 0.25 ** 3, 9);
+    plugin.updateParams({ voxelSize: '1,1,0.5', unit: 'cm' });
+    const anisotropic = published(plugin.manifest.id);
+    expect(anisotropic.voxelSize).toBe('1 × 1 × 0.5 cm');
+    expect(anisotropic.unit).toBe('cm');
+    expect(Number(anisotropic.voxelVolume)).toBeCloseTo(voxels * 0.5, 9);
+    expect(objectOf().scale.z).toBeCloseTo(0.5, 12);
+  });
+
+  it('honours the absolute iso value and reports one outside the range', async () => {
+    const { plugin } = await startVoxel(radialJson(8));
+    const base = Number(published(plugin.manifest.id).voxelCount);
+    plugin.updateParams({ isoValue: '0' });
+    // Everything is at or above zero, so every cell is inside.
+    expect(published(plugin.manifest.id).voxelCount).toBe('512');
+    // All 512 cells are inside, so the voxel volume is exact; the smooth
+    // surface of a fully solid field carries no iso-crossing at all.
+    expect(Number(published(plugin.manifest.id).voxelVolume)).toBeCloseTo(512, 9);
+    plugin.updateParams({ isoValue: '2' });
+    const outside = published(plugin.manifest.id);
+    expect(outside.isoValue).toBe('2');
+    expect(outside.voxelCount).toBe('0');
+    expect(Number(outside.surfaceArea)).toBe(0);
+    plugin.updateParams({ isoValue: 'auto' });
+    expect(published(plugin.manifest.id).voxelCount).toBe(String(base));
+  });
+
+  it('switches the extraction route and the opacity map', async () => {
+    const { plugin } = await startVoxel(radialJson(8));
+    plugin.updateParams({ isosurface: 'direct' });
+    expect(published(plugin.manifest.id).isosurface).toBe('direct voxel faces');
+    plugin.updateParams({ isosurface: 'marching-cubes', opacityMap: 'log' });
+    expect(published(plugin.manifest.id).opacityMap).toBe('log');
+    // The legacy smooth flag still maps onto the declared route.
+    plugin.updateParams({ smooth: false });
+    expect(published(plugin.manifest.id).isosurface).toBe('direct voxel faces');
+    plugin.updateParams({ smooth: true });
+    expect(published(plugin.manifest.id).isosurface).toBe('smooth (marching tets)');
+  });
+
+  it('drives the camera from its parameters and keeps the fingerprints stable', async () => {
+    const { plugin, scene } = await startVoxel(radialJson(8));
+    const before = { ...published(plugin.manifest.id) };
+    plugin.updateParams({ cameraAzimuth: 120 });
+    const after = published(plugin.manifest.id);
+    expect(scene.position.at(-1)).toBeTruthy();
+    expect(after.cameraFingerprint).not.toBe(before.cameraFingerprint);
+    expect(after.meshFingerprint).toBe(before.meshFingerprint);
+    expect(after.fieldFingerprint).toBe(before.fieldFingerprint);
+    const state = (plugin as unknown as { state: { cameraAzimuth: number; cameraFov: number } }).state;
+    plugin.updateParams({ cameraAzimuth: 999, cameraFov: 5 });
+    expect(state.cameraAzimuth).toBe(360);
+    expect(state.cameraFov).toBe(15);
+  });
+
+  it('keeps an empty field blank and warns', async () => {
+    const { plugin, scene, notify } = await startVoxel(voxelJson(3, 0));
+    // The field is constant 0 and the declared iso sits above it: nothing is solid.
+    plugin.updateParams({ isoValue: '1' });
+    expect(notify).toHaveBeenCalledWith('warning', expect.stringContaining('no solid cell'));
+    expect(published(plugin.manifest.id).voxelCount).toBe('0');
+    expect(scene.added).toHaveLength(0);
+    // A field that does not parse at all resets the strip.
+    await plugin.loadData?.(new File(['nonsense'], 'bad.json'));
+    expect(() => published(plugin.manifest.id)).toThrow();
+  });
+
+  it('exports the voxel table and pushes the projection into Figure Studio', async () => {
+    const host = figureHost();
+    setFigureSheetHost(host);
+    try {
+      const { plugin, exportFile } = await startVoxel(radialJson(4));
+      plugin.updateParams({ exportCsv: true, voxelSize: '0.5', unit: 'cm' });
+      const text = await (exportFile.mock.calls.at(-1)![1] as Blob).text();
+      const lines = text.replace(/^\uFEFF/, '').split('\r\n').filter((line) => line !== '');
+      expect(lines[0]).toBe('i,j,k,x_cm,y_cm,z_cm,value,inside,opacity');
+      expect(lines).toHaveLength(65); // header + 4³ cells
+      const first = lines[1]!.split(',');
+      expect(first.slice(0, 3)).toEqual(['0', '0', '0']);
+      expect(first[3]).toBe('0.25'); // (0 + 0.5) · 0.5
+      // The membership column reconciles with the published voxel count.
+      const inside = lines.slice(1).filter((line) => line.split(',')[7] === 'yes');
+      expect(inside).toHaveLength(Number(published(plugin.manifest.id).voxelCount));
+      expect(Number(first[8])).toBeGreaterThanOrEqual(0);
+      expect(Number(first[8])).toBeLessThanOrEqual(1);
+
+      plugin.updateParams({ sendToFigure: true });
+      await vi.waitFor(() => expect(host.addPanel).toHaveBeenCalledTimes(1));
+      const spec = panelCalls(host)[0]![1];
+      expect(spec.series[0]!.kind).toBe('field');
+      expect(spec.series[0]!.field!.rows).toBe(4);
+      expect(spec.series.some((series) => series.kind === 'scatter')).toBe(true);
+      const caption = String(sheetCalls(host).at(-1)![1].caption);
+      expect(caption).toContain('solid voxels');
+      expect(caption).toContain('mesh fingerprint');
     } finally {
       setFigureSheetHost(null);
     }

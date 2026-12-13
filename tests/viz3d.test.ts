@@ -833,10 +833,12 @@ describe('Voxel3DPlugin', () => {
     expect(scene.removed.length).toBeGreaterThanOrEqual(1);
     expect(scene.added.length).toBe(before + 1); // only the top cell remains
     plugin.updateParams({ mode: 'voxels', level: 1 });
-    // mode and level each trigger a rebuild; the last adds one instanced cell
-    expect(scene.added.length).toBe(before + 3);
+    // Research spec 022 batches the work: one payload rebuilds once, whatever
+    // mix of parameters it carries, so the export and the strip always see the
+    // mesh the scene does.
+    expect(scene.added.length).toBe(before + 2); // one instanced cell
     plugin.updateParams({ level: 0 });
-    expect(scene.added.length).toBe(before + 4); // all 8 cells
+    expect(scene.added.length).toBe(before + 3); // all 8 cells
     await plugin.destroy();
   });
 
