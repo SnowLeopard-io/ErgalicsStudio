@@ -10,6 +10,10 @@ All notable changes to Ergalics Studio are documented here. The format follows [
 
 ## [Unreleased]
 
+- 点云查看器科研化（需求清单 012）：解析 `x,y[,z]` 与标准 XYZ 分子行（元素 x y z），发布精确三维包围盒（1e-9 级）、点密度、稳健离群点计数（距质心 > 3×中位距离）；抽样策略可选不抽样 / 固定种子随机抽稀 / 体素中心下采样（点数等于占用体素数，与输入顺序无关）；单位（mm/cm/m/µm/nm）与坐标系（笛卡尔/柱/球）为声明并随图记录；体素尺寸非正时回退不抽样并标注；CSV 导出实际绘制的点；Figure Studio 导出 x–y 投影
+
+- Research-grade point cloud viewer (spec 012): parses `x,y[,z]` rows and standard XYZ molecular rows (element x y z) and publishes the exact 3-D bbox, the point density and a robust outlier count (beyond 3× the median distance from the centroid); the sampling strategy is all points / seeded random subsample / voxel-centroid downsample (the count equals the occupied voxels and does not depend on the input order); the unit (mm/cm/m/µm/nm) and coordinate system (Cartesian/cylindrical/spherical) are declared and recorded; a non-positive voxel size falls back to no sampling and says so; the CSV carries the drawn points; Figure Studio exports the x–y projection
+
 - 平行坐标图科研化（需求清单 011）：标准化策略可选 z-score / 最小–最大 / 稳健（中位数与 IQR）/ 不标准化，z-score 后每列均值为 0、标准差为 1；缺失值策略可选删除整行 / 沿该行在相邻已知值间线性插值 / 保留缺口（折线在缺失处断开）；轴顺序按列名或 1 起序号重排并发布指纹；科学输出条发布行数、列数、缺失与剔除计数、常数列、各列均值与标准差、最强两两 Pearson 相关与 |r|>0.7 的对数、标准化方式、轴序指纹、seed 与数据指纹；CSV 导出当前轴序下的标准化表；Figure Studio 折线按轴序绘制
 
 - Research-grade parallel coordinates (spec 011): the standardisation is z-score / min-max / robust (median and IQR) / none, with mean 0 and SD 1 per column after the z-score; missing values are dropped per row, interpolated linearly between the known values of that row, or kept as a gap that breaks the polyline; the axis order comes from names or 1-based indices and publishes a fingerprint; the strip publishes row/column counts, missing and dropped counts, constant columns, per-column means and SDs, the strongest pairwise Pearson correlation and the number of |r| > 0.7 pairs, the standardisation, the axis-order fingerprint, the seed and the data fingerprint; the CSV carries the standardised table in the current axis order; Figure Studio draws the polylines in that order

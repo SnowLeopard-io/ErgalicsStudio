@@ -146,6 +146,15 @@ import {
   normalizeMatrix as normalizeParallel,
   resolveAxisOrder,
 } from '../packages/plugins/src/builtin/charts/parallelCoordinates/stats';
+import { PointCloudPlugin, parsePoints } from '../packages/plugins/src/builtin/charts/pointCloud/plugin';
+import {
+  bbox3,
+  cloudFingerprint,
+  densityOf,
+  outlierCount,
+  sampleCloud,
+  voxelize,
+} from '../packages/plugins/src/builtin/charts/pointCloud/cloud';
 
 beforeAll(() => {
   (globalThis as { requestAnimationFrame?: unknown }).requestAnimationFrame = () => 1;
@@ -2757,6 +2766,161 @@ describe('parallel coordinates · plugin', () => {
         { pos: 2, label: 'a' },
       ]);
       expect(spec.yLabel).toContain('standardised');
+    } finally {
+      setFigureSheetHost(null);
+    }
+  });
+});
+
+// ---- point cloud (PDF 012) ----------------------------------------------------
+
+describe('point cloud · geometry and sampling', () => {
+  it('parses coordinate rows and molecular XYZ rows', () => {
+    const points = parsePoints('1 2\n3 4 5\n# comment\nC 0 0 0\nO 1 0 0\n');
+    expect(points).toEqual([
+      { x: 1, y: 2, z: 0 },
+      { x: 3, y: 4, z: 5 },
+      { x: 0, y: 0, z: 0 },
+      { x: 1, y: 0, z: 0 },
+    ]);
+    expect(parsePoints('')).toEqual([]);
+    expect(parsePoints('NA 1 2\n1 x 3\n')).toEqual([]);
+  });
+
+  it('measures the exact 3-D bbox and the density', () => {
+    const points = [
+      { x: 0, y: 0, z: 0 },
+      { x: 2, y: 4, z: 6 },
+    ];
+    const bbox = bbox3(points);
+    expect(bbox.min).toEqual([0, 0, 0]);
+    expect(bbox.max).toEqual([2, 4, 6]);
+    expect(bbox.size).toEqual([2, 4, 6]);
+    expect(bbox.diagonal).toBeCloseTo(Math.sqrt(56), 12);
+    expect(densityOf(points, bbox)).toBeCloseTo(2 / 48, 12);
+    expect(densityOf([], bbox3([]))).toBeNaN();
+  });
+
+  it('downsamples to one centroid per occupied voxel, order-independent', () => {
+    // A 2x2x2 grid of voxels with two points in the (0,0,0) cell.
+    const points = [
+      { x: 0.2, y: 0.2, z: 0.2 },
+      { x: 0.4, y: 0.4, z: 0.4 },
+      { x: 1.5, y: 0.5, z: 0.5 },
+      { x: 0.5, y: 1.5, z: 0.5 },
+      { x: 0.5, y: 0.5, z: 1.5 },
+      { x: 1.5, y: 1.5, z: 1.5 },
+    ];
+    const result = voxelize(points, 1);
+    expect(result.voxels).toBe(5);
+    expect(result.points[0]!.x).toBeCloseTo(0.3, 12);
+    expect(result.points[0]!.y).toBeCloseTo(0.3, 12);
+    expect(result.points[0]!.z).toBeCloseTo(0.3, 12);
+    const shuffled = voxelize([...points].reverse(), 1);
+    expect(shuffled).toEqual(result);
+    // The theoretical voxel count equals the drawn count.
+    const sampled = sampleCloud(points, { sampling: 'voxel', sampleN: 10, voxelSize: 1, seed: 42 });
+    expect([sampled.points.length, sampled.voxels]).toEqual([5, 5]);
+    expect(sampled.mode).toBe('voxel');
+  });
+
+  it('random sampling is seeded and falls back for an illegal voxel size', () => {
+    const points = Array.from({ length: 100 }, (_, i) => ({ x: i, y: i % 7, z: 0 }));
+    const model = { sampling: 'random' as const, sampleN: 10, voxelSize: 1, seed: 42 };
+    const first = sampleCloud(points, model);
+    expect(first.points).toHaveLength(10);
+    expect(sampleCloud(points, model)).toEqual(first);
+    expect(sampleCloud(points, { ...model, seed: 7 }).points).not.toEqual(first.points);
+    const fallback = sampleCloud(points, { sampling: 'voxel', sampleN: 10, voxelSize: 0, seed: 42 });
+    expect(fallback).toMatchObject({ mode: 'none', fallback: true });
+    expect(fallback.points).toHaveLength(100);
+  });
+
+  it('counts robust outliers and fingerprints the cloud', () => {
+    const cluster = Array.from({ length: 20 }, (_, i) => ({ x: Math.cos(i) * 0.01, y: Math.sin(i) * 0.01, z: 0 }));
+    expect(outlierCount(cluster)).toBe(0);
+    expect(outlierCount([...cluster, { x: 10, y: 10, z: 10 }])).toBe(1);
+    expect(cloudFingerprint(cluster)).toMatch(/^[0-9a-f]{16}$/);
+    expect(cloudFingerprint(cluster)).toBe(cloudFingerprint([...cluster]));
+    expect(cloudFingerprint(cluster)).not.toBe(cloudFingerprint([...cluster, { x: 1, y: 1, z: 1 }]));
+  });
+});
+
+async function startCloud(text: string) {
+  const out = fakeApi();
+  const plugin = new PointCloudPlugin();
+  await plugin.init(out.api);
+  await plugin.loadData?.(new File([text], 'cloud.xyz'));
+  return { plugin, ...out };
+}
+
+describe('point cloud · plugin', () => {
+  it('declares the spec parameters and publishes the metrics', async () => {
+    const { plugin } = await startCloud('0 0 0\n2 4 6\n1 1 1\n');
+    const defs = plugin.getParams();
+    const pick = (key: string) => defs.find((d: ParamDefinition) => d.key === key)!;
+    expect(pick('sampling')).toMatchObject({ type: 'select', value: 'none' });
+    expect(pick('unit')).toMatchObject({ type: 'select', value: 'mm' });
+    expect(pick('coordinateSystem')).toMatchObject({ type: 'select', value: 'cartesian' });
+    expect(pick('voxelSize')).toMatchObject({ type: 'number', value: 1 });
+    expect(pick('seed')).toMatchObject({ type: 'number', value: 42 });
+    const options = (key: string) => {
+      const def = pick(key);
+      return def.type === 'select' ? def.options.map((o) => o.value) : [];
+    };
+    expect(options('sampling')).toEqual(['none', 'random', 'voxel']);
+    expect(options('unit')).toEqual(['mm', 'cm', 'm', 'um', 'nm']);
+    for (const def of defs) {
+      expect(def.labelI18n?.['zh-CN'], `${def.key} zh`).toBeTruthy();
+      expect(def.labelI18n?.['en-US'], `${def.key} en`).toBeTruthy();
+    }
+    const byKey = published(plugin.manifest.id);
+    expect(byKey.pointCount).toBe('3');
+    expect(byKey.drawn).toBe('3');
+    expect(byKey.bbox).toBe('2 × 4 × 6');
+    expect(parseFloat(byKey.density!)).toBeGreaterThan(0);
+    expect(byKey.unit).toBe('mm');
+    expect(byKey.sampling).toBe('none');
+    expect(byKey.cloudFingerprint).toMatch(/^[0-9a-f]{16}$/);
+    expect(byKey.dataHash).toMatch(/^[0-9a-f]{16}$/);
+  });
+
+  it('reports the voxel count and exports exactly the drawn cloud', async () => {
+    const text = '0.2 0.2 0.2\n0.4 0.4 0.4\n1.5 1.5 1.5\n';
+    const { plugin, exportFile } = await startCloud(text);
+    plugin.updateParams({ sampling: 'voxel', voxelSize: 1, exportCsv: true });
+    const byKey = published(plugin.manifest.id);
+    expect(byKey.drawn).toBe('2');
+    expect(byKey.voxels).toBe('2');
+    const lines = (await (exportFile.mock.calls[0]![1] as Blob).text())
+      .replace(/^\uFEFF/, '')
+      .split('\r\n');
+    expect(lines[0]).toBe('x,y,z');
+    expect(lines.slice(1)).toEqual(['0.30000000000000004,0.30000000000000004,0.30000000000000004', '1.5,1.5,1.5']);
+    // A rerun reproduces the sampled fingerprint.
+    expect(published(plugin.manifest.id).cloudFingerprint).toBe(byKey.cloudFingerprint);
+  });
+
+  it('warns on empty input and on an illegal voxel size', async () => {
+    const { notify } = await startCloud('');
+    expect(notify).toHaveBeenCalledWith('warning', expect.stringContaining('Parsed 0 points'));
+    const { plugin } = await startCloud('0 0 0\n1 1 1\n');
+    plugin.updateParams({ sampling: 'voxel', voxelSize: 0 });
+    expect(published(plugin.manifest.id).fallback).toBe('none');
+  });
+
+  it('pushes the projected points into the Figure Studio panel', async () => {
+    const host = figureHost();
+    setFigureSheetHost(host);
+    try {
+      const { plugin } = await startCloud('0 0 0\n1 2 3\n2 4 6\n');
+      plugin.updateParams({ sendToFigure: true });
+      await vi.waitFor(() => expect(host.addPanel).toHaveBeenCalledTimes(1));
+      const spec = panelCalls(host)[0]![1];
+      expect(spec.series).toHaveLength(1);
+      expect(spec.series[0]!.kind).toBe('scatter');
+      expect(spec.series[0]!.points).toHaveLength(3);
+      expect(spec.xLabel).toContain('mm');
     } finally {
       setFigureSheetHost(null);
     }
