@@ -5030,6 +5030,32 @@ describe('treemap · hierarchy contract', () => {
     expect(flat.rows.map((row) => row.path.join('/'))).toEqual(['a', 'b']);
     expect(flat.header).toEqual(['label', 'size']);
   });
+
+  it('treats a group row with size 0 as a declaration, not a zero value', () => {
+    // The bundled schema template for the hierarchy format writes exactly this
+    // shape, so a load of its own template must not produce a warning.
+    const parsed = parseTreemapRows('label,parent,size\nHardware,,0\nCompute,Hardware,42\nStorage,Hardware,26\n', {
+      hierarchyColumns: '',
+      valueColumn: -1,
+    });
+    expect(parsed.rows).toEqual([
+      { path: ['Hardware'], value: 0, row: 2, declaration: true },
+      { path: ['Hardware', 'Compute'], value: 42, row: 3 },
+      { path: ['Hardware', 'Storage'], value: 26, row: 4 },
+    ]);
+    const build = buildTree(parsed.rows);
+    expect(build.issues).toEqual([]);
+    expect(build.dropped).toBe(0);
+    expect(build.missingNodes).toBe(0);
+    expect(build.root.value).toBe(68);
+    expect(build.root.children[0]!.name).toBe('Hardware');
+    expect(build.root.children[0]!.value).toBe(68);
+    expect(build.root.children[0]!.own).toBe(0);
+    // A zero *leaf* is still an issue — it has no children to carry its area.
+    const orphan = buildTree([{ path: ['x'], value: 0, row: 1 }, { path: ['y'], value: 1, row: 2 }]);
+    expect(orphan.issues.map((issue) => issue.kind)).toEqual(['zero']);
+    expect(orphan.dropped).toBe(1);
+  });
 });
 
 describe('treemap · layout and conservation', () => {

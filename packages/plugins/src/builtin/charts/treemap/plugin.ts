@@ -578,7 +578,15 @@ export function parseTreemapRows(
         row: index + (hasHeader ? 2 : 1),
       };
     });
-    const resolved = resolveParentChains(parentRows.filter((row) => row.name !== ''));
+    // A row that names a group is a declaration: its size may be 0 (the schema
+    // template writes exactly that) and reporting it as a zero value would be
+    // wrong — the group's area comes from its children.
+    const groups = new Set(parentRows.map((row) => row.parent).filter((name) => name !== ''));
+    const resolved = resolveParentChains(
+      parentRows
+        .filter((row) => row.name !== '')
+        .map((row) => ({ ...row, declaration: groups.has(row.name) })),
+    );
     return { rows: resolved.paths, cycles: resolved.cycles, header };
   }
   const rows: TreeRow[] = [];

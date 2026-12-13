@@ -58,6 +58,13 @@ export interface TreeRow {
   value: number;
   /** 1-based source line. */
   row: number;
+  /**
+   * A row that only declares a group (its name appears as another row's
+   * parent). Such a row usually carries size 0 and must not be reported as a
+   * zero value — the schema template for the hierarchy format emits exactly
+   * that shape.
+   */
+  declaration?: boolean;
 }
 
 export const MAX_TREE_NODES = 4_000;
@@ -97,12 +104,13 @@ export function buildTree(rows: readonly TreeRow[], options: { maxNodes?: number
 
   for (const row of rows) {
     const value = row.value;
-    if (!Number.isFinite(value) || value === 0) {
+    if (row.declaration && !(value > 0)) {
+      // A group declaration: no value to add, no issue to report.
+    } else if (!Number.isFinite(value) || value === 0) {
       log.add('zero', `line ${row.row}: value ${value}`);
       dropped += 1;
       continue;
-    }
-    if (value < 0) {
+    } else if (value < 0) {
       log.add('negative', `line ${row.row}: value ${value}`);
       dropped += 1;
       continue;
@@ -179,7 +187,7 @@ export function buildTree(rows: readonly TreeRow[], options: { maxNodes?: number
  * declares stays an implicit node (the path builder counts it).
  */
 export function resolveParentChains(
-  rows: ReadonlyArray<{ name: string; parent: string; value: number; row: number }>,
+  rows: ReadonlyArray<{ name: string; parent: string; value: number; row: number; declaration?: boolean }>,
 ): { paths: TreeRow[]; cycles: number; missingParents: number } {
   const parentOf = new Map<string, string>();
   const names = new Set<string>();
@@ -215,7 +223,12 @@ export function resolveParentChains(
       cycles += 1;
       continue;
     }
-    paths.push({ path: chain, value: row.value, row: row.row });
+    paths.push({
+      path: chain,
+      value: row.value,
+      row: row.row,
+      ...(row.declaration ? { declaration: true } : {}),
+    });
   }
   return { paths, cycles, missingParents };
 }
