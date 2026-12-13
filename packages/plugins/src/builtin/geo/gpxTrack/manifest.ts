@@ -21,6 +21,20 @@ export const gpxTrackManifest: PluginManifest = {
   license: 'MIT',
   entry: 'example.geo-gpx',
   category: 'scientific',
+  research: {
+    tier: 'research',
+    units: { distance: 'km', elevation: 'm', speed: 'km/h', time: 's' },
+    benchmarks: ['gpx-parse', 'track-distance', 'hysteresis-ascent', 'speed-outlier'],
+    reproducible: true,
+    notes:
+      'Track distance uses great-circle haversine on a sphere (R=6371.0088 km); 1° latitude = R·π/180 ≈ 111.195 km. Ascent/descent use a 2 m hysteresis threshold so GPS elevation jitter below the threshold is discarded. Outlier diagnostics flag segment speeds above a configurable limit (default 60 km/h) and elevation jumps above a configurable limit (default 50 m); both are heuristics for GPS glitches, not ground-truth corrections. Validation: GPX parse round-trip, analytic 1° great-circle distance (<1e-9), hand-computed hysteresis ascent (10 m climb, 1 m jitter ignored), a GPS-jump speed spike flagged. Regex parsing is DOM-free for worker/test parity.',
+    notesI18n: {
+      'zh-CN':
+        '里程使用半径 R=6371.0088 km 球面上的大圆 haversine；1° 纬度 = R·π/180 ≈ 111.195 km。爬升/下降采用 2 米迟滞阈值，低于阈值的 GPS 高程抖动被丢弃。异常点诊断标记超过可配速度阈值（默认 60 km/h）的段速度与超过高程跳变阈值（默认 50 m）的点，两者均为 GPS 毛刺的启发式判断而非真值校正。验证：GPX 解析回代、解析 1° 大圆距离（<1e-9）、手算迟滞爬升（10 m 爬升、1 m 抖动忽略）、GPS 跳点速度尖峰标记。正则解析无 DOM 依赖，兼容 worker 与测试。',
+      'en-US':
+        'Distance uses great-circle haversine (R=6371.0088 km); ascent/descent use a 2 m hysteresis threshold. Outlier diagnostics flag speed/elevation spikes as GPS-glitch heuristics, not ground-truth corrections. Validation: GPX parse round-trip, analytic 1° distance (<1e-9), hand-computed hysteresis ascent, a speed spike flagged. Regex parsing is DOM-free.',
+    },
+  },
   formats: [
     {
       extension: '.gpx',

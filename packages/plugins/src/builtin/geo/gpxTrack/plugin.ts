@@ -26,106 +26,13 @@ import { gpxTrackManifest } from './manifest';
 
 export { gpxTrackManifest } from './manifest';
 
-// ---- Parsing & statistics (exported for tests) -----------------------------
-
-export interface TrackPoint {
-  lat: number;
-  lon: number;
-  ele?: number;
-  time?: string;
-}
-
-const TRKPT_RE = /<(trkpt|rtept)\b([^>]*?)(?:\/>|>([\s\S]*?)<\/\1>)/g;
-
-/** Regex-based GPX <trkpt>/<rtept> reader (DOM-free for worker/test parity). */
-export function parseGpx(text: string): TrackPoint[] {
-  const out: TrackPoint[] = [];
-  for (const m of text.matchAll(TRKPT_RE)) {
-    const attrs = m[2] ?? '';
-    const lat = Number(/lat="([^"]+)"/.exec(attrs)?.[1]);
-    const lon = Number(/lon="([^"]+)"/.exec(attrs)?.[1]);
-    if (!Number.isFinite(lat) || !Number.isFinite(lon)) continue;
-    const body = m[3] ?? '';
-    const eleM = /<ele>\s*([-\d.eE+]+)\s*<\/ele>/.exec(body);
-    const timeM = /<time>\s*([^<]+?)\s*<\/time>/.exec(body);
-    out.push({
-      lat,
-      lon,
-      ele: eleM ? Number(eleM[1]) : undefined,
-      time: timeM ? timeM[1] : undefined,
-    });
-  }
-  return out;
-}
-
-export interface TrackStats {
-  totalKm: number;
-  /** Accumulated ascent/descent with hysteresis filtering (metres). */
-  ascent: number;
-  descent: number;
-  /** Elapsed seconds between first and last timestamp (undefined if absent). */
-  durationSec?: number;
-  maxEle?: number;
-  minEle?: number;
-}
-
-export const ASCENT_THRESHOLD_M = 2;
-
-/** Great-circle chain length in kilometres. */
-export function trackDistanceKm(points: TrackPoint[]): number {
-  let sum = 0;
-  for (let i = 1; i < points.length; i += 1) {
-    sum += haversineKm(points[i - 1]!.lat, points[i - 1]!.lon, points[i]!.lat, points[i]!.lon);
-  }
-  return sum;
-}
-
-/**
- * Accumulated ascent/descent using a hysteresis filter: a running reference
- * only moves once the accumulated change exceeds `threshold` metres, which
- * discards GPS elevation jitter while keeping real climbs.
- */
-export function trackAscentDescent(points: TrackPoint[], threshold = ASCENT_THRESHOLD_M): { ascent: number; descent: number } {
-  let ascent = 0;
-  let descent = 0;
-  let ref: number | null = null;
-  for (const p of points) {
-    if (p.ele === undefined || !Number.isFinite(p.ele)) continue;
-    if (ref === null) {
-      ref = p.ele;
-      continue;
-    }
-    const d = p.ele - ref;
-    if (d >= threshold) {
-      ascent += d;
-      ref = p.ele;
-    } else if (d <= -threshold) {
-      descent += -d;
-      ref = p.ele;
-    }
-  }
-  return { ascent, descent };
-}
-
-export function trackStats(points: TrackPoint[]): TrackStats {
-  const { ascent, descent } = trackAscentDescent(points);
-  let maxEle: number | undefined;
-  let minEle: number | undefined;
-  for (const p of points) {
-    if (p.ele === undefined || !Number.isFinite(p.ele)) continue;
-    maxEle = maxEle === undefined ? p.ele : Math.max(maxEle, p.ele);
-    minEle = minEle === undefined ? p.ele : Math.min(minEle, p.ele);
-  }
-  let durationSec: number | undefined;
-  const t0 = points.find((p) => p.time)?.time;
-  const t1 = [...points].reverse().find((p) => p.time)?.time;
-  if (t0 && t1) {
-    const a = Date.parse(t0);
-    const b = Date.parse(t1);
-    if (Number.isFinite(a) && Number.isFinite(b) && b >= a) durationSec = (b - a) / 1000;
-  }
-  return { totalKm: trackDistanceKm(points), ascent, descent, durationSec, maxEle, minEle };
-}
+// GPX parsing & track statistics live in kernel.ts (pure, validated).
+export {
+  ASCENT_THRESHOLD_M, parseGpx, trackDistanceKm, trackAscentDescent, trackStats,
+  detectOutliers, median, runGpxBenchmarks,
+  type TrackPoint, type TrackStats, type TrackOutlier, type GpxBenchmark,
+} from './kernel';
+import { parseGpx, trackStats, ASCENT_THRESHOLD_M, type TrackPoint } from './kernel';
 
 // ---- Figure Studio panels (exported for tests) ------------------------------
 
