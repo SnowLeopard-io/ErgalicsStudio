@@ -5,8 +5,9 @@
 //     PNG now. Among chart plugins, CSV export survives on the computed-stat
 //     violin plot and on the research-grade bar chart (research spec 001: the
 //     CSV must agree row by row with the plotted bars); the passthrough charts
-//     (bubble, network, parallel coordinates, polar, sankey, treemap) declare
-//     no export buttons at all.
+//     (network, parallel coordinates, polar, sankey, treemap) declare no export
+//     buttons at all. The research-grade bubble chart (spec 003) also keeps a
+//     CSV so every source row reconciles with the drawn bubble.
 //   - bar chart gains a Sort select; violin gains Show Points jitter
 //
 // Node environment: no real canvas — a recording canvas whose 2-D context
@@ -127,7 +128,6 @@ interface PassthroughCaseDef {
 }
 
 const PASSTHROUGH_CASES: PassthroughCaseDef[] = [
-  { id: 'bubble', make: () => new BubbleChartPlugin() },
   { id: 'network', make: () => new NetworkGraphPlugin() },
   { id: 'parallel', make: () => new ParallelCoordinatesPlugin() },
   { id: 'polar', make: () => new PolarPlotPlugin() },
@@ -246,6 +246,53 @@ describe('bar chart CSV export (research-grade plugin)', () => {
   it('refuses CSV export (no exportFile call) before data is loaded', async () => {
     const { api, exportFile, notify } = fakeApi();
     const plugin = new BarChartPlugin();
+    await plugin.init(api);
+    plugin.updateParams!({ exportCsv: true });
+    expect(exportFile).not.toHaveBeenCalled();
+    expect(notify).toHaveBeenCalledWith('warning', expect.any(String));
+  });
+});
+
+// ---- bubble chart CSV export (research-grade plugin) -----------------------
+//
+// Research spec 003 requires a CSV that reconciles row by row with the drawn
+// bubbles, including the rows whose size cannot be encoded, so the bubble
+// chart left the passthrough group above.
+
+describe('bubble chart CSV export (research-grade plugin)', () => {
+  it('declares exactly an exportCsv button and no PNG export', async () => {
+    const { api } = fakeApi();
+    const plugin = new BubbleChartPlugin();
+    await plugin.init(api);
+    const defs = await Promise.resolve(plugin.getParams());
+    const csv = buttonDef(defs, 'exportCsv');
+    expect(csv.type).toBe('button');
+    if (csv.type !== 'button') throw new Error('exportCsv is not a button');
+    expect(csv.action).toBe('exportCsv');
+    expect(defs.filter((d) => d.key.startsWith('export')).map((d) => d.key)).toEqual(['exportCsv']);
+  });
+
+  it('exports one row per source bubble and flags the ones that cannot be drawn', async () => {
+    const { api, exportFile } = fakeApi();
+    const plugin = new BubbleChartPlugin();
+    await startWith(plugin, api, new File(['1 2 4\n2 3 0\n3 4 9 cat\n'], 'bubble.dat'));
+    plugin.updateParams!({ exportCsv: true });
+    expect(exportFile).toHaveBeenCalledTimes(1);
+    expect(exportFile.mock.calls[0]![0]).toMatch(/^bubble-chart.*\.csv$/);
+    const lines = (await csvText(exportFile)).split('\r\n');
+    expect(lines[0]).toBe(
+      'row,x,y,size,fourth,drawn,note,level,radiusPx,areaPx2,jitterX,jitterY,color',
+    );
+    expect(lines).toHaveLength(4);
+    const second = lines[2]!.split(',');
+    expect(second.slice(0, 7)).toEqual(['2', '2', '3', '0', '', 'no', 'zero size']);
+    const third = lines[3]!.split(',');
+    expect(third.slice(0, 7)).toEqual(['3', '3', '4', '9', 'cat', 'yes', '']);
+  });
+
+  it('refuses CSV export (no exportFile call) before data is loaded', async () => {
+    const { api, exportFile, notify } = fakeApi();
+    const plugin = new BubbleChartPlugin();
     await plugin.init(api);
     plugin.updateParams!({ exportCsv: true });
     expect(exportFile).not.toHaveBeenCalled();
