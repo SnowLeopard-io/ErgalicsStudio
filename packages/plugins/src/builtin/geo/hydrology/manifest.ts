@@ -19,7 +19,7 @@ export const hydrologyManifest: PluginManifest = {
   category: 'scientific',
   sandbox: 'trusted',
   research: {
-    tier: 'quasi-research',
+    tier: 'research',
     units: { rainfall: 'mm', area: 'km²', time: 'h', discharge: 'm³/s', volume: 'm³' },
     benchmarks: ['scs-cn-handcalc', 'scs-uh-peak', 'scs-mass-conservation', 'scs-superposition'],
     reproducible: true,

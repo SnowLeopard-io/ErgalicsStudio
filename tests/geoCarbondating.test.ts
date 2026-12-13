@@ -7,8 +7,11 @@ import {
   benchmarkCurveAnchor,
   benchmarkInterpolation,
   benchmarkLibby,
+  benchmarkReservoirCorrection,
   calibrateF14C,
   combineF14C,
+  correctReservoirAge,
+  correctReservoirF14C,
   curveF14CAt,
   demoMeasurement,
   f14cFromRadiocarbonAge,
@@ -160,13 +163,35 @@ describe('geo-carbondating · multi-sample combination', () => {
   });
 });
 
+describe('geo-carbondating · reservoir correction', () => {
+  it('removes a fixed ΔR in the F14C domain back to the atmospheric value', () => {
+    const fAtm = 0.7;
+    const reservoir = 400;
+    const fMeas = fAtm * Math.exp(-reservoir / MEAN_LIFE_14C);
+    expect(fMeas).toBeLessThan(fAtm);
+    expect(correctReservoirF14C(fMeas, reservoir)).toBeCloseTo(fAtm, 12);
+    // zero offset is a no-op
+    expect(correctReservoirF14C(fAtm, 0)).toBeCloseTo(fAtm, 12);
+  });
+
+  it('age-domain correction equals t_measured − ΔR and guards invalid input', () => {
+    expect(correctReservoirAge(3000, 400)).toBeCloseTo(2600, 12);
+    expect(Number.isNaN(correctReservoirAge(3000, -1))).toBe(true);
+    expect(Number.isNaN(correctReservoirF14C(0, 400))).toBe(true);
+    // corrected activity never exceeds the modern standard
+    expect(correctReservoirF14C(0.99, 5000)).toBeLessThanOrEqual(1);
+  });
+});
+
 describe('geo-carbondating · validation benchmarks', () => {
-  it('all three pass on the real IntCal20 excerpt', () => {
+  it('all four pass on the real IntCal20 excerpt', () => {
     const libby = benchmarkLibby();
     const anchor = benchmarkCurveAnchor(curve);
     const interp = benchmarkInterpolation(curve);
+    const reservoir = benchmarkReservoirCorrection();
     expect(libby.passed).toBe(true);
     expect(anchor.passed).toBe(true);
     expect(interp.passed).toBe(true);
+    expect(reservoir.passed).toBe(true);
   });
 });

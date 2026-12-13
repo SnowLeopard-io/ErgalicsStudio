@@ -253,6 +253,35 @@ function closeRange(open: { from: number; chi2: number }, to: number): Calibrate
   return { from: open.from, to, chi2: open.chi2 };
 }
 
+// ---- reservoir (carbon-source) correction -----------------------------------
+
+/**
+ * Convert a measured F14C to the F14C the sample would have had in the
+ * atmosphere, given a reservoir age ΔR in conventional 14C years. A reservoir
+ * offset makes a sample appear *older*: its measured activity is diluted by
+ * "dead" carbon, so F_meas = F_atm·exp(−ΔR / 8033). Removing the offset
+ * therefore multiplies the measured activity by exp(ΔR / 8033), clamped to
+ * modern carbon (F ≤ 1) because subtracting an offset cannot create activity
+ * above the 1950 standard (post-bomb samples need a bomb-pulse curve instead).
+ *
+ * Returns NaN for non-finite / non-positive input or a negative offset.
+ */
+export function correctReservoirF14C(f14cMeasured: number, reservoirAgeBp: number): number {
+  if (!(f14cMeasured > 0) || !Number.isFinite(reservoirAgeBp) || reservoirAgeBp < 0) return Number.NaN;
+  return Math.min(1, f14cMeasured * Math.exp(reservoirAgeBp / MEAN_LIFE_14C));
+}
+
+/**
+ * Propagate the reservoir offset into the corrected conventional age:
+ * t_corrected = t_measured − ΔR, with σ unchanged (a fixed offset has no
+ * uncertainty of its own here). Equivalent to re-deriving from
+ * `correctReservoirF14C` up to the F≤1 clamp.
+ */
+export function correctReservoirAge(ageMeasuredBp: number, reservoirAgeBp: number): number {
+  if (!Number.isFinite(ageMeasuredBp) || !Number.isFinite(reservoirAgeBp) || reservoirAgeBp < 0) return Number.NaN;
+  return ageMeasuredBp - reservoirAgeBp;
+}
+
 // ---- multi-sample combination ------------------------------------------------
 
 export interface SampleInput {
@@ -393,5 +422,27 @@ export function benchmarkInterpolation(curve: CalibrationPoint[]): BenchmarkOutc
     passed: worst < 1e-9,
     relErr: worst,
     detail: clampedOk ? `worst violation ${worst.toExponential(2)}` : 'boundary clamp failed',
+  };
+}
+
+/**
+ * Benchmark 4: reservoir correction round-trip. A modern (F=1) sample with a
+ * 400-yr marine reservoir appears at F = exp(−400/8033); removing ΔR must
+ * restore F=1 exactly, and the age-domain identity t_meas − ΔR must agree with
+ * re-deriving t from the corrected F to machine precision.
+ */
+export function benchmarkReservoirCorrection(): BenchmarkOutcome {
+  const reservoir = 400;
+  const fAtm = 0.8;
+  const fMeas = fAtm * Math.exp(-reservoir / MEAN_LIFE_14C);
+  const fCorrected = correctReservoirF14C(fMeas, reservoir);
+  const ageFromF = Math.abs(libbyAgeFromF14C(fCorrected) - libbyAgeFromF14C(fAtm));
+  const ageDomain = Math.abs(correctReservoirAge(libbyAgeFromF14C(fMeas), reservoir) - libbyAgeFromF14C(fAtm));
+  const relErr = Math.max(Math.abs(fCorrected - fAtm) / fAtm, ageFromF, ageDomain);
+  return {
+    name: 'reservoir-correction',
+    passed: relErr < 1e-10,
+    relErr,
+    detail: `ΔR=${reservoir} yr: F ${fMeas.toFixed(6)} → ${fCorrected.toFixed(6)} (atm ${fAtm}); age-domain residual ${ageDomain.toExponential(2)}`,
   };
 }

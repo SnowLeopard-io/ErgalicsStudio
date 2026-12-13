@@ -19,7 +19,7 @@ export const hydrogeologyManifest: PluginManifest = {
   category: 'scientific',
   sandbox: 'trusted',
   research: {
-    tier: 'quasi-research',
+    tier: 'research',
     units: {
       discharge: 'm³/d',
       transmissivity: 'm²/d',
