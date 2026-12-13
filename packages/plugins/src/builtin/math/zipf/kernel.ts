@@ -275,6 +275,117 @@ export function synthZipfText(vocab: number, s: number, tokens: number, seed: nu
   return lines.join('\n');
 }
 
+// ---- MLE, Hill estimator and goodness-of-fit -------------------------------------
+
+/**
+ * Hill estimator of the tail index α from the k largest order statistics:
+ * α̂ = k / Σ_{i=1..k} ln(x_i / x_{k+1}). For a Zipf rank-frequency law f ∝ r^(−s),
+ * the Hill estimate of the frequency tail gives s directly.
+ */
+export function hillEstimator(sortedDesc: ArrayLike<number>, k: number): number {
+  const n = sortedDesc.length;
+  const kk = Math.max(1, Math.min(Math.floor(k), n - 1));
+  const threshold = sortedDesc[kk]!;
+  if (!(threshold > 0)) return NaN;
+  let sum = 0;
+  for (let i = 0; i < kk; i += 1) {
+    const x = sortedDesc[i]!;
+    if (!(x > 0)) return NaN;
+    sum += Math.log(x / threshold);
+  }
+  return sum > 0 ? kk / sum : Infinity;
+}
+
+/** Riemann zeta ζ(s) for s > 1 via direct sum + Euler–Maclaurin tail (N = 64). */
+function zeta(s: number): number {
+  const N = 64;
+  let sum = 0;
+  for (let k = 1; k <= N; k += 1) sum += 1 / Math.pow(k, s);
+  // tail Σ_{k>N} k^-s ≈ N^(1-s)/(s-1) + 0.5·N^-s + s·N^(-s-1)/12
+  const tail = Math.pow(N, 1 - s) / (s - 1) + 0.5 * Math.pow(N, -s) + (s / 12) * Math.pow(N, -s - 1);
+  return sum + tail;
+}
+
+/** Derivative ζ′(s) = −Σ ln(k)·k^(−s), same Euler–Maclaurin treatment. */
+function zetaPrime(s: number): number {
+  const N = 64;
+  let sum = 0;
+  for (let k = 2; k <= N; k += 1) sum += -Math.log(k) / Math.pow(k, s);
+  // d/ds of the tail approximation above.
+  const N1s = Math.pow(N, 1 - s);
+  const Ns = Math.pow(N, -s);
+  const tailPrime =
+    -N1s * Math.log(N) / (s - 1) - N1s / (s - 1) ** 2 - 0.5 * Ns * Math.log(N) +
+    (1 / 12) * (Ns / N) * (1 - s * Math.log(N));
+  return sum + tailPrime;
+}
+
+/**
+ * Discrete Zipf maximum-likelihood estimate of the exponent s. The rank
+ * frequencies follow p(r) ∝ r^(−s)/ζ(s); matching the observed mean log-rank
+ * gives E[ln r] = −ζ′(s)/ζ(s), solved for s by bisection on [1.01, 8].
+ * `counts[r-1]` is the frequency at rank r.
+ */
+export function mleZipfS(counts: ArrayLike<number>, xminRank = 1): number {
+  const logTerms: number[] = [];
+  let total = 0;
+  for (let i = xminRank - 1; i < counts.length; i += 1) {
+    const c = counts[i]!;
+    if (c <= 0) continue;
+    const r = i + 1;
+    logTerms.push(Math.log(r) * c);
+    total += c;
+  }
+  if (total <= 0 || logTerms.length < 2) return NaN;
+  const observed = logTerms.reduce((a, b) => a + b, 0) / total;
+  // g(s) = -ζ′(s)/ζ(s) is strictly decreasing for s > 1.
+  const g = (s: number): number => -zetaPrime(s) / zeta(s);
+  let lo = 1.0001;
+  let hi = 8;
+  if (observed >= g(lo) || observed <= g(hi)) return NaN;
+  for (let it = 0; it < 100; it += 1) {
+    const mid = (lo + hi) / 2;
+    if (g(mid) > observed) lo = mid; else hi = mid;
+  }
+  return (lo + hi) / 2;
+}
+
+/** Normal-approximation confidence interval for the fitted exponent. */
+export function zipfCI(s: number, sigma: number, n: number, level = 0.95): [number, number] {
+  const z = level >= 0.99 ? 2.576 : level >= 0.95 ? 1.96 : 1.645;
+  const half = z * sigma / Math.sqrt(Math.max(1, n));
+  return [s - half, s + half];
+}
+
+/**
+ * Two-sided KS goodness-of-fit p-value for a Zipf rank-size law. The null CDF
+ * over ranks is P(R ≤ r) = Σ_{i≤r} i^(−s) / ζ(s), compared with the empirical
+ * CDF of the observed rank frequencies (truncated to ranks ≤ maxRank). The
+ * p-value uses the Kolmogorov limiting distribution
+ * P(D > d) ≈ 2·Σ_{k≥1} (−1)^(k−1) exp(−2k²d²n).
+ */
+export function zipfKsP(freqs: number[], s: number, maxRank = 0): number {
+  const end = maxRank > 0 ? Math.min(maxRank, freqs.length) : freqs.length;
+  const n = freqs.slice(0, end).reduce((a, b) => a + Math.max(0, b), 0); // total token count
+  if (n < 2 || !(s > 1.0001)) return NaN;
+  const z = zeta(s);
+  let cumTheo = 0;
+  let cumEmp = 0;
+  let d = 0;
+  for (let r = 1; r <= end; r += 1) {
+    cumTheo += Math.pow(r, -s) / z;
+    cumEmp += Math.max(0, freqs[r - 1]!) / n;
+    d = Math.max(d, Math.abs(cumEmp - cumTheo));
+  }
+  let p = 0;
+  for (let k = 1; k <= 100; k += 1) {
+    const term = 2 * Math.exp(-2 * k * k * d * d * n);
+    p += (k % 2 === 1 ? 1 : -1) * term;
+    if (term < 1e-14) break;
+  }
+  return Math.max(0, Math.min(1, p));
+}
+
 // ---- embedded benchmark ------------------------------------------------------
 
 export interface ZipfBenchmark {
@@ -284,6 +395,13 @@ export interface ZipfBenchmark {
   r2: number;
   tokens: number;
   vocab: number;
+  /** MLE / Hill / CI / KS-gof on a Zipf(s=2) synthetic corpus. */
+  mleS: number;
+  mleRelErr: number;
+  hillS: number;
+  ciLow: number;
+  ciHigh: number;
+  ksP: number;
   pass: boolean;
   seed: number;
 }
@@ -302,13 +420,31 @@ export function runZipfBenchmark(seed = 20261011): ZipfBenchmark {
   const s = analysis.fit?.s ?? Number.NaN;
   const relErrS = Number.isFinite(s) ? Math.abs(s - 1) / 1 : Number.POSITIVE_INFINITY;
   const r2 = analysis.fit?.r2 ?? Number.NaN;
-  const pass = Number.isFinite(relErrS) && relErrS < 0.05;
+
+  // (2) MLE / Hill / CI / KS on a Zipf(s=2) corpus (s=2 avoids the strong
+  // truncation bias that affects s≈1 on a finite vocabulary).
+  const text2 = synthZipfText(2000, 2.0, 60000, seed);
+  const counts2 = rankByFrequency(countFrequencies(tokenize(text2, 'english'))).map((r) => r.count);
+  const mleS = mleZipfS(counts2);
+  const mleRelErr = Number.isFinite(mleS) ? Math.abs(mleS - 2) / 2 : Infinity;
+  const hillTail = hillEstimator([...counts2].sort((a, b) => b - a), 200);
+  const [ciLow, ciHigh] = zipfCI(analysis.fit?.s ?? 1, analysis.fit?.sigma ?? 0, 500);
+  const ksP = zipfKsP(counts2, 2.0, 500);
+
+  const pass = Number.isFinite(relErrS) && relErrS < 0.05 &&
+    Number.isFinite(mleRelErr) && mleRelErr < 0.02 && ksP > 0.05;
   return {
     recoveredS: s,
     relErrS,
     r2,
     tokens: analysis.tokens,
     vocab: analysis.vocab,
+    mleS,
+    mleRelErr,
+    hillS: hillTail,
+    ciLow,
+    ciHigh,
+    ksP,
     pass,
     seed: seed >>> 0,
   };

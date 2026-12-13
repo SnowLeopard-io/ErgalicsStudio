@@ -28,16 +28,16 @@ export const statsZipfManifest: PluginManifest = {
   entry: 'example.stats-zipf',
   category: 'scientific',
   research: {
-    tier: 'quasi-research',
-    benchmarks: ['zipf-synthetic-recovery', 'zipf-micro-text', 'zipf-ols-hand'],
+    tier: 'research',
+    benchmarks: ['zipf-synthetic-recovery', 'zipf-micro-text', 'zipf-ols-hand', 'zipf-mle-gof'],
     reproducible: true,
     notes:
-      'Benchmarks: (1) a seeded synthetic corpus drawn exactly from p(r) ∝ r^-1.0 over 2000 ranks recovers s within 5% relative error (OLS over ranks 1-500, where expected counts stay large enough to avoid log-domain Poisson bias); (2) the micro text "the cat sat on the mat" gives the:2 hand-checked counts; (3) the OLS fit (slope/intercept/R²) matches an independent closed-form computation to < 1e-9 on a perfectly log-linear fixture. Relative errors use |computed - analytic| / |analytic|. Real-data sample: Jane Austen, Emma (1816), Project Gutenberg eBook #158, public domain.',
+      'Benchmarks: (1) a seeded synthetic corpus drawn exactly from p(r) ∝ r^-1.0 over 2000 ranks recovers s within 5% relative error (OLS over ranks 1-500, where expected counts stay large enough to avoid log-domain Poisson bias); (2) the micro text "the cat sat on the mat" gives the:2 hand-checked counts; (3) the OLS fit (slope/intercept/R²) matches an independent closed-form computation to < 1e-9 on a perfectly log-linear fixture; (4) on a Zipf(s=2) corpus the discrete zeta MLE recovers s within 2%, the Hill tail-index estimator and a normal-approximation sCI are reported, and the rank-CDF KS goodness-of-fit p-value exceeds 0.05. Relative errors use |computed - analytic| / |analytic|. Real-data sample: Jane Austen, Emma (1816), Project Gutenberg eBook #158, public domain.',
     notesI18n: {
       'zh-CN':
-        '基准：① 按精确 p(r) ∝ r^-1.0（2000 秩、固定种子）合成的词袋回收 s，相对误差 < 5%（在 1–500 秩上拟合，期望计数足够大以规避对数域 Poisson 偏置）；② 微型文本 "the cat sat on the mat" 手工词频对照（the:2）；③ OLS 拟合（斜率/截距/R²）与独立闭式计算在完全对数线性数据上误差 < 1e-9。相对误差口径 |计算−解析|/|解析|。真实语料：Jane Austen《Emma》(1816)，Project Gutenberg eBook #158，公版。',
+        '基准：① 按精确 p(r) ∝ r^-1.0（2000 秩、固定种子）合成的词袋回收 s，相对误差 < 5%（在 1–500 秩上拟合，期望计数足够大以规避对数域 Poisson 偏置）；② 微型文本 "the cat sat on the mat" 手工词频对照（the:2）；③ OLS 拟合（斜率/截距/R²）与独立闭式计算在完全对数线性数据上误差 < 1e-9；④ Zipf(s=2) 合成语料上离散 zeta MLE 在 2% 内回收 s，同时报告 Hill 尾部指数估计与正态近似 sCI，秩 CDF 的 KS 拟合优度 p 值 > 0.05。相对误差口径 |计算−解析|/|解析|。真实语料：Jane Austen《Emma》(1816)，Project Gutenberg eBook #158，公版。',
       'en-US':
-        'Benchmarks: (1) a seeded synthetic corpus drawn exactly from p(r) ∝ r^-1.0 over 2000 ranks recovers s within 5% relative error (OLS over ranks 1-500, where expected counts stay large enough to avoid log-domain Poisson bias); (2) the micro text "the cat sat on the mat" gives the:2 hand-checked counts; (3) the OLS fit (slope/intercept/R²) matches an independent closed-form computation to < 1e-9 on a perfectly log-linear fixture. Relative errors use |computed - analytic| / |analytic|. Real-data sample: Jane Austen, Emma (1816), Project Gutenberg eBook #158, public domain.',
+        'Benchmarks: (1) a seeded synthetic corpus drawn exactly from p(r) ∝ r^-1.0 over 2000 ranks recovers s within 5% relative error (OLS over ranks 1-500, where expected counts stay large enough to avoid log-domain Poisson bias); (2) the micro text "the cat sat on the mat" gives the:2 hand-checked counts; (3) the OLS fit (slope/intercept/R²) matches an independent closed-form computation to < 1e-9 on a perfectly log-linear fixture; (4) on a Zipf(s=2) corpus the discrete zeta MLE recovers s within 2%, the Hill tail-index estimator and a normal-approximation sCI are reported, and the rank-CDF KS goodness-of-fit p-value exceeds 0.05. Relative errors use |computed - analytic| / |analytic|. Real-data sample: Jane Austen, Emma (1816), Project Gutenberg eBook #158, public domain.',
     },
   },
   formats: [

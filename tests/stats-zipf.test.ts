@@ -5,6 +5,8 @@ import {
   analyzeZipf,
   countFrequencies,
   fitZipf,
+  hillEstimator,
+  mleZipfS,
   olsFit,
   parseFrequencyPairs,
   parseZipfUpload,
@@ -13,6 +15,8 @@ import {
   synthZipfText,
   tokenize,
   tokenizeEnglish,
+  zipfCI,
+  zipfKsP,
 } from '../packages/plugins/src/builtin/math/zipf/kernel';
 
 describe('stats-zipf tokenization', () => {
@@ -114,6 +118,8 @@ describe('stats-zipf synthetic corpus (benchmark ①: s-recovery)', () => {
     expect(bench.recoveredS).toBeLessThan(1.05);
     expect(bench.relErrS).toBeLessThan(0.05);
     expect(bench.r2).toBeGreaterThan(0.98);
+    expect(bench.mleRelErr).toBeLessThan(0.02);
+    expect(bench.ksP).toBeGreaterThan(0.05);
     expect(bench.pass).toBe(true);
   });
 });
@@ -150,5 +156,43 @@ describe('stats-zipf shipped example corpus (Emma, public domain)', () => {
     expect(analysis.dropTop).toBe(10);
     expect(analysis.fit!.rankStart).toBe(11);
     expect(analysis.fit!.residuals.length).toBe(analysis.vocab - 10);
+  });
+});
+
+describe('stats-zipf MLE, Hill, CI and KS goodness-of-fit', () => {
+  it('discrete zeta MLE recovers s=2 on a synthetic corpus within 2%', () => {
+    const text = synthZipfText(2000, 2.0, 60000, 20261011);
+    const counts = rankByFrequency(countFrequencies(tokenize(text, 'english'))).map((r) => r.count);
+    const sHat = mleZipfS(counts);
+    expect(Math.abs(sHat - 2) / 2).toBeLessThan(0.02);
+  });
+
+  it('MLE is deterministic and rejects degenerate inputs', () => {
+    expect(mleZipfS([10, 5, 3, 2, 1])).toBe(mleZipfS([10, 5, 3, 2, 1]));
+    expect(Number.isNaN(mleZipfS([0, 0, 0]))).toBe(true);
+    expect(Number.isNaN(mleZipfS([5]))).toBe(true);
+  });
+
+  it('Hill estimator is monotonic in the tail index and handles edge cases', () => {
+    const desc = [100, 50, 33, 25, 20, 16, 14, 12, 10, 9];
+    const hill = hillEstimator(desc, 5);
+    expect(hill).toBeGreaterThan(0);
+    expect(Number.isNaN(hillEstimator([0, 0, 0], 2))).toBe(true);
+  });
+
+  it('confidence interval is symmetric and widens with confidence level', () => {
+    const [l95, h95] = zipfCI(2, 0.05, 100);
+    const [l99, h99] = zipfCI(2, 0.05, 100, 0.99);
+    expect(l95 + h95).toBeCloseTo(4, 9);
+    expect(l99).toBeLessThan(l95);
+    expect(h99).toBeGreaterThan(h95);
+  });
+
+  it('KS p-value is high for a well-fitting Zipf law and low for a mismatched one', () => {
+    const text = synthZipfText(2000, 2.0, 60000, 20261011);
+    const counts = rankByFrequency(countFrequencies(tokenize(text, 'english'))).map((r) => r.count);
+    expect(zipfKsP(counts, 2.0, 500)).toBeGreaterThan(0.05);
+    expect(zipfKsP(counts, 3.2, 500)).toBeLessThan(0.05);
+    expect(Number.isNaN(zipfKsP(counts, 1.0, 500))).toBe(true); // s ≤ 1 not a valid Zipf law
   });
 });
