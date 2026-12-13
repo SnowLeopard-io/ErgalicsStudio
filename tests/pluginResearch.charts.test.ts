@@ -257,6 +257,16 @@ import {
   timeLabel,
   timeRangeOf,
 } from '../packages/plugins/src/builtin/charts/timeSeries/series';
+import {
+  TreemapPlugin,
+  parseTreemapRows,
+} from '../packages/plugins/src/builtin/charts/treemap/plugin';
+import {
+  buildTree,
+  layoutTreemap,
+  resolveParentChains,
+  type TreemapLayout,
+} from '../packages/plugins/src/builtin/charts/treemap/tree';
 
 beforeAll(() => {
   (globalThis as { requestAnimationFrame?: unknown }).requestAnimationFrame = () => 1;
@@ -4903,5 +4913,294 @@ describe('time series · plugin', () => {
     expect(published(plugin.manifest.id).seriesFingerprint).toBe(before);
     plugin.updateParams({ outlierPolicy: 'clip' });
     expect(published(plugin.manifest.id).seriesFingerprint).not.toBe(before);
+  });
+});
+
+
+// ---- Treemap (PDF 020) --------------------------------------------------------
+
+const TREEMAP_CSV = 'A,10\nB,20\nC,30\n';
+const TREEMAP_FRAME = { width: 720, height: 480 };
+
+function treeFrom(rows: Array<{ path: string[]; value: number; row?: number }>) {
+  return buildTree(rows.map((entry, index) => ({ path: entry.path, value: entry.value, row: entry.row ?? index + 1 })));
+}
+
+function tilesOf(rows: Array<{ path: string[]; value: number }>, layout: TreemapLayout = 'squarify') {
+  return layoutTreemap(treeFrom(rows).root, { ...TREEMAP_FRAME, layout });
+}
+
+describe('treemap · hierarchy contract', () => {
+  it('builds the tree from paths and reports implicit parents', () => {
+    const build = treeFrom([
+      { path: ['src', 'core'], value: 120 },
+      { path: ['src', 'plugins'], value: 180 },
+    ]);
+    expect(build.root.value).toBe(300);
+    expect(build.root.children.map((child) => child.name)).toEqual(['src']);
+    expect(build.root.children[0]!.children.map((child) => `${child.name}:${child.value}`)).toEqual(['core:120', 'plugins:180']);
+    expect(build.root.children[0]!.depth).toBe(1);
+    expect(build.root.children[0]!.children[0]!.depth).toBe(2);
+    expect(build.maxDepth).toBe(2);
+    expect(build.leaves).toBe(2);
+    // `src` exists only because a row named it as a parent.
+    expect(build.missingNodes).toBe(1);
+  });
+
+  it('accumulates repeated paths and drops zero or negative values with a census', () => {
+    const build = treeFrom([
+      { path: ['a'], value: 10 },
+      { path: ['a'], value: 5 },
+      { path: ['b'], value: 0 },
+      { path: ['c'], value: -3 },
+    ]);
+    expect(build.root.value).toBe(15);
+    expect(build.root.children).toHaveLength(1);
+    expect(build.dropped).toBe(2);
+    expect(build.issues.map((issue) => `${issue.kind}×${issue.count}`)).toEqual(['zero×1', 'negative×1']);
+    expect(build.keptValue).toBe(15);
+  });
+
+  it('breaks a parent chain that closes on itself', () => {
+    const resolved = resolveParentChains([
+      { name: 'a', parent: 'b', value: 5, row: 2 },
+      { name: 'b', parent: 'a', value: 5, row: 3 },
+      { name: 'c', parent: 'a', value: 5, row: 4 },
+    ]);
+    expect(resolved.cycles).toBe(3); // every row reaches the loop
+    expect(resolved.paths).toEqual([]);
+    const acyclic = resolveParentChains([
+      { name: 'core', parent: 'src', value: 120, row: 2 },
+      { name: 'src', parent: '', value: 0, row: 3 },
+    ]);
+    expect(acyclic.cycles).toBe(0);
+    expect(acyclic.paths).toEqual([
+      { path: ['src', 'core'], value: 120, row: 2 },
+      { path: ['src'], value: 0, row: 3 }, // the declaration row: counted as zero later
+    ]);
+    expect(acyclic.missingParents).toBe(0);
+    expect(resolveParentChains([{ name: 'leaf', parent: 'ghost', value: 1, row: 1 }]).missingParents).toBe(1);
+  });
+
+  it('reads paths, level columns and the legacy pair format', () => {
+    const path = parseTreemapRows('a/b,5\nc,3\n', { hierarchyColumns: 'path', valueColumn: -1 });
+    expect(path.rows).toEqual([
+      { path: ['a', 'b'], value: 5, row: 1 },
+      { path: ['c'], value: 3, row: 2 },
+    ]);
+    const levels = parseTreemapRows('name,group,value\ncore,src,120\n', { hierarchyColumns: '0,1', valueColumn: -1 });
+    expect(levels.rows).toEqual([{ path: ['core', 'src'], value: 120, row: 2 }]);
+    const named = parseTreemapRows('name,group,value\ncore,src,120\n', { hierarchyColumns: 'name,group', valueColumn: 2 });
+    expect(named.rows).toEqual([{ path: ['core', 'src'], value: 120, row: 2 }]);
+    const pairs = parseTreemapRows('label,parent,size\ncore,src,120\n', { hierarchyColumns: '', valueColumn: -1 });
+    expect(pairs.rows).toEqual([{ path: ['src', 'core'], value: 120, row: 2 }]);
+    const flat = parseTreemapRows('label,size\na,10\nb,20\n', { hierarchyColumns: '', valueColumn: -1 });
+    expect(flat.rows.map((row) => row.path.join('/'))).toEqual(['a', 'b']);
+    expect(flat.header).toEqual(['label', 'size']);
+  });
+});
+
+describe('treemap · layout and conservation', () => {
+  const rows = [
+    { path: ['A'], value: 10 },
+    { path: ['B'], value: 20 },
+    { path: ['C'], value: 30 },
+  ];
+
+  it('conserves the parent area in every layout', () => {
+    for (const layout of ['squarify', 'binary', 'slice-dice'] as const) {
+      const placed = tilesOf(rows, layout);
+      expect(placed.tiles).toHaveLength(3);
+      expect(placed.conserved).toBe(true);
+      expect(placed.maxAreaError).toBeLessThanOrEqual(1e-9);
+      // The tiles cover the frame: their areas add up to the whole box.
+      const total = placed.tiles.reduce((sum, tile) => sum + tile.area, 0);
+      expect(total).toBeCloseTo(TREEMAP_FRAME.width * TREEMAP_FRAME.height, 6);
+      for (const tile of placed.tiles) {
+        expect(tile.x).toBeGreaterThanOrEqual(-1e-9);
+        expect(tile.y).toBeGreaterThanOrEqual(-1e-9);
+        expect(tile.x + tile.w).toBeLessThanOrEqual(TREEMAP_FRAME.width + 1e-9);
+        expect(tile.y + tile.h).toBeLessThanOrEqual(TREEMAP_FRAME.height + 1e-9);
+      }
+      expect(placed.frames.length).toBeGreaterThanOrEqual(1);
+    }
+  });
+
+  it('maps area to value: the shares match within 1e-9', () => {
+    const placed = tilesOf(rows);
+    const byName = new Map(placed.tiles.map((tile) => [tile.node.name, tile]));
+    expect(byName.get('C')!.valueShare).toBeCloseTo(0.5, 12);
+    expect(byName.get('C')!.areaShare).toBeCloseTo(0.5, 9);
+    expect(byName.get('B')!.areaShare).toBeCloseTo(1 / 3, 9);
+    expect(byName.get('A')!.areaShare).toBeCloseTo(1 / 6, 9);
+    // Squarify gives the largest tile a full-height block.
+    expect(byName.get('C')!.h).toBeCloseTo(TREEMAP_FRAME.height, 6);
+    expect(byName.get('C')!.w).toBeCloseTo(TREEMAP_FRAME.width * 0.5, 6);
+  });
+
+  it('keeps every layout deterministic and fingerprinted', () => {
+    const first = tilesOf(rows);
+    const second = tilesOf(rows);
+    expect(second.fingerprint).toBe(first.fingerprint);
+    expect(first.fingerprint).toMatch(/^[0-9a-f]{16}$/);
+    expect(tilesOf(rows, 'binary').fingerprint).not.toBe(first.fingerprint);
+    // The slice-and-dice strips are proportional to the values.
+    const strips = tilesOf(rows, 'slice-dice').tiles;
+    expect(strips.map((tile) => tile.node.name)).toEqual(['A', 'B', 'C']);
+    expect(strips[0]!.w).toBeCloseTo(TREEMAP_FRAME.width / 6, 6);
+    expect(strips[2]!.w).toBeCloseTo(TREEMAP_FRAME.width / 2, 6);
+  });
+
+  it('skips leaves below the minimum share and counts them', () => {
+    const placed = layoutTreemap(treeFrom([...rows, { path: ['D'], value: 1 }]).root, {
+      ...TREEMAP_FRAME,
+      layout: 'squarify',
+      minShare: 0.1,
+    });
+    expect(placed.belowMinShare).toBe(1);
+    expect(placed.excludedValue).toBe(1);
+    expect(placed.tiles).toHaveLength(3);
+    // The drawn set still tiles the frame exactly.
+    expect(placed.conserved).toBe(true);
+  });
+
+  it('nests a deeper hierarchy and keeps the child frames inside their parent', () => {
+    const build = treeFrom([
+      { path: ['src', 'core'], value: 120 },
+      { path: ['src', 'plugins'], value: 180 },
+      { path: ['docs'], value: 100 },
+    ]);
+    const placed = layoutTreemap(build.root, { ...TREEMAP_FRAME, layout: 'squarify' });
+    expect(placed.tiles).toHaveLength(3);
+    expect(placed.depth).toBe(2);
+    const core = placed.tiles.find((tile) => tile.node.name === 'core')!;
+    const plugins = placed.tiles.find((tile) => tile.node.name === 'plugins')!;
+    const srcFrame = placed.frames.find((frame) => frame.node.name === 'src')!;
+    for (const tile of [core, plugins]) {
+      expect(tile.x).toBeGreaterThanOrEqual(srcFrame.x - 1e-9);
+      expect(tile.y).toBeGreaterThanOrEqual(srcFrame.y - 1e-9);
+      expect(tile.x + tile.w).toBeLessThanOrEqual(srcFrame.x + srcFrame.w + 1e-9);
+      expect(tile.y + tile.h).toBeLessThanOrEqual(srcFrame.y + srcFrame.h + 1e-9);
+    }
+    expect(core.area + plugins.area).toBeCloseTo(srcFrame.w * srcFrame.h, 6);
+  });
+});
+
+async function startTreemap(text: string) {
+  const out = fakeApi();
+  const plugin = new TreemapPlugin();
+  await plugin.init(out.api);
+  await plugin.loadData?.(new File([text], 'tree.csv'));
+  return { plugin, ...out };
+}
+
+describe('treemap · plugin', () => {
+  it('declares the spec parameters and publishes the conservation report', async () => {
+    const { plugin } = await startTreemap(TREEMAP_CSV);
+    const defs = plugin.getParams();
+    const pick = (key: string) => defs.find((d: ParamDefinition) => d.key === key)!;
+    expect(pick('layout')).toMatchObject({ type: 'select', value: 'squarify' });
+    expect(pick('hierarchyColumns')).toMatchObject({ type: 'text', value: '' });
+    expect(pick('valueColumn')).toMatchObject({ type: 'number', value: -1 });
+    expect(pick('minArea')).toMatchObject({ type: 'number', value: 0 });
+    expect(pick('colorBy')).toMatchObject({ type: 'select', value: 'depth' });
+    expect(pick('seed')).toMatchObject({ type: 'number', value: 42 });
+    const options = (key: string) => {
+      const def = pick(key);
+      return def.type === 'select' ? def.options.map((o) => o.value) : [];
+    };
+    expect(options('layout')).toEqual(['squarify', 'binary', 'slice-dice']);
+    expect(options('colorBy')).toEqual(['depth', 'value']);
+    for (const def of defs) {
+      expect(def.labelI18n?.['zh-CN'], def.key + ' zh').toBeTruthy();
+      expect(def.labelI18n?.['en-US'], def.key + ' en').toBeTruthy();
+    }
+
+    const byKey = published(plugin.manifest.id);
+    expect(byKey.totalValue).toBe('60');
+    expect(byKey.conservation).toBe('PASS');
+    expect(Number(byKey.maxAreaError)).toBeLessThanOrEqual(1e-9);
+    expect(Number(byKey.shareError)).toBeLessThan(1e-9);
+    expect(byKey.depth).toBe('1');
+    expect(byKey.nodes).toBe('3');
+    expect(byKey.leaves).toBe('3');
+    expect(byKey.missingNodes).toBe('0');
+    expect(byKey.treeFingerprint).toMatch(/^[0-9a-f]{16}$/);
+    expect(byKey.dataHash).toMatch(/^[0-9a-f]{16}$/);
+  });
+
+  it('warns about zero, negative and cyclic rows and keeps what is left', async () => {
+    const zeros = await startTreemap('label,size\na,10\nb,0\nc,-5\n');
+    expect(zeros.notify).toHaveBeenCalledWith('warning', expect.stringContaining('zero'));
+    const zerosKey = published(zeros.plugin.manifest.id);
+    expect(zerosKey.totalValue).toBe('10');
+    expect(zerosKey.dropped).toBe('2');
+
+    const cyclic = await startTreemap('label,parent,size\na,b,5\nb,a,5\nc,a,5\n');
+    expect(cyclic.notify).toHaveBeenCalledWith('warning', expect.stringContaining('cycle'));
+    expect(cyclic.notify).toHaveBeenCalledWith('warning', expect.any(String));
+  });
+
+  it('reports implicit parents and honours the hierarchy declaration', async () => {
+    const implicit = await startTreemap('label,parent,size\ncore,src,120\nplugins,src,180\n');
+    expect(published(implicit.plugin.manifest.id).missingNodes).toBe('1');
+    expect(published(implicit.plugin.manifest.id).depth).toBe('2');
+
+    const path = await startTreemap('a/b,5\nc,3\n');
+    path.plugin.updateParams({ hierarchyColumns: 'path' });
+    expect(published(path.plugin.manifest.id).depth).toBe('2');
+    expect(published(path.plugin.manifest.id).leaves).toBe('2');
+  });
+
+  it('re-lays the tree out for every algorithm and keeps the fingerprint stable', async () => {
+    const { plugin } = await startTreemap(TREEMAP_CSV);
+    const before = published(plugin.manifest.id).treeFingerprint;
+    expect(published(plugin.manifest.id).layout).toBe('squarify');
+    plugin.updateParams({ layout: 'slice-dice' });
+    expect(published(plugin.manifest.id).layout).toBe('slice-dice');
+    expect(published(plugin.manifest.id).treeFingerprint).not.toBe(before);
+    plugin.updateParams({ layout: 'binary' });
+    expect(published(plugin.manifest.id).layout).toBe('binary');
+    plugin.updateParams({ layout: 'squarify' });
+    expect(published(plugin.manifest.id).treeFingerprint).toBe(before);
+    plugin.updateParams({ colorBy: 'value', showLabels: false });
+    expect(published(plugin.manifest.id).treeFingerprint).toBe(before);
+  });
+
+  it('counts the leaves it skips for being too small', async () => {
+    const { plugin } = await startTreemap('A,10\nB,20\nC,30\nD,1\n');
+    plugin.updateParams({ minArea: 0.1 });
+    const byKey = published(plugin.manifest.id);
+    expect(byKey.belowMinArea).toBe('1');
+    expect(byKey.conservation).toBe('PASS');
+  });
+
+  it('exports the tile table and pushes the layout into Figure Studio', async () => {
+    const host = figureHost();
+    setFigureSheetHost(host);
+    try {
+      const { plugin, exportFile } = await startTreemap(TREEMAP_CSV);
+      plugin.updateParams({ exportCsv: true });
+      const text = await (exportFile.mock.calls[0]![1] as Blob).text();
+      const lines = text.replace(/^\uFEFF/, '').split('\r\n').filter((line) => line !== '');
+      expect(lines[0]).toBe('path,parent,depth,value,share,x,y,w,h,area,areaShare');
+      expect(lines).toHaveLength(4);
+      const areas = lines.slice(1).map((line) => Number(line.split(',')[9]));
+      const shares = lines.slice(1).map((line) => Number(line.split(',')[4]));
+      const total = areas.reduce((sum, area) => sum + area, 0);
+      areas.forEach((area, index) => expect(area / total).toBeCloseTo(shares[index]!, 6));
+
+      plugin.updateParams({ sendToFigure: true });
+      await vi.waitFor(() => expect(host.addPanel).toHaveBeenCalledTimes(1));
+      const spec = panelCalls(host)[0]![1];
+      expect(spec.title).toBe('Treemap · squarify');
+      expect(spec.series[0]!.kind).toBe('bar');
+      expect(spec.series[0]!.bars).toHaveLength(3);
+      const caption = String(sheetCalls(host).at(-1)![1].caption);
+      expect(caption).toContain('area conservation PASS');
+      expect(caption).toContain('tree fingerprint');
+    } finally {
+      setFigureSheetHost(null);
+    }
   });
 });

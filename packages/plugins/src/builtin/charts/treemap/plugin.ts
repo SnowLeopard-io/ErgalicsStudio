@@ -1,9 +1,12 @@
 // ==========================================================================
-// Example plugin: Treemap (矩形树图)
+// Example plugin: Treemap (矩形树图) — research-grade
 //
-// Renders a squarified-style treemap from CSV:
-//   label,size          (flat — one tile per row)
-//   label,parent,size   (hierarchical — empty parent = root)
+// Hierarchy from CSV: a flat `label,size`, the legacy `label,parent,size`, a
+// slash path or declared level columns. Spec 020 adds the layout declaration
+// (squarify / binary / slice-and-dice), the area-conservation check (a parent's
+// rectangle is the union of its children's within 1e-9), the share error, the
+// hierarchy census (missing parents, cycles, zero/negative values) and a tile
+// table that reconciles with the drawing.
 // ==========================================================================
 
 import type {
@@ -12,13 +15,31 @@ import type {
   PluginApi,
   ContainerCapabilities,
 } from '@ergalics/plugin-sdk';
-import type { PlotSpec } from '@ergalics/plugin-sdk/plot';
-import { figureActionButton, figureActionFired, sendChartToFigure } from '../shared/figure';
+import type { PlotSpec, PlotSeries, BarRect } from '@ergalics/plugin-sdk/plot';
+import { actionButton, actionFired, exportRowsCsv } from '@ergalics/plugin-sdk/tools';
+import { setScienceOutputs, clearScienceOutputs, fmtMetric, type ScienceMetric } from '@ergalics/plugin-sdk/bridges';
+import { pushPanelsToFigure, panelPlace, panelTag, FIGURE_PANEL_HEIGHT, FIGURE_PANEL_WIDTH } from '@ergalics/plugin-sdk/bridges';
+import { bi } from '../../shared/chartStats';
+import { clampNumber, dataFingerprint, readNumericToken, readSeed, seedParam } from '../../shared/chartResearch';
+import { figureActionButton, figureActionFired } from '../shared/figure';
+import {
+  MAX_TREE_NODES,
+  buildTree,
+  flattenedTree,
+  layoutTreemap,
+  resolveParentChains,
+  type LayoutResult,
+  type TreeBuild,
+  type TreeNode as TreeModel,
+  type TreeRow,
+  type TreemapLayout,
+} from './tree';
 
 export { treemapManifest } from './manifest';
 import { treemapManifest } from './manifest';
 
-interface TNode {
+/** Legacy node shape kept for the built-in plugin tests. */
+export interface TNode {
   name: string;
   size: number;
   depth: number;
@@ -27,19 +48,37 @@ interface TNode {
 }
 
 interface State {
+  layout: TreemapLayout;
+  hierarchyColumns: string;
+  valueColumn: number;
+  minArea: number;
+  colorBy: 'depth' | 'value';
   showLabels: boolean;
+  seed: number;
   hasData: boolean;
 }
 
-const MAX_NODES = 4_000;
+const DEPTH_COLORS = ['#334155', '#60a5fa', '#34d399', '#fbbf24', '#f472b6', '#a78bfa', '#22d3ee'];
+const FRAME_WIDTH = 720;
+const FRAME_HEIGHT = 480;
 
 export class TreemapPlugin implements Plugin {
   readonly manifest = treemapManifest;
   private api!: PluginApi;
   private ctx: ContainerCapabilities | null = null;
-  private root: TNode | null = null;
-  private leafCount = 0;
-  private state: State = { showLabels: true, hasData: false };
+  private source = '';
+  private build: TreeBuild | null = null;
+  private placed: LayoutResult | null = null;
+  private state: State = {
+    layout: 'squarify',
+    hierarchyColumns: '',
+    valueColumn: -1,
+    minArea: 0,
+    colorBy: 'depth',
+    showLabels: true,
+    seed: 42,
+    hasData: false,
+  };
 
   async init(api: PluginApi) {
     this.api = api;
@@ -47,7 +86,9 @@ export class TreemapPlugin implements Plugin {
 
   async destroy() {
     this.ctx = null;
-    this.root = null;
+    this.build = null;
+    this.placed = null;
+    clearScienceOutputs(this.manifest.id);
   }
 
   async activate(context: { container: ContainerCapabilities }) {
@@ -62,14 +103,102 @@ export class TreemapPlugin implements Plugin {
   }
 
   updateParams(params: Record<string, unknown>) {
-
+    let structural = false;
+    if (params.layout === 'squarify' || params.layout === 'binary' || params.layout === 'slice-dice') {
+      if (params.layout !== this.state.layout) structural = true;
+      this.state.layout = params.layout;
+    }
+    if (typeof params.hierarchyColumns === 'string' && params.hierarchyColumns !== this.state.hierarchyColumns) {
+      this.state.hierarchyColumns = params.hierarchyColumns.slice(0, 64);
+      structural = true;
+      if (this.source) this.applySource(this.source);
+    }
+    if (params.valueColumn !== undefined) {
+      const column = Math.round(clampNumber(params.valueColumn, -1, 64, this.state.valueColumn));
+      if (column !== this.state.valueColumn) {
+        this.state.valueColumn = column;
+        structural = true;
+        if (this.source) this.applySource(this.source);
+      }
+    }
+    if (params.minArea !== undefined) {
+      const minArea = clampNumber(params.minArea, 0, 0.5, this.state.minArea);
+      if (minArea !== this.state.minArea) structural = true;
+      this.state.minArea = minArea;
+    }
+    if (params.colorBy === 'depth' || params.colorBy === 'value') this.state.colorBy = params.colorBy;
     if (typeof params.showLabels === 'boolean') this.state.showLabels = params.showLabels;
+    if (params.seed !== undefined) this.state.seed = readSeed(params.seed, this.state.seed);
+    if (structural) this.refresh();
+    else this.draw();
+    if (actionFired(params, 'exportCsv')) this.exportCsv();
     if (figureActionFired(params)) void this.sendFigure();
-    this.draw();
   }
 
   getParams(): ParamDefinition[] {
+    const zh = this.api.locale === 'zh-CN';
+    const option = (value: string, en: string, zhLabel: string) => ({
+      value,
+      label: en,
+      labelI18n: { 'zh-CN': zhLabel, 'en-US': en },
+    });
     return [
+      {
+        key: 'layout',
+        label: 'Layout',
+        labelI18n: { 'zh-CN': '布局算法', 'en-US': 'Layout' },
+        type: 'select',
+        value: this.state.layout,
+        options: [
+          option('squarify', 'Squarify (Bruls 2000)', 'Squarify（Bruls 2000）'),
+          option('binary', 'Binary split', '二分'),
+          option('slice-dice', 'Slice and dice', '切片切块'),
+        ],
+        hint: zh
+          ? '三种布局都按数值比例划分父矩形，因此子矩形面积和恒等于父矩形面积。'
+          : 'All three split each parent rectangle by value, so the children always add up to the parent area.',
+      },
+      {
+        key: 'hierarchyColumns',
+        label: 'Hierarchy',
+        labelI18n: { 'zh-CN': '层级定义', 'en-US': 'Hierarchy' },
+        type: 'text',
+        value: this.state.hierarchyColumns,
+        placeholder: 'path | 0,1',
+        hint: zh
+          ? '留空 = 自动（两列按 label,size；三列及以上按 label,parent,size）；填 path 表示首列是 A/B/C 路径；填列号（如 0,1）表示这些列是逐层名称。'
+          : 'Empty = auto (two columns as label,size; three or more as label,parent,size); "path" reads the first column as an A/B/C path; column numbers (0,1) name the levels.',
+      },
+      {
+        key: 'valueColumn',
+        label: 'Value Column',
+        labelI18n: { 'zh-CN': '数值列', 'en-US': 'Value Column' },
+        type: 'number',
+        min: -1,
+        max: 64,
+        step: 1,
+        value: this.state.valueColumn,
+        hint: zh ? '−1 = 最后一列。' : '−1 = the last column.',
+      },
+      {
+        key: 'minArea',
+        label: 'Minimum Share',
+        labelI18n: { 'zh-CN': '最小占比', 'en-US': 'Minimum Share' },
+        type: 'number',
+        min: 0,
+        max: 0.5,
+        step: 0.005,
+        value: this.state.minArea,
+        hint: zh ? '占比低于该值的叶节点不绘制并计数（0 = 全部绘制）。' : 'Leaves below this share are not drawn and are counted (0 = draw all).',
+      },
+      {
+        key: 'colorBy',
+        label: 'Colour',
+        labelI18n: { 'zh-CN': '颜色语义', 'en-US': 'Colour' },
+        type: 'select',
+        value: this.state.colorBy,
+        options: [option('depth', 'By depth', '按层级'), option('value', 'By value', '按数值')],
+      },
       {
         key: 'showLabels',
         label: 'Labels',
@@ -77,6 +206,8 @@ export class TreemapPlugin implements Plugin {
         type: 'checkbox',
         value: this.state.showLabels,
       },
+      seedParam(this.state.seed, zh),
+      actionButton('exportCsv', 'Export Tile CSV', '导出矩形表 CSV'),
       figureActionButton(),
     ];
   }
@@ -87,109 +218,270 @@ export class TreemapPlugin implements Plugin {
 
   async loadData(file: File) {
     const text = await file.text();
-    const root = parseTreemapData(text);
-    if (!root) {
+    this.source = text;
+    if (!this.applySource(text)) {
       this.api.notify(
         'warning',
         this.api.locale === 'zh-CN'
           ? '未找到有效的 label,size 数据'
           : 'No valid label,size data found',
       );
+    }
+  }
+
+  /** Parse, build the hierarchy, lay it out, then draw and publish. */
+  private applySource(text: string): boolean {
+    const rows = parseTreemapRows(text, {
+      hierarchyColumns: this.state.hierarchyColumns,
+      valueColumn: this.state.valueColumn,
+    });
+    const build = buildTree(rows.rows, { maxNodes: MAX_TREE_NODES });
+    const severe = build.issues.filter(
+      (issue) => issue.kind === 'zero' || issue.kind === 'negative' || issue.kind === 'cycle' || issue.kind === 'missing-parent',
+    );
+    if (severe.length > 0 || rows.cycles > 0) {
+      const summary = [
+        ...severe.map((issue) => `${issue.kind}×${issue.count}`),
+        ...(rows.cycles > 0 ? [`cycle×${rows.cycles}`] : []),
+      ].join(', ');
+      this.api.notify(
+        'warning',
+        this.api.locale === 'zh-CN' ? `层级数据有 ${summary}` : `Hierarchy data carries ${summary}`,
+      );
+    }
+    if (build.root.children.length === 0) {
+      this.build = null;
+      this.placed = null;
+      this.draw();
+      clearScienceOutputs(this.manifest.id);
+      return false;
+    }
+    build.cycles = rows.cycles;
+    this.build = build;
+    this.state.hasData = true;
+    this.api.reportDataScale(build.leaves);
+    this.refresh();
+    return true;
+  }
+
+  private refresh(): void {
+    if (!this.build) {
+      this.placed = null;
+      this.draw();
+      clearScienceOutputs(this.manifest.id);
       return;
     }
-    this.root = root;
-    this.state.hasData = true;
-    this.leafCount = countLeaves(root);
-    this.api.reportDataScale(this.leafCount);
+    this.placed = layoutTreemap(this.build.root, {
+      width: FRAME_WIDTH,
+      height: FRAME_HEIGHT,
+      layout: this.state.layout,
+      minShare: this.state.minArea,
+    });
     this.draw();
+    this.publish();
   }
 
-  /** Figure Studio has no rectangle-packing primitive: export leaf sizes as
-   *  a ranked bar chart and preserve the hierarchy path in tick labels. */
-  private figureSpec(): PlotSpec | null {
-    if (!this.root) return null;
-    const leaves: TNode[] = [];
-    const walk = (node: TNode) => {
-      if (node.children.length === 0) leaves.push(node);
-      else node.children.forEach(walk);
-    };
-    walk(this.root);
-    if (leaves.length === 0) return null;
-    leaves.sort((a, b) => b.size - a.size);
-    const shown = leaves.slice(0, 40);
-    const colours = ['#60a5fa', '#34d399', '#fbbf24', '#a78bfa', '#f472b6'];
-    const spec: PlotSpec = {
-      width: 336, height: 252,
-      title: 'Treemap · leaf sizes',
-      yLabel: 'size',
-      legend: false,
-      series: [{
-        name: 'leaf size', kind: 'bar', color: colours[0]!,
-        bars: shown.map((leaf, i) => ({ x0: i - 0.38, x1: i + 0.38, y: leaf.size })),
-      }],
-    };
-    spec.xTicksOverride = shown.map((leaf, i) => ({ pos: i, label: this.state.showLabels ? leaf.name.slice(0, 18) : '' }));
-    return spec;
+  private publish(): void {
+    const build = this.build;
+    const placed = this.placed;
+    if (!build || !placed) {
+      clearScienceOutputs(this.manifest.id);
+      return;
+    }
+    const api = this.api;
+    const s = this.state;
+    const metrics: ScienceMetric[] = [];
+    const push = (key: string, label: string, value: string, severity: ScienceMetric['severity'], hint?: string) =>
+      metrics.push({ key, label, value, severity, ...(hint ? { hint } : {}) });
+    push('totalValue', 'total value', fmtMetric(build.root.value), 'info');
+    push('layout', 'layout', s.layout, 'info', bi(api, 'Declared rectangle-packing algorithm.', '声明的矩形布局算法。'));
+    push('depth', 'depth', String(build.maxDepth), 'info');
+    push('nodes', 'nodes', String(build.nodes), 'info');
+    push('leaves', 'leaves', String(build.leaves), 'info');
+    push(
+      'maxAreaError',
+      'max area error',
+      placed.maxAreaError.toExponential(2),
+      placed.conserved ? 'info' : 'warn',
+      bi(api, 'Largest |Σ child areas − parent area| / parent area over the whole layout.', '全树中 |子矩形面积和 − 父矩形面积| / 父矩形面积 的最大值。'),
+    );
+    push(
+      'conservation',
+      'conservation',
+      placed.conserved ? 'PASS' : 'FAIL',
+      placed.conserved ? 'info' : 'warn',
+      bi(api, 'Every parent rectangle is the union of its children within 1e-9.', '每个父矩形与其子矩形之并的误差在 1e-9 以内。'),
+    );
+    const shareError = maxShareError(placed);
+    push(
+      'shareError',
+      'share error',
+      shareError.toExponential(2),
+      'info',
+      bi(api, 'Largest |area share − value share| over the drawn tiles.', '所有已绘制矩形中 |面积占比 − 数值占比| 的最大值。'),
+    );
+    push('missingNodes', 'missing nodes', String(build.missingNodes), build.missingNodes > 0 ? 'warn' : 'info', bi(api, 'Nodes that only exist because a row named them as a parent.', '仅因某行把它们写为父节点而存在的节点。'));
+    if (build.cycles > 0) {
+      push('cycles', 'cycles', String(build.cycles), 'warn', bi(api, 'Rows whose parent chain closes on itself; the row is dropped.', '父链自闭合的数据行；该行被剔除。'));
+    }
+    if (build.dropped > 0) {
+      const detail = build.issues.map((issue) => `${issue.kind}×${issue.count}`).join(', ');
+      push('dropped', 'dropped rows', String(build.dropped), 'warn', bi(api, `Reported as ${detail}.`, `问题清单：${detail}。`));
+    }
+    if (placed.belowMinShare > 0) {
+      push('belowMinArea', 'below min share', String(placed.belowMinShare), 'warn', bi(api, `Excluded ${fmtMetric(placed.excludedValue)} of value; the counts are reported instead of hiding them.`, `已排除数值 ${fmtMetric(placed.excludedValue)}；只计数不静默隐藏。`));
+    }
+    push('seed', 'seed', String(s.seed), 'info', bi(api, 'Recorded with the parameters; the layout is deterministic.', '随参数记录；布局是确定性的。'));
+    push('treeFingerprint', 'tree fingerprint', placed.fingerprint, 'info', bi(api, 'Hash of the hierarchy, the values and the layout kind.', '层级、数值与布局类型的哈希。'));
+    push('dataHash', 'data fingerprint', dataFingerprint(this.source), 'info');
+    setScienceOutputs(this.manifest.id, metrics);
   }
 
-  private async sendFigure(): Promise<void> {
-    const spec = this.figureSpec();
-    if (!spec) {
+  /** Tile table: every drawn rectangle with its share and geometry. */
+  private exportCsv(): void {
+    const build = this.build;
+    const placed = this.placed;
+    if (!build || !placed) {
       this.api.notify('warning', this.api.locale === 'zh-CN' ? '请先加载树图数据。' : 'Load treemap data first.');
       return;
     }
-    await sendChartToFigure(
+    const parentOf = new Map(flattenedTree(build.root).map((entry) => [entry.node.path, entry.parent]));
+    const rows = placed.tiles.map((tile) => [
+      tile.node.path,
+      parentOf.get(tile.node.path) ?? '',
+      tile.node.depth,
+      tile.node.value,
+      tile.valueShare.toPrecision(6),
+      tile.x.toFixed(4),
+      tile.y.toFixed(4),
+      tile.w.toFixed(4),
+      tile.h.toFixed(4),
+      tile.area.toPrecision(6),
+      tile.areaShare.toPrecision(6),
+    ]);
+    exportRowsCsv(
       this.api,
-      spec,
+      'treemap-tiles',
+      ['path', 'parent', 'depth', 'value', 'share', 'x', 'y', 'w', 'h', 'area', 'areaShare'],
+      rows,
+    );
+  }
+
+  /** Vector export: every tile as a floating rectangle. */
+  private figurePanels(): PlotSpec[] {
+    const placed = this.placed;
+    if (!placed || placed.tiles.length === 0) return [];
+    const bars: BarRect[] = placed.tiles.map((tile) => ({
+      x0: tile.x,
+      x1: tile.x + tile.w,
+      y0: FRAME_HEIGHT - (tile.y + tile.h),
+      y: FRAME_HEIGHT - tile.y,
+    }));
+    const series: PlotSeries[] = [
+      { name: 'tiles', kind: 'bar', color: '#60a5fa', bars },
+      {
+        name: 'largest',
+        kind: 'scatter',
+        color: '#fb7185',
+        points: [...placed.tiles]
+          .sort((a, b) => b.node.value - a.node.value)
+          .slice(0, 12)
+          .map((tile) => ({ x: tile.x + tile.w / 2, y: FRAME_HEIGHT - (tile.y + tile.h / 2) })),
+      },
+    ];
+    return [
+      {
+        width: FIGURE_PANEL_WIDTH,
+        height: FIGURE_PANEL_HEIGHT,
+        title: `Treemap · ${this.state.layout}`,
+        xLabel: 'x',
+        yLabel: 'y',
+        xDomain: [0, FRAME_WIDTH],
+        yDomain: [0, FRAME_HEIGHT],
+        legend: false,
+        series,
+      },
+    ];
+  }
+
+  private async sendFigure(): Promise<void> {
+    const panels = this.figurePanels();
+    const build = this.build;
+    const placed = this.placed;
+    if (panels.length === 0 || !build || !placed) {
+      this.api.notify('warning', this.api.locale === 'zh-CN' ? '请先加载树图数据。' : 'Load treemap data first.');
+      return;
+    }
+    await pushPanelsToFigure(
+      this.api,
       { zh: '矩形树图', en: 'Treemap' },
       {
-        zh: `矩形树图插件导出 ${this.leafCount} 个叶节点中最大的 ${spec.series[0]?.bars?.length ?? 0} 个尺寸；Figure Studio 以排序柱状图呈现，不保留嵌套矩形布局。`,
-        en: `Treemap plugin export of the largest ${spec.series[0]?.bars?.length ?? 0} of ${this.leafCount} leaf sizes as a ranked bar chart; nested rectangle layout is not preserved in Figure Studio.`,
+        zh:
+          `矩形树图插件导出 ${placed.tiles.length} 个矩形的矢量布局（${this.state.layout}）；总数值 ${fmtMetric(build.root.value)}，` +
+          `深度 ${build.maxDepth}，缺失节点 ${build.missingNodes}，面积守恒 ${placed.conserved ? 'PASS' : 'FAIL'}（最大误差 ${placed.maxAreaError.toExponential(2)}）；` +
+          `树指纹 ${placed.fingerprint}。`,
+        en:
+          `Treemap plugin export of ${placed.tiles.length} rectangles (${this.state.layout}); total value ${fmtMetric(build.root.value)}, ` +
+          `depth ${build.maxDepth}, ${build.missingNodes} missing nodes, area conservation ${placed.conserved ? 'PASS' : 'FAIL'} (max error ${placed.maxAreaError.toExponential(2)}); ` +
+          `tree fingerprint ${placed.fingerprint}.`,
       },
+      panels.map((spec, index) => ({ ...panelPlace(index), tag: panelTag(index), spec })),
     );
   }
 
   private draw() {
     const canvas = this.ctx?.canvas2d;
     if (!canvas) return;
-    const w = canvas.width = canvas.clientWidth || 480;
-    const h = canvas.height = canvas.clientHeight || 360;
+    const w = (canvas.width = canvas.clientWidth || 480);
+    const h = (canvas.height = canvas.clientHeight || 360);
     const g = canvas.getContext('2d');
     if (!g) return;
     g.fillStyle = getComputedStyle(canvas).backgroundColor || '#0a0e13';
     g.fillRect(0, 0, w, h);
 
-    if (!this.state.hasData || !this.root) {
+    const placed = this.placed;
+    if (!this.state.hasData || !placed || placed.tiles.length === 0) {
       this.drawEmpty(g, w, h);
       return;
     }
+    const scaleX = (w - 8) / FRAME_WIDTH;
+    const scaleY = (h - 8) / FRAME_HEIGHT;
+    const px = (x: number) => 4 + x * scaleX;
+    const py = (y: number) => 4 + y * scaleY;
 
-    // Colors by depth, alternating hue families.
-    const depthColors = ['#1e293b', '#60a5fa', '#34d399', '#fbbf24', '#f472b6', '#a78bfa', '#22d3ee'];
-    const layout: Array<{ node: TNode; x: number; y: number; w: number; h: number }> = [];
-    collectLayout(this.root, 0, 0, w, h, layout, 0);
-
-    for (const r of layout) {
-      const d = Math.min(r.node.depth, depthColors.length - 1);
-      const base = depthColors[d]!;
-      // Vary lightness slightly per sibling index so adjacent tiles differ.
-      const light = 82 + (r.node.index % 5) * 6;
-      g.fillStyle = shade(base, light);
-      g.fillRect(r.x, r.y, r.w, r.h);
+    // Tiles, coloured by depth or by value.
+    let maxValue = 1;
+    for (const tile of placed.tiles) maxValue = Math.max(maxValue, tile.node.value);
+    for (const tile of placed.tiles) {
+      g.fillStyle =
+        this.state.colorBy === 'depth'
+          ? shade(DEPTH_COLORS[Math.min(tile.node.depth, DEPTH_COLORS.length - 1)]!, 78 + ((tile.node.name.length * 7) % 5) * 6)
+          : rampColor(Math.log1p(tile.node.value) / Math.log1p(maxValue));
+      g.fillRect(px(tile.x), py(tile.y), Math.max(1, tile.w * scaleX), Math.max(1, tile.h * scaleY));
       g.strokeStyle = 'rgba(10, 14, 19, 0.9)';
       g.lineWidth = 1;
-      g.strokeRect(r.x + 0.5, r.y + 0.5, r.w - 1, r.h - 1);
+      g.strokeRect(px(tile.x) + 0.5, py(tile.y) + 0.5, Math.max(1, tile.w * scaleX) - 1, Math.max(1, tile.h * scaleY) - 1);
+    }
+
+    // Internal frames: a light outline per group.
+    g.strokeStyle = 'rgba(226, 232, 240, 0.35)';
+    g.lineWidth = 1.5;
+    for (const frame of placed.frames) {
+      if (frame.node.depth > 1) continue;
+      g.strokeRect(px(frame.x) + 1, py(frame.y) + 1, Math.max(1, frame.w * scaleX) - 2, Math.max(1, frame.h * scaleY) - 2);
     }
 
     if (this.state.showLabels) {
       g.font = `10px ${this.api.locale === 'zh-CN' ? "'Microsoft YaHei'" : 'Consolas'}, monospace`;
       g.textAlign = 'left';
       g.textBaseline = 'top';
-      for (const r of layout) {
-        if (r.w < 46 || r.h < 18) continue;
+      for (const tile of placed.tiles) {
+        const tileW = tile.w * scaleX;
+        const tileH = tile.h * scaleY;
+        if (tileW < 42 || tileH < 16) continue;
         g.fillStyle = 'rgba(240, 246, 252, 0.92)';
-        const label = r.node.name.slice(0, Math.max(1, Math.floor(r.w / 7)));
-        g.fillText(label, r.x + 5, r.y + 5, r.w - 10);
+        const label = tile.node.name.slice(0, Math.max(1, Math.floor(tileW / 7)));
+        g.fillText(label, px(tile.x) + 5, py(tile.y) + 5, tileW - 10);
       }
       g.textBaseline = 'alphabetic';
     }
@@ -207,134 +499,122 @@ export class TreemapPlugin implements Plugin {
   }
 }
 
-/** Parse CSV into a hierarchy; flat `label,size` becomes a single root layer. */
-export function parseTreemapData(text: string): TNode | null {
-  const lines = text.trim().split(/\r?\n/).filter((l) => l.trim());
-  if (lines.length < 2) return null;
-  const sep = lines[0]!.includes(',') ? ',' : /\s+/;
-  const firstTokens = lines[0]!.split(sep).map((t) => t.trim());
-  // A header row has NO numeric columns — the size column is numeric on every
-  // real data row. Testing only the first token misclassified the flat
-  // `label,size` format (whose labels are text) as a header and dropped the
-  // first data row.
-  const start = firstTokens.some((t) => Number.isFinite(Number(t))) ? 0 : 1;
-  const hasParent = lines[start]!.split(sep).length >= 3;
-
-  const byName = new Map<string, TNode>();
-  let count = 0;
-  const root: TNode = { name: 'root', size: 0, depth: 0, children: [], index: 0 };
-
-  const ensure = (name: string): TNode => {
-    let n = byName.get(name);
-    if (!n) {
-      n = { name, size: 0, depth: 0, children: [], index: 0 };
-      byName.set(name, n);
-    }
-    return n;
-  };
-
-  for (let i = start; i < lines.length; i += 1) {
-    if (count >= MAX_NODES) break;
-    const parts = lines[i]!.split(sep).map((p) => p.trim());
-    if (parts.length < 2) continue;
-    const size = Number(parts[parts.length - 1]!);
-
-    if (hasParent) {
-      const label = parts[0]!;
-      const parent = parts[1]!;
-      const node = ensure(label);
-      // Directory rows may carry no own value (size 0) — still link them so
-      // their children render; only add area when a positive size exists.
-      if (Number.isFinite(size) && size > 0) node.size += size;
-      const p = parent ? ensure(parent) : root;
-      if (node !== p && !p.children.includes(node)) p.children.push(node);
-      count += 1;
-    } else {
-      const label = parts[0]!;
-      if (label && label !== 'label' && Number.isFinite(size) && size > 0) {
-        const node = ensure(label);
-        node.size += size;
-        if (!root.children.includes(node)) root.children.push(node);
-        count += 1;
-      }
-    }
-  }
-
-  // Build the real tree: only nodes reachable from root keep depth > 0.
-  const depthOf = new Map<TNode, number>();
-  const assign = (n: TNode, d: number) => {
-    n.depth = d;
-    depthOf.set(n, d);
-    for (const c of n.children) assign(c, d + 1);
-  };
-  assign(root, 0);
-
-  const realRoot = root.children.length > 0 ? root : null;
-  if (!realRoot || realRoot.children.length === 0) return null;
-
-  // Roll up: a parent's area is at least the sum of its children's, so
-  // size-0 directory rows still give their subtrees visible area.
-  const rollup = (n: TNode): number => {
-    if (n.children.length === 0) return n.size;
-    const sum = n.children.reduce((s, c) => s + rollup(c), 0);
-    n.size = Math.max(n.size, sum);
-    return n.size;
-  };
-  rollup(realRoot);
-
-  // Normalize child indices.
-  let idx = 0;
-  const indexAll = (n: TNode) => {
-    n.index = idx++;
-    for (const c of n.children) indexAll(c);
-  };
-  indexAll(realRoot);
-  return realRoot;
+/** Largest |area share − value share| over the drawn tiles. */
+export function maxShareError(placed: LayoutResult): number {
+  let worst = 0;
+  for (const tile of placed.tiles) worst = Math.max(worst, Math.abs(tile.areaShare - tile.valueShare));
+  return worst;
 }
 
-function countLeaves(n: TNode): number {
-  if (n.children.length === 0) return 1;
-  let c = 0;
-  for (const ch of n.children) c += countLeaves(ch);
-  return c;
+export interface TreemapParseOptions {
+  /** '' = auto, 'path' = slash path, otherwise column indices/names. */
+  hierarchyColumns: string;
+  /** Column holding the value; −1 = the last one. */
+  valueColumn: number;
 }
 
 /**
- * Slice-and-dice layout: split the longer side of the remaining box, tiles
- * sized by subtree weight. Simple, deterministic, good enough for a demo.
+ * Read the CSV into tree rows. `hierarchyColumns` decides how a row's path is
+ * read: auto (flat or label,parent), a slash path, or declared level columns.
  */
-function collectLayout(
-  node: TNode,
-  x: number,
-  y: number,
-  w: number,
-  h: number,
-  out: Array<{ node: TNode; x: number; y: number; w: number; h: number }>,
-  level: number,
-) {
-  if (node.children.length === 0) {
-    out.push({ node, x, y, w, h });
-    return;
+export function parseTreemapRows(
+  text: string,
+  options: TreemapParseOptions = { hierarchyColumns: '', valueColumn: -1 },
+): { rows: TreeRow[]; cycles: number; header: string[] | null } {
+  const lines = text
+    .split(/\r?\n/)
+    .map((line) => line.trim())
+    .filter((line) => line !== '' && !line.startsWith('#'));
+  if (lines.length < 2) return { rows: [], cycles: 0, header: null };
+  const split = (line: string) => line.split(/[,\t]/).map((cell) => cell.trim());
+  const first = split(lines[0]!);
+  // The *value* cell decides: a flat `label,size` row has a numeric last cell,
+  // while a header (`label,size`) does not. Testing every cell would misread
+  // the labels of a header-less file as a header and drop its first row.
+  const firstValueIndex = options.valueColumn < 0 ? first.length - 1 : Math.min(options.valueColumn, first.length - 1);
+  const hasHeader = readNumericToken(first[firstValueIndex] ?? '') === null;
+  const header = hasHeader ? first : null;
+  const dataLines = hasHeader ? lines.slice(1) : lines;
+  const valueIndex = (row: string[]): number =>
+    options.valueColumn < 0 ? row.length - 1 : Math.min(options.valueColumn, row.length - 1);
+
+  const declaration = options.hierarchyColumns.trim();
+  const levelSpec = declaration !== '' && declaration !== 'path' ? declaration.split(/[,;]/).map((part) => part.trim()) : [];
+  const nameIndexes = levelSpec.map((part) => (/^\d+$/.test(part) ? Number(part) : header ? header.indexOf(part) : -1));
+
+  if (nameIndexes.length > 0 && nameIndexes.every((index) => index >= 0)) {
+    const rows: TreeRow[] = [];
+    dataLines.forEach((line, index) => {
+      const cells = split(line);
+      const path = nameIndexes.map((column) => cells[column] ?? '').filter((segment) => segment !== '');
+      const value = readNumericToken(cells[valueIndex(cells)] ?? '');
+      if (path.length === 0 || value === null) return;
+      rows.push({ path, value, row: index + (hasHeader ? 2 : 1) });
+    });
+    return { rows, cycles: 0, header };
   }
-  const total = node.children.reduce((s, c) => s + c.size, 0);
-  if (total <= 0) {
-    for (const c of node.children) collectLayout(c, x, y, w, h, out, level + 1);
-    return;
+  if (declaration === 'path') {
+    const rows: TreeRow[] = [];
+    dataLines.forEach((line, index) => {
+      const cells = split(line);
+      const path = (cells[0] ?? '').split(/[/>\\|]/).map((segment) => segment.trim()).filter((segment) => segment !== '');
+      const value = readNumericToken(cells[valueIndex(cells)] ?? '');
+      if (path.length === 0 || value === null) return;
+      rows.push({ path, value, row: index + (hasHeader ? 2 : 1) });
+    });
+    return { rows, cycles: 0, header };
   }
-  const horizontal = w >= h;
-  let acc = 0;
-  for (const c of node.children) {
-    const frac = c.size / total;
-    if (horizontal) {
-      const cw = w * frac;
-      collectLayout(c, x + acc, y, cw, h, out, level + 1);
-      acc += cw;
-    } else {
-      const ch = h * frac;
-      collectLayout(c, x, y + acc, w, ch, out, level + 1);
-      acc += ch;
-    }
+
+  // Auto: two columns are flat, three or more are label,parent,size.
+  const hasParent = dataLines.some((line) => split(line).length >= 3);
+  if (hasParent) {
+    const parentRows = dataLines.map((line, index) => {
+      const cells = split(line);
+      const size = readNumericToken(cells[valueIndex(cells)] ?? '');
+      return {
+        name: cells[0] ?? '',
+        parent: cells[1] ?? '',
+        value: size === null ? 0 : size,
+        row: index + (hasHeader ? 2 : 1),
+      };
+    });
+    const resolved = resolveParentChains(parentRows.filter((row) => row.name !== ''));
+    return { rows: resolved.paths, cycles: resolved.cycles, header };
   }
+  const rows: TreeRow[] = [];
+  dataLines.forEach((line, index) => {
+    const cells = split(line);
+    const value = readNumericToken(cells[valueIndex(cells)] ?? '');
+    const name = cells[0] ?? '';
+    if (name === '' || value === null) return;
+    rows.push({ path: [name], value, row: index + (hasHeader ? 2 : 1) });
+  });
+  return { rows, cycles: 0, header };
+}
+
+/**
+ * Legacy parser kept for the built-in plugin tests: a `TNode` tree with the
+ * root wrapper, or null when the file carries no usable hierarchy.
+ */
+export function parseTreemapData(text: string): TNode | null {
+  const parsed = parseTreemapRows(text, { hierarchyColumns: '', valueColumn: -1 });
+  const build = buildTree(parsed.rows, { maxNodes: MAX_TREE_NODES });
+  if (build.root.children.length === 0) return null;
+  let index = 0;
+  const toLegacy = (node: TreeModel): TNode => ({
+    name: node.name,
+    size: node.value,
+    depth: node.depth,
+    index: index++,
+    children: node.children.map(toLegacy),
+  });
+  return {
+    name: 'root',
+    size: build.root.value,
+    depth: 0,
+    index: index++,
+    children: build.root.children.map(toLegacy),
+  };
 }
 
 /** Tint a hex color toward white by `amount` (0-100). */
@@ -349,6 +629,15 @@ function shade(hex: string, amount: number): string {
   const mix = (c: number) => Math.round(c + (255 - c) * f);
   const hh = (n: number) => Math.max(0, Math.min(255, n)).toString(16).padStart(2, '0');
   return `#${hh(mix(r))}${hh(mix(g))}${hh(mix(b))}`;
+}
+
+/** teal → amber ramp for the value semantics. */
+function rampColor(t: number): string {
+  const clamped = Math.max(0, Math.min(1, t));
+  const from: [number, number, number] = [45, 212, 191];
+  const to: [number, number, number] = [251, 191, 36];
+  const parts = [0, 1, 2].map((i) => Math.round(from[i]! + (to[i]! - from[i]!) * clamped));
+  return `rgb(${parts[0]},${parts[1]},${parts[2]})`;
 }
 
 export default function createTreemapPlugin(): Plugin {

@@ -119,18 +119,17 @@ async function startWith(plugin: Plugin, api: PluginApi, file: File, canvas?: HT
 
 // ---- cases ------------------------------------------------------------------
 //
-// violin and the bar chart keep their exportCsv button; every other chart
-// here is a passthrough renderer with no plugin-level export buttons — the
-// CentralArea canvas menu owns exports for these.
+// Every chart plugin in this set now ships a plugin-level exportCsv button for
+// its computed table (research specs 001–022), so the passthrough group is
+// empty: the canvas-level menu in CentralArea owns raster exports for all of
+// them.
 
 interface PassthroughCaseDef {
   id: string;
   make: () => Plugin;
 }
 
-const PASSTHROUGH_CASES: PassthroughCaseDef[] = [
-  { id: 'treemap', make: () => new TreemapPlugin() },
-];
+const PASSTHROUGH_CASES: PassthroughCaseDef[] = [];
 
 const BAR_SAMPLE = () => new File(['x,3\ny,1\nz,2\n'], 'bar.csv');
 const VIOLIN_SAMPLE = () => new File(['A,1\nA,2\nA,3\nA,4\nB,10\nB,20\n'], 'violin.csv');
@@ -455,6 +454,52 @@ describe('sankey flow CSV export (research-grade plugin)', () => {
   it('refuses CSV export before data is loaded', async () => {
     const { api, exportFile, notify } = fakeApi();
     const plugin = new SankeyPlugin();
+    await plugin.init(api);
+    plugin.updateParams!({ exportCsv: true });
+    expect(exportFile).not.toHaveBeenCalled();
+    expect(notify).toHaveBeenCalledWith('warning', expect.any(String));
+  });
+});
+
+// ---- treemap tile table (research-grade plugin) ----------------------------
+//
+// Research spec 020 requires a tile table that reconciles with the drawing, so
+// the treemap left the passthrough group above.
+
+describe('treemap tile CSV export (research-grade plugin)', () => {
+  it('declares exactly an exportCsv button and no PNG export', async () => {
+    const { api } = fakeApi();
+    const plugin = new TreemapPlugin();
+    await plugin.init(api);
+    const defs = await Promise.resolve(plugin.getParams());
+    const csv = buttonDef(defs, 'exportCsv');
+    expect(csv.type).toBe('button');
+    if (csv.type !== 'button') throw new Error('exportCsv is not a button');
+    expect(csv.action).toBe('exportCsv');
+    expect(defs.filter((d) => d.key.startsWith('export')).map((d) => d.key)).toEqual(['exportCsv']);
+  });
+
+  it('exports one row per tile with its parent, share and geometry', async () => {
+    const { api, exportFile } = fakeApi();
+    const plugin = new TreemapPlugin();
+    await startWith(plugin, api, new File(['A,10\nB,20\nC,30\n'], 'r.csv'));
+    plugin.updateParams!({ exportCsv: true });
+    expect(exportFile).toHaveBeenCalledTimes(1);
+    expect(String(exportFile.mock.calls[0]![0])).toMatch(/^treemap-tiles.*\.csv$/);
+    const lines = (await csvText(exportFile)).split('\r\n');
+    expect(lines[0]).toBe('path,parent,depth,value,share,x,y,w,h,area,areaShare');
+    expect(lines).toHaveLength(4); // header + 3 tiles
+    const first = lines[1]!.split(',');
+    expect(first[0]).toBe('C'); // the largest tile comes first in squarify
+    expect(first[1]).toBe('');
+    expect(first[2]).toBe('1');
+    expect(first[3]).toBe('30');
+    expect(Number(first[4])).toBeCloseTo(0.5, 4);
+  });
+
+  it('refuses CSV export before data is loaded', async () => {
+    const { api, exportFile, notify } = fakeApi();
+    const plugin = new TreemapPlugin();
     await plugin.init(api);
     plugin.updateParams!({ exportCsv: true });
     expect(exportFile).not.toHaveBeenCalled();
