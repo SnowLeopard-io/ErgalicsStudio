@@ -37,6 +37,12 @@ import type { FigurePanelSpec, Bilingual } from '@ergalics/plugin-sdk/bridges';
 import { spatialInterpManifest } from './manifest';
 
 export { spatialInterpManifest } from './manifest';
+// Thin-plate-spline interpolation + cross-validation benchmarks (pure, validated).
+export {
+  splineCoefficients, splineAt, splineInterp, crossValidate, runInterpBenchmarks,
+  type CvResult, type InterpBenchmark,
+} from './kernel';
+import { splineInterp } from './kernel';
 
 // ---- Parsing & interpolation math (exported for tests) ---------------------
 
@@ -434,7 +440,7 @@ export interface LoocvResult {
  * LOOCV_KRIGING_MAX_STATIONS). Returns null when the method/system is not
  * usable for the given n.
  */
-export function loocvValidate(points: InterpPoint[], method: 'idw' | 'kriging', power: number): LoocvResult | null {
+export function loocvValidate(points: InterpPoint[], method: 'idw' | 'kriging' | 'spline', power: number): LoocvResult | null {
   const n = points.length;
   if (n < 4) return null;
   if (method === 'kriging' && n > LOOCV_KRIGING_MAX_STATIONS) return null;
@@ -451,6 +457,8 @@ export function loocvValidate(points: InterpPoint[], method: 'idw' | 'kriging', 
     let sigma: number | null = null;
     if (method === 'idw') {
       pred = idwAt(rest, p.lon, p.lat, power);
+    } else if (method === 'spline') {
+      pred = splineInterp(rest, p.lon, p.lat);
     } else {
       const full = krigingAtFull(rest, p.lon, p.lat, fitVariogram(rest));
       pred = full ? full.est : null;
