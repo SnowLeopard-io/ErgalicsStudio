@@ -10,6 +10,10 @@ All notable changes to Ergalics Studio are documented here. The format follows [
 
 ## [Unreleased]
 
+- 平行坐标图科研化（需求清单 011）：标准化策略可选 z-score / 最小–最大 / 稳健（中位数与 IQR）/ 不标准化，z-score 后每列均值为 0、标准差为 1；缺失值策略可选删除整行 / 沿该行在相邻已知值间线性插值 / 保留缺口（折线在缺失处断开）；轴顺序按列名或 1 起序号重排并发布指纹；科学输出条发布行数、列数、缺失与剔除计数、常数列、各列均值与标准差、最强两两 Pearson 相关与 |r|>0.7 的对数、标准化方式、轴序指纹、seed 与数据指纹；CSV 导出当前轴序下的标准化表；Figure Studio 折线按轴序绘制
+
+- Research-grade parallel coordinates (spec 011): the standardisation is z-score / min-max / robust (median and IQR) / none, with mean 0 and SD 1 per column after the z-score; missing values are dropped per row, interpolated linearly between the known values of that row, or kept as a gap that breaks the polyline; the axis order comes from names or 1-based indices and publishes a fingerprint; the strip publishes row/column counts, missing and dropped counts, constant columns, per-column means and SDs, the strongest pairwise Pearson correlation and the number of |r| > 0.7 pairs, the standardisation, the axis-order fingerprint, the seed and the data fingerprint; the CSV carries the standardised table in the current axis order; Figure Studio draws the polylines in that order
+
 - 网络图科研化（需求清单 010）：布局算法可选 ForceAtlas2 风格 / Fruchterman–Reingold / 环形，初始位置由 seed 决定，同一组参数与种子逐坐标一致并发布布局指纹；边权可开关（负权在弹簧模型中表现为排斥并计数）；有向图绘制箭头并统计强连通分量；结构指标发布节点/边数、平均与最大度、平均局部聚类系数、弱连通分量数、最大分量、孤立节点数；孤立节点可剔除；边表 CSV 逐边对账；Figure Studio 导出边线段与节点散点
 
 - Research-grade network graph (spec 010): the layout is ForceAtlas2-style / Fruchterman–Reingold / circular with seeded initial positions — the same parameters and seed reproduce the layout coordinate by coordinate and publish a layout fingerprint; edge weights can be switched (a negative weight repels in the spring model and is counted); directed graphs draw arrowheads and report strongly connected components; the strip publishes node/edge counts, average and maximum degree, the average local clustering coefficient, weakly connected components, the largest component and isolated nodes; isolated nodes can be pruned; the edge table exports as CSV; Figure Studio exports the edge segments and node points

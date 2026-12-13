@@ -5,10 +5,10 @@
 //     PNG now. Among chart plugins, CSV export survives on the computed-stat
 //     violin plot and on the research-grade bar chart (research spec 001: the
 //     CSV must agree row by row with the plotted bars); the passthrough charts
-//     (parallel coordinates, polar, sankey, treemap) declare no export
-//     buttons at all. The research-grade bubble chart (spec 003) also keeps a
-//     CSV so every source row reconciles with the drawn bubble, and the
-//     network graph (spec 010) exports its edge table.
+//     (polar, sankey, treemap) declare no export buttons at all. The
+//     research-grade bubble chart (spec 003) also keeps a CSV so every source
+//     row reconciles with the drawn bubble, and the network graph (spec 010)
+//     and parallel coordinates (spec 011) export their tables.
 //   - bar chart gains a Sort select; violin gains Show Points jitter
 //
 // Node environment: no real canvas — a recording canvas whose 2-D context
@@ -129,7 +129,6 @@ interface PassthroughCaseDef {
 }
 
 const PASSTHROUGH_CASES: PassthroughCaseDef[] = [
-  { id: 'parallel', make: () => new ParallelCoordinatesPlugin() },
   { id: 'polar', make: () => new PolarPlotPlugin() },
   { id: 'sankey', make: () => new SankeyPlugin() },
   { id: 'treemap', make: () => new TreemapPlugin() },
@@ -331,6 +330,45 @@ describe('network graph CSV export (research-grade plugin)', () => {
   it('refuses CSV export before data is loaded', async () => {
     const { api, exportFile, notify } = fakeApi();
     const plugin = new NetworkGraphPlugin();
+    await plugin.init(api);
+    plugin.updateParams!({ exportCsv: true });
+    expect(exportFile).not.toHaveBeenCalled();
+    expect(notify).toHaveBeenCalledWith('warning', expect.any(String));
+  });
+});
+
+// ---- parallel coordinates CSV export (research-grade plugin) ---------------
+//
+// Research spec 011 exports the standardised table so the figure, the strip and
+// the CSV agree, and the axis order is part of the table.
+
+describe('parallel coordinates CSV export (research-grade plugin)', () => {
+  it('declares exactly an exportCsv button and no PNG export', async () => {
+    const { api } = fakeApi();
+    const plugin = new ParallelCoordinatesPlugin();
+    await plugin.init(api);
+    const defs = await Promise.resolve(plugin.getParams());
+    const csv = buttonDef(defs, 'exportCsv');
+    expect(csv.type).toBe('button');
+    if (csv.type !== 'button') throw new Error('exportCsv is not a button');
+    expect(csv.action).toBe('exportCsv');
+    expect(defs.filter((d) => d.key.startsWith('export')).map((d) => d.key)).toEqual(['exportCsv']);
+  });
+
+  it('exports the standardised table in the current axis order', async () => {
+    const { api, exportFile } = fakeApi();
+    const plugin = new ParallelCoordinatesPlugin();
+    await startWith(plugin, api, new File(['a,b,c\n1,2,3\n4,5,6\n'], 'p.csv'));
+    plugin.updateParams!({ exportCsv: true, axisOrder: 'c,a' });
+    const lines = (await csvText(exportFile)).split('\r\n');
+    expect(lines[0]).toBe('row,c,a,b,category');
+    expect(lines[1]).toBe('1,0,0,0,');
+    expect(lines[2]).toBe('2,1,1,1,');
+  });
+
+  it('refuses CSV export before data is loaded', async () => {
+    const { api, exportFile, notify } = fakeApi();
+    const plugin = new ParallelCoordinatesPlugin();
     await plugin.init(api);
     plugin.updateParams!({ exportCsv: true });
     expect(exportFile).not.toHaveBeenCalled();

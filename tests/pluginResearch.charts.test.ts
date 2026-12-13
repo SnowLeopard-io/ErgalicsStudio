@@ -138,6 +138,14 @@ import {
   layoutFingerprint,
   layoutGraph,
 } from '../packages/plugins/src/builtin/charts/networkGraph/graph';
+import { ParallelCoordinatesPlugin } from '../packages/plugins/src/builtin/charts/parallelCoordinates/plugin';
+import {
+  axisOrderFingerprint,
+  columnStats,
+  correlationMatrix,
+  normalizeMatrix as normalizeParallel,
+  resolveAxisOrder,
+} from '../packages/plugins/src/builtin/charts/parallelCoordinates/stats';
 
 beforeAll(() => {
   (globalThis as { requestAnimationFrame?: unknown }).requestAnimationFrame = () => 1;
@@ -2615,6 +2623,140 @@ describe('network graph · plugin', () => {
       expect(spec.series.filter((s) => s.kind === 'line')).toHaveLength(3);
       expect(spec.series.some((s) => s.kind === 'scatter')).toBe(true);
       expect(String(sheetCalls(host)[0]![1].caption)).toContain('layout fingerprint');
+    } finally {
+      setFigureSheetHost(null);
+    }
+  });
+});
+
+// ---- parallel coordinates (PDF 011) -------------------------------------------
+
+describe('parallel coordinates · standardisation and statistics', () => {
+  it('summarises each column and flags constants', () => {
+    const rows = [[1, 5], [3, 5], [5, Number.NaN]];
+    const first = columnStats(rows, 0);
+    const second = columnStats(rows, 1);
+    expect(first).toMatchObject({ mean: 3, sd: 2, min: 1, max: 5, median: 3, iqr: 2, constant: false, missing: 0 });
+    expect(second.mean).toBe(5);
+    expect(second.constant).toBe(true);
+    expect(second.missing).toBe(1);
+  });
+
+  it('standardises with z-score, min-max, robust or not at all', () => {
+    const rows = [[1, 10], [2, 20], [3, 30]];
+    const z = normalizeParallel(rows, 2, 'zscore', 'drop').rows;
+    for (let c = 0; c < 2; c += 1) {
+      const values = z.map((row) => row[c]!);
+      expect(values.reduce((a, b) => a + b, 0) / 3).toBeCloseTo(0, 12);
+      expect(Math.sqrt(values.reduce((a, b) => a + b ** 2, 0) / 2)).toBeCloseTo(1, 12);
+    }
+    const minmax = normalizeParallel(rows, 2, 'minmax', 'drop').rows;
+    expect(minmax[0]).toEqual([0, 0]);
+    expect(minmax[2]).toEqual([1, 1]);
+    const robust = normalizeParallel(rows, 2, 'robust', 'drop').rows;
+    expect(robust[1]).toEqual([0, 0]); // the median maps to 0
+    expect(normalizeParallel(rows, 2, 'none', 'drop').rows).toEqual(rows);
+    // A constant column collapses to 0 instead of NaN; the other column keeps
+    // the sample SD (n − 1) as its scale.
+    const constantColumn = normalizeParallel([[4, 1], [4, 2]], 2, 'zscore', 'drop').rows;
+    expect([constantColumn[0]![0], constantColumn[1]![0]]).toEqual([0, 0]);
+    expect(constantColumn[0]![1]).toBeCloseTo(-Math.SQRT1_2, 12);
+    expect(constantColumn[1]![1]).toBeCloseTo(Math.SQRT1_2, 12);
+  });
+
+  it('applies the missing-value policies', () => {
+    const drop = normalizeParallel([[1, 2], [3, Number.NaN]], 2, 'none', 'drop');
+    expect([drop.rows.length, drop.dropped, drop.missing]).toEqual([1, 1, 1]);
+    const flag = normalizeParallel([[1, Number.NaN, 3]], 3, 'none', 'flag');
+    expect(Number.isNaN(flag.rows[0]![1]!)).toBe(true);
+    expect(flag.interpolated).toBe(0);
+    const interpolate = normalizeParallel([[1, Number.NaN, 3]], 3, 'none', 'interpolate');
+    expect(interpolate.rows[0]).toEqual([1, 2, 3]);
+    expect(interpolate.interpolated).toBe(1);
+  });
+
+  it('builds a pairwise Pearson matrix and resolves the axis order', () => {
+    const rows = [[1, 2, 4], [2, 4, 3], [3, 6, 2], [4, 8, 1]];
+    const matrix = correlationMatrix(rows, 3);
+    expect(matrix[0]![1]).toBeCloseTo(1, 12);
+    expect(matrix[0]![2]).toBeCloseTo(-1, 12);
+    expect(matrix[0]![0]).toBe(1);
+    expect(Number.isNaN(correlationMatrix([[1, 5], [2, 5]], 2)[0]![1]!)).toBe(true);
+    const columns = ['a', 'b', 'c'];
+    expect(resolveAxisOrder('c,a', columns)).toEqual([2, 0, 1]);
+    expect(resolveAxisOrder('2', columns)).toEqual([1, 0, 2]);
+    expect(resolveAxisOrder('', columns)).toEqual([0, 1, 2]);
+    expect(resolveAxisOrder('x,1', columns)).toEqual([0, 1, 2]);
+    expect(axisOrderFingerprint([0, 1, 2], columns)).not.toBe(axisOrderFingerprint([2, 1, 0], columns));
+  });
+});
+
+async function startParallel(text: string) {
+  const out = fakeApi();
+  const plugin = new ParallelCoordinatesPlugin();
+  await plugin.init(out.api);
+  await plugin.loadData?.(new File([text], 'p.csv'));
+  return { plugin, ...out };
+}
+
+describe('parallel coordinates · plugin', () => {
+  it('declares the spec parameters and publishes the summaries', async () => {
+    const { plugin } = await startParallel('a,b,c\n1,2,3\n2,4,6\n3,6,9\n4,8,12\n');
+    const defs = plugin.getParams();
+    const pick = (key: string) => defs.find((d: ParamDefinition) => d.key === key)!;
+    expect(pick('normalize')).toMatchObject({ type: 'select', value: 'minmax' });
+    expect(pick('missingPolicy')).toMatchObject({ type: 'select', value: 'drop' });
+    expect(pick('axisOrder')).toMatchObject({ type: 'text', value: '' });
+    expect(pick('seed')).toMatchObject({ type: 'number', value: 42 });
+    const options = (key: string) => {
+      const def = pick(key);
+      return def.type === 'select' ? def.options.map((o) => o.value) : [];
+    };
+    expect(options('normalize')).toEqual(['minmax', 'zscore', 'robust', 'none']);
+    expect(options('missingPolicy')).toEqual(['drop', 'interpolate', 'flag']);
+    for (const def of defs) {
+      expect(def.labelI18n?.['zh-CN'], `${def.key} zh`).toBeTruthy();
+      expect(def.labelI18n?.['en-US'], `${def.key} en`).toBeTruthy();
+    }
+    const byKey = published(plugin.manifest.id);
+    expect(byKey.n).toBe('4');
+    expect(byKey.columns).toBe('3');
+    expect(Number(byKey['mean:a'])).toBeCloseTo(0.5, 6); // min-max: [0, 1] → mean 0.5
+    expect(byKey.strongestCorrelation).toContain('1');
+    expect(byKey.axisOrderFingerprint).toMatch(/^[0-9a-f]{16}$/);
+    expect(byKey.dataHash).toMatch(/^[0-9a-f]{16}$/);
+    plugin.updateParams({ axisOrder: 'c,a', normalize: 'zscore' });
+    const after = published(plugin.manifest.id);
+    expect(after.axisOrder).toBe('c → a → b');
+    expect(after.axisOrderFingerprint).not.toBe(byKey.axisOrderFingerprint);
+    expect(Number(after['mean:a'])).toBeCloseTo(0, 6);
+  });
+
+  it('handles missing values and constant columns', async () => {
+    const { plugin } = await startParallel('a,b\n1,5\n2,5\nNA,5\n');
+    const byKey = published(plugin.manifest.id);
+    expect(byKey.n).toBe('2'); // the NA row is dropped
+    expect(byKey.missingCount).toBe('1');
+    expect(byKey.constantColumns).toBe('1');
+    plugin.updateParams({ missingPolicy: 'flag' });
+    expect(published(plugin.manifest.id).n).toBe('3');
+  });
+
+  it('pushes the polylines with the ordered axis ticks', async () => {
+    const host = figureHost();
+    setFigureSheetHost(host);
+    try {
+      const { plugin } = await startParallel('a,b,c\n1,2,3\n4,5,6\n');
+      plugin.updateParams({ axisOrder: 'c,b,a', sendToFigure: true });
+      await vi.waitFor(() => expect(host.addPanel).toHaveBeenCalledTimes(1));
+      const spec = panelCalls(host)[0]![1];
+      expect(spec.series).toHaveLength(2);
+      expect(spec.xTicksOverride).toEqual([
+        { pos: 0, label: 'c' },
+        { pos: 1, label: 'b' },
+        { pos: 2, label: 'a' },
+      ]);
+      expect(spec.yLabel).toContain('standardised');
     } finally {
       setFigureSheetHost(null);
     }
