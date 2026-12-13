@@ -10,6 +10,10 @@ All notable changes to Ergalics Studio are documented here. The format follows [
 
 ## [Unreleased]
 
+- 直方图科研化（需求清单 007）：分箱规则可选 Sturges / Freedman–Diaconis / Scott / 手动（FD 在零 IQR 时回退 Sturges 并标注），归一化可选计数 / 概率 / 密度（概率之和为 1、密度面积 Σ 密度·箱宽 为 1）；KDE 叠加支持手动或 Silverman 带宽；离群点策略可选保留 / 裁剪到远外侧围栏（Q1−3IQR、Q3+3IQR）/ 剔除，并统计数量；正态性检验发布 Shapiro–Francia W′ 与固定种子的蒙特卡洛 p 值（清单的 Shapiro–Wilk 需要 R 的系数表，本机没有，改动在说明中如实标注）；科学输出条发布分箱数/箱宽/边界、带宽、离群数、正态性、seed 与数据指纹；CSV 逐箱对账；Figure Studio 导出柱与 KDE 曲线
+
+- Research-grade histogram (spec 007): the bin rule is Sturges / Freedman–Diaconis / Scott / manual (FD falls back to Sturges for zero-IQR data and says so) and the normalisation is count / probability / density (probabilities sum to 1, the density area Σ density·width equals 1); the KDE overlay takes a manual or Silverman bandwidth; outliers are kept, clipped to the far-out fences (Q1−3IQR, Q3+3IQR) or excluded, and counted; normality publishes the Shapiro–Francia W′ with a seeded Monte Carlo p-value (the spec asks for Shapiro–Wilk, whose R coefficient tables are unavailable here — the substitution is documented); the strip publishes the bin count/width/edges, bandwidth, outlier count, normality, seed and data fingerprint; the CSV reconciles every bin; Figure Studio exports the bars and the KDE curve
+
 - 热力图科研化（需求清单 006）：插值可选最近格点 / 双线性 / 三次（Catmull–Rom，只影响像素外观），色标可选 viridis / plasma / inferno / magma / 灰度并声明裁剪上下限；缺失格点（null / NA / NaN）保留、按灰色绘制并计数，极值、均值、梯度模长与裁剪计数进入科学输出条；行列可选平均连接聚类重排（超过 200 行 / 列时跳过）；矩阵 CSV 逐元素对账；Figure Studio 以带色标的矢量场导出
 
 - Research-grade heatmap (spec 006): interpolation is nearest cell / bilinear / cubic (Catmull–Rom, pixels only), the colour scale is viridis / plasma / inferno / magma / gray with explicit clip bounds; missing cells (null / NA / NaN) are kept, drawn in grey and counted, and the extrema, mean, gradient magnitude and clipping counts reach the science strip; rows and columns can be reordered by average-linkage clustering (skipped beyond 200); the matrix CSV reconciles every cell; Figure Studio exports the vector field with its colour bar

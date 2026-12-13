@@ -38,7 +38,7 @@ import {
   starsFor,
   studentInterval,
 } from '../packages/plugins/src/builtin/shared/chartResearch';
-import { normQuantile } from '../packages/plugins/src/builtin/shared/chartStats';
+import { normQuantile, silvermanBw } from '../packages/plugins/src/builtin/shared/chartStats';
 import {
   BarChartPlugin,
   aggregate,
@@ -105,6 +105,14 @@ import {
   normalizeMatrix,
   rampColor,
 } from '../packages/plugins/src/builtin/charts/heatmap/plugin';
+import {
+  HistogramPlugin,
+  applyOutlierPolicy,
+  binSeries,
+  normalScoreCorrelation,
+  normalityP,
+  scottWidth,
+} from '../packages/plugins/src/builtin/charts/histogram/plugin';
 
 beforeAll(() => {
   (globalThis as { requestAnimationFrame?: unknown }).requestAnimationFrame = () => 1;
@@ -2010,6 +2018,160 @@ describe('heatmap · plugin', () => {
       expect(spec.series[0]!.field!.domain).toEqual([2, 6]);
       expect(spec.title).toContain('plasma');
       expect(String(sheetCalls(host)[0]![1].caption)).toContain('plasma');
+    } finally {
+      setFigureSheetHost(null);
+    }
+  });
+});
+
+// ---- histogram (PDF 007) ------------------------------------------------------
+
+describe('histogram · bin rules and normalisation', () => {
+  it('derives the bin count from each rule', () => {
+    const values = Array.from({ length: 100 }, (_, i) => i);
+    const manual = binSeries(values, 'manual', 12)!;
+    expect(manual.counts).toHaveLength(12);
+    expect(manual.rule).toBe('manual');
+    const sturges = binSeries(values, 'sturges', 12)!;
+    expect(sturges.counts).toHaveLength(Math.ceil(1 + Math.log2(100)));
+    expect(sturges.rule).toBe('sturges');
+    const fd = binSeries(values, 'fd', 12)!;
+    expect(fd.rule).toBe('fd');
+    expect(fd.counts.length).toBeGreaterThan(2);
+    const scott = binSeries(values, 'scott', 12)!;
+    expect(scott.rule).toBe('scott');
+    // Zero-IQR data cannot give an FD width: Sturges takes over and says so.
+    expect(binSeries([5, 5, 5, 5], 'fd', 12)!.rule).toBe('sturges');
+    expect(scottWidth([5, 5, 5, 5])).toBeNull();
+    // Every rule keeps the counts.
+    for (const rule of ['manual', 'sturges', 'fd', 'scott'] as const) {
+      const built = binSeries(values, rule, 10)!;
+      expect(built.counts.reduce((a, b) => a + b, 0)).toBe(100);
+    }
+  });
+
+  it('probability sums to 1 and the density area equals 1', async () => {
+    const text = Array.from({ length: 50 }, (_, i) => String(i / 3)).join('\n');
+    const probability = await histogramCsv(text, { densityMode: 'probability' });
+    expect(probability.header).toEqual(['binStart', 'binEnd', 'count', 'probability']);
+    expect(probability.rows.reduce((sum, row) => sum + Number(row[3]), 0)).toBeCloseTo(1, 12);
+    const density = await histogramCsv(text, { densityMode: 'density' });
+    expect(density.header).toEqual(['binStart', 'binEnd', 'count', 'density']);
+    const area = density.rows.reduce(
+      (sum, row) => sum + Number(row[3]) * (Number(row[1]) - Number(row[0])),
+      0,
+    );
+    expect(area).toBeCloseTo(1, 12);
+  });
+
+  it('uses the manual KDE bandwidth when set and Silverman otherwise', async () => {
+    const values = Array.from({ length: 40 }, (_, i) => Math.sin(i) + i * 0.05);
+    const { plugin } = await startHistogram(values.join('\n'));
+    plugin.updateParams({ showKde: true });
+    expect(Number(published(plugin.manifest.id).hKde)).toBeCloseTo(silvermanBw(values), 3);
+    plugin.updateParams({ kdeBandwidth: 0.7 });
+    expect(Number(published(plugin.manifest.id).hKde)).toBe(0.7);
+  });
+});
+
+describe('histogram · normality and outliers', () => {
+  it('separates normal from exponential samples with a seeded p-value', () => {
+    const normal = normalSample(100, 3);
+    const w = normalScoreCorrelation([...normal].sort((a, b) => a - b));
+    expect(w).toBeGreaterThan(0.98);
+    const normalResult = normalityP(normal, 42);
+    expect(normalResult.p).toBeGreaterThan(0.05);
+    expect(normalityP(normal, 42)).toEqual(normalResult);
+    const exponential = Array.from({ length: 100 }, (_, i) => -Math.log(1 - (i + 0.5) / 100));
+    const expResult = normalityP(exponential, 42);
+    expect(expResult.w).toBeLessThan(0.95);
+    expect(expResult.p).toBeLessThan(0.01);
+    // Too few observations leave the test undefined.
+    expect(normalityP([1, 2], 42).p).toBeNaN();
+  });
+
+  it('applies the far-out outlier policy before binning', () => {
+    const values = [...Array.from({ length: 40 }, (_, i) => i), 1000];
+    const keep = applyOutlierPolicy(values, 'keep');
+    expect([keep.values.length, keep.outliers]).toEqual([41, 1]);
+    const exclude = applyOutlierPolicy(values, 'exclude');
+    expect([exclude.values.length, exclude.outliers]).toEqual([40, 1]);
+    const clip = applyOutlierPolicy(values, 'clip');
+    expect(clip.values.length).toBe(41);
+    expect(Math.max(...clip.values)).toBeLessThan(1000);
+    expect(clip.values.reduce((m, v) => Math.max(m, v), -Infinity)).toBeCloseTo(clip.fences[1], 9);
+    // Small samples have no meaningful fences.
+    expect(applyOutlierPolicy([1, 2], 'clip').outliers).toBe(0);
+  });
+});
+
+async function startHistogram(text: string) {
+  const out = fakeApi();
+  const plugin = new HistogramPlugin();
+  await plugin.init(out.api);
+  await plugin.loadData?.(new File([text], 'hist.csv'));
+  return { plugin, ...out };
+}
+
+async function histogramCsv(text: string, params: Record<string, unknown>) {
+  const { plugin, exportFile } = await startHistogram(text);
+  plugin.updateParams({ exportCsv: true, ...params });
+  const lines = (await (exportFile.mock.calls[0]![1] as Blob).text())
+    .replace(/^\uFEFF/, '')
+    .split('\r\n');
+  return { header: lines[0]!.split(','), rows: lines.slice(1).map((line) => line.split(',')) };
+}
+
+describe('histogram · plugin', () => {
+  it('declares the spec parameters, keeps the legacy density flag and publishes the model', async () => {
+    const { plugin } = await startHistogram('0\n1\n2\n3\n4\n5\n6\n7\n');
+    const defs = plugin.getParams();
+    const pick = (key: string) => defs.find((d: ParamDefinition) => d.key === key)!;
+    expect(pick('binRule')).toMatchObject({ type: 'select', value: 'manual' });
+    expect(pick('densityMode')).toMatchObject({ type: 'select', value: 'count' });
+    expect(pick('kdeBandwidth')).toMatchObject({ type: 'number', value: 0 });
+    expect(pick('outlierPolicy')).toMatchObject({ type: 'select', value: 'keep' });
+    expect(pick('seed')).toMatchObject({ type: 'number', value: 42 });
+    const options = (key: string) => {
+      const def = pick(key);
+      return def.type === 'select' ? def.options.map((o) => o.value) : [];
+    };
+    expect(options('binRule')).toEqual(['manual', 'sturges', 'fd', 'scott']);
+    expect(options('densityMode')).toEqual(['count', 'probability', 'density']);
+    expect(options('outlierPolicy')).toEqual(['keep', 'clip', 'exclude']);
+    // The legacy boolean still means density mode.
+    plugin.updateParams({ density: true });
+    expect((plugin as unknown as { state: Record<string, unknown> }).state.densityMode).toBe('density');
+    const byKey = published(plugin.manifest.id);
+    expect(byKey.n).toBe('8');
+    expect(byKey.bins).toContain('manual');
+    expect(Number(byKey.binWidth)).toBeGreaterThan(0);
+    expect(byKey.densityMode).toBe('density');
+    expect(Number(byKey.normalityP)).toBeGreaterThan(0);
+    expect(byKey.seed).toBe('42');
+    expect(byKey.dataHash).toMatch(/^[0-9a-f]{16}$/);
+  });
+
+  it('handles a constant sample and warns on empty input', async () => {
+    const flat = binSeries([5, 5, 5, 5], 'manual', 30)!;
+    expect(flat.counts.reduce((a, b) => a + b, 0)).toBe(4);
+    expect(flat.binW).toBeCloseTo(1 / 30, 12); // the span falls back to 1
+    const { notify } = await startHistogram('');
+    expect(notify).toHaveBeenCalledWith('warning', expect.any(String));
+  });
+
+  it('pushes bars plus the KDE curve into the Figure Studio panel', async () => {
+    const host = figureHost();
+    setFigureSheetHost(host);
+    try {
+      const text = Array.from({ length: 30 }, (_, i) => String(Math.sin(i))).join('\n');
+      const { plugin } = await startHistogram(text);
+      plugin.updateParams({ showKde: true, densityMode: 'density', sendToFigure: true });
+      await vi.waitFor(() => expect(host.addPanel).toHaveBeenCalledTimes(1));
+      const spec = panelCalls(host)[0]![1];
+      expect(spec.series.map((s) => s.kind)).toEqual(['histogram', 'line']);
+      expect(spec.yLabel).toBe('density');
+      expect(String(sheetCalls(host)[0]![1].caption)).toContain('density');
     } finally {
       setFigureSheetHost(null);
     }
