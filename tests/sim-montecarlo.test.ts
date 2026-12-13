@@ -3,12 +3,19 @@
 import { describe, expect, it } from 'vitest';
 import {
   applyGaussianCopula,
+  createPcg32,
   createRng,
   distributionMean,
   distributionStd,
   evalRpn,
   gelmanRubin,
   histogram,
+  mcAntithetic,
+  mcConfidenceInterval,
+  mcConvergence,
+  mcEffectiveSampleSize,
+  mcImportance,
+  mcStandardError,
   mean,
   normalInvCdf,
   parseCorrMatrix,
@@ -17,6 +24,7 @@ import {
   percentileSorted,
   rankCorrelation,
   runMonteCarlo,
+  runMonteCarloBenchmark,
   sampleDistribution,
   sampleLhs,
   sampleRandom,
@@ -290,5 +298,72 @@ describe('end-to-end determinism and table parsing', () => {
     expect(r.chainRunningMeans).not.toBeNull();
     expect(r.chainRunningMeans!.length).toBe(2);
     expect(r.chainRunningMeans![0]).toHaveLength(opts.n);
+  });
+});
+
+describe('sim-montecarlo standard errors, variance reduction & PCG32', () => {
+  const specU = { dist: 'uniform' as const, params: [0, 1] };
+
+  it('PCG32 is deterministic for a fixed seed and seed-sensitive', () => {
+    const a = createPcg32(1234);
+    const b = createPcg32(1234);
+    const c = createPcg32(1235);
+    const seqA = Array.from({ length: 10 }, () => a.next());
+    const seqB = Array.from({ length: 10 }, () => b.next());
+    expect(seqA).toEqual(seqB);
+    expect(seqA[0]).not.toBe(c.next());
+    expect(seqA.every((v) => v >= 0 && v < 1)).toBe(true);
+  });
+
+  it('standard error = s/√n and CI brackets the mean', () => {
+    const xs = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
+    expect(mcStandardError(xs)).toBeCloseTo(std(xs) / Math.sqrt(10), 12);
+    expect(mcStandardError([1])).toBeNaN();
+    const ci = mcConfidenceInterval(xs, 0.05);
+    expect(ci.lo).toBeLessThan(mean(xs));
+    expect(ci.hi).toBeGreaterThan(mean(xs));
+  });
+
+  it('standard error decays like n^(−1/2)', () => {
+    const rng = createRng(777);
+    const xs = Array.from({ length: 2048 }, () => sampleDistribution(specU, rng.next()));
+    const conv = mcConvergence(xs);
+    expect(conv.sizes.length).toBeGreaterThan(4);
+    expect(conv.exponent).toBeCloseTo(-0.5, 1);
+    for (let i = 1; i < conv.se.length; i += 1) expect(conv.se[i]!).toBeLessThan(conv.se[i - 1]!);
+  });
+
+  it('antithetic sampling perfectly cancels variance for a linear symmetric transform', () => {
+    const anti = mcAntithetic(specU, 10000, 42);
+    // For uniform, (u + (1−u))/2 = 0.5 exactly — antithetic pairing annihilates variance.
+    expect(anti.estimate).toBeCloseTo(0.5, 12);
+    expect(anti.standardError).toBeCloseTo(0, 12);
+    expect(anti.values).toHaveLength(5000);
+  });
+
+  it('importance sampling estimates E[e^X] for X~N(0,1)', () => {
+    const imp = mcImportance(
+      20000, 99,
+      (r) => 1 + sampleDistribution({ dist: 'normal', params: [0, 1] }, r.next()),
+      (x) => Math.exp(-x + 0.5),
+      (x) => Math.exp(x),
+    );
+    expect(imp.estimate).toBeCloseTo(Math.sqrt(Math.E), 1);
+    expect(imp.effectiveSampleSize).toBeGreaterThan(1000);
+    expect(imp.standardError).toBeGreaterThan(0);
+  });
+
+  it('effective sample size = n/tau', () => {
+    expect(mcEffectiveSampleSize(1000, 2)).toBe(500);
+    expect(mcEffectiveSampleSize(1000, 0)).toBeNaN();
+  });
+
+  it('embedded research benchmark passes', () => {
+    const b = runMonteCarloBenchmark();
+    expect(b.pass).toBe(true);
+    expect(b.uniformError).toBeLessThan(1);
+    expect(b.normalError).toBeLessThan(1);
+    expect(Math.abs(b.seExponent + 0.5)).toBeLessThan(0.15);
+    expect(b.pcgReproducible).toBe(true);
   });
 });

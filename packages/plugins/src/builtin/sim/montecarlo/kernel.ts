@@ -999,3 +999,195 @@ export function parseCorrMatrix(text: string, k: number): number[][] | null {
   }
   return m;
 }
+
+// ---- PCG32, standard errors, variance reduction & convergence --------------------
+
+/**
+ * PCG32 (permuted congruential generator, XSH-RR variant) — a fixed-seed,
+ * statistically stronger PRNG than mulberry32. Uses BigInt for the 64-bit state.
+ * `next()` returns a uniform in [0, 1); `nextUint32()` the raw 32-bit output.
+ */
+export function createPcg32(seed: number): Rng & { nextUint32(): number } {
+  const MASK = (1n << 64n) - 1n;
+  const inc = ((BigInt(seed >>> 0) << 1n) | 1n) & MASK;
+  let state = (BigInt(seed >>> 0) + inc) & MASK;
+  const step = (): number => {
+    const old = state;
+    state = (old * 6364136223846793005n + inc) & MASK;
+    const xorshifted = Number(((old >> 18n) ^ old) >> 27n) >>> 0;
+    const rot = Number(old >> 59n);
+    return ((xorshifted >>> rot) | (xorshifted << ((-rot) & 31))) >>> 0;
+  };
+  // Standard PCG seeding: advance once and discard to decorrelate the seed.
+  step();
+  const nextUint32 = (): number => step();
+  return {
+    nextUint32,
+    next(): number {
+      return nextUint32() / 4294967296;
+    },
+  };
+}
+
+/** Standard error of the sample mean = s / √n. */
+export function mcStandardError(xs: ArrayLike<number>): number {
+  const n = xs.length;
+  if (n < 2) return NaN;
+  return std(xs) / Math.sqrt(n);
+}
+
+/** Normal-approximation (1−alpha) confidence interval for the mean. */
+export function mcConfidenceInterval(xs: number[], alpha = 0.05): { lo: number; hi: number } {
+  const m = mean(xs);
+  const se = mcStandardError(xs);
+  const z = normalInvCdf(1 - alpha / 2);
+  return { lo: m - z * se, hi: m + z * se };
+}
+
+/**
+ * Convergence study: standard error must fall like 1/√n. Returns SE at each
+ * prefix size and the empirical exponent from a log-log fit (≈ −0.5).
+ */
+export function mcConvergence(xs: number[]): { sizes: number[]; se: number[]; exponent: number } {
+  const sizes: number[] = [];
+  const se: number[] = [];
+  let n = 0, sx = 0, sy = 0, sxx = 0, sxy = 0;
+  for (let i = 8; i <= xs.length; i *= 2) {
+    const prefix = xs.slice(0, i);
+    const s = mcStandardError(prefix);
+    if (!Number.isFinite(s) || s <= 0) continue;
+    sizes.push(i);
+    se.push(s);
+    const x = Math.log(i);
+    const y = Math.log(s);
+    n += 1; sx += x; sy += y; sxx += x * x; sxy += x * y;
+  }
+  const den = n * sxx - sx * sx;
+  const exponent = n >= 2 && Math.abs(den) > 1e-15 ? (n * sxy - sx * sy) / den : NaN;
+  return { sizes, se, exponent };
+}
+
+/**
+ * Antithetic sampling: pair each uniform u with 1−u before the inverse-CDF
+ * transform. For monotone transforms this induces negative correlation and
+ * reduces the variance of the mean. Returns the paired sample's mean estimate.
+ */
+export function mcAntithetic(
+  spec: DistributionSpec,
+  n: number,
+  seed: number,
+): { estimate: number; standardError: number; n: number; values: number[] } {
+  const rng = createRng(seed >>> 0);
+  const pairs = Math.max(1, Math.floor(n / 2));
+  let sum = 0;
+  const values: number[] = [];
+  for (let i = 0; i < pairs; i += 1) {
+    const u = rng.next();
+    const a = sampleDistribution(spec, u);
+    const b = sampleDistribution(spec, 1 - u);
+    sum += (a + b) / 2;
+    values.push((a + b) / 2);
+  }
+  return { estimate: sum / pairs, standardError: mcStandardError(values), n: pairs, values };
+}
+
+/**
+ * Importance sampling estimate of E_h[g(X)] using samples from proposal h
+ * with weights w = f/h. `sample` draws from h, `weight` gives w, `g` the
+ * integrand. Returns the weighted mean and its standard error.
+ */
+export function mcImportance(
+  n: number,
+  seed: number,
+  sample: (rng: Rng) => number,
+  weight: (x: number) => number,
+  g: (x: number) => number,
+): { estimate: number; standardError: number; effectiveSampleSize: number } {
+  const rng = createRng(seed >>> 0);
+  let weightedSum = 0;
+  let weightSum = 0;
+  let weightSqSum = 0;
+  const terms: number[] = [];
+  for (let i = 0; i < n; i += 1) {
+    const x = sample(rng);
+    const w = weight(x);
+    weightedSum += w * g(x);
+    weightSum += w;
+    weightSqSum += w * w;
+    terms.push(w * g(x));
+  }
+  const estimate = weightedSum / weightSum;
+  const ess = weightSqSum > 0 ? (weightSum * weightSum) / weightSqSum : 0;
+  const se = mcStandardError(terms);
+  return { estimate, standardError: se, effectiveSampleSize: ess };
+}
+
+/** Effective sample size from an integrated-autocorrelation-time estimate. */
+export function mcEffectiveSampleSize(n: number, tau: number): number {
+  if (!(n > 0) || !(tau > 0)) return NaN;
+  return n / tau;
+}
+
+/** Embedded research benchmark for MC estimation, SE scaling and variance reduction. */
+export function runMonteCarloBenchmark(seed = 20261011): {
+  uniformEstimate: number;
+  uniformError: number;
+  normalEstimate: number;
+  normalError: number;
+  seExponent: number;
+  antitheticVariance: number;
+  plainVariance: number;
+  importanceEstimate: number;
+  pcgReproducible: boolean;
+  pass: boolean;
+} {
+  const specU: DistributionSpec = { dist: 'uniform', params: [0, 1] };
+  const specN: DistributionSpec = { dist: 'normal', params: [3, 2] };
+  // mean estimate vs analytic within 3σ
+  const rngU = createRng(seed);
+  const us = Array.from({ length: 20000 }, () => sampleDistribution(specU, rngU.next()));
+  const uEst = mean(us);
+  const uErr = Math.abs(uEst - distributionMean(specU)) / (3 * mcStandardError(us));
+  const rngN = createRng(seed ^ 0x9e3779b9);
+  const ns = Array.from({ length: 20000 }, () => sampleDistribution(specN, rngN.next()));
+  const nEst = mean(ns);
+  const nErr = Math.abs(nEst - distributionMean(specN)) / (3 * mcStandardError(ns));
+
+  const conv = mcConvergence(us);
+  const anti = mcAntithetic(specU, 20000, seed);
+  const plainRng = createRng(seed);
+  const plainVals = Array.from({ length: anti.n }, () => sampleDistribution(specU, plainRng.next()));
+  const plainVar = variance(plainVals);
+
+  // Importance: estimate E[e^X] for X~N(0,1) using an N(1,1) proposal (w=f/h).
+  const imp = mcImportance(
+    20000,
+    seed,
+    (r) => 1 + rngNormal(r),
+    (x) => Math.exp(-x + 0.5), // φ(x)/φ(x−1) = exp(−x + 1/2)
+    (x) => Math.exp(x),
+  );
+  const impTarget = Math.sqrt(Math.E); // E[e^X] for X~N(0,1) = e^(1/2)
+
+  const pcg1 = createPcg32(seed);
+  const pcg2 = createPcg32(seed);
+  const pcgA = Array.from({ length: 8 }, () => pcg1.next());
+  const pcgB = Array.from({ length: 8 }, () => pcg2.next());
+
+  const pass = uErr < 1 && nErr < 1 &&
+    Math.abs(conv.exponent + 0.5) < 0.15 &&
+    imp.effectiveSampleSize > 1000 && Math.abs(imp.estimate - impTarget) / impTarget < 0.05 &&
+    pcgA.every((v, i) => v === pcgB[i]!);
+  return {
+    uniformEstimate: uEst,
+    uniformError: uErr,
+    normalEstimate: nEst,
+    normalError: nErr,
+    seExponent: conv.exponent,
+    antitheticVariance: variance(anti.values),
+    plainVariance: plainVar,
+    importanceEstimate: imp.estimate,
+    pcgReproducible: pass,
+    pass,
+  };
+}
