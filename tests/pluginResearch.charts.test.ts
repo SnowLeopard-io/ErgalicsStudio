@@ -66,6 +66,19 @@ import {
   type BoxSummary,
 } from '../packages/plugin-sdk/src/plot/statistics';
 import type { PlotSpec } from '../packages/plugin-sdk/src/plot/types';
+import { plotGeometry } from '../packages/plugin-sdk/src/plot/geometry';
+import {
+  BubbleChartPlugin,
+  bubbleRadius,
+  layoutBubbles,
+  overlapDiagnostics,
+  parseBubbles,
+  resolveColors,
+  transformSize,
+  type Bubble,
+  type BubbleMark,
+  type BubbleModel,
+} from '../packages/plugins/src/builtin/charts/bubbleChart/plugin';
 
 beforeAll(() => {
   (globalThis as { requestAnimationFrame?: unknown }).requestAnimationFrame = () => 1;
@@ -1099,5 +1112,301 @@ describe('box plot · plugin', () => {
     const labels = rec.texts.slice(before).map((call) => String(call[0]));
     expect(labels.filter((label) => /^n=\d/.test(label))).toEqual(['n=5 ·1 NA', 'n=11 ·1 NA', 'n=2']);
     expect(labels.some((label) => label.includes('Mann–Whitney'))).toBe(true);
+  });
+});
+
+// ---- bubble chart (PDF 003) ---------------------------------------------------
+
+const BUBBLE_MODEL: BubbleModel = {
+  sizeEncoding: 'area',
+  sizeScale: 'linear',
+  maxRadius: 30,
+  colorScale: 'auto',
+  opacity: 0.6,
+  jitter: 0,
+  seed: 42,
+};
+
+const row = (index: number, x: number, y: number, size: number, extra: { c?: number; group?: string } = {}): Bubble => ({
+  index, x, y, size, ...extra,
+});
+
+const mark = (index: number, x: number, y: number, radius: number): BubbleMark => ({
+  index, x, y, size: radius, radius, level: 1, drawn: true, note: '', fourth: '', color: '#2dd4bf', dx: 0, dy: 0,
+});
+
+describe('bubble chart · parsing and size encoding', () => {
+  it('reads x y size rows, skips headers and comments, and keeps the 4th column semantics', () => {
+    const bubbles = parseBubbles('x y size\n1 2 3\n4 5 6 cat\n7,8,9,4\n# note\n');
+    expect(bubbles.map((b) => [b.index, b.x, b.y, b.size])).toEqual([
+      [0, 1, 2, 3],
+      [1, 4, 5, 6],
+      [2, 7, 8, 9],
+    ]);
+    expect(bubbles[1]!.group).toBe('cat');
+    expect(bubbles[2]!.c).toBe(4);
+    expect(bubbles[0]!.c).toBeUndefined();
+  });
+
+  it('maps area — not radius — proportionally to the value by default', () => {
+    const [big, small] = layoutBubbles([row(0, 0, 0, 100), row(1, 1, 1, 25)], BUBBLE_MODEL);
+    expect(big!.radius).toBeCloseTo(30, 12);
+    expect(small!.radius).toBeCloseTo(15, 12);
+    // π r² keeps the ratio of the values: relative error < 1 %.
+    const areaRatio = big!.radius ** 2 / small!.radius ** 2;
+    expect(Math.abs(areaRatio - 4) / 4).toBeLessThan(0.01);
+    // The radius encoding makes areas grow with the square: 16×, the distortion the model exposes.
+    const [biasedBig, biasedSmall] = layoutBubbles(
+      [row(0, 0, 0, 100), row(1, 1, 1, 25)],
+      { ...BUBBLE_MODEL, sizeEncoding: 'radius' },
+    );
+    expect(biasedBig!.radius ** 2 / biasedSmall!.radius ** 2).toBeCloseTo(16, 6);
+    expect(bubbleRadius(0, 10, BUBBLE_MODEL)).toBe(0);
+  });
+
+  it('square-root and log scales are not linear in the value', () => {
+    const sqrt = layoutBubbles(
+      [row(0, 0, 0, 16), row(1, 1, 1, 4)],
+      { ...BUBBLE_MODEL, sizeScale: 'sqrt' },
+    );
+    expect(sqrt[0]!.radius / sqrt[1]!.radius).toBeCloseTo(Math.SQRT2, 12);
+    const logRadius = layoutBubbles(
+      [10, 100, 1000].map((v, i) => row(i, i, 0, v)),
+      { ...BUBBLE_MODEL, sizeScale: 'log', sizeEncoding: 'radius' },
+    );
+    // Logarithmic spacing: the steps are even in log-space.
+    expect(logRadius[2]!.radius - logRadius[1]!.radius).toBeCloseTo(
+      logRadius[1]!.radius - logRadius[0]!.radius,
+      9,
+    );
+    // The scale itself is not the identity: transformSize('sqrt') squares back.
+    expect(transformSize(36, 'sqrt')).toBe(6);
+    expect(transformSize(Math.E, 'log')).toBeCloseTo(1, 12);
+    expect(transformSize(-1, 'sqrt')).toBeNaN();
+    expect(transformSize(0, 'log')).toBeNaN();
+  });
+
+  it('reports zero and negative sizes instead of clamping them', () => {
+    const marks = layoutBubbles(
+      [row(0, 0, 0, 0), row(1, 0, 0, -5), row(2, 0, 0, 4)],
+      BUBBLE_MODEL,
+    );
+    expect(marks.map((m) => [m.drawn, m.radius, m.note])).toEqual([
+      [false, 0, 'zero size'],
+      [false, 0, 'negative size'],
+      [true, 30, ''],
+    ]);
+    const logMarks = layoutBubbles([row(0, 0, 0, 0), row(1, 0, 0, 5)], { ...BUBBLE_MODEL, sizeScale: 'log' });
+    // A zero cell is reported as such whatever the scale; the log scale then has no magnitude for it.
+    expect(logMarks[0]!.drawn).toBe(false);
+    expect(logMarks[1]!.drawn).toBe(true);
+  });
+
+  it('jitter is seeded and reproducible bubble by bubble', () => {
+    const rows = [row(0, 0, 0, 1), row(1, 5, 5, 4), row(2, 9, 2, 9)];
+    const first = layoutBubbles(rows, { ...BUBBLE_MODEL, jitter: 0.5, seed: 42 });
+    const again = layoutBubbles(rows, { ...BUBBLE_MODEL, jitter: 0.5, seed: 42 });
+    expect(first.map((m) => [m.dx, m.dy])).toEqual(again.map((m) => [m.dx, m.dy]));
+    expect(first.some((m) => m.dx !== 0 || m.dy !== 0)).toBe(true);
+    expect(Math.max(...first.map((m) => Math.abs(m.dx)))).toBeLessThanOrEqual(15 + 1e-12);
+    expect(layoutBubbles(rows, { ...BUBBLE_MODEL, jitter: 0.5, seed: 7 }).map((m) => m.dx)).not.toEqual(
+      first.map((m) => m.dx),
+    );
+    expect(layoutBubbles(rows, BUBBLE_MODEL).every((m) => m.dx === 0 && m.dy === 0)).toBe(true);
+  });
+});
+
+describe('bubble chart · colour semantics and overlap diagnostics', () => {
+  it('switches between a continuous ramp, categories and one solid colour', () => {
+    const numeric = [row(0, 0, 0, 1, { c: 1 }), row(1, 0, 0, 1, { c: 3 }), row(2, 0, 0, 1, { c: 2 })];
+    const ramp = resolveColors(numeric, 'auto');
+    expect(ramp.kind).toBe('continuous');
+    expect([ramp.min, ramp.max]).toEqual([1, 3]);
+    expect(ramp.colorOf(numeric[0]!)).not.toBe(ramp.colorOf(numeric[1]!));
+    const text = [row(0, 0, 0, 1, { group: 'a' }), row(1, 0, 0, 1, { group: 'b' }), row(2, 0, 0, 1, { group: 'a' })];
+    const categories = resolveColors(text, 'auto');
+    expect(categories.kind).toBe('categorical');
+    expect(categories.categories.map((c) => [c.name, c.count])).toEqual([['a', 2], ['b', 1]]);
+    expect(categories.colorOf(text[2]!)).toBe(categories.categories[0]!.color);
+    expect(resolveColors([row(0, 0, 0, 1, { c: 5 })], 'categorical').kind).toBe('categorical');
+    expect(resolveColors([row(0, 0, 0, 1)], 'solid').kind).toBe('solid');
+  });
+
+  it('counts intersecting pairs and fully hidden bubbles deterministically', () => {
+    expect(overlapDiagnostics([mark(0, 5, 5, 10), mark(1, 5, 5, 10)])).toEqual({ pairs: 1, touching: 2, hidden: 0 });
+    expect(overlapDiagnostics([mark(0, 5, 5, 10), mark(1, 5, 5, 20)])).toEqual({ pairs: 1, touching: 2, hidden: 1 });
+    expect(overlapDiagnostics([mark(0, 0, 5, 10), mark(1, 100, 5, 10)])).toEqual({ pairs: 0, touching: 0, hidden: 0 });
+    expect(overlapDiagnostics([mark(0, 5, 5, 10)])).toEqual({ pairs: 0, touching: 0, hidden: 0 });
+    // The same layout gives the same report on a rerun. The reference frame
+    // spreads the extremes over its full side, so overlap depends on the
+    // spacing relative to the frame, not on the absolute data units.
+    const rows = [row(0, 0, 0, 100), row(1, 0.0005, 0, 100), row(2, 0.01, 0, 100)];
+    const once = overlapDiagnostics(layoutBubbles(rows, BUBBLE_MODEL));
+    expect(overlapDiagnostics(layoutBubbles(rows, BUBBLE_MODEL))).toEqual(once);
+    expect(once.pairs).toBe(1);
+    expect(once.touching).toBe(2);
+  });
+});
+
+async function startBubble(text: string, canvas?: HTMLCanvasElement) {
+  const out = fakeApi();
+  const plugin = new BubbleChartPlugin();
+  await plugin.init(out.api);
+  if (canvas) {
+    await plugin.activate?.({
+      container: { canvas2d: canvas } as unknown as ContainerCapabilities,
+    } as Parameters<NonNullable<Plugin['activate']>>[0]);
+  }
+  await plugin.loadData?.(new File([text], 'bubbles.csv'));
+  return { plugin, ...out };
+}
+
+describe('bubble chart · plugin', () => {
+  it('declares the spec parameters with the documented defaults and bilingual labels', async () => {
+    const { plugin } = await startBubble('1 2 3\n');
+    const defs = plugin.getParams();
+    const pick = (key: string) => defs.find((d: ParamDefinition) => d.key === key)!;
+    expect(pick('sizeEncoding')).toMatchObject({ type: 'select', value: 'area' });
+    expect(pick('sizeScale')).toMatchObject({ type: 'select', value: 'linear' });
+    expect(pick('colorScale')).toMatchObject({ type: 'select', value: 'auto' });
+    expect(pick('jitter')).toMatchObject({ type: 'range', value: 0 });
+    expect(pick('seed')).toMatchObject({ type: 'number', value: 42 });
+    expect(pick('maxSize')).toMatchObject({ type: 'range', value: 30 });
+    const options = (key: string) => {
+      const def = pick(key);
+      return def.type === 'select' ? def.options.map((o) => o.value) : [];
+    };
+    expect(options('sizeEncoding')).toEqual(['area', 'radius']);
+    expect(options('sizeScale')).toEqual(['linear', 'sqrt', 'log']);
+    expect(options('colorScale')).toEqual(['auto', 'continuous', 'categorical', 'solid']);
+    for (const def of defs) {
+      expect(def.labelI18n?.['zh-CN'], `${def.key} zh`).toBeTruthy();
+      expect(def.labelI18n?.['en-US'], `${def.key} en`).toBeTruthy();
+      if (def.type === 'select') {
+        for (const o of def.options) {
+          expect(o.labelI18n?.['zh-CN'], `${def.key}.${o.value} zh`).toBeTruthy();
+          expect(o.labelI18n?.['en-US'], `${def.key}.${o.value} en`).toBeTruthy();
+        }
+      }
+    }
+  });
+
+  it('applies updates, clamps the numeric ranges and accepts the legacy colorBy key', async () => {
+    const { plugin } = await startBubble('1 2 3\n');
+    plugin.updateParams({
+      sizeEncoding: 'radius', sizeScale: 'log', maxSize: 99, opacity: 0, jitter: 9, seed: 4.9, labels: 'index',
+    });
+    const state = (plugin as unknown as { state: Record<string, unknown> }).state;
+    expect(state).toMatchObject({
+      sizeEncoding: 'radius', sizeScale: 'log', maxRadius: 60, opacity: 0.1, jitter: 1, seed: 4, labels: 'index',
+    });
+    plugin.updateParams({ colorBy: 'solid' });
+    expect(state.colorScale).toBe('solid');
+    // An out-of-range value clamps to the control's bounds; an unknown option is ignored.
+    plugin.updateParams({ colorScale: 'rainbow', maxSize: 2 });
+    expect(state).toMatchObject({ colorScale: 'solid', maxRadius: 5 });
+  });
+
+  it('warns on empty data, publishes nothing and refuses the export', async () => {
+    const { plugin, exportFile, notify } = await startBubble('x y size\n');
+    const id = plugin.manifest.id;
+    clearScienceOutputs(id);
+    await plugin.loadData?.(new File([''], 'empty.csv'));
+    expect(notify).toHaveBeenCalledWith('warning', expect.stringContaining('No valid bubble data'));
+    expect(getScienceOutputs()[id]).toBeUndefined();
+    plugin.updateParams({ exportCsv: true });
+    expect(exportFile).not.toHaveBeenCalled();
+  });
+
+  it('publishes the size model, the diagnostics, the colour legend and the fingerprint', async () => {
+    const { plugin } = await startBubble('1 2 4 a\n2 3 0 a\n3 4 9 b\n');
+    const id = plugin.manifest.id;
+    const byKey = published(id);
+    expect(byKey.pointCount).toBe('3');
+    expect(byKey.drawn).toBe('2');
+    expect(byKey.rejected).toBe('1');
+    expect(Number(byKey.sizeMin)).toBe(0);
+    expect(Number(byKey.sizeMax)).toBe(9);
+    expect(byKey.sizeEncoding).toBe('area');
+    expect(byKey.sizeScale).toBe('linear');
+    expect(byKey.overlapPairs).toBe('0');
+    expect(byKey.hidden).toBe('0');
+    expect(byKey.colorKind).toBe('categorical');
+    expect(byKey['cat:a']).toBe('2');
+    expect(byKey['cat:b']).toBe('1');
+    expect(byKey.seed).toBe('42');
+    expect(byKey.dataHash).toMatch(/^[0-9a-f]{16}$/);
+    const metrics = getScienceOutputs()[id]!.metrics;
+    expect(metrics.find((m) => m.key === 'rejected')!.severity).toBe('warn');
+    expect(metrics.find((m) => m.key === 'sizeEncoding')!.severity).toBe('info');
+    plugin.updateParams({ sizeEncoding: 'radius' });
+    expect(getScienceOutputs()[id]!.metrics.find((m) => m.key === 'sizeEncoding')!.severity).toBe('warn');
+  });
+
+  it('exports exactly the laid-out bubbles, radii and areas included', async () => {
+    const text = '1 2 4\n2 3 9\n3 4 0\n';
+    const { plugin, exportFile } = await startBubble(text);
+    plugin.updateParams({ exportCsv: true });
+    const textOut = await (exportFile.mock.calls[0]![1] as Blob).text();
+    const [header, ...rows] = textOut.replace(/^\uFEFF/, '').split('\r\n').map((line) => line.split(','));
+    expect(header).toEqual([
+      'row', 'x', 'y', 'size', 'fourth', 'drawn', 'note', 'level', 'radiusPx', 'areaPx2', 'jitterX', 'jitterY', 'color',
+    ]);
+    const marks = layoutBubbles(parseBubbles(text), BUBBLE_MODEL);
+    rows.forEach((cells, i) => {
+      const m = marks[i]!;
+      expect(Number(cells[8])).toBeCloseTo(m.radius, 9);
+      expect(Number(cells[9])).toBeCloseTo(Math.PI * m.radius * m.radius, 9);
+      expect(cells[5]).toBe(m.drawn ? 'yes' : 'no');
+      expect(cells[6]).toBe(m.note);
+    });
+    expect(rows[2]!.slice(5, 7)).toEqual(['no', 'zero size']);
+  });
+
+  it('exports true-size circles in the Figure Studio panel', async () => {
+    const host = figureHost();
+    setFigureSheetHost(host);
+    try {
+      const { plugin } = await startBubble('0 0 1\n1 1 4\n2 2 9\n');
+      plugin.updateParams({ sendToFigure: true });
+      await vi.waitFor(() => expect(host.addPanel).toHaveBeenCalledTimes(1));
+      const spec = panelCalls(host)[0]![1];
+      expect(spec.series).toHaveLength(3);
+      const geometry = plotGeometry(spec);
+      const sx = geometry.plotW / (geometry.xDom[1] - geometry.xDom[0]);
+      const sy = geometry.plotH / (geometry.yDom[1] - geometry.yDom[0]);
+      const extents = spec.series.map((series) => {
+        const xs = series.points!.map((p) => p.x);
+        const ys = series.points!.map((p) => p.y);
+        return [(Math.max(...xs) - Math.min(...xs)) * sx, (Math.max(...ys) - Math.min(...ys)) * sy];
+      });
+      const largest = extents.reduce((best, e) => (e[0]! > best[0]! ? e : best), extents[0]!);
+      // The largest bubble has radius 30: its outline spans 60 px in both axes.
+      expect(largest[0]!).toBeCloseTo(60, 0);
+      expect(Math.abs(largest[0]! - largest[1]!)).toBeLessThan(0.5);
+      expect(extents.every((e) => e[0]! <= 60 + 1e-6 && e[1]! <= 60 + 1e-6)).toBe(true);
+      expect(String(sheetCalls(host)[0]![1].caption)).toContain('area');
+    } finally {
+      setFigureSheetHost(null);
+    }
+  });
+
+  it('draws the bubbles, jitter, legends and tooltip frame without throwing', async () => {
+    const rec = recordingCanvas();
+    const { plugin } = await startBubble(
+      ['0 0 1\n1 1 4 b\n2 2 9 b\n3 1 16 c\n', '4 2 -2 c\n'].join(''),
+      rec.canvas,
+    );
+    for (const labels of ['none', 'index', 'size']) {
+      for (const sizeScale of ['linear', 'sqrt', 'log']) {
+        for (const colorScale of ['auto', 'continuous', 'categorical', 'solid']) {
+          plugin.updateParams({ labels, sizeScale, colorScale, jitter: 0.4, sizeEncoding: 'radius' });
+          plugin.render({ canvas2d: rec.canvas } as unknown as ContainerCapabilities);
+        }
+      }
+    }
+    const texts = rec.texts.map((call) => String(call[0]));
+    expect(texts.some((text) => text.startsWith('radius ∝ size'))).toBe(true);
+    expect(texts.some((text) => /overlap \d+ pairs/.test(text))).toBe(true);
   });
 });
