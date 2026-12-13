@@ -98,6 +98,13 @@ import {
   parseBandSamples,
   type BandModel,
 } from '../packages/plugins/src/builtin/charts/errorband/plugin';
+import {
+  HeatmapPlugin,
+  analyzeMatrix,
+  clusterOrder,
+  normalizeMatrix,
+  rampColor,
+} from '../packages/plugins/src/builtin/charts/heatmap/plugin';
 
 beforeAll(() => {
   (globalThis as { requestAnimationFrame?: unknown }).requestAnimationFrame = () => 1;
@@ -1833,6 +1840,176 @@ describe('error band · plugin', () => {
       expect(spec.series[1]!.dash).toEqual([4, 3]);
       expect(spec.series[1]!.points).toHaveLength(3);
       expect(String(sheetCalls(host)[0]![1].caption)).toContain('confidence interval');
+    } finally {
+      setFigureSheetHost(null);
+    }
+  });
+});
+
+// ---- heatmap (PDF 006) --------------------------------------------------------
+
+describe('heatmap · matrix parser and statistics', () => {
+  it('keeps missing cells and pads ragged rows', () => {
+    expect(normalizeMatrix([[1, null, 'NA'], [4, 5, '']])).toEqual([
+      [1, Number.NaN, Number.NaN],
+      [4, 5, Number.NaN],
+    ]);
+    // A non-numeric token invalidates its row; fewer than 2x2 is not a matrix.
+    expect(normalizeMatrix([[1, 'x'], [2, 3]])).toEqual([]);
+    expect(normalizeMatrix([[1, 2]])).toEqual([]);
+  });
+
+  it('reports extrema, missing cells and a uniform matrix', () => {
+    const stats = analyzeMatrix([[1, 2, 3], [4, Number.NaN, 6]]);
+    expect([stats.min, stats.max, stats.mean, stats.missingCells]).toEqual([1, 6, 3.2, 1]);
+    expect(stats.uniform).toBe(false);
+    const flat = analyzeMatrix([[5, 5], [5, 5]]);
+    expect(flat.uniform).toBe(true);
+    expect(flat.gradientMax).toBe(0);
+  });
+
+  it('derives the gradient magnitude from central differences', () => {
+    const ramp = analyzeMatrix([[0, 1, 2], [0, 1, 2], [0, 1, 2]]);
+    expect(ramp.gradientMean).toBeCloseTo(1, 12);
+    expect(ramp.gradientMax).toBeCloseTo(1, 12);
+    const oblique = analyzeMatrix([[0, 1, 2], [1, 2, 3], [2, 3, 4]]);
+    expect(oblique.gradientMean).toBeCloseTo(Math.SQRT2, 12);
+  });
+
+  it('clips to explicit bounds and counts the clipped cells', () => {
+    const grid = [[0, 1], [2, 3]];
+    const auto = analyzeMatrix(grid);
+    expect([auto.low, auto.high, auto.clippedLow, auto.clippedHigh]).toEqual([0, 3, 0, 0]);
+    const clipped = analyzeMatrix(grid, 1, 2);
+    expect([clipped.low, clipped.high, clipped.clippedLow, clipped.clippedHigh]).toEqual([1, 2, 1, 1]);
+    // A degenerate pair of bounds keeps the automatic domain.
+    expect(analyzeMatrix(grid, 2, 2).low).toBe(0);
+  });
+
+  it('maps the ramps monotonically and clamps out-of-range inputs', () => {
+    const low = rampColor('viridis', -1);
+    const high = rampColor('viridis', 2);
+    expect(low).toEqual(rampColor('viridis', 0));
+    expect(high).toEqual(rampColor('viridis', 1));
+    expect(rampColor('gas', 0.5)).toEqual(rampColor('viridis', 0.5)); // unknown → viridis
+    const mid = rampColor('viridis', 0.5);
+    expect(mid).toEqual([33, 145, 140]);
+  });
+});
+
+describe('heatmap · clustering', () => {
+  it('groups similar rows and is deterministic', () => {
+    const grid = [[1, 1, 1], [1, 1, 2], [9, 9, 9], [9, 9, 8]];
+    const order = clusterOrder(grid, 'rows');
+    expect([...order].sort((a, b) => a - b)).toEqual([0, 1, 2, 3]);
+    expect(Math.abs(order.indexOf(0) - order.indexOf(1))).toBe(1);
+    expect(Math.abs(order.indexOf(2) - order.indexOf(3))).toBe(1);
+    expect(clusterOrder(grid, 'rows')).toEqual(order);
+    expect(clusterOrder(grid, 'cols')).toHaveLength(3);
+    // Fewer than three vectors keep the source order.
+    expect(clusterOrder([[1, 2], [3, 4]], 'rows')).toEqual([0, 1]);
+  });
+});
+
+async function startHeatmap(parsed: unknown) {
+  const out = fakeApi();
+  const plugin = new HeatmapPlugin();
+  await plugin.init(out.api);
+  await plugin.loadData?.(new File([JSON.stringify(parsed)], 'matrix.json'));
+  return { plugin, ...out };
+}
+
+describe('heatmap · plugin', () => {
+  it('declares the spec parameters with the documented defaults and bilingual labels', async () => {
+    const { plugin } = await startHeatmap([[0, 1], [2, 3]]);
+    const defs = plugin.getParams();
+    const pick = (key: string) => defs.find((d: ParamDefinition) => d.key === key)!;
+    expect(pick('interpolation')).toMatchObject({ type: 'select', value: 'nearest' });
+    expect(pick('colorScale')).toMatchObject({ type: 'select', value: 'viridis' });
+    expect(pick('clipLow')).toMatchObject({ type: 'number', value: 0 });
+    expect(pick('clipHigh')).toMatchObject({ type: 'number', value: 0 });
+    expect(pick('clusterRows')).toMatchObject({ type: 'checkbox', value: false });
+    expect(pick('seed')).toMatchObject({ type: 'number', value: 42 });
+    const options = (key: string) => {
+      const def = pick(key);
+      return def.type === 'select' ? def.options.map((o) => o.value) : [];
+    };
+    expect(options('interpolation')).toEqual(['nearest', 'bilinear', 'cubic']);
+    expect(options('colorScale')).toEqual(['viridis', 'plasma', 'inferno', 'magma', 'gray']);
+    for (const def of defs) {
+      expect(def.labelI18n?.['zh-CN'], `${def.key} zh`).toBeTruthy();
+      expect(def.labelI18n?.['en-US'], `${def.key} en`).toBeTruthy();
+    }
+  });
+
+  it('applies updates, accepts the legacy palette key and clamps the bounds', async () => {
+    const { plugin } = await startHeatmap([[0, 1], [2, 3]]);
+    plugin.updateParams({ interpolation: 'cubic', clipLow: 1, clipHigh: 2, clusterRows: true, seed: 7.9 });
+    const state = (plugin as unknown as { state: Record<string, unknown> }).state;
+    expect(state).toMatchObject({ interpolation: 'cubic', clipLow: 1, clipHigh: 2, clusterRows: true, seed: 7 });
+    plugin.updateParams({ palette: 'plasma', interpolation: 'smooth', colorScale: 'rainbow' });
+    expect(state).toMatchObject({ colorScale: 'plasma', interpolation: 'cubic' });
+  });
+
+  it('publishes the extrema, gradients, missing cells and clipping', async () => {
+    const { plugin } = await startHeatmap([[1, null, 3], [4, 5, 6]]);
+    const byKey = published(plugin.manifest.id);
+    expect(byKey.gridSize).toBe('3×2');
+    expect(Number(byKey.min)).toBe(1);
+    expect(Number(byKey.max)).toBe(6);
+    expect(byKey.missingCells).toBe('1');
+    expect(Number(byKey.gradientMean)).toBeGreaterThan(0);
+    expect(byKey.uniform).toBe('no');
+    expect(byKey.colorScale).toBe('viridis');
+    expect(byKey.seed).toBe('42');
+    expect(byKey.dataHash).toMatch(/^[0-9a-f]{16}$/);
+    plugin.updateParams({ clipLow: 2, clipHigh: 4 });
+    const clipped = published(plugin.manifest.id);
+    // One cell below the low bound (1) and two above the high bound (5, 6).
+    expect(clipped.clipped).toBe('1/2');
+    expect(clipped.clusterRows).toBeUndefined();
+    plugin.updateParams({ clusterRows: true });
+    expect(published(plugin.manifest.id).clusterRows).toBeTruthy();
+  });
+
+  it('exports every cell exactly and refuses before data', async () => {
+    const grid = [[0, 1], [2, null]];
+    const { plugin, exportFile } = await startHeatmap(grid);
+    plugin.updateParams({ exportCsv: true, ...({}) });
+    const lines = (await (exportFile.mock.calls[0]![1] as Blob).text())
+      .replace(/^\uFEFF/, '')
+      .split('\r\n');
+    expect(lines[0]).toBe('row,col,rowLabel,colLabel,value');
+    expect(lines.slice(1)).toEqual(['0,0,,,0', '0,1,,,1', '1,0,,,2', '1,1,,,']);
+    // Element-wise reconciliation: every finite CSV value equals the source.
+    const source = [[0, 1], [2, Number.NaN]];
+    lines.slice(1).forEach((line) => {
+      const [j, i, , , value] = line.split(',');
+      const expected = source[Number(j)]![Number(i)]!;
+      if (Number.isNaN(expected)) expect(value).toBe('');
+      else expect(Number(value)).toBeCloseTo(expected, 12);
+    });
+    const fresh = new HeatmapPlugin();
+    const api = fakeApi();
+    await fresh.init(api.api);
+    fresh.updateParams({ exportCsv: true });
+    expect(api.exportFile).not.toHaveBeenCalled();
+    expect(api.notify).toHaveBeenCalledWith('warning', expect.any(String));
+  });
+
+  it('pushes the clipped field into the Figure Studio panel', async () => {
+    const host = figureHost();
+    setFigureSheetHost(host);
+    try {
+      const { plugin } = await startHeatmap([[0, 1, 2], [3, 4, 5], [6, 7, 8]]);
+      plugin.updateParams({ clipLow: 2, clipHigh: 6, colorScale: 'plasma', sendToFigure: true });
+      await vi.waitFor(() => expect(host.addPanel).toHaveBeenCalledTimes(1));
+      const spec = panelCalls(host)[0]![1];
+      expect(spec.series).toHaveLength(1);
+      expect(spec.series[0]!.kind).toBe('field');
+      expect(spec.series[0]!.field!.domain).toEqual([2, 6]);
+      expect(spec.title).toContain('plasma');
+      expect(String(sheetCalls(host)[0]![1].caption)).toContain('plasma');
     } finally {
       setFigureSheetHost(null);
     }

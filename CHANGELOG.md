@@ -10,6 +10,10 @@ All notable changes to Ergalics Studio are documented here. The format follows [
 
 ## [Unreleased]
 
+- 热力图科研化（需求清单 006）：插值可选最近格点 / 双线性 / 三次（Catmull–Rom，只影响像素外观），色标可选 viridis / plasma / inferno / magma / 灰度并声明裁剪上下限；缺失格点（null / NA / NaN）保留、按灰色绘制并计数，极值、均值、梯度模长与裁剪计数进入科学输出条；行列可选平均连接聚类重排（超过 200 行 / 列时跳过）；矩阵 CSV 逐元素对账；Figure Studio 以带色标的矢量场导出
+
+- Research-grade heatmap (spec 006): interpolation is nearest cell / bilinear / cubic (Catmull–Rom, pixels only), the colour scale is viridis / plasma / inferno / magma / gray with explicit clip bounds; missing cells (null / NA / NaN) are kept, drawn in grey and counted, and the extrema, mean, gradient magnitude and clipping counts reach the science strip; rows and columns can be reordered by average-linkage clustering (skipped beyond 200); the matrix CSV reconciles every cell; Figure Studio exports the vector field with its colour bar
+
 - 误差带图科研化（需求清单 005）：误差类型可选标准差 / 标准误 / 置信区间 / 预测区间，方法可选解析法或自助法（对区间端点重抽样取分位数，重采样次数小于 2 时回退解析法并计数）；重复的 x 视为重复观测，逐点计算带宽，样本量标注在图下（带宽随 n 变化，SE ∝ 1/√n）；科学输出条发布带宽范围、实际覆盖率与名义 1 − α 的差、样本量、模型、seed 与数据指纹；CSV 逐点对账；Figure Studio 以中心线和上下虚线导出（不导出半透明填充）
 
 - Research-grade error band (spec 005): the error kind is SD / SE / confidence / prediction and the method analytic or bootstrap (resampling the endpoints and taking percentiles; fewer than two resamples fall back to the analytic rule and are counted); repeated x values are repeated observations, the band is computed per x and the sample size is annotated (the width follows n, SE ∝ 1/√n); the science strip publishes the band range, the observed coverage against the nominal 1 − α, the sample sizes, the model, the seed and the data fingerprint; the CSV reconciles every point; Figure Studio exports the centre line and the two bounds as dashed lines (no translucent fill)

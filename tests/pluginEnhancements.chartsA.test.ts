@@ -4,8 +4,8 @@
 //     every plugin — a canvas-level unified export menu (CentralArea) owns
 //     PNG now. Among chart plugins, CSV export survives only on the
 //     computed-stat plugins (histogram, box plot, QQ plot, research-grade
-//     contour and error band); the passthrough charts (scatter, time series,
-//     heatmap) declare no export buttons at all.
+//     contour, error band and heatmap); the passthrough charts (scatter, time
+//     series) declare no export buttons at all.
 //   - CSV export of the plugin's computed data (and no-op when empty)
 //   - New analytical toggles: scatter trend line, time-series rolling mean,
 //     histogram cumulative/density, box-plot mean marker
@@ -128,12 +128,19 @@ const COMPUTED_CASES: ComputedCaseDef[] = [
     Ctor: ErrorBandPlugin,
     file: CSV('band.csv', '0,1,0.1\n1,2,0.2\n'),
   },
+  {
+    // Research spec 006: the matrix CSV reconciles every cell.
+    name: 'heatmap',
+    base: 'heatmap',
+    header: 'row,col,rowLabel,colLabel,value',
+    Ctor: HeatmapPlugin,
+    file: CSV('matrix.json', JSON.stringify([[0, 1], [2, 3]])),
+  },
 ];
 
 const PASSTHROUGH_CASES: PassthroughCaseDef[] = [
   { name: 'scatter', Ctor: ScatterPlugin },
   { name: 'timeSeries', Ctor: TimeSeriesPlugin },
-  { name: 'heatmap', Ctor: HeatmapPlugin },
 ];
 
 describe.each(COMPUTED_CASES)('$name CSV export', (c) => {
