@@ -1,14 +1,17 @@
 // math-odefield kernel tests — parser, RK4, Newton, eigenvalues, manifolds
 import { describe, it, expect } from 'vitest';
 import {
+  adamsBashforth2Step,
   classifyEquilibrium,
   compileReal2,
   eigenvalues2x2,
   integrateStream,
+  integrateWithDiagnostics,
   newtonEquilibrium,
   numericJacobian,
   ODE_PRESETS,
   rk4Step,
+  rk45Step,
   runOdefieldBenchmarks,
   saddleManifoldDeviation,
   type VectorField,
@@ -189,6 +192,9 @@ describe('embedded validation benchmarks', () => {
       'lv-equilibrium',
       'eigen-closed-form',
       'saddle-manifold',
+      'rk45-embedded-error',
+      'convergence-orders',
+      'energy-drift',
     ]);
     for (const b of bench) expect(b.passed, b.id).toBe(true);
     const byId = new Map(bench.map((b) => [b.id, b]));
@@ -196,5 +202,59 @@ describe('embedded validation benchmarks', () => {
     expect(byId.get('lv-equilibrium')!.relErr).toBeLessThan(1e-6);
     expect(byId.get('eigen-closed-form')!.relErr).toBeLessThan(1e-9);
     expect(byId.get('saddle-manifold')!.relErr).toBeLessThan(1e-6);
+    expect(byId.get('rk45-embedded-error')!.relErr).toBeLessThan(1e-9);
+    expect(byId.get('convergence-orders')!.relErr).toBeLessThan(0.2);
+    expect(byId.get('energy-drift')!.relErr).toBeLessThan(1e-8);
+  });
+});
+
+describe('advanced integrators and diagnostics', () => {
+  const expField: VectorField = (x, y) => [x, y];
+
+  it('Dormand–Prince RK5(4) step matches e^h to 5th order with a positive error estimate', () => {
+    const h = 0.01;
+    const s = rk45Step(expField, 0, 1, h);
+    expect(s.next[1]).toBeCloseTo(Math.exp(h), 11);
+    expect(s.error).toBeGreaterThan(0);
+    expect(s.error).toBeLessThan(1e-10);
+    // Embedded lower order must differ from the 5th-order solution.
+    expect(Math.abs(s.next[1] - s.lower[1])).toBeCloseTo(s.error, 12);
+  });
+
+  it('two-step Adams–Bashforth integrates y\u2032=y with 2nd-order accuracy', () => {
+    const diag = integrateWithDiagnostics(expField, 0, 1, {
+      integrator: 'ab2', dt: 0.01, steps: 100, tEnd: 1,
+    });
+    expect(diag.end[1]).toBeCloseTo(Math.E, 3);
+    expect(diag.stable).toBe(true);
+    expect(diag.convergenceOrder).toBeGreaterThan(1.8);
+    expect(diag.convergenceOrder).toBeLessThan(2.6);
+  });
+
+  it('adamsBashforth2Step seeds correctly from an analytic derivative', () => {
+    // At (0,1) on y'=y, f=(0,1); with a prior derivative fPrev=(0,1) AB2 reduces to x+h·f.
+    const next = adamsBashforth2Step(expField, 0, 1, 0, 1, 0.001);
+    expect(next[1]).toBeCloseTo(1 + 0.001, 10);
+  });
+
+  it('reports empirical convergence orders ≈ 4 (RK4) and ≈ 5 (RK45)', () => {
+    const rk4 = integrateWithDiagnostics(expField, 0, 1, { integrator: 'rk4', dt: 0.05, steps: 20, tEnd: 1 });
+    const rk45 = integrateWithDiagnostics(expField, 0, 1, { integrator: 'rk45', dt: 0.05, steps: 20, tEnd: 1 });
+    expect(rk4.convergenceOrder!).toBeGreaterThan(3.7);
+    expect(rk4.convergenceOrder!).toBeLessThan(4.3);
+    expect(rk45.convergenceOrder!).toBeGreaterThan(4.5);
+    expect(rk45.convergenceOrder!).toBeLessThan(5.3);
+  });
+
+  it('tracks energy drift of the harmonic oscillator over one period', () => {
+    const ho: VectorField = (x, y) => [y, -x];
+    const diag = integrateWithDiagnostics(ho, 1, 0, {
+      integrator: 'rk4', dt: (2 * Math.PI) / 628, steps: 628, tEnd: 2 * Math.PI,
+      energy: (x, y) => x * x + y * y,
+    });
+    expect(diag.energyDrift!).toBeLessThan(1e-8);
+    expect(diag.end[0]).toBeCloseTo(1, 5);
+    expect(diag.end[1]).toBeCloseTo(0, 5);
+    expect(diag.maxLocalError).toBe(0); // fixed-step RK4 has no embedded estimate
   });
 });

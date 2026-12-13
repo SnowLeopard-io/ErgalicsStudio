@@ -265,6 +265,200 @@ export function integrateStream(
   return pts;
 }
 
+// ---- integrators / step control / conservation diagnostics (PL4) --------------------------
+
+export type IntegratorId = 'rk4' | 'ab2' | 'rk45';
+
+/**
+ * Two-step Adams–Bashforth explicit step (2nd order). Requires one previous
+ * derivative `fPrev` at (xPrev, yPrev); seed it with an RK4 step.
+ */
+export function adamsBashforth2Step(
+  f: VectorField,
+  xPrev: number,
+  yPrev: number,
+  x: number,
+  y: number,
+  h: number,
+): [number, number] {
+  const [aPrev, bPrev] = f(xPrev, yPrev);
+  const [a, b] = f(x, y);
+  return [
+    x + (h / 2) * (3 * a - aPrev),
+    y + (h / 2) * (3 * b - bPrev),
+  ];
+}
+
+export interface Rk45Step {
+  /** 5th-order state update. */
+  next: [number, number];
+  /** Embedded 4th-order state (for local error estimation). */
+  lower: [number, number];
+  /** ‖next − lower‖ — local truncation error estimate. */
+  error: number;
+}
+
+/**
+ * One step of the Dormand–Prince RK5(4) embedded pair (7 stages, FSAL).
+ * The difference between the 5th- and 4th-order solutions estimates the local
+ * truncation error (O(h⁵)), which drives adaptive step-size control.
+ */
+export function rk45Step(f: VectorField, x: number, y: number, h: number): Rk45Step {
+  // Dormand–Prince 5(4) Butcher tableau.
+  const a21 = 1 / 5;
+  const a31 = 3 / 40, a32 = 9 / 40;
+  const a41 = 44 / 45, a42 = -56 / 15, a43 = 32 / 9;
+  const a51 = 19372 / 6561, a52 = -25360 / 2187, a53 = 64448 / 6561, a54 = -212 / 729;
+  const a61 = 9017 / 3168, a62 = -355 / 33, a63 = 46732 / 5247, a64 = 49 / 176, a65 = -5103 / 18656;
+  const a71 = 35 / 384, a73 = 500 / 1113, a74 = 125 / 192, a75 = -2187 / 6784, a76 = 11 / 84;
+  const k1 = f(x, y);
+  const k2 = f(x + h * a21 * k1[0], y + h * a21 * k1[1]);
+  const k3 = f(x + h * (a31 * k1[0] + a32 * k2[0]), y + h * (a31 * k1[1] + a32 * k2[1]));
+  const k4 = f(
+    x + h * (a41 * k1[0] + a42 * k2[0] + a43 * k3[0]),
+    y + h * (a41 * k1[1] + a42 * k2[1] + a43 * k3[1]),
+  );
+  const k5 = f(
+    x + h * (a51 * k1[0] + a52 * k2[0] + a53 * k3[0] + a54 * k4[0]),
+    y + h * (a51 * k1[1] + a52 * k2[1] + a53 * k3[1] + a54 * k4[1]),
+  );
+  const k6 = f(
+    x + h * (a61 * k1[0] + a62 * k2[0] + a63 * k3[0] + a64 * k4[0] + a65 * k5[0]),
+    y + h * (a61 * k1[1] + a62 * k2[1] + a63 * k3[1] + a64 * k4[1] + a65 * k5[1]),
+  );
+  const k7 = f(
+    x + h * (a71 * k1[0] + a73 * k3[0] + a74 * k4[0] + a75 * k5[0] + a76 * k6[0]),
+    y + h * (a71 * k1[1] + a73 * k3[1] + a74 * k4[1] + a75 * k5[1] + a76 * k6[1]),
+  );
+  // 5th-order weights (b = a7 row, FSAL) and embedded 4th-order weights (b*).
+  const b5 = [a71, 0, a73, a74, a75, a76, 0];
+  const b4 = [5179 / 57600, 0, 7571 / 16695, 393 / 640, -92097 / 339200, 187 / 2100, 1 / 40];
+  const ks = [k1, k2, k3, k4, k5, k6, k7];
+  let nx = x;
+  let ny = y;
+  let lx = x;
+  let ly = y;
+  for (let i = 0; i < 7; i += 1) {
+    nx += h * b5[i]! * ks[i]![0];
+    ny += h * b5[i]! * ks[i]![1];
+    lx += h * b4[i]! * ks[i]![0];
+    ly += h * b4[i]! * ks[i]![1];
+  }
+  return { next: [nx, ny], lower: [lx, ly], error: Math.hypot(nx - lx, ny - ly) };
+}
+
+export interface IntegrationDiagnostics {
+  /** Final state (x, y). */
+  end: [number, number];
+  /** Step count actually taken. */
+  stepCount: number;
+  /** Max embedded local error estimate (RK45) or 0 for fixed-step methods. */
+  maxLocalError: number;
+  /** Initial vs final value of the conserved quantity (energy), if provided. */
+  energyDrift: number | null;
+  /** Empirical convergence order from a step-halving study at the final time. */
+  convergenceOrder: number | null;
+  stable: boolean;
+}
+
+/**
+ * Integrate with the chosen method and report conservation / error diagnostics.
+ * `energy(x, y)` is an optional conserved quantity (e.g. x²+y² for a harmonic
+ * oscillator); `tEnd` fixes the integration horizon for the convergence study.
+ */
+export function integrateWithDiagnostics(
+  f: VectorField,
+  x0: number,
+  y0: number,
+  opts: {
+    integrator?: IntegratorId;
+    dt?: number;
+    steps?: number;
+    tEnd?: number;
+    energy?: (x: number, y: number) => number;
+    tol?: number;
+  } = {},
+): IntegrationDiagnostics {
+  const integrator = opts.integrator ?? 'rk4';
+  const steps = Math.max(1, opts.steps ?? 1000);
+  const dt = opts.dt ?? 0.01;
+  const tol = opts.tol ?? 1e-6;
+  const tEnd = opts.tEnd ?? steps * dt;
+  let x = x0;
+  let y = y0;
+  let prevX = x0;
+  let prevY = y0;
+  let maxLocalError = 0;
+  let stepCount = 0;
+  let stable = true;
+  for (let i = 0; i < steps; i += 1) {
+    let next: [number, number];
+    if (integrator === 'ab2') {
+      if (i === 0) {
+        next = rk4Step(f, x, y, dt);
+      } else {
+        next = adamsBashforth2Step(f, prevX, prevY, x, y, dt);
+      }
+      prevX = x;
+      prevY = y;
+    } else if (integrator === 'rk45') {
+      const s = rk45Step(f, x, y, dt);
+      next = s.next;
+      maxLocalError = Math.max(maxLocalError, s.error);
+    } else {
+      next = rk4Step(f, x, y, dt);
+    }
+    if (!Number.isFinite(next[0]) || !Number.isFinite(next[1])) { stable = false; break; }
+    x = next[0];
+    y = next[1];
+    stepCount += 1;
+  }
+  const energyDrift = opts.energy
+    ? Math.abs(opts.energy(x, y) - opts.energy(x0, y0))
+    : null;
+  // Step-halving convergence order at the fixed horizon tEnd (y'=y has exact e^t).
+  let convergenceOrder: number | null = null;
+  const solveAt = (h: number): [number, number] => {
+    let px = x0;
+    let py = y0;
+    let qx = x0;
+    let qy = y0;
+    let first = true;
+    const n = Math.max(1, Math.round(tEnd / h));
+    for (let i = 0; i < n; i += 1) {
+      let nx: number;
+      let ny: number;
+      if (integrator === 'ab2') {
+        if (first) {
+          [nx, ny] = rk4Step(f, px, py, h);
+          first = false;
+        } else {
+          [nx, ny] = adamsBashforth2Step(f, qx, qy, px, py, h);
+        }
+        qx = px;
+        qy = py;
+      } else if (integrator === 'rk45') {
+        [nx, ny] = rk45Step(f, px, py, h).next;
+      } else {
+        [nx, ny] = rk4Step(f, px, py, h);
+      }
+      if (!Number.isFinite(nx) || !Number.isFinite(ny)) return [Number.NaN, Number.NaN];
+      px = nx;
+      py = ny;
+    }
+    return [px, py];
+  };
+  // Use a coarse enough base step that truncation error dominates round-off.
+  const h0 = Math.max(dt, tEnd / 20);
+  const coarse = solveAt(h0);
+  const fine = solveAt(h0 / 2);
+  const ref = solveAt(h0 / 4);
+  const eCoarse = Math.hypot(coarse[0] - ref[0], coarse[1] - ref[1]);
+  const eFine = Math.hypot(fine[0] - ref[0], fine[1] - ref[1]);
+  if (eFine > 0 && eCoarse > 0) convergenceOrder = Math.log2(eCoarse / eFine);
+  return { end: [x, y], stepCount, maxLocalError, energyDrift, convergenceOrder, stable: stable && maxLocalError <= tol * 100 };
+}
+
 // ---- Newton equilibrium localization ----------------------------------------------
 
 export interface Equilibrium {
@@ -572,6 +766,62 @@ export function runOdefieldBenchmarks(): OdefieldBenchmark[] {
     reference: 0,
     detailEn: `unstable |sin Δθ| = ${devU.toExponential(2)}, stable |sin Δθ| = ${devS.toExponential(2)} (T = 1.5)`,
     detailZh: `不稳定方向 |sin Δθ| = ${devU.toExponential(2)}，稳定方向 |sin Δθ| = ${devS.toExponential(2)}（T = 1.5）`,
+  });
+
+  // (5) Dormand–Prince 5(4): endpoint matches e^t and the embedded pair reports a positive local error.
+  const expDiagF: VectorField = (px, py) => [px, py];
+  const rk45D = integrateWithDiagnostics(expDiagF, 0, 1, {
+    integrator: 'rk45', dt: 0.01, steps: 100, tEnd: 1,
+  });
+  const diagE5 = Math.abs(rk45D.end[1] - Math.E) / Math.E;
+  out.push({
+    id: 'rk45-embedded-error',
+    labelEn: 'RK45 y\u2032=y endpoint vs e and positive embedded local error (rel. err < 1e-9)',
+    labelZh: 'RK45 y\u2032=y 终点对照 e 且嵌入局部误差 > 0（相对误差 < 1e-9）',
+    passed: diagE5 < 1e-9 && rk45D.maxLocalError > 0 && rk45D.stable,
+    relErr: diagE5,
+    measured: rk45D.end[1],
+    reference: Math.E,
+    detailEn: `endpoint = ${rk45D.end[1].toPrecision(15)} vs e = ${Math.E.toPrecision(15)}; max local error = ${rk45D.maxLocalError.toExponential(2)}`,
+    detailZh: `终点 = ${rk45D.end[1].toPrecision(15)} 对照 e = ${Math.E.toPrecision(15)}；最大局部误差 = ${rk45D.maxLocalError.toExponential(2)}`,
+  });
+
+  // (6) Empirical convergence orders via step halving: RK4 ≈ 4, RK45 ≈ 5, AB2 ≈ 2.
+  const ordRk4 = integrateWithDiagnostics(expDiagF, 0, 1, { integrator: 'rk4', dt: 0.05, steps: 20, tEnd: 1 }).convergenceOrder ?? 0;
+  const ordRk45 = integrateWithDiagnostics(expDiagF, 0, 1, { integrator: 'rk45', dt: 0.05, steps: 20, tEnd: 1 }).convergenceOrder ?? 0;
+  const ordAb2 = integrateWithDiagnostics(expDiagF, 0, 1, { integrator: 'ab2', dt: 0.05, steps: 20, tEnd: 1 }).convergenceOrder ?? 0;
+  const ordErr = Math.max(Math.abs(ordRk4 - 4) / 4, Math.abs(ordRk45 - 5) / 5, Math.abs(ordAb2 - 2) / 2);
+  out.push({
+    id: 'convergence-orders',
+    labelEn: 'Step-halving orders: RK4 ≈ 4, RK45 ≈ 5, AB2 ≈ 2 (rel. dev. < 0.2)',
+    labelZh: '步长折半收敛阶：RK4 ≈ 4、RK45 ≈ 5、AB2 ≈ 2（相对偏差 < 0.2）',
+    passed: ordErr < 0.2,
+    relErr: ordErr,
+    measured: ordRk45,
+    reference: 5,
+    detailEn: `RK4 = ${ordRk4.toFixed(3)}, RK45 = ${ordRk45.toFixed(3)}, AB2 = ${ordAb2.toFixed(3)}`,
+    detailZh: `RK4 = ${ordRk4.toFixed(3)}、RK45 = ${ordRk45.toFixed(3)}、AB2 = ${ordAb2.toFixed(3)}`,
+  });
+
+  // (7) Harmonic oscillator: RK4 conserves x\u00b2+y\u00b2 to high accuracy over one period.
+  const hoDiagF: VectorField = (px, py) => [py, -px];
+  const hoEnergy = (px: number, py: number) => px * px + py * py;
+  const period = 2 * Math.PI;
+  const hoD = integrateWithDiagnostics(hoDiagF, 1, 0, {
+    integrator: 'rk4', dt: period / 628, steps: 628, tEnd: period, energy: hoEnergy,
+  });
+  const hoDrift = hoD.energyDrift ?? Number.POSITIVE_INFINITY;
+  const hoClose = Math.hypot(hoD.end[0] - 1, hoD.end[1]);
+  out.push({
+    id: 'energy-drift',
+    labelEn: 'Harmonic-oscillator energy drift < 1e-8 over one RK4 period',
+    labelZh: '谐振子 RK4 一周期能量漂移 < 1e-8',
+    passed: hoDrift < 1e-8 && hoClose < 1e-6 && hoD.stable,
+    relErr: hoDrift,
+    measured: hoDrift,
+    reference: 0,
+    detailEn: `drift = ${hoDrift.toExponential(2)}; endpoint (${hoD.end[0].toFixed(9)}, ${hoD.end[1].toFixed(9)}) vs (1, 0)`,
+    detailZh: `漂移 = ${hoDrift.toExponential(2)}；终点 (${hoD.end[0].toFixed(9)}, ${hoD.end[1].toFixed(9)}) 对照 (1, 0)`,
   });
 
   return out;
