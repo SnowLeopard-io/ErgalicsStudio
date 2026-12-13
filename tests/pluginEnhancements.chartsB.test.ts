@@ -129,7 +129,6 @@ interface PassthroughCaseDef {
 }
 
 const PASSTHROUGH_CASES: PassthroughCaseDef[] = [
-  { id: 'sankey', make: () => new SankeyPlugin() },
   { id: 'treemap', make: () => new TreemapPlugin() },
 ];
 
@@ -406,6 +405,56 @@ describe('radar chart CSV export (research-grade plugin)', () => {
   it('refuses CSV export before data is loaded', async () => {
     const { api, exportFile, notify } = fakeApi();
     const plugin = new PolarPlotPlugin();
+    await plugin.init(api);
+    plugin.updateParams!({ exportCsv: true });
+    expect(exportFile).not.toHaveBeenCalled();
+    expect(notify).toHaveBeenCalledWith('warning', expect.any(String));
+  });
+});
+
+// ---- sankey flow table (research-grade plugin) -----------------------------
+//
+// Research spec 016 requires a flow table that reconciles every ribbon, so the
+// sankey diagram left the passthrough group above.
+
+describe('sankey flow CSV export (research-grade plugin)', () => {
+  it('declares exactly an exportCsv button and no PNG export', async () => {
+    const { api } = fakeApi();
+    const plugin = new SankeyPlugin();
+    await plugin.init(api);
+    const defs = await Promise.resolve(plugin.getParams());
+    const csv = buttonDef(defs, 'exportCsv');
+    expect(csv.type).toBe('button');
+    if (csv.type !== 'button') throw new Error('exportCsv is not a button');
+    expect(csv.action).toBe('exportCsv');
+    expect(defs.filter((d) => d.key.startsWith('export')).map((d) => d.key)).toEqual(['exportCsv']);
+  });
+
+  it('exports one row per flow with the rounded value and the endpoint totals', async () => {
+    const { api, exportFile } = fakeApi();
+    const plugin = new SankeyPlugin();
+    await startWith(plugin, api, new File(['A,B,10\nB,C,10\n'], 'flow.csv'));
+    plugin.updateParams!({ exportCsv: true });
+    const lines = (await csvText(exportFile)).split('\r\n');
+    expect(lines[0]).toBe('source,target,value,drawnValue,drawn,note,share,sourceOutflow,targetInflow');
+    expect(lines[1]).toBe('A,B,10,10,yes,,0.500000,10,10');
+    expect(lines[2]).toBe('B,C,10,10,yes,,0.500000,10,10');
+  });
+
+  it('keeps a cycled edge in the table with drawn = no', async () => {
+    const { api, exportFile } = fakeApi();
+    const plugin = new SankeyPlugin();
+    await startWith(plugin, api, new File(['A,B,5\nB,A,3\n'], 'cycle.csv'));
+    plugin.updateParams!({ exportCsv: true });
+    const lines = (await csvText(exportFile)).split('\r\n');
+    expect(lines[1]).toBe('A,B,5,5,yes,,1.00000,5,5');
+    expect(lines[2]!.split(',')[4]).toBe('no');
+    expect(lines[2]!.split(',')[5]).toBe('cycle');
+  });
+
+  it('refuses CSV export before data is loaded', async () => {
+    const { api, exportFile, notify } = fakeApi();
+    const plugin = new SankeyPlugin();
     await plugin.init(api);
     plugin.updateParams!({ exportCsv: true });
     expect(exportFile).not.toHaveBeenCalled();

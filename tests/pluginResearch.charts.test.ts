@@ -180,6 +180,20 @@ import {
   qqBand,
   shapiroFranciaTest,
 } from '../packages/plugins/src/builtin/charts/qqplot/distributions';
+import { SankeyPlugin } from '../packages/plugins/src/builtin/charts/sankey/plugin';
+import {
+  analyseSankey,
+  countCrossings,
+  layoutFingerprint as sankeyLayoutFingerprint,
+  layoutSankey,
+  parseSankeyData,
+  resolveSankeyColumns,
+  ribbonBoundary,
+  roundingUnit,
+  roundValue,
+  SANKEY_FRAME,
+  type SankeyAnalysis,
+} from '../packages/plugins/src/builtin/charts/sankey/flow';
 
 beforeAll(() => {
   (globalThis as { requestAnimationFrame?: unknown }).requestAnimationFrame = () => 1;
@@ -3301,6 +3315,352 @@ describe('Q–Q plot · plugin', () => {
       expect(spec.series.map((s) => s.kind)).toEqual(['scatter', 'line', 'line', 'line']);
       expect(spec.series[1]!.name).toBe('reference');
       expect(spec.title).toContain('normal');
+    } finally {
+      setFigureSheetHost(null);
+    }
+  });
+});
+
+
+// ---- Sankey diagram (PDF 016) -------------------------------------------------
+
+/** Balanced: A → B → {C, D}; every transshipment node balances exactly. */
+const BALANCED_FLOW = 'A,B,10\nB,C,6\nB,D,4\n';
+
+function sankey(text: string, patch: Partial<{ tolerance: number; rounding: number }> = {}): SankeyAnalysis {
+  return analyseSankey(parseSankeyData(text), { tolerance: 1e-6, rounding: 6, ...patch });
+}
+
+describe('sankey · node and edge contract', () => {
+  it('resolves a named header and falls back to the positional columns', () => {
+    const named = resolveSankeyColumns([['target', 'source', 'weight'], ['B', 'A', '3']]);
+    expect(named).toEqual({ source: 1, target: 0, value: 2, hasHeader: true });
+    const chinese = resolveSankeyColumns([['源', '目标', '流量'], ['A', 'B', '3']]);
+    expect(chinese).toEqual({ source: 0, target: 1, value: 2, hasHeader: true });
+    expect(resolveSankeyColumns([['A', 'B', '3']])).toEqual({ source: 0, target: 1, value: 2, hasHeader: false });
+    const parsed = parseSankeyData('source,target,value\nA,B,10\nB,C,10');
+    expect(parsed.links).toEqual([
+      { source: 'A', target: 'B', value: 10 },
+      { source: 'B', target: 'C', value: 10 },
+    ]);
+  });
+
+  it('keeps the magnitude of a negative flow and records the sign as an issue', () => {
+    const parsed = parseSankeyData('A,B,-5\nB,C,5\n');
+    expect(parsed.links[0]).toEqual({ source: 'A', target: 'B', value: 5, negative: true });
+    const negative = parsed.issues.find((issue) => issue.kind === 'negative')!;
+    expect(negative.count).toBe(1);
+    expect(negative.detail).toContain('B');
+    const analysis = analyseSankey(parsed, { tolerance: 1e-6, rounding: 6 });
+    expect(analysis.links[0]!.raw).toBe(5);
+    expect(analysis.links[0]!.note).toBe('negative');
+    expect(analysis.conservation.status).toBe('PASS');
+  });
+
+  it('drops self loops before the layout instead of bending them into a ribbon', () => {
+    const parsed = parseSankeyData('A,A,3\nA,B,4\nB,C,4\n');
+    expect(parsed.issues.find((issue) => issue.kind === 'self-loop')!.count).toBe(1);
+    expect(parsed.links).toEqual([
+      { source: 'A', target: 'B', value: 4 },
+      { source: 'B', target: 'C', value: 4 },
+    ]);
+    expect(parsed.nodes).toEqual(['A', 'B', 'C']);
+  });
+
+  it('reports duplicated edges, unreadable cells and missing endpoints', () => {
+    const parsed = parseSankeyData('A,B,1\nA,B,2\nC,D,abc\n, E,3\n');
+    expect(parsed.issues.find((issue) => issue.kind === 'duplicate')!.count).toBe(1);
+    const invalid = parsed.issues.find((issue) => issue.kind === 'invalid')!;
+    expect(invalid.count).toBe(1);
+    expect(invalid.detail).toContain('line 3');
+    expect(parsed.issues.find((issue) => issue.kind === 'missing')!.count).toBe(1);
+    // The two good rows survive: both A→B edges stack, C→D is dropped.
+    expect(parsed.links.map((link) => `${link.source}-${link.target}:${link.value}`)).toEqual(['A-B:1', 'A-B:2']);
+  });
+
+  it('counts a value-less edge as one unit and reports declared isolated nodes', () => {
+    const units = parseSankeyData('A,B\nB,C\n');
+    expect(units.links.map((link) => link.value)).toEqual([1, 1]);
+    expect(units.issues.find((issue) => issue.kind === 'unit')!.count).toBe(2);
+    expect(units.hasValues).toBe(false);
+
+    const json = parseSankeyData(JSON.stringify({ nodes: [{ id: 'A' }, { id: 'B' }, { id: 'Z' }], links: [{ source: 'A', target: 'B', value: 2 }] }));
+    expect(json.nodes).toEqual(['A', 'B']);
+    expect(json.isolated).toEqual(['Z']);
+    expect(json.issues.find((issue) => issue.kind === 'isolated')!.detail).toBe('Z');
+  });
+});
+
+describe('sankey · mass conservation', () => {
+  it('passes a balanced graph with an imbalance below 1e-9', () => {
+    const analysis = sankey(BALANCED_FLOW);
+    expect(analysis.conservation.status).toBe('PASS');
+    expect(analysis.conservation.maxImbalance).toBeLessThan(1e-9);
+    expect(analysis.conservation.totalFlow).toBe(20);
+    expect(analysis.conservation.sourceTotal).toBe(10);
+    expect(analysis.conservation.sinkTotal).toBe(10);
+    expect(analysis.conservation.sinkGap).toBe(0);
+    expect(analysis.sources).toEqual(['A']);
+    expect(analysis.sinks.sort()).toEqual(['C', 'D']);
+  });
+
+  it('fails an unbalanced transshipment node and names it', () => {
+    const analysis = sankey('A,B,10\nB,C,8\n');
+    expect(analysis.conservation.status).toBe('FAIL');
+    expect(analysis.conservation.maxImbalance).toBe(2);
+    expect(analysis.conservation.worstNode).toBe('B');
+    // The aggregate leak between the two sides of the graph is reported too.
+    expect(analysis.conservation.sourceTotal).toBe(10);
+    expect(analysis.conservation.sinkTotal).toBe(8);
+    expect(analysis.conservation.sinkGap).toBe(2);
+    // Pure sources and sinks are exempt: only nodes that receive and send are checked.
+    const leaves = sankey('A,B,10\nC,D,7\n');
+    expect(leaves.conservation.status).toBe('PASS');
+    expect(leaves.conservation.maxImbalance).toBe(0);
+    expect(leaves.conservation.sinkGap).toBe(0);
+  });
+
+  it('respects the tolerance boundary', () => {
+    expect(sankey('A,B,1\nB,C,1.0000005').conservation.status).toBe('PASS');
+    expect(sankey('A,B,1\nB,C,1.000005').conservation.status).toBe('FAIL');
+    // ε = 0 leaves only the rounding slack: with 6 decimals a 2-edge node has 1e-6.
+    const tight = sankey('A,B,1\nB,C,1.0000005', { tolerance: 0 });
+    expect(tight.conservation.status).toBe('PASS');
+    expect(tight.conservation.roundingBudget).toBeCloseTo(1e-6, 12);
+    const strict = sankey('A,B,1\nB,C,1.0000005', { tolerance: 0, rounding: 0 });
+    expect(strict.conservation.status).toBe('FAIL');
+    expect(strict.conservation.roundingBudget).toBe(0);
+  });
+
+  it('rounds the drawn values and reports the worst-case rounding slack', () => {
+    expect(roundValue(3.14159, 6)).toBeCloseTo(3.14159, 12);
+    expect(roundValue(3.14159, 2)).toBe(3.14);
+    expect(roundValue(3.14159, 0)).toBe(3.14159); // 0 = do not round
+    expect(roundingUnit(2)).toBeCloseTo(0.005, 12);
+    expect(roundingUnit(6)).toBeCloseTo(5e-7, 12);
+    expect(roundingUnit(0)).toBe(0);
+
+    const analysis = sankey('A,B,10.004\nB,C,10.004\n', { rounding: 2 });
+    expect(analysis.links.map((link) => link.value)).toEqual([10, 10]);
+    expect(analysis.conservation.status).toBe('PASS');
+    const coarse = sankey('A,B,10.4\nB,C,10.0\n', { rounding: 2 });
+    expect(coarse.conservation.status).toBe('FAIL');
+    expect(coarse.conservation.maxImbalance).toBeCloseTo(0.4, 12);
+  });
+
+  it('breaks a cycle so the graph stays drawable and conserves', () => {
+    const analysis = sankey('A,B,5\nB,A,3\nB,C,5\n');
+    expect(analysis.cycleEdges).toBe(1);
+    expect(analysis.links.filter((link) => link.drawn)).toHaveLength(2);
+    const cycled = analysis.links.find((link) => !link.drawn)!;
+    expect(cycled.note).toBe('cycle');
+    expect(cycled.value).toBe(0);
+    expect(analysis.conservation.status).toBe('PASS');
+    expect(analysis.conservation.totalFlow).toBe(10);
+  });
+});
+
+describe('sankey · layout', () => {
+  const layoutOf = (analysis: SankeyAnalysis, patch: Partial<{ layout: 'default' | 'mincross'; seed: number }> = {}) =>
+    layoutSankey(analysis, {
+      layout: 'default',
+      seed: 42,
+      width: SANKEY_FRAME.width,
+      height: SANKEY_FRAME.height,
+      nodeWidth: 12,
+      gap: 8,
+      padding: 24,
+      rng: cellRng(patch.seed ?? 42, 1, 1, 23),
+      ...patch,
+    });
+
+  it('assigns longest-path levels and keeps every box inside the frame', () => {
+    const analysis = sankey(BALANCED_FLOW);
+    const placed = layoutOf(analysis);
+    const levelOf = (id: string) => analysis.nodes.find((node) => node.id === id)!.level;
+    expect(levelOf('A')).toBe(0);
+    expect(levelOf('B')).toBe(1);
+    expect(levelOf('C')).toBe(2);
+    expect(placed.levelCount).toBe(3);
+    for (const box of placed.boxes) {
+      expect(box.x).toBeGreaterThanOrEqual(0);
+      expect(box.x + 12).toBeLessThanOrEqual(SANKEY_FRAME.width);
+      expect(box.y).toBeGreaterThanOrEqual(0);
+      expect(box.y + box.height).toBeLessThanOrEqual(SANKEY_FRAME.height);
+    }
+    // One square scale for the diagram: a ribbon is `value × ky` thick at both
+    // ends and the node boxes stay inside the frame.
+    const ribbon = placed.ribbons.find((entry) => entry.source === 'B' && entry.target === 'C')!;
+    expect(ribbon.thickness0).toBeCloseTo(ribbon.thickness1, 9);
+    expect(ribbon.thickness0).toBeCloseTo(0.6 * boxHeight(placed, 'B'), 9);
+    expect(ribbon.thickness1).toBeCloseTo(boxHeight(placed, 'C'), 9);
+    expect(ribbon.y0).toBeGreaterThanOrEqual(boxY(placed, 'B'));
+    expect(ribbon.x0).toBeCloseTo(boxX(placed, 'B') + 12, 12);
+    expect(ribbon.x1).toBeCloseTo(boxX(placed, 'C'), 12);
+    // B sends its two ribbons without overlap: their thicknesses fill the box.
+    const outgoing = placed.ribbons.filter((entry) => entry.source === 'B');
+    expect(outgoing.reduce((sum, entry) => sum + entry.thickness0, 0)).toBeCloseTo(boxHeight(placed, 'B'), 9);
+  });
+
+  it('is reproducible: the fingerprint only depends on the parameters', () => {
+    const analysis = sankey(BALANCED_FLOW);
+    const first = layoutOf(analysis);
+    const second = layoutOf(sankey(BALANCED_FLOW));
+    expect(second.fingerprint).toBe(first.fingerprint);
+    expect(first.fingerprint).toMatch(/^[0-9a-f]{16}$/);
+    expect(layoutOf(analysis, { layout: 'mincross' }).fingerprint).not.toBe(first.fingerprint);
+    expect(sankeyLayoutFingerprint(first.boxes, 42, 'default')).toBe(first.fingerprint);
+  });
+
+  it('never increases the crossing count when asked to minimise them', () => {
+    // A cyclic shift of the targets: the magnitude order crosses twice, the
+    // barycentre order (mincross) straightens it out.
+    const text = ['S1,T2,1', 'S2,T3,1', 'S3,T1,1'].join('\n');
+    const analysis = sankey(text);
+    const byDefault = layoutOf(analysis);
+    const mincross = layoutOf(analysis, { layout: 'mincross' });
+    expect(byDefault.crossings).toBe(2);
+    expect(mincross.crossings).toBe(0);
+    const order = new Map(mincross.boxes.map((box) => [box.id, box.order]));
+    expect(order.get('T2')).toBe(0);
+    expect(order.get('T1')).toBe(2);
+    // Crossings are counted from the layer ordering, independently of the layout.
+    expect(countCrossings([[0, 1], [1, 0]])).toBe(1);
+    expect(countCrossings([[0, 0], [1, 1]])).toBe(0);
+    // Two ribbons leaving the same node never cross each other.
+    expect(countCrossings([[0, 1], [0, 0]])).toBe(0);
+  });
+
+  it('samples the ribbon boundary between its two thicknesses', () => {
+    const analysis = sankey(BALANCED_FLOW);
+    const placed = layoutOf(analysis);
+    const ribbon = placed.ribbons[0]!;
+    const { top, bottom } = ribbonBoundary(ribbon, 8);
+    expect(top).toHaveLength(9);
+    expect(bottom).toHaveLength(9);
+    expect(top[0]!.x).toBeCloseTo(ribbon.x0, 12);
+    expect(top.at(-1)!.x).toBeCloseTo(ribbon.x1, 12);
+    expect(top[0]!.y).toBeCloseTo(ribbon.y0, 12);
+    expect(bottom[0]!.y).toBeCloseTo(ribbon.y0 + ribbon.thickness0, 12);
+    expect(top.at(-1)!.y).toBeCloseTo(ribbon.y1, 12);
+    expect(bottom.at(-1)!.y).toBeCloseTo(ribbon.y1 + ribbon.thickness1, 12);
+    for (let i = 1; i < top.length; i += 1) expect(top[i]!.x).toBeGreaterThan(top[i - 1]!.x);
+  });
+});
+
+function boxX(placed: { boxes: Array<{ id: string; x: number }> }, id: string): number {
+  return placed.boxes.find((box) => box.id === id)!.x;
+}
+
+function boxY(placed: { boxes: Array<{ id: string; y: number }> }, id: string): number {
+  return placed.boxes.find((box) => box.id === id)!.y;
+}
+
+function boxHeight(placed: { boxes: Array<{ id: string; height: number }> }, id: string): number {
+  return placed.boxes.find((box) => box.id === id)!.height;
+}
+
+async function startSankey(text: string) {
+  const out = fakeApi();
+  const plugin = new SankeyPlugin();
+  await plugin.init(out.api);
+  await plugin.loadData?.(new File([text], 'flow.csv'));
+  return { plugin, ...out };
+}
+
+describe('sankey · plugin', () => {
+  it('declares the spec parameters and publishes the conservation report', async () => {
+    const { plugin } = await startSankey(BALANCED_FLOW);
+    const defs = plugin.getParams();
+    const pick = (key: string) => defs.find((d: ParamDefinition) => d.key === key)!;
+    expect(pick('tolerance')).toMatchObject({ type: 'number', value: 1e-6 });
+    expect(pick('rounding')).toMatchObject({ type: 'number', value: 6 });
+    expect(pick('layout')).toMatchObject({ type: 'select', value: 'default' });
+    expect(pick('seed')).toMatchObject({ type: 'number', value: 42 });
+    const layout = pick('layout');
+    expect(layout.type === 'select' ? layout.options.map((o) => o.value) : []).toEqual(['default', 'mincross']);
+    for (const def of defs) {
+      expect(def.labelI18n?.['zh-CN'], def.key + ' zh').toBeTruthy();
+      expect(def.labelI18n?.['en-US'], def.key + ' en').toBeTruthy();
+    }
+
+    const byKey = published(plugin.manifest.id);
+    expect(byKey.conservation).toBe('PASS');
+    expect(byKey.totalFlow).toBe('20');
+    expect(Number(byKey.maxImbalance)).toBeLessThan(1e-9);
+    expect(byKey.nodeCount).toBe('4');
+    expect(byKey.edgeCount).toBe('3');
+    expect(byKey.sources).toBe('1');
+    expect(byKey.sinks).toBe('2');
+    expect(byKey.crossings).toBe('0');
+    expect(byKey.levels).toBe('3');
+    expect(byKey.layoutFingerprint).toMatch(/^[0-9a-f]{16}$/);
+    expect(byKey.dataHash).toMatch(/^[0-9a-f]{16}$/);
+  });
+
+  it('warns on a non-conserving file and republishes FAIL with the offending node', async () => {
+    const out = await startSankey('A,B,1\nB,C,0.95\n');
+    expect(out.notify).toHaveBeenCalledWith('warning', expect.stringContaining('B'));
+    const byKey = published(out.plugin.manifest.id);
+    expect(byKey.conservation).toBe('FAIL');
+    expect(byKey.worstNode).toBe('B');
+    expect(out.plugin.getParams().find((d: ParamDefinition) => d.key === 'tolerance')).toBeTruthy();
+
+    // A second refresh with the same failure does not repeat the notification.
+    const before = out.notify.mock.calls.length;
+    out.plugin.updateParams({ gap: 10 });
+    expect(out.notify.mock.calls.length).toBe(before);
+    // Loosening ε past the imbalance flips the verdict back.
+    out.plugin.updateParams({ tolerance: 0.1 });
+    expect(published(out.plugin.manifest.id).conservation).toBe('PASS');
+  });
+
+  it('clamps the parameters and re-fingerprints the layout on a seed change', async () => {
+    const { plugin } = await startSankey(BALANCED_FLOW);
+    const state = (plugin as unknown as { state: { seed: number; rounding: number; tolerance: number; nodeWidth: number } }).state;
+    const fingerprint = () => published(plugin.manifest.id).layoutFingerprint;
+    const first = fingerprint();
+    plugin.updateParams({ seed: 7 });
+    expect(state.seed).toBe(7);
+    expect(published(plugin.manifest.id).seed).toBe('7');
+    expect(fingerprint()).not.toBe(first);
+    plugin.updateParams({ seed: -3 });
+    expect(state.seed).toBe(0);
+    plugin.updateParams({ rounding: 99 });
+    expect(state.rounding).toBe(8);
+    plugin.updateParams({ tolerance: -1 });
+    expect(state.tolerance).toBe(0);
+    plugin.updateParams({ nodeWidth: 999 });
+    expect(state.nodeWidth).toBe(30);
+    plugin.updateParams({ layout: 'sideways' });
+    expect(published(plugin.manifest.id).layout).toBe('default');
+  });
+
+  it('reports parse issues on load without blocking the drawing', async () => {
+    const out = await startSankey('A,B,-5\nB,A,3\nB,C,5\n');
+    expect(out.notify).toHaveBeenCalledWith('warning', expect.stringContaining('negative'));
+    const byKey = published(out.plugin.manifest.id);
+    expect(byKey.cycleEdges).toBe('1');
+    expect(byKey.negativeFlows).toBe('1');
+    expect(byKey.conservation).toBe('PASS');
+  });
+
+  it('pushes the node boxes and the ribbon boundaries into Figure Studio', async () => {
+    const host = figureHost();
+    setFigureSheetHost(host);
+    try {
+      const { plugin } = await startSankey(BALANCED_FLOW);
+      plugin.updateParams({ sendToFigure: true });
+      await vi.waitFor(() => expect(host.addPanel).toHaveBeenCalledTimes(1));
+      const spec = panelCalls(host)[0]![1];
+      expect(spec.title).toBe('Sankey diagram');
+      expect(spec.series[0]!.kind).toBe('bar');
+      expect(spec.series[0]!.bars).toHaveLength(4);
+      expect(spec.series.slice(1).every((s) => s.kind === 'line')).toBe(true);
+      expect(spec.series[1]!.points!.length).toBe(26); // two sampled boundaries of 13 points
+      const caption = String(sheetCalls(host).at(-1)![1].caption);
+      expect(caption).toContain('conservation PASS');
+      expect(caption).toContain('layout default');
     } finally {
       setFigureSheetHost(null);
     }
