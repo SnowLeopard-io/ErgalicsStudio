@@ -380,6 +380,129 @@ export function windingCount(f: (z: Complex) => Complex, center: Complex, radius
   return r === 0 ? 0 : r; // normalize −0 from rounding tiny negative noise
 }
 
+// ---- zero / pole localization ---------------------------------------------------------
+
+export interface ZeroPoleScan {
+  zeros: Complex[];
+  poles: Complex[];
+  zeroCount: number;
+  poleCount: number;
+  /** Radius used for the local winding verification (also the annotation radius). */
+  markRadius: number;
+}
+
+/**
+ * Newton refinement of a simple root of f (invert = false) or of 1/f
+ * (invert = true, i.e. a pole of f). The derivative uses the Cauchy–Riemann
+ * identity g′(z) = ∂g/∂x via a central difference on the real axis.
+ */
+function newtonRefine(f: (z: Complex) => Complex, z0: Complex, invert: boolean): Complex {
+  const h = 1e-6;
+  const g = (q: Complex): Complex => (invert ? cDiv(C_ONE, f(q)) : f(q));
+  let z = z0;
+  for (let it = 0; it < 50; it += 1) {
+    const val = g(z);
+    if (!Number.isFinite(val.re) || !Number.isFinite(val.im)) break;
+    if (Math.hypot(val.re, val.im) < 1e-15) break;
+    const der = cScale(cSub(g(cx(z.re + h, z.im)), g(cx(z.re - h, z.im))), 1 / (2 * h));
+    if (!Number.isFinite(der.re) || !Number.isFinite(der.im) || Math.hypot(der.re, der.im) < 1e-14) break;
+    const step = cDiv(val, der);
+    z = cSub(z, step);
+    if (!Number.isFinite(z.re) || !Number.isFinite(z.im)) break;
+    if (Math.hypot(step.re, step.im) < 1e-14) break;
+  }
+  return z;
+}
+
+/**
+ * Localize zeros and poles of f in a rectangular view: scan |f| (and |1/f|)
+ * for small values, refine each candidate with Newton, then confirm the local
+ * index by the argument principle. Explicit positions support annotation and
+ * the zeroCount / poleCount scientific outputs.
+ */
+export function scanZerosPoles(
+  f: (z: Complex) => Complex,
+  view: { reMin: number; reMax: number; imMin: number; imMax: number },
+  gridN = 48,
+): ZeroPoleScan {
+  const zeros: Complex[] = [];
+  const poles: Complex[] = [];
+  const dr = (view.reMax - view.reMin) / gridN;
+  const di = (view.imMax - view.imMin) / gridN;
+  const markRadius = Math.max(dr, di) * 1.5;
+  const threshold = 0.5;
+  for (let i = 0; i <= gridN; i += 1) {
+    for (let j = 0; j <= gridN; j += 1) {
+      const seed = cx(view.reMin + i * dr, view.imMin + j * di);
+      for (const invert of [false, true]) {
+        const v = invert ? cDiv(C_ONE, f(seed)) : f(seed);
+        if (!Number.isFinite(v.re) || !Number.isFinite(v.im)) continue;
+        if (Math.hypot(v.re, v.im) > threshold) continue;
+        const refined = newtonRefine(f, seed, invert);
+        const idx = windingCount(f, refined, markRadius, 240);
+        if (!Number.isFinite(idx)) continue;
+        if (invert ? idx <= -0.5 : idx >= 0.5) {
+          const arr = invert ? poles : zeros;
+          if (!arr.some((p) => Math.hypot(p.re - refined.re, p.im - refined.im) < markRadius)) {
+            arr.push(refined);
+          }
+        }
+      }
+    }
+  }
+  return { zeros, poles, zeroCount: zeros.length, poleCount: poles.length, markRadius };
+}
+
+export interface AliasReport {
+  /** Max adjacent-pixel phase jump, normalized to [0, 1] (= maxJump / π). */
+  maxAliasError: number;
+  /** Fraction of adjacent samples whose phase jump exceeds π/2. */
+  aliasedFraction: number;
+  resolution: number;
+}
+
+/**
+ * Aliasing diagnostic for domain coloring: on an N×N lattice, measure the
+ * largest phase change between horizontally adjacent samples (shortest arc)
+ * and the fraction that exceed π/2. A finer grid reduces both for smooth f.
+ */
+export function aliasReport(
+  f: (z: Complex) => Complex,
+  view: { reMin: number; reMax: number; imMin: number; imMax: number },
+  resolution: number,
+): AliasReport {
+  const n = Math.max(2, Math.floor(resolution));
+  let maxJump = 0;
+  let aliased = 0;
+  let total = 0;
+  for (let i = 0; i < n; i += 1) {
+    const re = view.reMin + ((i + 0.5) / n) * (view.reMax - view.reMin);
+    let prev = Number.NaN;
+    for (let j = 0; j < n; j += 1) {
+      const im = view.imMin + ((j + 0.5) / n) * (view.imMax - view.imMin);
+      const v = f(cx(re, im));
+      if (!Number.isFinite(v.re) || !Number.isFinite(v.im) || (v.re === 0 && v.im === 0)) {
+        prev = Number.NaN;
+        continue;
+      }
+      const a = cArg(v);
+      if (Number.isFinite(prev)) {
+        let d = Math.abs(a - prev);
+        if (d > Math.PI) d = 2 * Math.PI - d;
+        maxJump = Math.max(maxJump, d);
+        if (d > Math.PI / 2) aliased += 1;
+        total += 1;
+      }
+      prev = a;
+    }
+  }
+  return {
+    maxAliasError: maxJump / Math.PI,
+    aliasedFraction: total > 0 ? aliased / total : 0,
+    resolution: n,
+  };
+}
+
 // ---- domain coloring ------------------------------------------------------------
 
 /** HSV → RGB, all inputs in [0, 1); returns 8-bit channels. */
@@ -581,6 +704,65 @@ export function runDomaincolorBenchmarks(): DomaincolorBenchmark[] {
     reference: 0,
     detailEn: `max relative deviation over ${PARSER_CHECKS.length + special.length} expressions: ${parserErr.toExponential(2)}`,
     detailZh: `${PARSER_CHECKS.length + special.length} 个表达式的最大相对偏差：${parserErr.toExponential(2)}`,
+  });
+
+  // ⑤ Möbius transform (z−(2+i))/(z−(−3−2i)): argument-principle localization
+  // must recover the analytic zero and pole positions to < 1e-9.
+  const mobius = (z: Complex) => cDiv(cSub(z, cx(2, 1)), cSub(z, cx(-3, -2)));
+  const scanView = { reMin: -8, reMax: 8, imMin: -8, imMax: 8 };
+  const scan = scanZerosPoles(mobius, scanView, 48);
+  const zeroErr = scan.zeros.length === 1
+    ? Math.hypot(scan.zeros[0]!.re - 2, scan.zeros[0]!.im - 1) / Math.hypot(2, 1)
+    : Infinity;
+  const poleErr = scan.poles.length === 1
+    ? Math.hypot(scan.poles[0]!.re + 3, scan.poles[0]!.im + 2) / Math.hypot(3, 2)
+    : Infinity;
+  const mpErr = Math.max(zeroErr, poleErr);
+  out.push({
+    id: 'mobius-zero-pole',
+    labelEn: 'Möbius zero/pole localization vs analytic positions (< 1e-9)',
+    labelZh: 'Möbius 零极点定位对照解析位置（< 1e-9）',
+    passed: scan.zeroCount === 1 && scan.poleCount === 1 && mpErr < 1e-9,
+    relErr: mpErr,
+    measured: scan.zeros[0] ? cAbs(scan.zeros[0]) : NaN,
+    reference: Math.hypot(2, 1),
+    detailEn: `zero (${scan.zeros[0]?.re.toFixed(9)}, ${scan.zeros[0]?.im.toFixed(9)}) vs (2, 1); pole (${scan.poles[0]?.re.toFixed(9)}, ${scan.poles[0]?.im.toFixed(9)}) vs (−3, −2)`,
+    detailZh: `零点 (${scan.zeros[0]?.re.toFixed(9)}, ${scan.zeros[0]?.im.toFixed(9)}) 对照 (2, 1)；极点 (${scan.poles[0]?.re.toFixed(9)}, ${scan.poles[0]?.im.toFixed(9)}) 对照 (−3, −2)`,
+  });
+
+  // ⑥ Periodic zero count: sin(z) has zeros at kπ; |z| < 10 encloses k = −3…3 → 7.
+  const sinC = compileComplex('sin(z)');
+  const perWind = sinC.ok ? windingCount(sinC.fn, cx(0, 0), 10, 2000) : NaN;
+  const expectedPeriods = 2 * Math.floor(10 / Math.PI) + 1;
+  const perErr = Number.isFinite(perWind) ? Math.abs(perWind - expectedPeriods) / expectedPeriods : NaN;
+  out.push({
+    id: 'periodic-zero-count',
+    labelEn: 'sin(z) periodic zero count inside |z|=10 equals 7',
+    labelZh: 'sin(z) 在 |z|=10 内的周期零点数 = 7',
+    passed: sinC.ok && perWind === expectedPeriods,
+    relErr: perErr,
+    measured: perWind,
+    reference: expectedPeriods,
+    detailEn: `argument principle on |z| = 10 counts ${perWind} simple zeros of sin(z) (kπ, |k| ≤ 3)`,
+    detailZh: `辐角原理在 |z| = 10 上数出 sin(z) 的 ${perWind} 个单零点（kπ，|k| ≤ 3）`,
+  });
+
+  // ⑦ Aliasing diagnostic: for smooth exp(z), doubling resolution four-folds
+  // the sample count and reduces max phase jump roughly proportionally to 1/N.
+  const expC = compileComplex('exp(z)');
+  const aliasCoarse = expC.ok ? aliasReport(expC.fn, scanView, 32).maxAliasError : NaN;
+  const aliasFine = expC.ok ? aliasReport(expC.fn, scanView, 128).maxAliasError : NaN;
+  const aliasRatio = aliasFine / aliasCoarse;
+  out.push({
+    id: 'alias-diagnostic',
+    labelEn: 'Alias error of exp(z) decreases with resolution (fine < coarse)',
+    labelZh: 'exp(z) 混叠误差随分辨率下降（细 < 粗）',
+    passed: Number.isFinite(aliasRatio) && aliasFine < aliasCoarse && aliasFine < 0.1,
+    relErr: aliasFine,
+    measured: aliasFine,
+    reference: 0,
+    detailEn: `max phase jump/π: N=32 → ${aliasCoarse.toFixed(4)}, N=128 → ${aliasFine.toFixed(4)} (ratio ${aliasRatio.toFixed(3)})`,
+    detailZh: `最大相位跳变/π：N=32 → ${aliasCoarse.toFixed(4)}，N=128 → ${aliasFine.toFixed(4)}（比值 ${aliasRatio.toFixed(3)}）`,
   });
 
   return out;

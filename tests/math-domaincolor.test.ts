@@ -1,16 +1,19 @@
 // math-domaincolor kernel tests — complex arithmetic, parser, winding, shading
 import { describe, it, expect } from 'vitest';
 import {
+  aliasReport,
   cAdd,
   cDiv,
   cExp,
   cMul,
   cPow,
   cSqrt,
+  cSub,
   compileComplex,
   cx,
   hsvToRgb,
   runDomaincolorBenchmarks,
+  scanZerosPoles,
   shadePixel,
   windingCount,
   windingNumber,
@@ -143,9 +146,47 @@ describe('embedded validation benchmarks', () => {
       'winding-expz',
       'winding-rational',
       'parser-closed-form',
+      'mobius-zero-pole',
+      'periodic-zero-count',
+      'alias-diagnostic',
     ]);
     for (const b of bench) expect(b.passed, b.id).toBe(true);
-    const parser = bench.find((b) => b.id === 'parser-closed-form')!;
-    expect(parser.relErr).toBeLessThan(1e-12);
+    const byId = new Map(bench.map((b) => [b.id, b]));
+    expect(byId.get('parser-closed-form')!.relErr).toBeLessThan(1e-12);
+    expect(byId.get('mobius-zero-pole')!.relErr).toBeLessThan(1e-9);
+    expect(byId.get('periodic-zero-count')!.relErr).toBe(0);
+    expect(byId.get('alias-diagnostic')!.relErr).toBeLessThan(0.1);
+  });
+});
+
+describe('zero/pole localization and aliasing diagnostics', () => {
+  const view = { reMin: -8, reMax: 8, imMin: -8, imMax: 8 };
+
+  it('localizes Möbius zeros and poles to analytic positions', () => {
+    const mobius = (z: Complex) => cDiv(cSub(z, cx(2, 1)), cSub(z, cx(-3, -2)));
+    const scan = scanZerosPoles(mobius, view, 48);
+    expect(scan.zeroCount).toBe(1);
+    expect(scan.poleCount).toBe(1);
+    closeTo(scan.zeros[0]!, 2, 1, 1e-8);
+    closeTo(scan.poles[0]!, -3, -2, 1e-8);
+  });
+
+  it('counts periodic zeros of sin(z) inside a disk', () => {
+    const sin = mustCompile('sin(z)');
+    expect(windingCount(sin, cx(0, 0), 10, 2000)).toBe(2 * Math.floor(10 / Math.PI) + 1);
+  });
+
+  it('reports decreasing alias error for a smooth function as resolution grows', () => {
+    const exp = mustCompile('exp(z)');
+    const coarse = aliasReport(exp, view, 32);
+    const fine = aliasReport(exp, view, 128);
+    expect(fine.maxAliasError).toBeLessThan(coarse.maxAliasError);
+    expect(fine.maxAliasError).toBeLessThan(0.1);
+    expect(fine.resolution).toBe(128);
+  });
+
+  it('flags a high-frequency function as strongly aliased', () => {
+    const osc = mustCompile('sin(8z)');
+    expect(aliasReport(osc, view, 32).maxAliasError).toBeGreaterThan(0.8);
   });
 });
