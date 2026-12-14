@@ -3906,6 +3906,9 @@
 
 /* R4 keybindings capture + Vim status */
 .vim-status {
+  display: flex;
+  align-items: center;
+  gap: 6px;
   padding: 2px 8px;
   border-top: 1px solid var(--color-border);
   background: var(--color-bg-secondary);
@@ -3913,6 +3916,20 @@
   font-family: var(--font-mono);
   font-size: 11px;
   min-height: 18px;
+  white-space: nowrap;
+}
+/* monaco-vim writes raw "-- NORMAL --" / "-- INSERT --" into this node.
+   Label it explicitly so the mode indicator reads as an intentional Vim
+   status ("VIM  NORMAL") rather than an unexplained token in the gutter. */
+.vim-status::before {
+  content: 'VIM';
+  flex: none;
+  padding: 1px 5px;
+  border: 1px solid var(--color-accent);
+  border-radius: var(--radius-sm);
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
 }
 
 .keybind-capture-body p {
