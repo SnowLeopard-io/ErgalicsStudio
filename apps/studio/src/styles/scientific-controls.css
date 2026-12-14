@@ -239,7 +239,9 @@
   gap: 0;
   background: var(--color-bg-elevated);
   border-bottom: 1px solid var(--color-border);
-  scrollbar-width: thin;
+  /* No standard scrollbar-width/scrollbar-color here: setting either makes
+     Chromium 121+ ignore the ::-webkit-scrollbar rules below and fall back to
+     the native OS scrollbar (arrows + light track on Windows). */
 }
 
 .science-strip-items:focus-visible {
@@ -250,6 +252,31 @@
 .science-strip-zone .science-strip-items::-webkit-scrollbar {
   display: block;
   height: 4px;
+}
+
+.science-strip-zone .science-strip-items::-webkit-scrollbar-thumb {
+  background: var(--color-scrollbar);
+  border-radius: 2px;
+}
+
+.science-strip-zone .science-strip-items::-webkit-scrollbar-thumb:hover {
+  background: var(--color-border-strong);
+}
+
+.science-strip-zone .science-strip-items::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.science-strip-zone .science-strip-items::-webkit-scrollbar-button {
+  display: none;
+}
+
+/* Firefox has no ::-webkit-scrollbar support — thin themed scrollbar there. */
+@supports not selector(::-webkit-scrollbar) {
+  .science-strip-zone .science-strip-items {
+    scrollbar-width: thin;
+    scrollbar-color: var(--color-scrollbar) transparent;
+  }
 }
 
 .science-strip .science-strip-items .science-metric {

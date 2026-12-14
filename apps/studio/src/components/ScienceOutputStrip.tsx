@@ -167,18 +167,37 @@ export function ScienceOutputStrip() {
   useEffect(() => {
     const el = itemsRef.current;
     if (!el) return;
+    // Damped wheel scrolling: the raw notch (~100-120px) is scaled down and
+    // glided toward its target with a short rAF ease, so one wheel tick moves
+    // the metrics row a small, readable distance instead of flying off.
+    const WHEEL_DAMPING = 0.35;
+    let target = el.scrollLeft;
+    let raf = 0;
+    const glide = () => {
+      const distance = target - el.scrollLeft;
+      if (Math.abs(distance) < 0.5) {
+        el.scrollLeft = target;
+        raf = 0;
+        return;
+      }
+      el.scrollLeft += distance * 0.25;
+      raf = requestAnimationFrame(glide);
+    };
     const onWheel = (e: WheelEvent) => {
       if (el.scrollWidth <= el.clientWidth + 1) return;
-      const delta = Math.abs(e.deltaY) > Math.abs(e.deltaX) ? e.deltaY : e.deltaX;
-      if (!delta) return;
+      const raw = Math.abs(e.deltaY) > Math.abs(e.deltaX) ? e.deltaY : e.deltaX;
+      if (!raw) return;
       e.preventDefault();
-      el.scrollLeft = Math.max(
-        0,
-        Math.min(el.scrollWidth - el.clientWidth, el.scrollLeft + delta),
-      );
+      if (!raf) target = el.scrollLeft;
+      const max = el.scrollWidth - el.clientWidth;
+      target = Math.max(0, Math.min(max, target + raw * WHEEL_DAMPING));
+      if (!raf) raf = requestAnimationFrame(glide);
     };
     el.addEventListener('wheel', onWheel, { passive: false });
-    return () => el.removeEventListener('wheel', onWheel);
+    return () => {
+      el.removeEventListener('wheel', onWheel);
+      if (raf) cancelAnimationFrame(raf);
+    };
   }, [hasEntry, engMetrics.length]);
 
   if ((!entry || entry.pluginId !== activeId || displayMetrics.length === 0) && engMetrics.length === 0) return null;
