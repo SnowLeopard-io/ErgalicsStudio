@@ -127,9 +127,6 @@ export const SUITE_CAPABILITIES: CapabilityDescriptor[] =
   suite('cleaning', () => import('@/pages/labs/CleaningWizardPage'), {
     icon: 'cleaning', titleKey: 'tool.cleaning.title', group: 'data', requireProject: true,
   }),
-  suite('files', () => import('@/pages/labs/FileExplorerPage'), {
-    icon: 'files', titleKey: 'tool.files.title', group: 'data', requireProject: true,
-  }),
   suite('gallery', () => import('@/pages/gallery/GalleryPage'), {
     icon: 'gallery', titleKey: 'tool.gallery.title', group: 'deliver',
   }),

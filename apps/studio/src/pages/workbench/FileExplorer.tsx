@@ -35,7 +35,6 @@ import { fileIcon } from '@/components/FilePicker';
 import { openProjectFile } from '@/core/workspace/open-file';
 import {
   ChevronDownIcon,
-  ChevronRightIcon,
   RefreshIcon,
   FilePlusIcon,
   FolderPlusIcon,
@@ -934,11 +933,14 @@ export function FileExplorer() {
                     void onDropTarget(e.path)(ev);
                   }}
                 >
-                  {isOpen ? <ChevronDownIcon size={12} /> : <ChevronRightIcon size={12} />}
+                  <span className={`explorer-chevron${isOpen ? '' : ' is-collapsed'}`}>
+                    <ChevronDownIcon size={12} />
+                  </span>
                   <span className="explorer-name">{e.name}</span>
                 </div>
-                {isOpen &&
-                  (renderEntries(tree[e.path] ?? [], depth + 1, e.path) as ReactNode)}
+                <div className={`explorer-children${isOpen ? '' : ' is-collapsed'}`}>
+                  {renderEntries(tree[e.path] ?? [], depth + 1, e.path) as ReactNode}
+                </div>
               </li>
             );
           }

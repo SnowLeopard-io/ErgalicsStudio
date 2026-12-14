@@ -1386,6 +1386,50 @@
   min-width: 0;
 }
 
+/* Directory expand/collapse animation — same grid-row technique as the
+   plugin-group body: the subtree wrapper animates between 1fr (open) and
+   0fr (collapsed), with the chevron rotating. The subtree stays mounted so
+   the transition can interpolate; visibility is delayed on close so the
+   collapse plays out before the rows become non-interactive. */
+.explorer-children {
+  display: grid;
+  grid-template-rows: 1fr;
+  opacity: 1;
+  transition:
+    grid-template-rows var(--transition-base),
+    opacity var(--transition-base);
+}
+
+.explorer-children.is-collapsed {
+  grid-template-rows: 0fr;
+  opacity: 0;
+  pointer-events: none;
+  visibility: hidden;
+  transition:
+    grid-template-rows var(--transition-base),
+    opacity var(--transition-base),
+    visibility 0s var(--transition-base);
+}
+
+.explorer-children > .explorer-list {
+  overflow: hidden;
+  min-height: 0;
+}
+
+.explorer-chevron {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 12px;
+  height: 12px;
+  transition: transform var(--transition-fast);
+}
+
+.explorer-chevron.is-collapsed {
+  transform: rotate(-90deg);
+}
+
 .explorer-row {
   display: flex;
   align-items: center;
@@ -3690,62 +3734,102 @@
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  padding: 3px 4px var(--space-1);
+  padding: 2px 2px var(--space-2);
   border-bottom: 1px solid var(--color-border);
-  color: var(--color-text-secondary);
-  font-size: var(--font-size-sm);
+  color: var(--color-text-primary);
+  font-size: var(--font-size-md);
   font-weight: 600;
 }
 
-/* Clear is a real menu item, not a raised pill button. */
+/* Clear is a quiet text action aligned to the panel title row. */
 .notif-clear {
   flex: 0 0 auto;
   width: auto;
   padding: 3px 8px;
+  color: var(--color-text-secondary);
   font-size: var(--font-size-xs);
+  font-weight: 500;
+}
+.notif-clear:hover:not(:disabled) {
+  color: var(--color-accent-text);
 }
 
 .notif-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
   overflow-y: auto;
-  padding-top: var(--space-1);
+  padding-top: var(--space-2);
 }
 
-/* .menu-item is single-row by default; a notification stacks label, time and
-   message, so override the axis while inheriting padding / radius / hover. */
+/* Notifications are stacked cards: a soft status rail on the left, a chip
+   for the kind, then time + message. Inherits .menu-item padding/hover but
+   overrides the single-row axis. */
 .notif-item {
+  position: relative;
   flex-direction: column;
   align-items: stretch;
-  gap: 4px;
+  gap: 6px;
+  padding: 9px 10px 9px 13px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-bg-secondary);
   cursor: default;
+  transition: background var(--transition-fast), border-color var(--transition-fast);
+}
+.notif-item:hover {
+  background: var(--color-bg-hover);
+  border-color: var(--color-border-hover);
+}
+.notif-item::before {
+  content: '';
+  position: absolute;
+  left: 4px;
+  top: 10px;
+  bottom: 10px;
+  width: 3px;
+  border-radius: 999px;
+  background: var(--color-border-strong);
 }
 
+.notif-item.is-success::before { background: var(--color-success); }
+.notif-item.is-warning::before { background: var(--color-warning); }
+.notif-item.is-error::before { background: var(--color-error); }
+
 .notif-item.is-unread {
-  background: var(--color-bg-hover);
+  border-color: var(--color-accent);
+  background: var(--color-accent-soft);
 }
 
 .notif-item-head {
   display: flex;
-  align-items: baseline;
+  align-items: center;
   justify-content: space-between;
   gap: 8px;
 }
 
+/* Kind is a compact semantic chip, not uppercase shouting text. */
 .notif-item-kind {
-  font-size: 10px;
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: var(--color-bg-tertiary);
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-xs);
   font-weight: 600;
-  text-transform: uppercase;
-  color: var(--color-text-tertiary);
+  line-height: 18px;
 }
-
 .notif-item.is-success .notif-item-kind {
+  background: var(--color-success-soft);
   color: var(--color-success);
 }
-
 .notif-item.is-warning .notif-item-kind {
+  background: var(--color-warning-soft);
   color: var(--color-warning);
 }
-
 .notif-item.is-error .notif-item-kind {
+  background: var(--color-error-soft);
   color: var(--color-error);
 }
 
@@ -3756,21 +3840,27 @@
 }
 
 .notif-item-msg {
+  color: var(--color-text-primary);
   font-size: var(--font-size-sm);
-  line-height: 1.5;
+  line-height: 1.55;
   word-break: break-word;
 }
 
 .notif-item-action {
   align-self: flex-start;
-  padding: 2px 6px;
+  padding: 3px 9px;
   border: 1px solid var(--color-border);
   border-radius: var(--radius-sm);
-  background: none;
+  background: var(--color-bg-elevated);
   color: var(--color-accent-text);
   font: inherit;
   font-size: var(--font-size-xs);
   cursor: pointer;
+  transition: border-color var(--transition-fast), background var(--transition-fast);
+}
+.notif-item-action:hover {
+  border-color: var(--color-accent);
+  background: var(--color-accent-soft);
 }
 
 /* External-change prompt */

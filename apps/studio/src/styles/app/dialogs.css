@@ -302,6 +302,45 @@
   max-height: 340px;
 }
 
+/* Scoped refinement for the bundled-examples dialog (the same card markup is
+   shared with the plugin dialog, so keep these rules under .example-dialog).
+   A quiet surface + a bounded glyph tile reads calmer than a raised card that
+   jumps on hover; tags get a hairline so they hold their own on the sheet. */
+.example-dialog .plugin-card {
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--radius-lg);
+}
+.example-dialog .plugin-card:hover {
+  border-color: var(--color-accent);
+  background: var(--color-bg-elevated);
+  box-shadow: none;
+  transform: none;
+}
+.example-dialog .plugin-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 34px;
+  height: 34px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-bg-tertiary);
+  color: var(--color-accent-text);
+  font-size: 16px;
+  line-height: 1;
+}
+.example-dialog .plugin-card-title {
+  font-size: var(--font-size-base);
+}
+.example-dialog .plugin-card-meta {
+  margin-top: 3px;
+  line-height: 1.5;
+}
+.example-dialog .example-data-tags .tag {
+  border: 1px solid var(--color-border);
+}
+
 /* Block data-file picker: project data | bundled examples. */
 .data-file-picker {
   display: grid;
@@ -315,7 +354,7 @@
   flex-direction: column;
   min-width: 0;
   border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
+  border-radius: var(--radius-lg);
   background: var(--color-bg-secondary);
   overflow: hidden;
 }
@@ -325,22 +364,28 @@
   align-items: center;
   justify-content: space-between;
   gap: var(--space-2);
-  padding: 8px 12px;
+  padding: 10px 12px;
   border-bottom: 1px solid var(--color-border);
-  color: var(--color-text-secondary);
-  font-size: var(--font-size-sm);
+  background: var(--color-bg-tertiary);
+  color: var(--color-text-primary);
+  font-size: var(--font-size-base);
   font-weight: 600;
 }
 
 .data-file-picker-count {
   flex-shrink: 0;
-  padding: 0 6px;
+  min-width: 22px;
+  padding: 0 7px;
+  border: 1px solid var(--color-border);
   border-radius: 999px;
-  background: var(--color-bg-tertiary);
+  background: var(--color-bg-elevated);
   color: var(--color-text-secondary);
+  font-family: var(--font-mono);
   font-size: var(--font-size-xs);
+  font-variant-numeric: tabular-nums;
   font-weight: 500;
   line-height: 18px;
+  text-align: center;
 }
 
 .data-file-picker-filter {
@@ -367,11 +412,12 @@
 .data-file-picker-item {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 9px;
   width: 100%;
-  padding: 7px 9px;
+  padding: 8px 10px;
   border: 1px solid transparent;
-  border-radius: var(--radius-md);
+  border-bottom-color: var(--color-border);
+  border-radius: var(--radius-sm);
   background: transparent;
   color: var(--color-text-primary);
   font-size: var(--font-size-sm);
@@ -379,9 +425,11 @@
   cursor: pointer;
   transition: background var(--transition-fast), border-color var(--transition-fast);
 }
+.data-file-picker-item:last-child { border-bottom-color: transparent; }
 
 .data-file-picker-item:hover {
-  background: var(--color-bg-tertiary);
+  background: var(--color-bg-hover);
+  border-bottom-color: transparent;
 }
 
 .data-file-picker-item.is-current {
@@ -456,21 +504,32 @@
 
 .data-file-row-meta {
   flex-shrink: 0;
+  padding: 1px 6px;
+  border-radius: var(--radius-sm);
+  background: var(--color-bg-tertiary);
   color: var(--color-text-tertiary);
   font-family: var(--font-mono);
   font-size: var(--font-size-xs);
+  font-variant-numeric: tabular-nums;
 }
 
 .data-file-row-actions {
   display: flex;
   align-items: center;
-  gap: 2px;
+  gap: 3px;
   flex-shrink: 0;
+  padding-left: var(--space-1);
 }
 
 .data-file-row-actions .icon-btn {
-  width: 22px;
-  height: 22px;
+  width: 24px;
+  height: 24px;
+  border-radius: var(--radius-sm);
+  color: var(--color-text-secondary);
+}
+.data-file-row-actions .icon-btn:hover {
+  color: var(--color-accent-text);
+  background: var(--color-accent-soft);
 }
 
 @media (max-width: 640px) {

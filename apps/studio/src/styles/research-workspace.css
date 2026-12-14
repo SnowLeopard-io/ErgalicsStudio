@@ -324,3 +324,76 @@
 @media (max-width: 840px) {
   .research-workspace .research-charts { grid-template-columns: minmax(0, 1fr); }
 }
+
+/* ==========================================================================
+   Unified workspace language — toolbox & industrial suites
+
+   The toolbox (.util-page) and industrial (.ind-page) pages predate the
+   shared @ergalics/ui design language. These scoped rules bring their
+   section titles, tables and chips onto the same calm, token-driven visual
+   language as the research workspace above — without touching structure,
+   controls or computation. Everything here is a visual-only refinement.
+   ========================================================================== */
+
+/* --- Section titles: retire the mono/uppercase "shout" ------------------
+   The legacy utility card title was 11px mono, uppercase, tracked 0.16em —
+   a heading style no other suite uses. Normalise it to the same document
+   heading as research section titles. */
+.util-page .util-card-title,
+.util-page > .util-card > h2.util-card-title {
+  margin: 0;
+  font: 600 var(--font-size-base) var(--font-family);
+  color: var(--color-text-primary);
+  letter-spacing: normal;
+  text-transform: none;
+}
+
+/* --- Utility tables: the same sheet treatment as research tables -------- */
+.util-page .util-table-wrap {
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+}
+.util-page .util-table {
+  font-variant-numeric: tabular-nums;
+}
+.util-page .util-table th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: var(--color-bg-secondary);
+  color: var(--color-text-secondary);
+  padding: var(--space-2) var(--space-3);
+}
+.util-page .util-table td {
+  padding: var(--space-2) var(--space-3);
+}
+.util-page .util-table tbody tr:hover { background: var(--color-bg-hover); }
+
+/* --- Chips: a hairline keeps toggles legible on flat pages --------------- */
+.util-page .util-chip {
+  border: 1px solid var(--color-border);
+}
+.util-page .util-chip:hover {
+  border-color: var(--color-border-hover);
+}
+
+/* --- Industrial pages: align compact forms with the shared language ------
+   The .ind-* rules use a few hardcoded fallbacks from before the token
+   system. Re-pin them to tokens so light/dark themes stay consistent. */
+.ind-page .ind-error { color: var(--color-error); }
+.ind-page .ind-card { border-radius: var(--radius-lg); }
+.ind-page .ind-card-title,
+.ind-page .ind-page-head h2 {
+  font-family: var(--font-family);
+  letter-spacing: normal;
+  text-transform: none;
+}
+.ind-page .ind-table-wrap {
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  overflow: hidden;
+}
+.ind-page .ind-table thead th {
+  background: var(--color-bg-secondary);
+  color: var(--color-text-secondary);
+}

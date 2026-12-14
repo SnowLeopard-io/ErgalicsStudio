@@ -257,7 +257,7 @@ export function DataDialog({ open, onClose }: DataDialogProps) {
         </Button>
       }
     >
-      <div className="data-dialog">
+      <div className="data-dialog example-dialog">
         <div className="data-dialog-tabs">
           <Button unstyled
             className={`data-dialog-tab${tab === 'datasets' ? ' is-active' : ''}`}
