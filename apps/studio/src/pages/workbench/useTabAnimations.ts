@@ -121,15 +121,39 @@ export function useTabAnimations({
     let suppressClick = false;
     let startX = 0;
     let startScroll = 0;
+    // Damped wheel panning: a raw wheel notch (~100-120px) is scaled down and
+    // glided toward a target with a short rAF ease, so one tick moves the tab
+    // strip a small readable distance instead of jumping across several tabs.
+    const WHEEL_DAMPING = 0.35;
+    let target = el.scrollLeft;
+    let raf = 0;
+    const glide = () => {
+      const distance = target - el.scrollLeft;
+      if (Math.abs(distance) < 0.5) {
+        el.scrollLeft = target;
+        raf = 0;
+        return;
+      }
+      el.scrollLeft += distance * 0.25;
+      raf = requestAnimationFrame(glide);
+    };
     const onWheel = (e: WheelEvent) => {
-      const dx = Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY;
-      if (!dx || el.scrollWidth <= el.clientWidth) return;
+      if (el.scrollWidth <= el.clientWidth + 1) return;
+      const raw = Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY;
+      if (!raw) return;
       e.preventDefault();
-      el.scrollLeft += dx;
+      if (!raf) target = el.scrollLeft;
+      const max = el.scrollWidth - el.clientWidth;
+      target = Math.max(0, Math.min(max, target + raw * WHEEL_DAMPING));
+      if (!raf) raf = requestAnimationFrame(glide);
     };
     el.addEventListener('wheel', onWheel, { passive: false });
     const onPointerDown = (e: PointerEvent) => {
       if (e.button !== 0) return;
+      // Cancel an in-flight wheel glide and adopt the real position so the
+      // drag starts from where the strip actually is, not a stale target.
+      if (raf) { cancelAnimationFrame(raf); raf = 0; }
+      target = el.scrollLeft;
       // A press on a tab starts a native HTML5 drag (tab reorder); capturing
       // the pointer here would suppress it, so leave tab presses to the drag.
       if ((e.target as HTMLElement | null)?.closest?.('.central-tool-tab')) return;
@@ -167,6 +191,7 @@ export function useTabAnimations({
     el.addEventListener('click', onClickCapture, true);
     tabStripCleanupRef.current = () => {
       el.removeEventListener('wheel', onWheel);
+      if (raf) cancelAnimationFrame(raf);
       el.removeEventListener('pointerdown', onPointerDown);
       el.removeEventListener('pointermove', onPointerMove);
       el.removeEventListener('pointerup', endDrag);

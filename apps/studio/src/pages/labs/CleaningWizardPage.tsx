@@ -12,15 +12,15 @@
 // ==========================================================================
 
 import { Button, Input, Select, Textarea } from '@ergalics/ui';
-import { useCallback, useEffect, useMemo, useState } from 'react';import { useT } from '@/i18n';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useT } from '@/i18n';
 import { ToolShell } from '@/components/ToolShell';
 import { ResearchPageHead } from '@/pages/research/ResearchPageHead';
 import { useProjectStore } from '@/stores/projectStore';
 import { saveTextArtifact } from '@/core/workspace-artifacts';
-import { useEditorStore } from '@/stores/editorStore';
+import { editorStoreOpenInMode } from '@/components/editor/fileEditors/openInMode';
 import { resolveDataFile } from '@/core/dataFiles';
 import { DataFilePickField } from '@/components/DataFilePickerModal';
-import { parseCodeToIR } from '@/editor/code/parse';
 import { hashString } from '@ergalics/plugin-sdk';
 import { useExperimentStore } from '@/stores/experimentStore';
 import {
@@ -165,12 +165,24 @@ export default function CleaningWizardPage() {
 
   const saveSession = () => {
     if (script === null) return;
-    const editor = useEditorStore.getState();
-    const { program } = parseCodeToIR(script, 'python');
-    const session = editor.createSession('code', 'python');
-    editor.updateSessionIR(session.id, program, script);
-    void useProjectStore.getState().save();
-    setNote(t('clean.session_saved'));
+    if (!project) {
+      setError(t('labs.no_project'));
+      return;
+    }
+    void (async () => {
+      try {
+        // Persist the script as a workspace file under code/ (numbered on
+        // collision) and open it as a file-bound code session — edits in the
+        // editor mirror back into the file, so the session survives reloads.
+        const base = fileName.replace(/\.[^.]+$/, '') || 'cleaned';
+        const path = await saveTextArtifact(project, 'code', `${base}.py`, script);
+        editorStoreOpenInMode({ mode: 'code', language: 'python', code: script, path });
+        void useProjectStore.getState().save();
+        setNote(t('clean.session_saved'));
+      } catch (err) {
+        setError(String(err));
+      }
+    })();
   };
 
   const saveOutput = async () => {

@@ -893,7 +893,6 @@ export function CodeEditor() {
       <div className="block-editor-main">
         <div className="block-editor-top">
           <div ref={containerRef} className="code-editor-monaco" />
-          {vimMode && <div ref={vimStatusRef} className="vim-status" aria-live="polite" />}
         </div>
         <CapabilityAuthorizationBar />
 
@@ -948,6 +947,9 @@ export function CodeEditor() {
                 </Button>
               </div>
             )}
+            {/* Vim mode indicator lives at the bottom of the editor, like a
+                status line, instead of hijacking a strip beside the code. */}
+            {vimMode && <div ref={vimStatusRef} className="vim-status" aria-live="polite" />}
           </div>
         </div>
       </div>
