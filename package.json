@@ -65,7 +65,7 @@
     "eslint-plugin-react-hooks": "^7.1.1",
     "fake-indexeddb": "^6.2.8",
     "fast-check": "^4.11.0",
-    "fflate": "^0.8.2",
+    "fflate": "^0.8.4",
     "fitsjs": "^0.6.6",
     "globals": "^17.15.0",
     "jsdom": "^30.1.3",
