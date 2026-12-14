@@ -259,10 +259,14 @@ export default function SchemaPage() {
             {schema.functionalDependencies.length === 0 ? (
               <p className="analysis-note">{t('schema.fd_none')}</p>
             ) : (
-              <ul className="schema-list">
+              <ul className="res-chip-grid">
                 {schema.functionalDependencies.map((fd, i) => (
-                  <li key={i}>
-                    <code>{fd.determinant}</code> → <code>{fd.dependent}</code>
+                  <li key={i} className="res-chip">
+                    <span className="res-chip-pair">
+                      <code>{fd.determinant}</code>
+                      <span className="res-chip-sep">→</span>
+                      <code>{fd.dependent}</code>
+                    </span>
                   </li>
                 ))}
               </ul>
@@ -272,10 +276,15 @@ export default function SchemaPage() {
             {schema.correlations.length === 0 ? (
               <p className="analysis-note">{t('schema.corr_none')}</p>
             ) : (
-              <ul className="schema-list">
+              <ul className="res-chip-grid">
                 {schema.correlations.map((c, i) => (
-                  <li key={i}>
-                    <code>{c.a}</code> × <code>{c.b}</code> — r={c.r.toFixed(3)}
+                  <li key={i} className="res-chip">
+                    <span className="res-chip-pair">
+                      <code>{c.a}</code>
+                      <span className="res-chip-sep">×</span>
+                      <code>{c.b}</code>
+                    </span>
+                    <span className="res-chip-r">r={c.r.toFixed(3)}</span>
                   </li>
                 ))}
               </ul>
