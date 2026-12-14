@@ -529,3 +529,100 @@ export function parseAutomataInput(text: string): { regex: string; tests: string
   }
   return { regex, tests };
 }
+
+
+// ---- research-grade equivalence diagnostics --------------------------------
+
+/**
+ * Independent NFA simulator (epsilon-closure stepping), used to cross-check
+ * the subset-construction DFA against the automaton it was derived from.
+ */
+export function acceptsNfa(nfa: Nfa, input: string): boolean {
+  let current = epsilonClosure(nfa, [nfa.start]);
+  for (const ch of input) {
+    const symbol = nfa.alphabet.includes(ch) ? ch : OTHER_CHAR;
+    const moved = new Set<number>();
+    for (const s of current) {
+      for (const t of nfa.states[s]!.out) {
+        const matches = t.any || (symbol === OTHER_CHAR ? !t.chars.length : t.chars.includes(symbol));
+        if (matches) moved.add(t.to);
+      }
+    }
+    if (moved.size === 0) return false;
+    current = epsilonClosure(nfa, moved);
+  }
+  return current.has(nfa.accept);
+}
+
+export interface EquivalenceCase {
+  pattern: string;
+  input: string;
+  dfa: boolean;
+  nfa: boolean;
+  minimised: boolean;
+  passed: boolean;
+}
+
+/**
+ * Check NFA/DFA/minimised-DFA acceptance agreement on a fixed battery of
+ * patterns and inputs covering empty language, epsilon, alternation, classes,
+ * quantifiers and the "other character" bucket.
+ */
+export function acceptanceEquivalence(seed = 20261214): EquivalenceCase[] {
+  const patterns = ['a*', 'a|a', '(a|b)*abb', 'a?b+', '[a-c]+', '.', 'a*b?c+'];
+  const inputs = ['', 'a', 'b', 'abb', 'ababb', 'aaab', 'abc', 'c', 'ac', 'bbb', 'abbbc', 'x', 'a-c'];
+  // Deterministic input selection; keep every pattern/input pair for a full
+  // cross-product so the three engines must agree everywhere.
+  void seed;
+  const out: EquivalenceCase[] = [];
+  for (const pattern of patterns) {
+    const built = buildAutomata(pattern);
+    for (const input of inputs) {
+      const dfa = accepts(built.dfa, input);
+      const nfa = acceptsNfa(built.nfa, input);
+      const minimised = accepts(built.minDfa, input);
+      out.push({ pattern, input, dfa, nfa, minimised, passed: dfa === nfa && dfa === minimised });
+    }
+  }
+  return out;
+}
+
+export interface MinimisationCase {
+  pattern: string;
+  states: number;
+  minStates: number;
+  languageIdentical: boolean;
+  passed: boolean;
+  detail: string;
+}
+
+/** Verify minimisation never increases states and preserves the accepted language. */
+export function minimisationDiagnostics(): MinimisationCase[] {
+  const patterns = ['a*', 'a|a', '(a|b)*abb', 'a?b+', '[a-c]+', 'a*b?c+', '(a|b)*'];
+  const inputs = ['', 'a', 'b', 'abb', 'ababb', 'aaab', 'abc', 'c', 'ac', 'bbb', 'abbbc', 'x'];
+  return patterns.map((pattern) => {
+    const built = buildAutomata(pattern);
+    const languageIdentical = inputs.every((input) => accepts(built.dfa, input) === accepts(built.minDfa, input));
+    const passed = built.minDfa.states.length <= built.dfa.states.length && languageIdentical;
+    return {
+      pattern,
+      states: built.dfa.states.length,
+      minStates: built.minDfa.states.length,
+      languageIdentical,
+      passed,
+      detail: `${pattern}: ${built.dfa.states.length} → ${built.minDfa.states.length} states, language ${languageIdentical ? 'identical' : 'DIFFERENT'}`,
+    };
+  });
+}
+
+/** Regex syntax errors are rejected deterministically (negative control). */
+export function invalidPatternRejected(patterns: string[]): boolean[] {
+  return patterns.map((pattern) => {
+    try {
+      buildAutomata(pattern);
+      return false;
+    } catch (e) {
+      return e instanceof RegexError;
+    }
+  });
+}
