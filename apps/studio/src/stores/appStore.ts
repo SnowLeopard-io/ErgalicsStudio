@@ -3,6 +3,7 @@ import { logger } from '@ergalics/plugin-sdk';
 import { COMPACT_VIEWPORT_QUERY } from '@/core/orientation';
 import { t } from '@/i18n';
 import { flushEditorFile } from './editorFlush';
+import { useSettingsStore } from './settingsStore';
 import type { PluginHostStatus } from '@ergalics/plugin-sdk';
 import type { WorkbenchMode } from '@/types/editor';
 
@@ -552,7 +553,12 @@ export const useAppStore = create<AppStore>((set, get) => {
       })
       .catch(() => undefined);
     // Action toasts stay up longer so the user can actually click through.
-    const ttl = action ? 8000 : 4000;
+    // Base duration comes from the shared General setting; action toasts get
+    // 2× so there is time to reach the call-to-action.
+    const baseTtl = { short: 2500, normal: 4000, long: 7000 }[
+      useSettingsStore.getState().notificationDuration
+    ];
+    const ttl = action ? baseTtl * 2 : baseTtl;
     const timer = setTimeout(() => {
       notifTimers.delete(id);
       get().dismissNotification(id);

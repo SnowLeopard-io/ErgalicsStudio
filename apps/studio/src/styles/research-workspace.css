@@ -14,10 +14,8 @@
      - all colour via theme tokens — no hardcoded hex, dark mode safe
    ========================================================================== */
 
-/* The tool body gets an elevated canvas so result sheets read as paper. */
-.tool-body:has(> .tool-content > .research-workspace) {
-  background: var(--color-bg-elevated);
-}
+/* The tool body keeps the shared default background (no elevated tint), so
+   research content sits on the same base as every other suite. */
 
 .tool-content:has(> .research-workspace) {
   padding-inline: clamp(15px, 2.3vw, 44px);
@@ -431,4 +429,11 @@
 /* Standalone top-bar title: drop the legacy tracking. */
 .settings .settings-topbar-title {
   letter-spacing: normal;
+}
+
+/* Sub-heading inside a section (e.g. General → Application behaviour):
+   breathing room above, since the standard section title only reserves a
+   bottom margin. */
+.settings .settings-subheading {
+  margin-top: var(--space-5);
 }

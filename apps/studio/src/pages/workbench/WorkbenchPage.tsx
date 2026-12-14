@@ -9,6 +9,7 @@ import { RightPanel } from './RightPanel';
 import { StatusBar } from './StatusBar';
 import { ErrorBoundary } from '@/components/ErrorBoundary';
 import { useAppStore } from '@/stores/appStore';
+import { useSettingsStore } from '@/stores/settingsStore';
 import { perfMonitor } from '@/core/perf';
 import { logger } from '@ergalics/plugin-sdk';
 import { useT } from '@/i18n';
@@ -89,6 +90,9 @@ export default function WorkbenchPage() {
           await useProjectStore.getState().loadRecent();
           const { project, recent } = useProjectStore.getState();
           if (project) return;
+          // General setting: opt out of cold-start restore to land on the
+          // empty canvas instead of reopening the last project.
+          if (!useSettingsStore.getState().restoreLastProject) return;
           // Prefer the project that was actually open at last shutdown (see
           // getLastOpenedProjectId — updatedAt ordering is not "last opened").
           const lastId = getLastOpenedProjectId();

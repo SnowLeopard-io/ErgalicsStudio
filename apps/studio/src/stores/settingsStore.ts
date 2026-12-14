@@ -16,6 +16,8 @@ interface SettingsStore extends SettingsState {
   setWorkerPoolSize: (size: SettingsState['workerPoolSize']) => void;
   setChunkRows: (rows: SettingsState['chunkRows']) => void;
   setEditorDisplay: (key: 'editorMinimap' | 'editorStickyScroll' | 'editorBracketColorization' | 'vimMode', value: boolean) => void;
+  setNotificationDuration: (value: SettingsState['notificationDuration']) => void;
+  setRestoreLastProject: (value: boolean) => void;
 }
 
 // Locale has a single runtime authority: the i18n module (booted from
@@ -67,6 +69,14 @@ export const useSettingsStore = create<SettingsStore>((set) => ({
     set({ [key]: value } as Pick<SettingsState, typeof key>);
     persist();
   },
+  setNotificationDuration: (notificationDuration) => {
+    set({ notificationDuration });
+    persist();
+  },
+  setRestoreLastProject: (restoreLastProject) => {
+    set({ restoreLastProject });
+    persist();
+  },
 }));
 
 // Keep the store's locale in sync when the language is changed outside this
@@ -94,6 +104,8 @@ function persist() {
     editorStickyScroll: s.editorStickyScroll,
     editorBracketColorization: s.editorBracketColorization,
     vimMode: s.vimMode,
+    notificationDuration: s.notificationDuration,
+    restoreLastProject: s.restoreLastProject,
   });
   persistLegacyPrefs(s as SettingsState);
 }

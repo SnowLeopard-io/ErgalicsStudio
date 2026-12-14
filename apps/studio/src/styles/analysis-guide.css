@@ -191,7 +191,8 @@
 
 /* Analysis is scoped separately from other tools sharing .analysis-row.
    Publication SVG geometry and export payloads are left intact. */
-.tool-body:has(.analysis-workspace) { background: var(--color-bg-elevated); }
+/* The tool body keeps the shared default background (no elevated tint), so
+   analysis/research content sits on the same base as every other suite. */
 
 .tool-content:has(> .analysis-workspace) {
   padding-inline: clamp(15px, 2.3vw, 44px);

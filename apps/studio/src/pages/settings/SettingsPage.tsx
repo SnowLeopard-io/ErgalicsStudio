@@ -154,6 +154,8 @@ export default function SettingsPage({ embedded = false }: { embedded?: boolean 
     gpuBackend, setGpuBackend,
     workerPoolSize, setWorkerPoolSize, chunkRows, setChunkRows,
     editorMinimap, editorStickyScroll, editorBracketColorization, vimMode, setEditorDisplay,
+    notificationDuration, setNotificationDuration,
+    restoreLastProject, setRestoreLastProject,
   } = useSettingsStore();
   const notify = useAppStore((s) => s.notify);
   const appVersion = currentAppVersion();
@@ -440,6 +442,31 @@ export default function SettingsPage({ embedded = false }: { embedded?: boolean 
                     <option value={120000}>120s</option>
                     <option value={0}>{t('settings.auto_save_off')}</option>
                   </Select>
+                </div>
+
+                <h2 className="settings-section-title settings-subheading">
+                  {t('settings.general_behaviour')}
+                </h2>
+
+                <div className="settings-row">
+                  <label className="settings-label">{t('settings.notify_duration')}</label>
+                  <Select
+                    className="settings-control"
+                    value={notificationDuration}
+                    onChange={(e) => setNotificationDuration(e.target.value as 'short' | 'normal' | 'long')}
+                  >
+                    <option value="short">{t('settings.notify_short')}</option>
+                    <option value="normal">{t('settings.notify_normal')}</option>
+                    <option value="long">{t('settings.notify_long')}</option>
+                  </Select>
+                </div>
+
+                <div className="settings-row">
+                  <label className="settings-label">{t('settings.restore_last_project')}</label>
+                  <Checkbox
+                    checked={restoreLastProject}
+                    onChange={(e) => setRestoreLastProject(e.target.checked)}
+                  />
                 </div>
               </section>
             )}

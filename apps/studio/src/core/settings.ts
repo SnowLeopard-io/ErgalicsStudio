@@ -16,6 +16,10 @@ export interface SettingsState {
   editorBracketColorization: boolean;
   /** R4.2 Vim keybindings for the code editor only (off by default). */
   vimMode: boolean;
+  /** How long a toast stays visible: short / normal / long (ms multiplier). */
+  notificationDuration: 'short' | 'normal' | 'long';
+  /** Cold start reopens the last active project (on by default). */
+  restoreLastProject: boolean;
 }
 
 export const DEFAULT_SETTINGS: SettingsState = {
@@ -29,6 +33,8 @@ export const DEFAULT_SETTINGS: SettingsState = {
   editorStickyScroll: false,
   editorBracketColorization: true,
   vimMode: false,
+  notificationDuration: 'normal',
+  restoreLastProject: true,
 };
 
 /** Effective chunk size when the user picked 'auto'. */
@@ -70,6 +76,12 @@ function sanitizeSettings(raw: unknown): SettingsState {
   }
   for (const key of ['editorMinimap', 'editorStickyScroll', 'editorBracketColorization', 'vimMode'] as const) {
     if (typeof input[key] === 'boolean') out[key] = input[key] as boolean;
+  }
+  if (['short', 'normal', 'long'].includes(input.notificationDuration as string)) {
+    out.notificationDuration = input.notificationDuration as SettingsState['notificationDuration'];
+  }
+  if (typeof input.restoreLastProject === 'boolean') {
+    out.restoreLastProject = input.restoreLastProject;
   }
   return out;
 }

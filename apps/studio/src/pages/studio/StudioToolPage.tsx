@@ -13,6 +13,7 @@ import { useNavigate, useParams } from 'react-router-dom';
 import { ToolShell, ToolSkeleton } from '@/components/ToolShell';
 import { EmptyProject, EmptyState } from '@/components/EmptyState';
 import { useProjectStore, getLastOpenedProjectId } from '@/stores/projectStore';
+import { useSettingsStore } from '@/stores/settingsStore';
 import { useT } from '@/i18n';
 import { getTool } from '@/pages/research/toolRegistry';
 import { StatusBar } from '@/pages/workbench/StatusBar';
@@ -31,6 +32,12 @@ export default function StudioToolPage() {
   const [restoring, setRestoring] = useState(() => !useProjectStore.getState().project);
   useEffect(() => {
     if (useProjectStore.getState().project) {
+      setRestoring(false);
+      return;
+    }
+    // General setting: skip cold-start restore; project-bound tools fall back
+    // to EmptyProject with explicit create/open actions.
+    if (!useSettingsStore.getState().restoreLastProject) {
       setRestoring(false);
       return;
     }
