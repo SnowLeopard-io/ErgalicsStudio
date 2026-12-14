@@ -1,0 +1,181 @@
+/* ==========================================================================
+   Ergalics Studio — research workspace visual layer
+
+   A scoped visual upgrade shared by every /studio research tool (the labs
+   pages). It is deliberately opt-in: a page root adds `research-workspace`
+   next to `analysis-body` and inherits the refined look below WITHOUT any
+   change to its JSX structure, controls or computation logic.
+
+   Style language (mirrors the vetted `analysis-workspace` rules):
+     - flat sections separated by hairlines, not nested card-in-card
+     - section titles in normal case, readable weight (no mono shout)
+     - control strips are quiet, results earn surface + elevation
+     - SVG plots sit on a white sheet with a soft border
+     - all colour via theme tokens — no hardcoded hex, dark mode safe
+   ========================================================================== */
+
+/* The tool body gets an elevated canvas so result sheets read as paper. */
+.tool-body:has(> .tool-content > .research-workspace) {
+  background: var(--color-bg-elevated);
+}
+
+.tool-content:has(> .research-workspace) {
+  padding-inline: clamp(15px, 2.3vw, 44px);
+}
+
+.research-workspace {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  min-width: 0;
+}
+
+/* --- Section titles ------------------------------------------------------
+   The legacy .share-section-title is mono/uppercase with an accent tick.
+   Here it becomes a calm document heading, scoped so other surfaces that
+   reuse the legacy class are untouched. */
+.research-workspace .share-section-title {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin: var(--space-2) 0 0;
+  font: 600 var(--font-size-base) var(--font-family);
+  color: var(--color-text-primary);
+  letter-spacing: normal;
+  text-transform: none;
+  line-height: 1.5;
+}
+.research-workspace .share-section-title::before { content: none; }
+.research-workspace .share-section-title:first-child { margin-top: 0; }
+
+/* --- Control strips ------------------------------------------------------
+   Flatten the modal-era card look: a row of inputs is a toolbar, not a boxed
+   panel. Keep just enough separation to distinguish it from results below. */
+.research-workspace > .analysis-row {
+  padding: 0;
+  gap: var(--space-3);
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  flex-wrap: wrap;
+}
+
+/* A "data row" (file picker + column selectors) closes the setup block with a
+   hairline so the run/result area is visually distinct. */
+.research-workspace > .analysis-row:has(.data-file-field),
+.research-workspace > .analysis-data-row {
+  padding-block: var(--space-2) var(--space-4);
+  border-bottom: 1px solid var(--color-border);
+}
+
+/* Keep control sizing comfortable without forcing tiny inputs to stretch. */
+.research-workspace .analysis-row > :is(select, input, .input) {
+  height: 34px;
+  box-sizing: border-box;
+}
+
+/* --- Notes / errors ------------------------------------------------------ */
+.research-workspace .analysis-note {
+  margin: 0;
+  font-size: var(--font-size-sm);
+  color: var(--color-text-tertiary);
+}
+.research-workspace .analysis-error {
+  margin: 0;
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--color-error);
+  border-radius: var(--radius-md);
+  background: var(--color-error-soft);
+  color: var(--color-error);
+  font-size: var(--font-size-sm);
+  line-height: 1.6;
+}
+
+/* --- Result sheet --------------------------------------------------------
+   Numeric output + tables earn a subtle surface; tabular figures align. */
+.research-workspace .analysis-output {
+  margin: 0;
+  padding: var(--space-3) var(--space-4);
+  background: var(--color-bg-secondary);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  font: var(--font-size-sm)/1.7 var(--font-mono);
+  color: var(--color-text-primary);
+  white-space: pre-wrap;
+  overflow-x: auto;
+}
+
+.research-workspace :is(.sweep-table-wrap, .analysis-table-wrap) {
+  width: 100%;
+  overflow-x: auto;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+}
+.research-workspace .sweep-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--font-size-sm);
+  font-variant-numeric: tabular-nums;
+}
+.research-workspace .sweep-table th,
+.research-workspace .sweep-table td {
+  padding: var(--space-2) var(--space-3);
+  border-bottom: 1px solid var(--color-border);
+  text-align: left;
+  white-space: nowrap;
+}
+.research-workspace .sweep-table thead th {
+  position: sticky;
+  top: 0;
+  background: var(--color-bg-secondary);
+  color: var(--color-text-secondary);
+  font-weight: 600;
+}
+.research-workspace .sweep-table tbody tr:last-child td { border-bottom: 0; }
+.research-workspace .sweep-table tbody tr:hover { background: var(--color-bg-hover); }
+
+/* --- Charts --------------------------------------------------------------
+   Every generated SVG sits on a white sheet; in a dark theme the sheet stays
+   light (plots are authored on white) while the surrounding chrome is dark. */
+.research-workspace :is(.analysis-svg, .chart-preview, .research-chart-card) {
+  min-width: 0;
+  overflow: auto;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  padding: var(--space-3);
+  background: #fff;
+}
+.research-workspace :is(.analysis-svg, .chart-preview, .research-chart-card) > svg {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  margin: 0 auto;
+}
+.research-workspace .research-charts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr));
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+/* --- Action row ---------------------------------------------------------- */
+.research-workspace > .sweep-actions,
+.research-workspace > .analysis-actions {
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+/* --- Export channel cards ------------------------------------------------
+   De-emphasise the repeated export card chrome inside an already-cleared
+   result sheet; keep the actions legible and wrap gracefully. */
+.research-workspace .export-card {
+  background: none;
+  border: 0;
+  border-radius: 0;
+  padding: 0;
+}
+.research-workspace .export-card-actions { flex-wrap: wrap; gap: var(--space-2); }
+
+@media (max-width: 840px) {
+  .research-workspace .research-charts { grid-template-columns: minmax(0, 1fr); }
+}

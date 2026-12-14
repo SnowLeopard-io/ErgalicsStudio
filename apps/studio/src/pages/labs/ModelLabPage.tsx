@@ -447,7 +447,7 @@ export default function ModelLabPage() {
 
   return (
     <ToolShell toolId="model-lab">
-      <div className="analysis-body">
+      <div className="analysis-body research-workspace">
         <div className="analysis-row">
           <DataFilePickField value={file} onChange={(name) => selectFile(name)} />
           <Select nativeArrow value={kind} onChange={(e) => {
