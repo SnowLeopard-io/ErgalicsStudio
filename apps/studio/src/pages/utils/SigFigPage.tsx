@@ -12,6 +12,7 @@ import { Button, Input, NumField } from '@ergalics/ui';
 import { useMemo, useState } from 'react';
 import { useT } from '@/i18n';
 import { ToolShell } from '@/components/ToolShell';
+import { PageHead } from '@/pages/research/ResearchPageHead';
 import { roundToDecimals, roundToSigFigs, type RoundResult } from '@/core/units/sigfig';
 
 export default function SigFigPage() {
@@ -30,6 +31,7 @@ export default function SigFigPage() {
   return (
     <ToolShell toolId="sigfig">
       <div className="util-page">
+        <PageHead toolId="sigfig" />
         <div className="util-card">
           <div className="util-row">
             <label className="field-label" htmlFor="sf-input">{t('sf.input')}</label>

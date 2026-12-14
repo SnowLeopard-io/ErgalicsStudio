@@ -10,6 +10,7 @@ import { Button, Checkbox, Select, Textarea } from '@ergalics/ui';
 import { useMemo, useRef, useState } from 'react';
 import { useT } from '@/i18n';
 import { ToolShell } from '@/components/ToolShell';
+import { PageHead } from '@/pages/research/ResearchPageHead';
 import { ClipboardIcon, DownloadIcon } from '@/components/icons';
 
 type Fmt = 'csv' | 'tsv' | 'json' | 'md';
@@ -294,6 +295,7 @@ export default function FormatConvertPage() {
   return (
     <ToolShell toolId="format-convert">
       <div className="util-page util-page-wide">
+        <PageHead toolId="format-convert" />
         <div
           className={`fc-drop${dragging ? ' fc-drop-drag' : ''}`}
           onClick={() => fileInput.current?.click()}

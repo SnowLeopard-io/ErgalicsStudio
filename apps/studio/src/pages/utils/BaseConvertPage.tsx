@@ -10,6 +10,7 @@ import { Button, Input } from '@ergalics/ui';
 import { useMemo, useState } from 'react';
 import { useT } from '@/i18n';
 import { ToolShell } from '@/components/ToolShell';
+import { PageHead } from '@/pages/research/ResearchPageHead';
 
 const DIGITS = '0123456789abcdefghijklmnopqrstuvwxyz';
 
@@ -85,6 +86,7 @@ export default function BaseConvertPage() {
   return (
     <ToolShell toolId="base-convert">
       <div className="util-page">
+        <PageHead toolId="base-convert" />
         <div className="util-card">
           <div className="util-row">
             <label className="field-label" htmlFor="bc-input">{t('bc.input')}</label>

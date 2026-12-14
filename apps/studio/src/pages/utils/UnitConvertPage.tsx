@@ -10,6 +10,7 @@ import { IconButton, Input, Select } from '@ergalics/ui';
 import { useMemo, useState } from 'react';
 import { useT } from '@/i18n';
 import { ToolShell } from '@/components/ToolShell';
+import { PageHead } from '@/pages/research/ResearchPageHead';
 import { SwapIcon } from '@/components/icons';
 
 interface Unit {
@@ -164,6 +165,7 @@ export default function UnitConvertPage() {
   return (
     <ToolShell toolId="unit-convert">
       <div className="util-page">
+        <PageHead toolId="unit-convert" />
         <div className="util-card">
           <div className="util-row">
             <label className="field-label" htmlFor="uc-cat">{t('uc.category')}</label>

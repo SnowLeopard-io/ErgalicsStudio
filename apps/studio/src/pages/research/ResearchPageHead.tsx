@@ -42,3 +42,8 @@ export function ResearchPageHead({ toolId, title, children }: ResearchPageHeadPr
     </header>
   );
 }
+
+/** Suite-neutral alias. The page-head chrome is the shared visual language
+ *  across research, industrial and the utility toolkit — only the scoped CSS
+ *  container differs, so consumers outside the research suite use this name. */
+export { ResearchPageHead as PageHead };

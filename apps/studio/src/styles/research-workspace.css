@@ -35,7 +35,8 @@
    migrate to this later): registry icon + title on the left, optional meta on
    the right. Uses research tokens only — no ind-* dependency. It complements
    (not replaces) the ToolShell top bar title, anchoring the content column. */
-.research-workspace > .res-page-head {
+.research-workspace > .res-page-head,
+.util-page > .res-page-head {
   display: flex;
   flex-wrap: wrap;
   align-items: center;

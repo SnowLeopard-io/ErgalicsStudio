@@ -11,6 +11,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useLocale, useT } from '@/i18n';
 import { ToolShell } from '@/components/ToolShell';
+import { PageHead } from '@/pages/research/ResearchPageHead';
 import { CATEGORY_ORDER, ELEMENTS, F_BLOCK_MARKERS, periodOf, type ElementCategory, type ElementRow } from './periodic-data';
 
 const CAT_TILE_CLASS: Record<ElementCategory, string> = {
@@ -134,6 +135,7 @@ export default function PeriodicTablePage() {
   return (
     <ToolShell toolId="periodic-table">
       <div className="util-page" ref={pageRef}>
+        <PageHead toolId="periodic-table" />
         <div className="util-card">
           <div className="util-row">
             <Input

@@ -10,6 +10,7 @@ import { Button, Input, Select } from '@ergalics/ui';
 import { useEffect, useMemo, useRef, useState, type RefObject } from 'react';
 import { useT } from '@/i18n';
 import { ToolShell } from '@/components/ToolShell';
+import { PageHead } from '@/pages/research/ResearchPageHead';
 import { ClipboardIcon, TrashIcon } from '@/components/icons';
 import { getCasService, type CasCallInput, type CasOperation, type CasOutcome } from '@/core/cas';
 import { useProjectStore } from '@/stores/projectStore';
@@ -439,6 +440,7 @@ export default function CalcPage() {
   return (
     <ToolShell toolId="calc">
       <div className="util-page calc-page">
+        <PageHead toolId="calc" />
         <div className="calc-toolbar">
           <div className="seg" role="radiogroup" aria-label={t('cas.op')}>
             <Button unstyled role="radio" aria-checked={kernel === 'numeric'} className={`seg-btn${kernel === 'numeric' ? ' seg-btn-on' : ''}`} onClick={() => setKernel('numeric')}>{t('cas.mode.numeric')}</Button>

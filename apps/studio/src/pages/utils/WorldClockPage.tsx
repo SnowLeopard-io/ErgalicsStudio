@@ -10,6 +10,7 @@ import { Button } from '@ergalics/ui';
 import { useEffect, useState } from 'react';
 import { useLocale, useT } from '@/i18n';
 import { ToolShell } from '@/components/ToolShell';
+import { PageHead } from '@/pages/research/ResearchPageHead';
 
 interface Zone {
   tz: string;
@@ -104,6 +105,7 @@ export default function WorldClockPage() {
   return (
     <ToolShell toolId="world-clock">
       <div className="util-page">
+        <PageHead toolId="world-clock" />
         <div className="util-card wc-main">
           <div className="wc-head">
             <span className="util-card-title">{zoneName}</span>

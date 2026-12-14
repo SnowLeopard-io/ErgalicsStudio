@@ -12,6 +12,7 @@ import { useMemo, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useT } from '@/i18n';
 import { ToolShell } from '@/components/ToolShell';
+import { PageHead } from '@/pages/research/ResearchPageHead';
 import { renderSVG, dataTableToHistogram } from '@ergalics/plugin-sdk/plot';
 import { createDataTable } from '@ergalics/plugin-sdk/types';
 import { openToolEmbedded } from '@/pages/research/toolRegistry';
@@ -126,6 +127,7 @@ export default function QuickStatsPage() {
   return (
     <ToolShell toolId="quick-stats">
       <div className="util-page">
+        <PageHead toolId="quick-stats" />
         <div className="util-card">
           <div className="util-row util-between">
             <h2 className="util-card-title">{t('qs.data')}</h2>

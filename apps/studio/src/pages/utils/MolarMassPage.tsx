@@ -13,6 +13,7 @@ import { Button, Input } from '@ergalics/ui';
 import { useMemo, useState } from 'react';
 import { useT } from '@/i18n';
 import { ToolShell } from '@/components/ToolShell';
+import { PageHead } from '@/pages/research/ResearchPageHead';
 import { analyzeFormula } from '@ergalics/sci-kernels/chem/molar';
 
 const SAMPLES = ['CuSO4·5H2O', 'Ca(OH)2', 'C6H12O6', '(NH4)2SO4', 'KMnO4', 'NaCl'];
@@ -38,6 +39,7 @@ export default function MolarMassPage() {
   return (
     <ToolShell toolId="molar-mass">
       <div className="util-page">
+        <PageHead toolId="molar-mass" />
         <div className="util-card">
           <div className="util-row">
             <label className="field-label" htmlFor="mm-input">{t('mm.formula')}</label>
