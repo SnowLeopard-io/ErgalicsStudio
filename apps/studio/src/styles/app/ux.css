@@ -168,15 +168,6 @@
   border-color: var(--color-border-hover);
 }
 
-.cc-trigger:hover { border-color: var(--color-border-hover); }
-
-.cc-trigger.is-open {
-  cursor: text;
-  border-color: var(--color-accent);
-  background: var(--color-bg-elevated);
-  box-shadow: 0 0 0 2px var(--color-accent-soft);
-}
-
 .cc-input {
   color: #e6edf3;
 }
@@ -216,11 +207,13 @@
 }
 
 /* Open: the trigger is the input (single input row, no duplicate inside).
-   Both states share the same square radius now, so the former pill→square
-   morph animation was removed — nothing animates, the style just changes. */
+   Closed and open states share the same rounded radius (var(--radius-md)), so
+   the former pill→square morph animation was removed — the style just changes.
+   Keep one consolidated rule: splitting focus-ring and drop-shadow across two
+   is-open blocks let the later one silently override the earlier box-shadow. */
 .cc-trigger.is-open {
   cursor: text;
-  box-shadow: 0 8px 24px -12px rgba(0, 0, 0, 0.35);
+  box-shadow: 0 0 0 2px var(--color-accent-soft), 0 8px 24px -12px rgba(0, 0, 0, 0.35);
 }
 
 .cc-input {
