@@ -607,7 +607,16 @@ export const useAppStore = create<AppStore>((set, get) => {
       notificationHistory: s.notificationHistory.map((n) => ({ ...n, read: true })),
     })),
   clearNotificationHistory: () => set({ notificationHistory: [] }),
-  setNotificationCenterOpen: (open) => set({ notificationCenterOpen: open }),
+  setNotificationCenterOpen: (open) => {
+    // The toast stack unmounts while the center is open, so no mouseleave can
+    // fire to resume a hover-paused toast. Resume them here to avoid toasts
+    // that never expire.
+    if (open && notifRemaining.size > 0) {
+      const paused = [...notifRemaining.keys()];
+      for (const id of paused) get().resumeNotification(id);
+    }
+    set({ notificationCenterOpen: open });
+  },
   dismissNotification: (id) => {
     // Cancelling the pending auto-dismiss keeps a dismissed notification from
     // being re-filtered later and stops the timer from firing after unmount.

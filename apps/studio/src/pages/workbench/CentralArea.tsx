@@ -238,6 +238,20 @@ export function CentralArea() {
     };
   }, [tabMenu]);
 
+  // Single tab close with the save/discard guard: push any debounced edit into
+  // the store first, then route dirty editors through the confirmation dialog.
+  // Shared by the × button and middle-click in both the main and split strips.
+  const requestCloseTab = (tab: CanvasTab) => {
+    const { key } = tab;
+    if (tab.kind === 'editor') flushEditorFile(key);
+    const nowDirty =
+      tab.kind === 'editor'
+        ? (useAppStore.getState().editorFiles[key]?.dirty ?? false)
+        : false;
+    if (nowDirty) setConfirmCloseKey(key);
+    else closeTabAnimated(key);
+  };
+
   // Close a batch of tabs, skipping dirty editors (they need the save/discard
   // prompt, which the animated close bypasses) and reporting how many were
   // kept. Uses the sorted order snapshot from when the menu was opened.
@@ -975,21 +989,8 @@ export function CentralArea() {
               // Editor tabs surface unsaved edits with a dirty dot, and their
               // close button routes through the save/discard confirmation.
               const dirty = tab.kind === 'editor' && (editorTabMeta.get(tab.key)?.dirty ?? false);
-              // Shared by the × button and middle-click close: pull any
-              // debounced-but-unpushed edit into the store first, and route
-              // dirty editors through the save/discard confirmation.
-              const requestClose = () => {
-                if (tab.kind === 'editor') flushEditorFile(tab.key);
-                const nowDirty =
-                  tab.kind === 'editor'
-                    ? (useAppStore.getState().editorFiles[tab.key]?.dirty ?? false)
-                    : false;
-                if (nowDirty) {
-                  setConfirmCloseKey(tab.key);
-                  return;
-                }
-                closeTabAnimated(tab.key);
-              };
+              // Shared by the × button and middle-click close.
+              const requestClose = () => requestCloseTab(tab);
               return (
                 <div
                   key={tab.key}
@@ -1275,13 +1276,7 @@ export function CentralArea() {
                         title={t('suite.close')}
                         onClick={(e) => {
                           e.stopPropagation();
-                          if (tab.kind === 'editor') flushEditorFile(tab.key);
-                          const nowDirty =
-                            tab.kind === 'editor'
-                              ? (useAppStore.getState().editorFiles[tab.key]?.dirty ?? false)
-                              : false;
-                          if (nowDirty) setConfirmCloseKey(tab.key);
-                          else closeTabAnimated(tab.key);
+                          requestCloseTab(tab);
                         }}
                       >
                         <CloseIcon size={10} />
