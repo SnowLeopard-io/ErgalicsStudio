@@ -1,9 +1,11 @@
 // ==========================================================================
-// Example plugin: Network Graph (网络图)
+// Example plugin: Network Graph (网络图) — research-grade
 //
-// Force-directed graph from edge-list data. Accepts .csv/.dat/.json with
-// "source,target,weight" or JSON {nodes:[], links:[]} format. Renders an
-// animated force layout on Canvas 2D.
+// Edge-list network (CSV "source,target,weight" or JSON {nodes, links}) drawn
+// with a reproducible layout: ForceAtlas2-style ("force"), Fruchterman–
+// Reingold ("fr") or a circle. The seed fixes the initial positions, so the
+// layout fingerprint is stable; degrees, clustering, weak/strong components
+// and weight sanity reach the science strip, and the edge table exports as CSV.
 // ==========================================================================
 
 import type {
@@ -12,8 +14,21 @@ import type {
   PluginApi,
   ContainerCapabilities,
 } from '@ergalics/plugin-sdk';
-import type { PlotSpec } from '@ergalics/plugin-sdk/plot';
+import type { PlotSpec, PlotSeries } from '@ergalics/plugin-sdk/plot';
+import { actionButton, actionFired, exportRowsCsv } from '@ergalics/plugin-sdk/tools';
+import { setScienceOutputs, clearScienceOutputs, fmtMetric, type ScienceMetric } from '@ergalics/plugin-sdk/bridges';
+import { bi } from '../../shared/chartStats';
+import { dataFingerprint, readSeed, seedParam, clampNumber } from '../../shared/chartResearch';
 import { figureActionButton, figureActionFired, sendChartToFigure } from '../shared/figure';
+import {
+  analyseGraph,
+  layoutFingerprint,
+  layoutGraph,
+  type GraphAnalysis,
+  type GraphEdge,
+  type GraphPosition,
+  type LayoutKind,
+} from './graph';
 
 export { networkGraphManifest } from './manifest';
 import { networkGraphManifest } from './manifest';
@@ -34,14 +49,22 @@ interface GEdge {
 }
 
 interface State {
-  linkDistance: number;
+  layout: LayoutKind;
+  seed: number;
+  iterations: number;
+  edgeWeighted: boolean;
+  directed: boolean;
+  pruneIsolated: boolean;
   showLabels: boolean;
+  linkDistance: number;
   charge: number;
   hasData: boolean;
 }
 
 const MAX_NODES = 500;
 const MAX_EDGES = 2000;
+/** The layout runs in this fixed frame; drawing scales it to the canvas. */
+const FRAME = { width: 800, height: 600 };
 
 export class NetworkGraphPlugin implements Plugin {
   readonly manifest = networkGraphManifest;
@@ -49,49 +72,130 @@ export class NetworkGraphPlugin implements Plugin {
   private ctx: ContainerCapabilities | null = null;
   private nodes: GNode[] = [];
   private edges: GEdge[] = [];
-  private state: State = { linkDistance: 60, showLabels: true, charge: 200, hasData: false };
-  private raf = 0;
+  private source = '';
+  private state: State = {
+    layout: 'force',
+    seed: 42,
+    iterations: 200,
+    edgeWeighted: true,
+    directed: false,
+    pruneIsolated: false,
+    showLabels: true,
+    linkDistance: 60,
+    charge: 200,
+    hasData: false,
+  };
+  private analysis: GraphAnalysis | null = null;
+  private positions: GraphPosition[] = [];
 
   async init(api: PluginApi) {
     this.api = api;
   }
 
   async destroy() {
-    this.stopAnimation();
     this.ctx = null;
     this.nodes = [];
     this.edges = [];
+    this.analysis = null;
+    this.positions = [];
+    clearScienceOutputs(this.manifest.id);
   }
 
   async activate(context: { container: ContainerCapabilities }) {
     this.ctx = context.container;
   }
 
-  async deactivate() {
-    this.stopAnimation();
-  }
+  async deactivate() {}
 
   render(container: ContainerCapabilities) {
     this.ctx = container;
     this.draw();
-    if (this.state.hasData) this.startAnimation();
   }
 
   updateParams(params: Record<string, unknown>) {
-
-    if (typeof params.linkDistance === 'number') this.state.linkDistance = params.linkDistance;
+    if (params.layout === 'force' || params.layout === 'fr' || params.layout === 'circular') {
+      this.state.layout = params.layout;
+    }
+    if (params.seed !== undefined) this.state.seed = readSeed(params.seed, this.state.seed);
+    if (params.iterations !== undefined) {
+      this.state.iterations = Math.round(clampNumber(params.iterations, 10, 1000, this.state.iterations));
+    }
+    if (typeof params.edgeWeighted === 'boolean') this.state.edgeWeighted = params.edgeWeighted;
+    if (typeof params.directed === 'boolean') this.state.directed = params.directed;
+    if (typeof params.pruneIsolated === 'boolean') this.state.pruneIsolated = params.pruneIsolated;
     if (typeof params.showLabels === 'boolean') this.state.showLabels = params.showLabels;
-    if (typeof params.charge === 'number') this.state.charge = params.charge;
+    if (params.linkDistance !== undefined) {
+      this.state.linkDistance = clampNumber(params.linkDistance, 20, 150, this.state.linkDistance);
+    }
+    if (params.charge !== undefined) this.state.charge = clampNumber(params.charge, 50, 500, this.state.charge);
+    // Recompute first: the export and the Figure Studio panel must reflect the
+    // parameters submitted in this very payload.
+    this.refresh();
+    if (actionFired(params, 'exportCsv')) this.exportCsv();
     if (figureActionFired(params)) void this.sendFigure();
-    this.draw();
   }
 
   getParams(): ParamDefinition[] {
+    const zh = this.api.locale === 'zh-CN';
+    const option = (value: string, en: string, zhLabel: string) => ({
+      value,
+      label: en,
+      labelI18n: { 'zh-CN': zhLabel, 'en-US': en },
+    });
     return [
+      {
+        key: 'layout',
+        label: 'Layout',
+        labelI18n: { 'zh-CN': '布局算法', 'en-US': 'Layout' },
+        type: 'select',
+        value: this.state.layout,
+        options: [
+          option('force', 'ForceAtlas2-style', 'ForceAtlas2 风格'),
+          option('fr', 'Fruchterman–Reingold', 'Fruchterman–Reingold'),
+          option('circular', 'Circular', '环形'),
+        ],
+        hint: zh
+          ? '初始位置由种子决定，同一组参数与种子得到逐坐标一致的布局。'
+          : 'The seed fixes the initial positions; the same parameters and seed reproduce the layout coordinate by coordinate.',
+      },
+      {
+        key: 'iterations',
+        label: 'Iterations',
+        labelI18n: { 'zh-CN': '迭代次数', 'en-US': 'Iterations' },
+        type: 'range',
+        min: 10,
+        max: 1000,
+        step: 10,
+        value: this.state.iterations,
+      },
+      seedParam(this.state.seed, zh),
+      {
+        key: 'edgeWeighted',
+        label: 'Use Edge Weights',
+        labelI18n: { 'zh-CN': '按边权', 'en-US': 'Use Edge Weights' },
+        type: 'checkbox',
+        value: this.state.edgeWeighted,
+        hint: zh ? '边权缩放弹簧；负权表示为排斥。' : 'Weights scale the springs; a negative weight repels.',
+      },
+      {
+        key: 'directed',
+        label: 'Directed',
+        labelI18n: { 'zh-CN': '有向图', 'en-US': 'Directed' },
+        type: 'checkbox',
+        value: this.state.directed,
+        hint: zh ? '绘制箭头并统计强连通分量。' : 'Draws arrowheads and reports strongly connected components.',
+      },
+      {
+        key: 'pruneIsolated',
+        label: 'Prune Isolated Nodes',
+        labelI18n: { 'zh-CN': '剔除孤立节点', 'en-US': 'Prune Isolated Nodes' },
+        type: 'checkbox',
+        value: this.state.pruneIsolated,
+      },
       {
         key: 'linkDistance',
         label: 'Link Distance',
-        labelI18n: { 'zh-CN': '连线距离', 'en-US': 'Link Distance' },
+        labelI18n: { 'zh-CN': '理想边长', 'en-US': 'Link Distance' },
         type: 'range',
         min: 20,
         max: 150,
@@ -115,6 +219,7 @@ export class NetworkGraphPlugin implements Plugin {
         type: 'checkbox',
         value: this.state.showLabels,
       },
+      actionButton('exportCsv', 'Export Edge CSV', '导出边表 CSV'),
       figureActionButton(),
     ];
   }
@@ -135,135 +240,150 @@ export class NetworkGraphPlugin implements Plugin {
       );
       return;
     }
+    this.source = text;
     this.nodes = nodes;
     this.edges = edges;
     this.state.hasData = true;
     this.api.reportDataScale(nodes.length);
-    this.initPositions();
-    this.draw();
-    this.startAnimation();
+    this.refresh();
   }
 
-  private initPositions() {
-    const canvas = this.ctx?.canvas2d;
-    const w = canvas?.clientWidth ?? 400;
-    const h = canvas?.clientHeight ?? 300;
+  /** Analyse, lay out, draw and publish. */
+  private refresh(): void {
+    if (!this.state.hasData) {
+      this.analysis = null;
+      this.positions = [];
+      this.draw();
+      this.publish();
+      return;
+    }
+    this.analysis = analyseGraph(
+      this.nodes.map((node) => node.id),
+      this.edges,
+      this.state.directed,
+      this.state.pruneIsolated,
+    );
+    const kept = new Set(this.analysis.kept);
+    const keptEdges = this.edges.filter((edge) => kept.has(edge.source) && kept.has(edge.target));
+    this.positions = layoutGraph(this.analysis.kept, keptEdges, {
+      layout: this.state.layout,
+      seed: this.state.seed,
+      iterations: this.state.iterations,
+      width: FRAME.width,
+      height: FRAME.height,
+      idealLength: this.state.linkDistance * 4,
+      repulsion: this.state.charge * 20,
+      edgeWeighted: this.state.edgeWeighted,
+    });
+    // Keep the node records' coordinates in sync for the drawing code.
+    const byId = new Map(this.positions.map((p) => [p.id, p]));
     for (const node of this.nodes) {
-      node.x = w / 2 + (Math.random() - 0.5) * w * 0.6;
-      node.y = h / 2 + (Math.random() - 0.5) * h * 0.6;
-      node.vx = 0;
-      node.vy = 0;
+      const position = byId.get(node.id);
+      node.x = position?.x ?? 0;
+      node.y = position?.y ?? 0;
+      node.degree = this.analysis.degree.get(node.id) ?? 0;
     }
-  }
-
-  private tick() {
-    const canvas = this.ctx?.canvas2d;
-    if (!canvas) return;
-    const w = canvas.clientWidth || 400;
-    const h = canvas.clientHeight || 300;
-    const cx = w / 2;
-    const cy = h / 2;
-    const { linkDistance, charge } = this.state;
-
-    // Repulsion (O(n^2), capped by MAX_NODES)
-    for (let i = 0; i < this.nodes.length; i += 1) {
-      const a = this.nodes[i]!;
-      for (let j = i + 1; j < this.nodes.length; j += 1) {
-        const b = this.nodes[j]!;
-        const dx = b.x - a.x;
-        const dy = b.y - a.y;
-        let dist = Math.sqrt(dx * dx + dy * dy);
-        if (dist < 1) dist = 1;
-        const force = charge / (dist * dist);
-        const fx = (dx / dist) * force;
-        const fy = (dy / dist) * force;
-        a.vx -= fx;
-        a.vy -= fy;
-        b.vx += fx;
-        b.vy += fy;
-      }
-    }
-
-    // Attraction (springs along edges)
-    const nodeMap = new Map(this.nodes.map((n) => [n.id, n]));
-    for (const edge of this.edges) {
-      const a = nodeMap.get(edge.source);
-      const b = nodeMap.get(edge.target);
-      if (!a || !b) continue;
-      const dx = b.x - a.x;
-      const dy = b.y - a.y;
-      let dist = Math.sqrt(dx * dx + dy * dy);
-      if (dist < 1) dist = 1;
-      const force = (dist - linkDistance) * 0.05 * edge.weight;
-      const fx = (dx / dist) * force;
-      const fy = (dy / dist) * force;
-      a.vx += fx;
-      a.vy += fy;
-      b.vx -= fx;
-      b.vy -= fy;
-    }
-
-    // Gravity to center
-    for (const node of this.nodes) {
-      node.vx += (cx - node.x) * 0.01;
-      node.vy += (cy - node.y) * 0.01;
-      node.vx *= 0.85;
-      node.vy *= 0.85;
-      node.x += node.vx;
-      node.y += node.vy;
-      // Bounds
-      node.x = Math.max(10, Math.min(w - 10, node.x));
-      node.y = Math.max(10, Math.min(h - 10, node.y));
-    }
-
     this.draw();
-    this.raf = requestAnimationFrame(() => this.tick());
+    this.publish();
   }
 
-  private startAnimation() {
-    if (this.raf) return;
-    this.raf = requestAnimationFrame(() => this.tick());
-  }
-
-  private stopAnimation() {
-    if (this.raf) {
-      cancelAnimationFrame(this.raf);
-      this.raf = 0;
+  private publish(): void {
+    const analysis = this.analysis;
+    if (!this.state.hasData || !analysis) {
+      clearScienceOutputs(this.manifest.id);
+      return;
     }
+    const api = this.api;
+    const s = this.state;
+    const metrics: ScienceMetric[] = [];
+    const push = (key: string, label: string, value: string, severity: ScienceMetric['severity'], hint?: string) =>
+      metrics.push({ key, label, value, severity, ...(hint ? { hint } : {}) });
+    push('nodeCount', 'nodes', String(analysis.nodeCount), 'info');
+    push('edgeCount', 'edges', String(analysis.edgeCount), 'info');
+    push('avgDegree', 'avg degree', fmtMetric(analysis.avgDegree), 'info');
+    push('maxDegree', 'max degree', String(analysis.maxDegree), 'info');
+    push('avgClustering', 'clustering', fmtMetric(analysis.avgClustering), 'info', bi(api, 'Average local clustering coefficient (undirected projection).', '平均局部聚类系数（按无向投影）。'));
+    push('components', 'components', String(analysis.components), 'info', bi(api, 'Weakly connected components.', '弱连通分量数。'));
+    push('largestComponent', 'largest', String(analysis.largestComponent), 'info');
+    if (analysis.strongComponents !== null) {
+      push('strongComponents', 'strong', String(analysis.strongComponents), 'info', bi(api, 'Strongly connected components.', '强连通分量数。'));
+    }
+    if (analysis.isolated > 0) {
+      push('isolated', 'isolated', String(analysis.isolated), s.pruneIsolated ? 'warn' : 'info', bi(api, s.pruneIsolated ? 'Isolated nodes are excluded from the layout.' : 'Degree-zero nodes kept in the layout.', s.pruneIsolated ? '孤立节点已从布局中剔除。' : '度为零的节点仍保留在布局中。'));
+    }
+    if (analysis.negativeWeights > 0) {
+      push('negativeWeights', 'negative weights', String(analysis.negativeWeights), 'warn', bi(api, 'A negative weight repels in the spring model.', '负权在弹簧模型中表现为排斥。'));
+    }
+    push('layout', 'layout', `${s.layout} · ${s.iterations} it`, 'info');
+    push('edgeWeighted', 'weights', s.edgeWeighted ? 'on' : 'off', 'info');
+    push('directed', 'graph', s.directed ? 'directed' : 'undirected', 'info');
+    push('seed', 'seed', String(s.seed), 'info');
+    push('layoutFingerprint', 'layout fingerprint', layoutFingerprint(this.positions), 'info', bi(api, 'Hash of the rounded node coordinates; identical for a rerun.', '节点坐标（三位小数）的哈希；重跑一致。'));
+    push('dataHash', 'data fingerprint', dataFingerprint(this.source), 'info', bi(api, 'FNV-1a ×2 of the source text.', '源文本的双重 FNV-1a 指纹。'));
+    setScienceOutputs(this.manifest.id, metrics);
   }
 
-  /** Export the *current* force layout as vector points and edge segments.
-   *  Labels are limited to the 40 highest-degree nodes; Figure Studio cannot
-   *  place text next to individual points yet. */
+  private exportCsv() {
+    const analysis = this.analysis;
+    if (!this.state.hasData || !analysis) {
+      this.api.notify('warning', this.api.locale === 'zh-CN' ? '请先加载网络数据。' : 'Load network data first.');
+      return;
+    }
+    const rows = this.edges
+      .filter((edge) => analysis.kept.includes(edge.source) && analysis.kept.includes(edge.target))
+      .map((edge) => [
+        edge.source,
+        edge.target,
+        edge.weight,
+        analysis.degree.get(edge.source) ?? 0,
+        analysis.degree.get(edge.target) ?? 0,
+        this.state.directed ? 'yes' : 'no',
+      ]);
+    exportRowsCsv(
+      this.api,
+      'network-edges',
+      ['source', 'target', 'weight', 'sourceDegree', 'targetDegree', 'directed'],
+      rows,
+    );
+  }
+
+  /** Vector export: every edge as a line segment, nodes as scattered points. */
   private figureSpec(): PlotSpec | null {
-    if (this.nodes.length === 0) return null;
-    const shown = [...this.nodes].sort((a, b) => b.degree - a.degree).slice(0, 200);
-    const shownIds = new Set(shown.map((n) => n.id));
-    const edges = this.edges.slice(0, 1_000);
-    const series: PlotSpec['series'] = edges
-      .filter((e) => shownIds.has(e.source) && shownIds.has(e.target))
-      .map((e, i) => ({
-        name: i === 0 ? 'edges' : `edge ${i + 1}`,
-        kind: 'line' as const,
-        color: 'rgba(148, 163, 184, 0.45)',
-        points: [
-          { x: this.nodes.find((n) => n.id === e.source)!.x, y: -this.nodes.find((n) => n.id === e.source)!.y },
-          { x: this.nodes.find((n) => n.id === e.target)!.x, y: -this.nodes.find((n) => n.id === e.target)!.y },
-        ],
-      }));
-    const labelled = this.state.showLabels ? new Set(shown.slice(0, 40).map((n) => n.id)) : new Set<string>();
-    const unnamed = shown.filter((n) => !labelled.has(n.id));
+    if (!this.state.hasData || this.positions.length === 0) return null;
+    const byId = new Map(this.positions.map((p) => [p.id, p]));
+    const series: PlotSeries[] = this.edges
+      .filter((edge) => byId.has(edge.source) && byId.has(edge.target))
+      .slice(0, 1_000)
+      .map((edge, i) => {
+        const a = byId.get(edge.source)!;
+        const b = byId.get(edge.target)!;
+        return {
+          name: i === 0 ? 'edges' : `edge ${i + 1}`,
+          kind: 'line' as const,
+          color: 'rgba(148, 163, 184, 0.45)',
+          points: [
+            { x: a.x, y: FRAME.height - a.y },
+            { x: b.x, y: FRAME.height - b.y },
+          ],
+        };
+      });
+    const shown = [...this.positions].sort((a, b) => (this.analysis?.degree.get(b.id) ?? 0) - (this.analysis?.degree.get(a.id) ?? 0)).slice(0, 200);
+    const labelled = this.state.showLabels ? new Set(shown.slice(0, 40).map((p) => p.id)) : new Set<string>();
+    const unnamed = shown.filter((p) => !labelled.has(p.id));
     if (unnamed.length > 0) {
       series.push({
-        name: 'nodes', kind: 'scatter', color: '#2dd4bf',
-        points: unnamed.map((n) => ({ x: n.x, y: -n.y })),
+        name: 'nodes',
+        kind: 'scatter',
+        color: '#2dd4bf',
+        points: unnamed.map((p) => ({ x: p.x, y: FRAME.height - p.y })),
       });
     }
-    shown.filter((n) => labelled.has(n.id)).forEach((n) => {
-      series.push({ name: n.id, kind: 'scatter', color: '#fbbf24', points: [{ x: n.x, y: -n.y }] });
-    });
+    for (const p of shown.filter((node) => labelled.has(node.id))) {
+      series.push({ name: p.id, kind: 'scatter', color: '#fbbf24', points: [{ x: p.x, y: FRAME.height - p.y }] });
+    }
     return {
-      width: 336, height: 252,
+      width: 336,
+      height: 252,
       title: 'Network graph',
       legend: false,
       series,
@@ -276,13 +396,18 @@ export class NetworkGraphPlugin implements Plugin {
       this.api.notify('warning', this.api.locale === 'zh-CN' ? '请先加载网络数据。' : 'Load network data first.');
       return;
     }
+    const analysis = this.analysis;
     await sendChartToFigure(
       this.api,
       spec,
       { zh: '网络图', en: 'Network Graph' },
       {
-        zh: `网络图插件导出当前力导向布局的 ${this.nodes.length} 个节点与 ${this.edges.length} 条边（最多 200 节点 / 1000 边）；节点标签仅覆盖前 40 个高度数节点。`,
-        en: `Network plugin export of the current force layout (${this.nodes.length} nodes, ${this.edges.length} edges; caps 200 nodes / 1,000 edges). Labels cover the 40 highest-degree nodes.`,
+        zh:
+          `网络图插件导出 ${analysis?.nodeCount ?? 0} 个节点与 ${analysis?.edgeCount ?? 0} 条边的矢量图；` +
+          `布局 ${this.state.layout}（种子 ${this.state.seed}，${this.state.iterations} 次迭代），布局指纹 ${layoutFingerprint(this.positions)}。`,
+        en:
+          `Network plugin export of ${analysis?.nodeCount ?? 0} nodes and ${analysis?.edgeCount ?? 0} edges; ` +
+          `layout ${this.state.layout} (seed ${this.state.seed}, ${this.state.iterations} iterations), layout fingerprint ${layoutFingerprint(this.positions)}.`,
       },
     );
   }
@@ -297,48 +422,63 @@ export class NetworkGraphPlugin implements Plugin {
     g.fillStyle = getComputedStyle(canvas).backgroundColor || '#0a0e13';
     g.fillRect(0, 0, canvas.width, canvas.height);
 
-    if (!this.state.hasData || this.nodes.length === 0) {
+    if (!this.state.hasData || this.positions.length === 0) {
       this.drawEmpty(g, canvas);
       return;
     }
-
-    const nodeMap = new Map(this.nodes.map((n) => [n.id, n]));
+    const byId = new Map(this.positions.map((p) => [p.id, p]));
+    const scaleX = (canvas.width - 24) / FRAME.width;
+    const scaleY = (canvas.height - 24) / FRAME.height;
+    const px = (x: number): number => 12 + x * scaleX;
+    const py = (y: number): number => 12 + y * scaleY;
     const font = `9px ${this.api.locale === 'zh-CN' ? "'Microsoft YaHei'" : 'Consolas'}, monospace`;
 
-    // Edges
-    g.strokeStyle = 'rgba(148, 163, 184, 0.25)';
-    g.lineWidth = 1;
+    // Edges (arrowheads when directed).
     for (const edge of this.edges) {
-      const a = nodeMap.get(edge.source);
-      const b = nodeMap.get(edge.target);
+      const a = byId.get(edge.source);
+      const b = byId.get(edge.target);
       if (!a || !b) continue;
+      g.strokeStyle = 'rgba(148, 163, 184, 0.28)';
+      g.lineWidth = 1;
       g.beginPath();
-      g.moveTo(a.x, a.y);
-      g.lineTo(b.x, b.y);
+      g.moveTo(px(a.x), py(a.y));
+      g.lineTo(px(b.x), py(b.y));
       g.stroke();
+      if (this.state.directed) {
+        const ax = px(b.x) - px(a.x);
+        const ay = py(b.y) - py(a.y);
+        const length = Math.hypot(ax, ay) || 1;
+        const tipX = px(a.x) + ax * 0.9;
+        const tipY = py(a.y) + ay * 0.9;
+        const ux = ax / length;
+        const uy = ay / length;
+        g.beginPath();
+        g.moveTo(tipX, tipY);
+        g.lineTo(tipX - ux * 6 - uy * 3, tipY - uy * 6 + ux * 3);
+        g.lineTo(tipX - ux * 6 + uy * 3, tipY - uy * 6 - ux * 3);
+        g.closePath();
+        g.fillStyle = 'rgba(148, 163, 184, 0.45)';
+        g.fill();
+      }
     }
 
-    // Nodes
+    // Nodes coloured and sized by degree.
     let maxDeg = 1;
-    for (const n of this.nodes) if (n.degree > maxDeg) maxDeg = n.degree;
-    for (const node of this.nodes) {
-      const r = 3 + (node.degree / maxDeg) * 8;
-      const t = node.degree / maxDeg;
-      // teal → amber by degree
-      const cr = Math.round(45 + (251 - 45) * t);
-      const cg = Math.round(212 + (191 - 212) * t);
-      const cb = Math.round(191 + (36 - 191) * t);
-      g.fillStyle = `rgb(${cr},${cg},${cb})`;
+    for (const p of this.positions) maxDeg = Math.max(maxDeg, this.analysis?.degree.get(p.id) ?? 0);
+    for (const p of this.positions) {
+      const degree = this.analysis?.degree.get(p.id) ?? 0;
+      const t = degree / maxDeg;
+      const radius = 3 + t * 8;
+      g.fillStyle = `rgb(${Math.round(45 + 206 * t)},${Math.round(212 - 21 * t)},${Math.round(191 - 155 * t)})`;
       g.beginPath();
-      g.arc(node.x, node.y, r, 0, Math.PI * 2);
+      g.arc(px(p.x), py(p.y), radius, 0, Math.PI * 2);
       g.fill();
-
-      if (this.state.showLabels && r >= 5) {
+      if (this.state.showLabels && radius >= 5) {
         g.fillStyle = 'rgba(200, 214, 228, 0.8)';
         g.font = font;
         g.textAlign = 'center';
         g.textBaseline = 'middle';
-        g.fillText(node.id.slice(0, 8), node.x, node.y - r - 6);
+        g.fillText(p.id.slice(0, 8), px(p.x), py(p.y) - radius - 6);
       }
     }
   }
@@ -430,6 +570,9 @@ export function parseNetwork(text: string): { nodes: GNode[]; edges: GEdge[]; ha
   }));
   return { nodes, edges, hasWeight };
 }
+
+/** Re-exported for callers that type the parsed edges. */
+export type { GraphEdge, GraphPosition };
 
 export default function createNetworkGraphPlugin(): Plugin {
   return new NetworkGraphPlugin();

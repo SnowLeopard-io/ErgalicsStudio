@@ -21,6 +21,19 @@ import type {
   Scene3DHandle,
 } from '@ergalics/plugin-sdk';
 import { disposeObjectTree, fitCameraToObject } from '@ergalics/sci-kernels/gpu/three-utils';
+import { setScienceOutputs, clearScienceOutputs, fmtMetric, type ScienceMetric } from '@ergalics/plugin-sdk/bridges';
+import { bi } from '../../shared/chartStats';
+import { clampNumber, readSeed, seedParam } from '../../shared/chartResearch';
+import {
+  analyseGeometry,
+  formatMetres,
+  measureAngle,
+  measureDistance,
+  mergeAnalyses,
+  toMetres,
+  type MeshAnalysis,
+  type ModelUnit,
+} from './meshAnalysis';
 
 export { modelViewerManifest } from './manifest';
 import { modelViewerManifest } from './manifest';
@@ -48,6 +61,13 @@ interface State {
   animation: string;
   playing: boolean;
   measure: boolean;
+  /** Declared model unit and scale; lengths are reported in metres. */
+  unit: ModelUnit;
+  scaleFactor: number;
+  /** Geometric tolerance for degenerate triangles and duplicate vertices. */
+  measureTolerance: number;
+  measureMode: 'distance' | 'angle';
+  seed: number;
 }
 
 const zh = (api: PluginApi) => api.locale === 'zh-CN';
@@ -84,6 +104,20 @@ function sanitizeGlbPadding(buffer: ArrayBuffer): ArrayBuffer {
   return changed ? fixed.buffer : buffer;
 }
 
+/** FNV-1a over the file bytes, two passes (deterministic model fingerprint). */
+function fingerprintBuffer(buffer: ArrayBuffer): string {
+  const bytes = new Uint8Array(buffer);
+  const pass = (basis: number, reverse: boolean): string => {
+    let hash = basis >>> 0;
+    for (let i = 0; i < bytes.length; i += 1) {
+      hash ^= bytes[reverse ? bytes.length - 1 - i : i]!;
+      hash = Math.imul(hash, 0x01000193);
+    }
+    return (hash >>> 0).toString(16).padStart(8, '0');
+  };
+  return pass(0x811c9dc5, false) + pass(0x24b93860, true);
+}
+
 export class ModelViewerPlugin implements Plugin {
   readonly manifest = modelViewerManifest;
   private api!: PluginApi;
@@ -102,11 +136,19 @@ export class ModelViewerPlugin implements Plugin {
     animation: '',
     playing: true,
     measure: false,
+    unit: 'm',
+    scaleFactor: 1,
+    measureTolerance: 1e-6,
+    measureMode: 'distance',
+    seed: 42,
   };
   /** Monotonic token: a slow parse must not clobber a newer loadData. */
   private loadSeq = 0;
   private group: THREE.Group | null = null;
   private bbox = new THREE.Box3();
+  private analysis: MeshAnalysis | null = null;
+  private fingerprint = '';
+  private measured: { kind: 'distance' | 'angle'; value: number; display: string } | null = null;
   /** Mesh → material loaded with the file (never disposed by view modes). */
   private originals = new Map<THREE.Mesh, THREE.Material>();
   /** View-mode clone materials owned by the plugin (disposed on change). */
@@ -139,6 +181,8 @@ export class ModelViewerPlugin implements Plugin {
     this.release();
     this.three = null;
     this.ctx = null;
+    this.analysis = null;
+    clearScienceOutputs(this.manifest.id);
   }
 
   async activate(context: { container: ContainerCapabilities }) {
@@ -210,6 +254,23 @@ export class ModelViewerPlugin implements Plugin {
       this.state.measure = params.measure;
       if (!params.measure) this.clearMeasurement();
     }
+    if (params.unit === 'm' || params.unit === 'cm' || params.unit === 'mm' || params.unit === 'um' || params.unit === 'nm') {
+      this.state.unit = params.unit;
+    }
+    if (params.scaleFactor !== undefined) {
+      this.state.scaleFactor = clampNumber(params.scaleFactor, 1e-9, 1e9, this.state.scaleFactor);
+    }
+    if (params.measureTolerance !== undefined) {
+      this.state.measureTolerance = clampNumber(params.measureTolerance, 0, 1, this.state.measureTolerance);
+    }
+    if (params.measureMode === 'distance' || params.measureMode === 'angle') {
+      if (params.measureMode !== this.state.measureMode) {
+        this.state.measureMode = params.measureMode;
+        this.clearMeasurement();
+      }
+    }
+    if (params.seed !== undefined) this.state.seed = readSeed(params.seed, this.state.seed);
+    this.publish();
   }
 
   getParams(): ParamDefinition[] {
@@ -273,6 +334,53 @@ export class ModelViewerPlugin implements Plugin {
         ],
       },
       { key: 'measure', label: 'Measure distance', labelI18n: { 'zh-CN': '两点测距', 'en-US': 'Measure distance' }, type: 'checkbox', value: this.state.measure },
+      {
+        key: 'measureMode',
+        label: 'Measurement',
+        labelI18n: { 'zh-CN': '测量类型', 'en-US': 'Measurement' },
+        type: 'select',
+        value: this.state.measureMode,
+        options: [
+          { value: 'distance', label: 'Distance', labelI18n: { 'zh-CN': '距离', 'en-US': 'Distance' } },
+          { value: 'angle', label: 'Angle (3 points)', labelI18n: { 'zh-CN': '角度（三点）', 'en-US': 'Angle (3 points)' } },
+        ],
+        hint: zhOn ? '开启测量后依次点击两个（角度为三个）点。' : 'With measuring on, click two (three for an angle) points in order.',
+      },
+      {
+        key: 'unit',
+        label: 'Model unit',
+        labelI18n: { 'zh-CN': '模型单位', 'en-US': 'Model unit' },
+        type: 'select',
+        value: this.state.unit,
+        options: [
+          { value: 'm', label: 'm', labelI18n: { 'zh-CN': '米', 'en-US': 'm' } },
+          { value: 'cm', label: 'cm', labelI18n: { 'zh-CN': '厘米', 'en-US': 'cm' } },
+          { value: 'mm', label: 'mm', labelI18n: { 'zh-CN': '毫米', 'en-US': 'mm' } },
+          { value: 'um', label: 'µm', labelI18n: { 'zh-CN': '微米', 'en-US': 'µm' } },
+          { value: 'nm', label: 'nm', labelI18n: { 'zh-CN': '纳米', 'en-US': 'nm' } },
+        ],
+        hint: zhOn ? '长度输出统一换算到米，并给出合适的单位。' : 'Lengths are converted to metres and shown in a readable unit.',
+      },
+      {
+        key: 'scaleFactor',
+        label: 'Scale factor',
+        labelI18n: { 'zh-CN': '缩放系数', 'en-US': 'Scale factor' },
+        type: 'number',
+        value: this.state.scaleFactor,
+        group: 'units',
+        inline: true,
+      },
+      {
+        key: 'measureTolerance',
+        label: 'Tolerance',
+        labelI18n: { 'zh-CN': '几何容差', 'en-US': 'Tolerance' },
+        type: 'number',
+        value: this.state.measureTolerance,
+        group: 'units',
+        inline: true,
+        hint: zhOn ? '用于退化三角形、重复顶点与自交判定。' : 'Used for degenerate triangles, duplicate vertices and self-intersections.',
+      },
+      seedParam(this.state.seed, zhOn),
     ];
     if (this.clips.length > 0) {
       params.push(
@@ -362,6 +470,7 @@ export class ModelViewerPlugin implements Plugin {
     let triangles = 0;
     let vertices = 0;
     let meshes = 0;
+    const analyses: MeshAnalysis[] = [];
     root.traverse((node) => {
       const mesh = node as THREE.Mesh;
       if (!mesh.isMesh && !(node as THREE.Points).isPoints && !(node as THREE.Line).isLine) return;
@@ -379,11 +488,20 @@ export class ModelViewerPlugin implements Plugin {
         const mat = mesh.material as THREE.MeshStandardMaterial;
         if (mat && 'side' in mat) mat.side = THREE.DoubleSide;
         this.originals.set(mesh, mesh.material as THREE.Material);
+        const positions = geometry.attributes.position?.array as ArrayLike<number> | undefined;
+        const indexArray = geometry.index?.array as ArrayLike<number> | undefined;
+        if (positions && positions.length >= 9) {
+          analyses.push(analyseGeometry(positions, indexArray ?? null, this.state.measureTolerance));
+        }
       }
     });
     this.stats = { meshes, triangles: Math.round(triangles), vertices };
+    this.analysis = mergeAnalyses(analyses);
+    this.fingerprint = fingerprintBuffer(buffer);
+    this.measured = null;
 
     this.api.reportDataScale(vertices);
+    this.publish();
     this.applyViewMode();
     this.applyClip();
     this.setupMixer();
@@ -393,6 +511,75 @@ export class ModelViewerPlugin implements Plugin {
     this.state.autoRotate = false;
     const three = this.three;
     if (three) three.controls.autoRotate = false;
+  }
+
+  /** Publish the mesh diagnostics, the unit conversion and the measurement. */
+  private publish(): void {
+    const analysis = this.analysis;
+    if (!this.state.loaded || !analysis) {
+      clearScienceOutputs(this.manifest.id);
+      return;
+    }
+    const api = this.api;
+    const s = this.state;
+    const metrics: ScienceMetric[] = [];
+    const push = (key: string, label: string, value: string, severity: ScienceMetric['severity'], hint?: string) =>
+      metrics.push({ key, label, value, severity, ...(hint ? { hint } : {}) });
+    const toDisplay = (value: number): string => formatMetres(toMetres(value, s.unit, s.scaleFactor));
+    const sizes: [number, number, number] = [
+      analysis.max[0] - analysis.min[0],
+      analysis.max[1] - analysis.min[1],
+      analysis.max[2] - analysis.min[2],
+    ];
+    push(
+      'unit',
+      'unit',
+      `${s.unit} × ${fmtMetric(s.scaleFactor)}`,
+      'info',
+      bi(api, 'Declared model unit and scale factor; lengths are reported in metres.', '声明的模型单位与缩放系数；长度按米换算并显示。'),
+    );
+    push('meshes', 'meshes', String(this.stats.meshes), 'info');
+    push('vertices', 'vertices', String(analysis.vertices), 'info');
+    push('triangles', 'triangles', String(analysis.triangles), 'info');
+    push('bbox', 'bbox', sizes.map(toDisplay).join(' × '), 'info', bi(api, 'Extent along x, y, z in the declared unit.', '在声明单位下 x、y、z 方向的尺寸。'));
+    push('bboxDiagonal', 'diagonal', toDisplay(analysis.diagonal), 'info');
+    const issues = analysis.issues;
+    const flag = (key: string, label: string, value: number, hint?: string): void => {
+      if (value > 0) push(key, label, String(value), 'warn', hint);
+      else push(key, label, '0', 'ok');
+    };
+    flag('boundaryEdges', 'boundary edges', issues.boundaryEdges, bi(api, 'Edges used by one triangle only: the surface is open there.', '只被一个三角形使用的边：曲面在该处开放。'));
+    flag('nonManifoldEdges', 'non-manifold edges', issues.nonManifoldEdges, bi(api, 'Edges used by more than two triangles.', '被两个以上三角形共用的边。'));
+    flag('degenerateTriangles', 'degenerate', issues.degenerateTriangles, bi(api, 'Triangles with zero area within the tolerance.', '在容差内面积为零的三角形。'));
+    flag('duplicateVertices', 'duplicates', issues.duplicateVertices, bi(api, 'Vertices sharing a position within the tolerance.', '在容差内位置重合的顶点。'));
+    push(
+      'selfIntersections',
+      'self-intersections',
+      issues.selfIntersectionSkipped ? 'skipped' : String(issues.selfIntersections),
+      issues.selfIntersectionSkipped ? 'info' : issues.selfIntersections > 0 ? 'warn' : 'ok',
+      bi(api, 'Pairwise triangle test, capped at 500 triangles.', '三角形两两相交检测，最多 500 个三角形。'),
+    );
+    if (this.measured) {
+      push('measured', this.measured.kind === 'angle' ? 'measured angle' : 'measured distance', this.measured.display, 'info');
+    }
+    const three = this.three;
+    if (three) {
+      try {
+        const target = three.controls.target.clone();
+        const offset = three.camera.position.clone().sub(target);
+        const radius = offset.length() || 1;
+        push('cameraAzimuth', 'azimuth', `${((Math.atan2(offset.x, offset.z) * 180) / Math.PI).toFixed(2)}°`, 'info');
+        push('cameraElevation', 'elevation', `${((Math.asin(Math.max(-1, Math.min(1, offset.y / radius))) * 180) / Math.PI).toFixed(2)}°`, 'info');
+        push('cameraDistance', 'camera distance', toDisplay(radius), 'info');
+      } catch {
+        // A host without an orbit-control target still gets the mesh reading.
+      }
+    }
+    push('seed', 'seed', String(s.seed), 'info');
+    if (this.fingerprint) {
+      push('modelFingerprint', 'model fingerprint', this.fingerprint, 'info', bi(api, 'FNV-1a ×2 of the file bytes.', '文件字节的双重 FNV-1a 指纹。'));
+    }
+    setScienceOutputs(this.manifest.id, metrics);
   }
 
   async compute() {
@@ -618,11 +805,44 @@ export class ModelViewerPlugin implements Plugin {
   }
 
   private addMeasurePoint(point: THREE.Vector3) {
-    // Third click starts a new measurement.
-    if (this.measurePoints.length >= 2) this.clearMeasurement();
+    const limit = this.state.measureMode === 'angle' ? 3 : 2;
+    // One extra click starts a new measurement.
+    if (this.measurePoints.length >= limit) this.clearMeasurement();
     this.measurePoints.push(point);
-    if (this.measurePoints.length === 2) this.drawMeasurement();
+    if (this.measurePoints.length === limit) this.recordMeasurement();
     else this.rebuildMeasureHelpers();
+  }
+
+  /** Evaluate the measurement under the declared unit and publish it. */
+  private recordMeasurement(): void {
+    const s = this.state;
+    const [a, b, c] = this.measurePoints;
+    if (s.measureMode === 'angle') {
+      if (!a || !b || !c) return;
+      const degrees = measureAngle(
+        a.toArray() as [number, number, number],
+        b.toArray() as [number, number, number],
+        c.toArray() as [number, number, number],
+      );
+      this.measured = { kind: 'angle', value: degrees, display: Number.isFinite(degrees) ? `${degrees.toFixed(3)}°` : '—' };
+    } else {
+      if (!a || !b) return;
+      const result = measureDistance(
+        a.toArray() as [number, number, number],
+        b.toArray() as [number, number, number],
+        s.unit,
+        s.scaleFactor,
+      );
+      this.measured = { kind: 'distance', value: result.metres, display: result.display };
+    }
+    this.rebuildMeasureHelpers();
+    this.publish();
+    this.api.notify(
+      'info',
+      this.measured.kind === 'angle'
+        ? zh(this.api) ? `三点夹角：${this.measured.display}` : `Angle: ${this.measured.display}`
+        : zh(this.api) ? `两点距离：${this.measured.display}` : `Distance: ${this.measured.display}`,
+    );
   }
 
   private rebuildMeasureHelpers() {
@@ -640,22 +860,26 @@ export class ModelViewerPlugin implements Plugin {
       marker.position.copy(point);
       this.measureGroup.add(marker);
     }
-    const p0 = this.measurePoints[0];
-    const p1 = this.measurePoints[1];
-    if (p0 && p1) {
-      const line = new THREE.Line(
-        new THREE.BufferGeometry().setFromPoints([p0, p1]),
-        new THREE.LineBasicMaterial({ color: 0xffc857 }),
+    const segments: Array<[THREE.Vector3, THREE.Vector3]> = [];
+    if (this.state.measureMode === 'angle' && this.measurePoints.length >= 3) {
+      segments.push([this.measurePoints[1]!, this.measurePoints[0]!], [this.measurePoints[1]!, this.measurePoints[2]!]);
+    } else if (this.measurePoints.length >= 2) {
+      segments.push([this.measurePoints[0]!, this.measurePoints[1]!]);
+    }
+    for (const [from, to] of segments) {
+      this.measureGroup.add(
+        new THREE.Line(new THREE.BufferGeometry().setFromPoints([from, to]), new THREE.LineBasicMaterial({ color: 0xffc857 })),
       );
-      this.measureGroup.add(line);
-      const dist = p0.distanceTo(p1);
-      const label = this.makeDistanceSprite(dist);
-      label.position.copy(p0).lerp(p1, 0.5);
+    }
+    if (this.measured) {
+      const anchor = this.state.measureMode === 'angle' && this.measurePoints[1]
+        ? this.measurePoints[1].clone()
+        : this.measurePoints[0] && this.measurePoints[1]
+          ? this.measurePoints[0].clone().lerp(this.measurePoints[1], 0.5)
+          : new THREE.Vector3();
+      const label = this.makeLabelSprite(this.measured.display);
+      label.position.copy(anchor);
       this.measureGroup.add(label);
-      this.api.notify(
-        'info',
-        zh(this.api) ? `两点距离：${dist.toFixed(4)}（模型单位）` : `Distance: ${dist.toFixed(4)} (model units)`,
-      );
     }
     // Parent to the model group (not the shared scene) so the markers follow
     // the model's lifecycle — deactivate/unmount takes them along.
@@ -663,12 +887,9 @@ export class ModelViewerPlugin implements Plugin {
     three.render();
   }
 
-  private drawMeasurement() {
-    this.rebuildMeasureHelpers();
-  }
-
   private clearMeasurement() {
     this.measurePoints = [];
+    this.measured = null;
     if (this.measureGroup) {
       this.measureGroup.parent?.remove(this.measureGroup);
       disposeObjectTree(this.measureGroup);
@@ -681,7 +902,7 @@ export class ModelViewerPlugin implements Plugin {
     return this.bbox.getSize(new THREE.Vector3()).length() || 1;
   }
 
-  private makeDistanceSprite(dist: number): THREE.Sprite {
+  private makeLabelSprite(text: string): THREE.Sprite {
     const canvas = document.createElement('canvas');
     canvas.width = 256;
     canvas.height = 64;
@@ -692,13 +913,13 @@ export class ModelViewerPlugin implements Plugin {
     g.strokeStyle = 'rgba(255, 200, 87, 0.9)';
     g.stroke();
     g.fillStyle = '#ffd98a';
-    g.font = 'bold 26px Consolas, monospace';
+    g.font = 'bold 24px Consolas, monospace';
     g.textAlign = 'center';
     g.textBaseline = 'middle';
-    g.fillText(`${dist.toFixed(3)}`, 128, 33);
+    g.fillText(text, 128, 33);
     const texture = new THREE.CanvasTexture(canvas);
     const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: texture, depthTest: false }));
-    sprite.scale.set(this.bboxDiagonal() * 0.16, this.bboxDiagonal() * 0.04, 1);
+    sprite.scale.set(this.bboxDiagonal() * 0.2, this.bboxDiagonal() * 0.05, 1);
     return sprite;
   }
 

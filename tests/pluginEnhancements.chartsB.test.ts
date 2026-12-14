@@ -5,9 +5,10 @@
 //     PNG now. Among chart plugins, CSV export survives on the computed-stat
 //     violin plot and on the research-grade bar chart (research spec 001: the
 //     CSV must agree row by row with the plotted bars); the passthrough charts
-//     (network, parallel coordinates, polar, sankey, treemap) declare no export
-//     buttons at all. The research-grade bubble chart (spec 003) also keeps a
-//     CSV so every source row reconciles with the drawn bubble.
+//     (sankey, treemap) declare no export buttons at all. The research-grade
+//     bubble chart (spec 003) also keeps a CSV so every source row reconciles
+//     with the drawn bubble, and the network graph (spec 010), parallel
+//     coordinates (spec 011) and radar chart (spec 014) export their tables.
 //   - bar chart gains a Sort select; violin gains Show Points jitter
 //
 // Node environment: no real canvas — a recording canvas whose 2-D context
@@ -118,22 +119,17 @@ async function startWith(plugin: Plugin, api: PluginApi, file: File, canvas?: HT
 
 // ---- cases ------------------------------------------------------------------
 //
-// violin and the bar chart keep their exportCsv button; every other chart
-// here is a passthrough renderer with no plugin-level export buttons — the
-// CentralArea canvas menu owns exports for these.
+// Every chart plugin in this set now ships a plugin-level exportCsv button for
+// its computed table (research specs 001–022), so the passthrough group is
+// empty: the canvas-level menu in CentralArea owns raster exports for all of
+// them.
 
 interface PassthroughCaseDef {
   id: string;
   make: () => Plugin;
 }
 
-const PASSTHROUGH_CASES: PassthroughCaseDef[] = [
-  { id: 'network', make: () => new NetworkGraphPlugin() },
-  { id: 'parallel', make: () => new ParallelCoordinatesPlugin() },
-  { id: 'polar', make: () => new PolarPlotPlugin() },
-  { id: 'sankey', make: () => new SankeyPlugin() },
-  { id: 'treemap', make: () => new TreemapPlugin() },
-];
+const PASSTHROUGH_CASES: PassthroughCaseDef[] = [];
 
 const BAR_SAMPLE = () => new File(['x,3\ny,1\nz,2\n'], 'bar.csv');
 const VIOLIN_SAMPLE = () => new File(['A,1\nA,2\nA,3\nA,4\nB,10\nB,20\n'], 'violin.csv');
@@ -156,7 +152,7 @@ describe('violin CSV export (computed-stat plugin)', () => {
     expect(defs.filter((d) => d.key.startsWith('export')).map((d) => d.key)).toEqual(['exportCsv']);
   });
 
-  it('exports name,min,q1,median,q3,max,n per group after loadData', async () => {
+  it('exports the five-number summary plus the density and test columns', async () => {
     const { api, exportFile } = fakeApi();
     const plugin = new ViolinPlotPlugin();
     await startWith(plugin, api, VIOLIN_SAMPLE());
@@ -165,9 +161,14 @@ describe('violin CSV export (computed-stat plugin)', () => {
     expect(exportFile.mock.calls[0]![0]).toMatch(/\.csv$/);
     const text = await csvText(exportFile);
     const lines = text.split('\r\n');
-    expect(lines[0]).toBe('name,min,q1,median,q3,max,n');
-    expect(lines).toContain('A,1,2,3,4,4,4');
-    expect(lines).toContain('B,10,10,20,20,20,2');
+    expect(lines[0]).toBe(
+      'name,min,q1,median,q3,max,n,bw,bwMethod,tail,supportLow,supportHigh,coveredMass,mean,sd,pValue',
+    );
+    // Research spec 021: the quartiles are the type-7 quantiles the box plot
+    // plugin uses (A = [1,2,3,4] → q1 1.75, median 2.5, q3 3.25).
+    expect(lines[1]!.startsWith('A,1,1.75,2.5,3.25,4,4,')).toBe(true);
+    expect(lines[2]!.startsWith('B,10,12.5,15,17.5,20,2,')).toBe(true);
+    expect(lines).toHaveLength(3); // header + 2 groups
   });
 
   it('refuses CSV export (no exportFile call) before data is loaded', async () => {
@@ -293,6 +294,217 @@ describe('bubble chart CSV export (research-grade plugin)', () => {
   it('refuses CSV export (no exportFile call) before data is loaded', async () => {
     const { api, exportFile, notify } = fakeApi();
     const plugin = new BubbleChartPlugin();
+    await plugin.init(api);
+    plugin.updateParams!({ exportCsv: true });
+    expect(exportFile).not.toHaveBeenCalled();
+    expect(notify).toHaveBeenCalledWith('warning', expect.any(String));
+  });
+});
+
+// ---- network graph CSV export (research-grade plugin) ----------------------
+//
+// Research spec 010 requires the edge table to reconcile with the drawn graph,
+// so the network graph left the passthrough group above.
+
+describe('network graph CSV export (research-grade plugin)', () => {
+  it('declares exactly an exportCsv button and no PNG export', async () => {
+    const { api } = fakeApi();
+    const plugin = new NetworkGraphPlugin();
+    await plugin.init(api);
+    const defs = await Promise.resolve(plugin.getParams());
+    const csv = buttonDef(defs, 'exportCsv');
+    expect(csv.type).toBe('button');
+    if (csv.type !== 'button') throw new Error('exportCsv is not a button');
+    expect(csv.action).toBe('exportCsv');
+    expect(defs.filter((d) => d.key.startsWith('export')).map((d) => d.key)).toEqual(['exportCsv']);
+  });
+
+  it('exports one row per edge with the endpoint degrees', async () => {
+    const { api, exportFile } = fakeApi();
+    const plugin = new NetworkGraphPlugin();
+    await startWith(plugin, api, new File(['A,B,1\nB,C,2\n'], 'net.csv'));
+    plugin.updateParams!({ exportCsv: true });
+    const lines = (await csvText(exportFile)).split('\r\n');
+    expect(lines[0]).toBe('source,target,weight,sourceDegree,targetDegree,directed');
+    expect(lines.slice(1)).toEqual(['A,B,1,1,2,no', 'B,C,2,2,1,no']);
+  });
+
+  it('refuses CSV export before data is loaded', async () => {
+    const { api, exportFile, notify } = fakeApi();
+    const plugin = new NetworkGraphPlugin();
+    await plugin.init(api);
+    plugin.updateParams!({ exportCsv: true });
+    expect(exportFile).not.toHaveBeenCalled();
+    expect(notify).toHaveBeenCalledWith('warning', expect.any(String));
+  });
+});
+
+// ---- parallel coordinates CSV export (research-grade plugin) ---------------
+//
+// Research spec 011 exports the standardised table so the figure, the strip and
+// the CSV agree, and the axis order is part of the table.
+
+describe('parallel coordinates CSV export (research-grade plugin)', () => {
+  it('declares exactly an exportCsv button and no PNG export', async () => {
+    const { api } = fakeApi();
+    const plugin = new ParallelCoordinatesPlugin();
+    await plugin.init(api);
+    const defs = await Promise.resolve(plugin.getParams());
+    const csv = buttonDef(defs, 'exportCsv');
+    expect(csv.type).toBe('button');
+    if (csv.type !== 'button') throw new Error('exportCsv is not a button');
+    expect(csv.action).toBe('exportCsv');
+    expect(defs.filter((d) => d.key.startsWith('export')).map((d) => d.key)).toEqual(['exportCsv']);
+  });
+
+  it('exports the standardised table in the current axis order', async () => {
+    const { api, exportFile } = fakeApi();
+    const plugin = new ParallelCoordinatesPlugin();
+    await startWith(plugin, api, new File(['a,b,c\n1,2,3\n4,5,6\n'], 'p.csv'));
+    plugin.updateParams!({ exportCsv: true, axisOrder: 'c,a' });
+    const lines = (await csvText(exportFile)).split('\r\n');
+    expect(lines[0]).toBe('row,c,a,b,category');
+    expect(lines[1]).toBe('1,0,0,0,');
+    expect(lines[2]).toBe('2,1,1,1,');
+  });
+
+  it('refuses CSV export before data is loaded', async () => {
+    const { api, exportFile, notify } = fakeApi();
+    const plugin = new ParallelCoordinatesPlugin();
+    await plugin.init(api);
+    plugin.updateParams!({ exportCsv: true });
+    expect(exportFile).not.toHaveBeenCalled();
+    expect(notify).toHaveBeenCalledWith('warning', expect.any(String));
+  });
+});
+
+// ---- radar chart CSV export (research-grade plugin) ------------------------
+//
+// Research spec 014 exports the prepared (normalised, missing-policy applied)
+// matrix so the drawing and the table agree.
+
+describe('radar chart CSV export (research-grade plugin)', () => {
+  it('declares exactly an exportCsv button and no PNG export', async () => {
+    const { api } = fakeApi();
+    const plugin = new PolarPlotPlugin();
+    await plugin.init(api);
+    const defs = await Promise.resolve(plugin.getParams());
+    const csv = buttonDef(defs, 'exportCsv');
+    expect(csv.type).toBe('button');
+    if (csv.type !== 'button') throw new Error('exportCsv is not a button');
+    expect(csv.action).toBe('exportCsv');
+    expect(defs.filter((d) => d.key.startsWith('export')).map((d) => d.key)).toEqual(['exportCsv']);
+  });
+
+  it('exports the normalised matrix row by axis', async () => {
+    const { api, exportFile } = fakeApi();
+    const plugin = new PolarPlotPlugin();
+    await startWith(plugin, api, new File(['axis,a,b,c\ns1,1,2,3\ns2,3,6,9\n'], 'radar.csv'));
+    plugin.updateParams!({ exportCsv: true });
+    const lines = (await csvText(exportFile)).split('\r\n');
+    expect(lines[0]).toBe('axis,s1,s2');
+    expect(lines.slice(1)).toEqual(['a,0,1', 'b,0,1', 'c,0,1']);
+  });
+
+  it('refuses CSV export before data is loaded', async () => {
+    const { api, exportFile, notify } = fakeApi();
+    const plugin = new PolarPlotPlugin();
+    await plugin.init(api);
+    plugin.updateParams!({ exportCsv: true });
+    expect(exportFile).not.toHaveBeenCalled();
+    expect(notify).toHaveBeenCalledWith('warning', expect.any(String));
+  });
+});
+
+// ---- sankey flow table (research-grade plugin) -----------------------------
+//
+// Research spec 016 requires a flow table that reconciles every ribbon, so the
+// sankey diagram left the passthrough group above.
+
+describe('sankey flow CSV export (research-grade plugin)', () => {
+  it('declares exactly an exportCsv button and no PNG export', async () => {
+    const { api } = fakeApi();
+    const plugin = new SankeyPlugin();
+    await plugin.init(api);
+    const defs = await Promise.resolve(plugin.getParams());
+    const csv = buttonDef(defs, 'exportCsv');
+    expect(csv.type).toBe('button');
+    if (csv.type !== 'button') throw new Error('exportCsv is not a button');
+    expect(csv.action).toBe('exportCsv');
+    expect(defs.filter((d) => d.key.startsWith('export')).map((d) => d.key)).toEqual(['exportCsv']);
+  });
+
+  it('exports one row per flow with the rounded value and the endpoint totals', async () => {
+    const { api, exportFile } = fakeApi();
+    const plugin = new SankeyPlugin();
+    await startWith(plugin, api, new File(['A,B,10\nB,C,10\n'], 'flow.csv'));
+    plugin.updateParams!({ exportCsv: true });
+    const lines = (await csvText(exportFile)).split('\r\n');
+    expect(lines[0]).toBe('source,target,value,drawnValue,drawn,note,share,sourceOutflow,targetInflow');
+    expect(lines[1]).toBe('A,B,10,10,yes,,0.500000,10,10');
+    expect(lines[2]).toBe('B,C,10,10,yes,,0.500000,10,10');
+  });
+
+  it('keeps a cycled edge in the table with drawn = no', async () => {
+    const { api, exportFile } = fakeApi();
+    const plugin = new SankeyPlugin();
+    await startWith(plugin, api, new File(['A,B,5\nB,A,3\n'], 'cycle.csv'));
+    plugin.updateParams!({ exportCsv: true });
+    const lines = (await csvText(exportFile)).split('\r\n');
+    expect(lines[1]).toBe('A,B,5,5,yes,,1.00000,5,5');
+    expect(lines[2]!.split(',')[4]).toBe('no');
+    expect(lines[2]!.split(',')[5]).toBe('cycle');
+  });
+
+  it('refuses CSV export before data is loaded', async () => {
+    const { api, exportFile, notify } = fakeApi();
+    const plugin = new SankeyPlugin();
+    await plugin.init(api);
+    plugin.updateParams!({ exportCsv: true });
+    expect(exportFile).not.toHaveBeenCalled();
+    expect(notify).toHaveBeenCalledWith('warning', expect.any(String));
+  });
+});
+
+// ---- treemap tile table (research-grade plugin) ----------------------------
+//
+// Research spec 020 requires a tile table that reconciles with the drawing, so
+// the treemap left the passthrough group above.
+
+describe('treemap tile CSV export (research-grade plugin)', () => {
+  it('declares exactly an exportCsv button and no PNG export', async () => {
+    const { api } = fakeApi();
+    const plugin = new TreemapPlugin();
+    await plugin.init(api);
+    const defs = await Promise.resolve(plugin.getParams());
+    const csv = buttonDef(defs, 'exportCsv');
+    expect(csv.type).toBe('button');
+    if (csv.type !== 'button') throw new Error('exportCsv is not a button');
+    expect(csv.action).toBe('exportCsv');
+    expect(defs.filter((d) => d.key.startsWith('export')).map((d) => d.key)).toEqual(['exportCsv']);
+  });
+
+  it('exports one row per tile with its parent, share and geometry', async () => {
+    const { api, exportFile } = fakeApi();
+    const plugin = new TreemapPlugin();
+    await startWith(plugin, api, new File(['A,10\nB,20\nC,30\n'], 'r.csv'));
+    plugin.updateParams!({ exportCsv: true });
+    expect(exportFile).toHaveBeenCalledTimes(1);
+    expect(String(exportFile.mock.calls[0]![0])).toMatch(/^treemap-tiles.*\.csv$/);
+    const lines = (await csvText(exportFile)).split('\r\n');
+    expect(lines[0]).toBe('path,parent,depth,value,share,x,y,w,h,area,areaShare');
+    expect(lines).toHaveLength(4); // header + 3 tiles
+    const first = lines[1]!.split(',');
+    expect(first[0]).toBe('C'); // the largest tile comes first in squarify
+    expect(first[1]).toBe('');
+    expect(first[2]).toBe('1');
+    expect(first[3]).toBe('30');
+    expect(Number(first[4])).toBeCloseTo(0.5, 4);
+  });
+
+  it('refuses CSV export before data is loaded', async () => {
+    const { api, exportFile, notify } = fakeApi();
+    const plugin = new TreemapPlugin();
     await plugin.init(api);
     plugin.updateParams!({ exportCsv: true });
     expect(exportFile).not.toHaveBeenCalled();
