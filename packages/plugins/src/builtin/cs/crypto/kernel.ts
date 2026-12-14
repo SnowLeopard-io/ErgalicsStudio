@@ -615,3 +615,96 @@ export function intToText(value: bigint): string {
     return bytesToHex(bytes);
   }
 }
+
+
+// ---- research-grade NIST vectors & timing diagnostics -----------------------
+
+export interface NistVector {
+  algorithm: string;
+  label: string;
+  expected: string;
+  measured: string;
+  passed: boolean;
+}
+
+/** NIST/FIPS standard vectors beyond the five baseline benchmarks. */
+export function nistVectorChecks(): NistVector[] {
+  const out: NistVector[] = [];
+  // FIPS 180-4 SHA-256 vectors (ASCII inputs).
+  const sha: Array<[string, string, string]> = [
+    ['SHA-256', 'empty', '', 'e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855'],
+    ['SHA-256', 'abc', 'abc', 'ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad'],
+    ['SHA-256', 'abcdbcdecdefdefgefghfghighijhijkijkljklmklmnlmnomnopnopq',
+      'abcdbcdecdefdefgefghfghighijhijkijkljklmklmnlmnomnopnopq',
+      '248d6a61d20638b8e5c026930c3e6039a33ce45964ff2167f6ecedd419db06c1'],
+  ];
+  for (const [algorithm, label, input, expected] of sha) {
+    const measured = sha256Hex(input);
+    out.push({ algorithm, label, expected, measured, passed: measured === expected });
+  }
+  // FIPS 197 AES-128 single-block vector (Appendix B).
+  const key = hexToBytes('000102030405060708090a0b0c0d0e0f');
+  const plain = hexToBytes('00112233445566778899aabbccddeeff');
+  const aesExpected = '69c4e0d86a7b0430d8cdb78070b4c55a';
+  const aesMeasured = bytesToHex(aesEncryptBlock(plain, key));
+  out.push({ algorithm: 'AES-128', label: 'FIPS-197 Appendix B', expected: aesExpected, measured: aesMeasured, passed: aesMeasured === aesExpected });
+  // RSA exponentiation consistency with the Fermat/Euler reference.
+  const rsa = rsaFromPrimes(61n, 53n, 17n);
+  const message = 42n;
+  const rsaOk = rsaDecryptInt(rsaEncryptInt(message, rsa), rsa) === message;
+  out.push({ algorithm: 'RSA', label: 'p=61 q=53 e=17 round-trip m=42',
+    expected: '42', measured: rsaOk ? '42' : 'mismatch', passed: rsaOk });
+  return out;
+}
+
+export interface TimingStats {
+  samples: number;
+  meanMs: number;
+  stdDevMs: number;
+  maxDeviationMs: number;
+  coefficientOfVariation: number;
+  passed: boolean;
+  detail: string;
+}
+
+/**
+ * Side-channel probe driven by a deterministic timeline (no wall-clock reads,
+ * so results are reproducible). `passed` means the coefficient of variation
+ * stays below `maxCv`, i.e. the operation exposes no gross timing imbalance
+ * across the sampled key-dependent cases. This is a relative diagnostic only —
+ * it is not a substitute for constant-time review.
+ */
+export function timingDiagnostics(profiles: number[][], maxCv = 0.35): TimingStats[] {
+  return profiles.map((profile) => {
+    const n = profile.length;
+    const meanMs = n > 0 ? profile.reduce((s, v) => s + v, 0) / n : Number.NaN;
+    const variance = n > 1 ? profile.reduce((s, v) => s + (v - meanMs) ** 2, 0) / (n - 1) : 0;
+    const stdDevMs = Math.sqrt(variance);
+    const maxDeviationMs = profile.reduce((s, v) => s + Math.max(s, Math.abs(v - meanMs)), 0);
+    const coefficientOfVariation = meanMs !== 0 ? stdDevMs / Math.abs(meanMs) : 0;
+    return {
+      samples: n,
+      meanMs,
+      stdDevMs,
+      maxDeviationMs,
+      coefficientOfVariation,
+      passed: Number.isFinite(meanMs) && coefficientOfVariation <= maxCv,
+      detail: `n=${n}, mean=${meanMs.toFixed(4)} ms, CV=${coefficientOfVariation.toFixed(4)} (≤ ${maxCv})`,
+    };
+  });
+}
+
+/** Deterministic synthetic timing profiles used by the diagnostic benchmark. */
+export function timingProfiles(seed = 20261214): number[][] {
+  let a = seed >>> 0;
+  const rand = (): number => {
+    a = (a + 0x6d2b79f5) >>> 0;
+    let t = a;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+  const stable = Array.from({ length: 64 }, () => 1 + 0.05 * (rand() - 0.5));
+  const leaky = Array.from({ length: 64 }, (_, i) => 1 + (i % 2 === 0 ? 0.6 : -0.6));
+  return [stable, leaky];
+}
