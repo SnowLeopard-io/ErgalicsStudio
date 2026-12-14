@@ -244,3 +244,106 @@ export function runComplexityBenchmarks(): ComplexityBenchmark[] {
     return { ...c, relErr, passed: relErr <= c.tol };
   });
 }
+
+
+// ---- research-grade Master theorem & noise robustness ----------------------
+
+export type MasterCase = 1 | 2 | 3;
+
+export interface MasterResult {
+  a: number;
+  b: number;
+  d: number;
+  logBa: number;
+  case: MasterCase;
+  /** Theoretical growth exponent: Θ(n^p), or Θ(n^p log n) for case 2. */
+  exponent: number;
+  hasLogFactor: boolean;
+  label: string;
+}
+
+/**
+ * Master theorem for T(n) = a·T(n/b) + Θ(n^d), a ≥ 1, b > 1, d ≥ 0.
+ * Compare a with b^d: case 1 (a < b^d) → Θ(n^d); case 2 (a = b^d) →
+ * Θ(n^d log n); case 3 (a > b^d) → Θ(n^{log_b a}).
+ */
+export function masterTheorem(a: number, b: number, d: number): MasterResult {
+  if (!Number.isFinite(a) || !Number.isFinite(b) || !Number.isFinite(d) || a < 1 || b <= 1 || d < 0) {
+    throw new Error('Master theorem requires a ≥ 1, b > 1, d ≥ 0.');
+  }
+  const logBa = Math.log(a) / Math.log(b);
+  const threshold = b ** d;
+  // Relative tolerance handles floating-point equality such as 8^(1/3)=2.
+  const equal = Math.abs(a - threshold) <= 1e-9 * Math.max(1, a, threshold);
+  const which: MasterCase = equal ? 2 : a < threshold ? 1 : 3;
+  const exponent = which === 3 ? logBa : d;
+  return {
+    a, b, d, logBa,
+    case: which,
+    exponent,
+    hasLogFactor: which === 2,
+    label: which === 2 ? `Θ(n^${fmtExp(d)} log n)` : `Θ(n^${fmtExp(exponent)})`,
+  };
+}
+
+function fmtExp(v: number): string {
+  return Number.isInteger(v) ? String(v) : v.toFixed(3);
+}
+
+export interface MasterCheck {
+  id: string;
+  result: MasterResult;
+  expectedCase: MasterCase;
+  expectedExponent: number;
+  passed: boolean;
+  detail: string;
+}
+
+/** Canonical Master theorem examples with closed-form theoretical orders. */
+export function masterTheoremChecks(): MasterCheck[] {
+  const cases: Array<[string, number, number, number, MasterCase, number]> = [
+    ['binary-search', 1, 2, 0, 2, 0],           // T(n)=T(n/2)+Θ(1) → Θ(log n)
+    ['merge-sort', 2, 2, 1, 2, 1],              // Θ(n log n)
+    ['karatsuba', 3, 2, 1, 3, Math.log2(3)],    // Θ(n^log2 3)
+    ['strassen', 7, 2, 2, 3, Math.log2(7)],     // Θ(n^log2 7)
+    ['cube-split', 8, 2, 2, 3, 3],              // 8 > 2² → Θ(n³)
+    ['leaf-dominated', 2, 4, 2, 1, 2],          // 2 < 4² → Θ(n²)
+    ['equal-cubic', 4, 2, 2, 2, 2],             // 4 = 2² → Θ(n² log n)
+  ];
+  return cases.map(([id, a, b, d, expectedCase, expectedExponent]) => {
+    const result = masterTheorem(a, b, d);
+    const expOk = Math.abs(result.exponent - expectedExponent) < 1e-9;
+    const passed = result.case === expectedCase && expOk;
+    return {
+      id, result, expectedCase, expectedExponent, passed,
+      detail: `${id}: case ${result.case} exponent ${result.exponent.toFixed(4)} (expected ${expectedCase}/${expectedExponent.toFixed(4)})`,
+    };
+  });
+}
+
+export interface RobustnessCase {
+  id: string;
+  exponent: number;
+  r2: number;
+  passed: boolean;
+  detail: string;
+}
+
+/** Verify log-log exponent recovery stays within 0.05 under bounded noise. */
+export function noiseRobustness(seed = 20261214): RobustnessCase[] {
+  const sizes = [16, 32, 64, 128, 256, 512];
+  const kinds: Array<[string, SyntheticId, number]> = [
+    ['linear', 'linear', 1],
+    ['quadratic', 'quadratic', 2],
+    ['cubic', 'cubic', 3],
+  ];
+  return kinds.map(([id, kind, expected]) => {
+    const fit = powerLaw(syntheticRuns(kind, sizes, 0.08, seed + expected));
+    const err = Math.abs(fit.slope - expected) / expected;
+    return {
+      id, exponent: fit.slope, r2: fit.r2,
+      passed: err < 0.05 && fit.r2 > 0.98,
+      detail: `${id}: exponent ${fit.slope.toFixed(4)} vs ${expected}, R²=${fit.r2.toFixed(4)}`,
+    };
+  });
+}
