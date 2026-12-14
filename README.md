@@ -242,6 +242,14 @@ Documentation: [plugin system](apps/docs/technical/03-plugin-system.md) · [plug
 | Command palette | `Ctrl/Cmd+K` jumps to tools, plugins, files and actions; guided first-run tours cover the workbench and project templates. |
 | 3D model viewer | GLB / GLTF / STL / OBJ / PLY import with Draco and meshopt decoding, shaded / wireframe / normal / X-ray views, clipping plane, animation playback and distance measurement. |
 | Central export menu | The active canvas exports as 600-dpi PNG (transparent option), 3D scenes as GLB / STL, research tables as CSV — downloaded or written straight into the project's `figures/` and `data/` directories. |
+| Editor tabs | Drag to reorder, pin frequently used tabs, middle-click to close, or right-click for *Close others* / *Close to the right*. Unsaved editors are always routed through a save-or-discard prompt first. |
+| Notifications | Toasts pause their countdown while hovered or focused so an action button stays reachable; the notification center groups history by category with a two-step clear and unread counts. |
+
+### A consistent interface across suites
+
+Standard, Flow, Block and Code modes, the research and engineering suites, the toolbox and the settings pages all draw from the same shared component library and design tokens. Page headers, card layouts, tables and chips follow one visual language, so moving between suites never means relearning the interface.
+
+Small interaction details are handled throughout: keyboard navigation in the command palette wraps and supports Home / End / Page Up / Page Down, the tab strip scrolls with damped wheel and drag panning and fades at overflowing edges, side panels can be resized by dragging and double-clicked to restore their default width, and long lists glide rather than jump. General settings cover the notification dwell time and whether the last project is restored on launch; both keep their previous behaviour by default.
 
 ## AI assistant
 
