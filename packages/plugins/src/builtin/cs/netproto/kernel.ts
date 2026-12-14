@@ -394,3 +394,102 @@ export function runNetProtocolBenchmarks(): NetBenchmark[] {
     return { id: c.id, labelEn: c.labelEn, labelZh: c.labelZh, measured: c.measured, expected: c.expected, relErr, passed: relErr <= tol };
   });
 }
+
+
+// ---- research-grade quantitative link diagnostics --------------------------
+
+export interface LinkMetrics {
+  /** Offered throughput in Mbps (packets actually sent, including retransmits). */
+  throughputMbps: number;
+  /** Useful throughput in Mbps (unique payload delivered). */
+  goodputMbps: number;
+  /** Fraction of sent packets lost, in [0,1]. */
+  packetLoss: number;
+  /** Average one-way latency in ms. */
+  avgLatencyMs: number;
+  /** Std-dev of RTT samples in ms (jitter proxy). */
+  jitterMs: number;
+  /** Throughput / bandwidth; must be ≤ 1 by conservation. */
+  bandwidthUtilisation: number;
+  conservationOk: boolean;
+  detail: string;
+}
+
+/**
+ * Quantitative link summary from a discrete window/loss/delay model.
+ *
+ * A TCP sender with window W (MSS) and RTT R (ms) offers T = W·8·1500 / R
+ * Mbps (1500-byte segments), capped by the link bandwidth. With loss rate p,
+ * goodput is T·(1−p). Conservation requires T ≤ bandwidth and G ≤ T.
+ * Latency is the configured propagation delay; jitter is the sample std-dev.
+ */
+export function linkMetrics(opts: {
+  bandwidthMbps: number;
+  delayMs: number;
+  lossRate: number;
+  windowMss: number;
+  rttSamples?: number[];
+  mssBytes?: number;
+}): LinkMetrics {
+  const { bandwidthMbps, delayMs, windowMss } = opts;
+  const lossRate = Math.min(1, Math.max(0, opts.lossRate));
+  const mssBytes = opts.mssBytes ?? 1500;
+  const rttMs = Math.max(1e-9, delayMs * 2);
+  const windowMbps = (windowMss * mssBytes * 8) / rttMs / 1000;
+  const throughputMbps = Math.min(bandwidthMbps, windowMbps);
+  const goodputMbps = throughputMbps * (1 - lossRate);
+  const samples = opts.rttSamples ?? [delayMs];
+  const mean = samples.reduce((s, v) => s + v, 0) / Math.max(1, samples.length);
+  const variance = samples.length > 1
+    ? samples.reduce((s, v) => s + (v - mean) ** 2, 0) / (samples.length - 1)
+    : 0;
+  const jitterMs = Math.sqrt(variance);
+  const utilisation = bandwidthMbps > 0 ? throughputMbps / bandwidthMbps : Number.NaN;
+  const conservationOk = throughputMbps <= bandwidthMbps + 1e-12 && goodputMbps <= throughputMbps + 1e-12;
+  return {
+    throughputMbps,
+    goodputMbps,
+    packetLoss: lossRate,
+    avgLatencyMs: mean,
+    jitterMs,
+    bandwidthUtilisation: utilisation,
+    conservationOk,
+    detail: `T=${throughputMbps.toFixed(3)} Mbps ≤ B=${bandwidthMbps} Mbps; G=${goodputMbps.toFixed(3)} Mbps (p=${lossRate.toFixed(2)})`,
+  };
+}
+
+export interface LinkMetricCase {
+  id: string;
+  passed: boolean;
+  detail: string;
+}
+
+/** Sweep loss rates and windows; verify bandwidth conservation and Reno growth. */
+export function linkConservationDiagnostics(): LinkMetricCase[] {
+  const out: LinkMetricCase[] = [];
+  const bandwidth = 100;
+  const delay = 20;
+  for (const [id, loss, window] of [
+    ['no-loss', 0, 64],
+    ['low-loss', 0.01, 64],
+    ['high-loss', 0.3, 64],
+    ['tiny-window', 0, 1],
+    ['full-loss', 1, 64],
+  ] as Array<[string, number, number]>) {
+    const m = linkMetrics({ bandwidthMbps: bandwidth, delayMs: delay, lossRate: loss, windowMss: window });
+    const ok = m.conservationOk && m.throughputMbps >= 0 && m.goodputMbps >= 0
+      && Math.abs(m.goodputMbps - m.throughputMbps * (1 - loss)) < 1e-9;
+    out.push({ id, passed: ok, detail: m.detail });
+  }
+
+  // Reno slow-start growth matches the theoretical doubling for the first
+  // four RTTs before ssthresh is reached.
+  const reno = congestionTrace({ initialCwnd: 1, initialSsthresh: 16, rounds: 8 });
+  const growthOk = reno.steps.slice(0, 4).map((s) => s.cwnd).join(',') === '1,2,4,8';
+  out.push({
+    id: 'reno-doubling',
+    passed: growthOk,
+    detail: `first 4 cwnd = ${reno.steps.slice(0, 4).map((s) => s.cwnd).join(',')} (expect 1,2,4,8)`,
+  });
+  return out;
+}
