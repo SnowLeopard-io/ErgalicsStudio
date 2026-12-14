@@ -86,7 +86,9 @@
 /* --- Control strips ------------------------------------------------------
    Flatten the modal-era card look: a row of inputs is a toolbar, not a boxed
    panel. Keep just enough separation to distinguish it from results below. */
-.research-workspace > .analysis-row {
+.research-workspace > .analysis-row,
+.research-workspace .res-card .analysis-row,
+.research-workspace .res-col .analysis-row {
   padding: 0;
   gap: var(--space-3);
   border: 0;
@@ -195,15 +197,77 @@
 
 /* --- Action row ---------------------------------------------------------- */
 .research-workspace > .sweep-actions,
-.research-workspace > .analysis-actions {
+.research-workspace > .analysis-actions,
+.research-workspace .res-card .analysis-actions,
+.research-workspace .res-col .analysis-actions {
   flex-wrap: wrap;
   gap: var(--space-2);
 }
 
+/* --- Method cards --------------------------------------------------------
+   Parallel methods (e.g. bootstrap / Monte-Carlo / MCMC) read better as
+   discrete, equal-footing cards than as one undifferentiated control stack.
+   Each card groups a method's controls and its own result/plot. */
+.research-workspace .res-card-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 380px), 1fr));
+  gap: var(--space-4);
+  align-items: start;
+  min-width: 0;
+}
+.research-workspace .res-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  min-width: 0;
+  padding: var(--space-4);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-bg-secondary);
+}
+/* A card is its own section: the heading sits flush at the top with a hairline
+   under it instead of the loose top margin used between flat sections. */
+.research-workspace .res-card > .share-section-title {
+  margin: 0;
+  padding-bottom: var(--space-2);
+  border-bottom: 1px solid var(--color-border);
+}
+
+/* --- Two-column workspace ------------------------------------------------
+   Settings / primary table on one side, charts / diagnostics on the other.
+   Each direct child is a column that stacks its own sections. */
+.research-workspace .res-two-col {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-4);
+  align-items: start;
+  min-width: 0;
+}
+.research-workspace .res-col {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  min-width: 0;
+}
+
 /* --- Export channel cards ------------------------------------------------
-   De-emphasise the repeated export card chrome inside an already-cleared
-   result sheet; keep the actions legible and wrap gracefully. */
-.research-workspace .export-card {
+   Standalone export blocks (a page's final artefacts) are real cards, shown
+   side by side and wrapping on narrow screens. Inline exports nested in a
+   result's .analysis-actions stay flat so they never become heavy cards
+   stacked inside a result sheet. */
+.research-workspace > .export-channels {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
+  gap: var(--space-3);
+  overflow: visible;
+}
+.research-workspace > .export-channels .export-card {
+  padding: var(--space-4);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-bg-secondary);
+}
+.research-workspace .analysis-actions .export-card {
   background: none;
   border: 0;
   border-radius: 0;
@@ -211,6 +275,9 @@
 }
 .research-workspace .export-card-actions { flex-wrap: wrap; gap: var(--space-2); }
 
+@media (max-width: 980px) {
+  .research-workspace .res-two-col { grid-template-columns: minmax(0, 1fr); }
+}
 @media (max-width: 840px) {
   .research-workspace .research-charts { grid-template-columns: minmax(0, 1fr); }
 }

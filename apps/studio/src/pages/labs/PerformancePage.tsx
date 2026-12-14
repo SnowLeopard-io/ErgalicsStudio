@@ -112,6 +112,8 @@ export default function PerformancePage() {
           </Button>
         </div>
 
+        <div className="res-two-col">
+        <div className="res-col">
         <h4 className="share-section-title">{t('perfLab.live')}</h4>
         <div className="sweep-table-wrap">
           <table className="sweep-table">
@@ -122,7 +124,8 @@ export default function PerformancePage() {
             </tbody>
           </table>
         </div>
-
+        </div>
+        <div className="res-col">
         <h4 className="share-section-title">{t('perfLab.build')}</h4>
         {!lastBuild || steps.length === 0 ? (
           <p className="analysis-note">{t('perfLab.build_none')}</p>
@@ -196,6 +199,8 @@ export default function PerformancePage() {
             </div>
           </>
         )}
+        </div>
+        </div>
       </div>
     </ToolShell>
   );

@@ -1367,13 +1367,16 @@
   gap: var(--space-1);
 }
 
+/* Sidebar panel headings share the same visual language as .panel-title
+   (used by the plugins/research/industrial/timeline views). Previously this
+   was a small uppercase tertiary label, which read inconsistently next to
+   the standard panel title — keep one canonical heading style. */
 .explorer-heading {
   margin: 0;
-  font-size: var(--font-size-xs);
-  font-weight: 600;
-  color: var(--color-text-tertiary);
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
+  font-size: var(--font-size-md);
+  font-weight: 650;
+  line-height: 1.5;
+  color: var(--color-text-primary);
 }
 
 .explorer-list {

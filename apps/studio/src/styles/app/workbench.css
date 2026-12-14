@@ -197,7 +197,10 @@
   color: var(--color-text-primary);
 }
 
-/* Git panel ships collapsed behind a <details> summary row. */
+/* Git panel ships collapsed behind a <details> summary row. The title uses
+   the canonical panel-heading style (same as .panel-title / .explorer-heading)
+   so every sidebar view reads with one consistent font; only the branch badge
+   stays small and mono via .git-panel-badge below. */
 .git-panel > summary.git-panel-summary {
   display: flex;
   align-items: center;
@@ -205,11 +208,10 @@
   cursor: pointer;
   user-select: none;
   list-style: none;
-  font-size: var(--font-size-xs);
-  font-family: var(--font-mono);
-  color: var(--color-text-tertiary);
-  text-transform: uppercase;
-  letter-spacing: 0.16em;
+  font-size: var(--font-size-md);
+  font-weight: 650;
+  line-height: 1.5;
+  color: var(--color-text-primary);
 }
 .git-panel > summary.git-panel-summary::-webkit-details-marker {
   display: none;

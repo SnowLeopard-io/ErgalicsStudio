@@ -477,7 +477,9 @@ export default function UncertaintyPage() {
           <>
             <EnginePicker value={engine} onChange={setEngine} gpuAvailable={gpuAvailable} />
 
+            <div className="res-card-grid">
             {/* ---- Bootstrap ---- */}
+            <section className="res-card">
             <h4 className="share-section-title">{t('uncertainty.bootstrap')}</h4>
             <div className="analysis-row">
               <Select nativeArrow disabled={busy} value={bsCol} onChange={(e) => setBsCol(e.target.value)}>
@@ -588,7 +590,10 @@ export default function UncertaintyPage() {
               </div>
             )}
 
+            </section>
+
             {/* ---- Monte-Carlo ---- */}
+            <section className="res-card">
             <h4 className="share-section-title">{t('uncertainty.montecarlo')}</h4>
             <div className="analysis-row">
               <Select
@@ -688,7 +693,10 @@ export default function UncertaintyPage() {
               </div>
             )}
 
+            </section>
+
             {/* ---- MCMC ---- */}
+            <section className="res-card">
             <h4 className="share-section-title">{t('uncertainty.mcmc')}</h4>
             <div className="analysis-row">
               <Select
@@ -823,6 +831,8 @@ export default function UncertaintyPage() {
                 </div>
               </div>
             )}
+            </section>
+            </div>
           </>
         )}
       </div>

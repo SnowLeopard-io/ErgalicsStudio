@@ -421,7 +421,9 @@ export function SynthPage() {
           </Button>
         </div>
 
-        {/* --- quality report --- */}
+        {/* --- results: quality report + distribution in two columns --- */}
+        <div className="res-two-col">
+        <div className="res-col">
         {report && (
           <>
             {report.skippedColumns.length > 0 && (
@@ -431,6 +433,7 @@ export function SynthPage() {
             )}
             <div className="share-section-title">{t('synth.metrics_title')}</div>
             <div className="analysis-row">
+             <div className="sweep-table-wrap">
               <table className="sweep-table">
                 <thead>
                   <tr>
@@ -461,8 +464,10 @@ export function SynthPage() {
                   </tr>
                 </tbody>
               </table>
+             </div>
             </div>
             <div className="analysis-row">
+             <div className="sweep-table-wrap">
               <table className="sweep-table">
                 <thead>
                   <tr>
@@ -485,10 +490,13 @@ export function SynthPage() {
                   ))}
                 </tbody>
               </table>
+             </div>
             </div>
           </>
         )}
 
+        </div>
+        <div className="res-col">
         {/* --- distribution comparison --- */}
         {source && result && histColumns.length > 0 && (
           <>
@@ -521,6 +529,9 @@ export function SynthPage() {
             )}
           </>
         )}
+
+        </div>
+        </div>
 
         {/* --- skipped / privacy / export --- */}
         {result && (
