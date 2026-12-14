@@ -631,7 +631,7 @@ export interface NistVector {
 export function nistVectorChecks(): NistVector[] {
   const out: NistVector[] = [];
   // FIPS 180-4 SHA-256 vectors (ASCII inputs).
-  const sha: Array<[string, string, string]> = [
+  const sha: Array<[string, string, string, string]> = [
     ['SHA-256', 'empty', '', 'e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855'],
     ['SHA-256', 'abc', 'abc', 'ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad'],
     ['SHA-256', 'abcdbcdecdefdefgefghfghighijhijkijkljklmklmnlmnomnopnopq',
