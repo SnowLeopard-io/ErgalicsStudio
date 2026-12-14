@@ -81,7 +81,7 @@ function subscribe(listener: Listener): () => void {
 // up lazily (not at module top level) so importing this module in a test or
 // non-browser context can't crash on `window.matchMedia` being unavailable.
 function watchSystemTheme(): void {
-  if (typeof window === 'undefined') return;
+  if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return;
   const mediaQuery = window.matchMedia('(prefers-color-scheme: dark)');
   const onSystemChange = () => {
     if (preference === 'system') {
