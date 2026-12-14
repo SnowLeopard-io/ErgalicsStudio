@@ -391,3 +391,122 @@ export function runDataStructureBenchmarks(): DataStructureBenchmark[] {
     return { ...c, relErr, passed: relErr <= c.tol };
   });
 }
+
+
+// ---- research-grade invariant diagnostics ----------------------------------
+
+export interface BalanceReport {
+  nodeCount: number;
+  maxAbsBalance: number;
+  violations: number;
+  passed: boolean;
+}
+
+/** Verify the AVL invariant |height(left) − height(right)| ≤ 1 at every node. */
+export function avlBalanceReport(root: TreeNode | null): BalanceReport {
+  let nodeCount = 0;
+  let maxAbsBalance = 0;
+  let violations = 0;
+  const walk = (node: TreeNode | null): number => {
+    if (!node) return 0;
+    nodeCount += 1;
+    const lh = walk(node.left);
+    const rh = walk(node.right);
+    const bf = Math.abs(lh - rh);
+    maxAbsBalance = Math.max(maxAbsBalance, bf);
+    if (bf > 1) violations += 1;
+    // Recomputed subtree height, independent of the cached field.
+    return Math.max(lh, rh) + 1;
+  };
+  const computedHeight = walk(root);
+  const heightOk = computedHeight === (root?.height ?? 0);
+  return { nodeCount, maxAbsBalance, violations, passed: violations === 0 && heightOk };
+}
+
+export interface HeapInvariantReport {
+  length: number;
+  violations: number;
+  passed: boolean;
+  detail: string;
+}
+
+/** Verify the max-heap property at every parent node (0-based array). */
+export function heapInvariantReport(array: ArrayLike<number>): HeapInvariantReport {
+  let violations = 0;
+  for (let i = 1; i < array.length; i += 1) {
+    const parent = (i - 1) >> 1;
+    if (array[parent]! < array[i]!) violations += 1;
+  }
+  return {
+    length: array.length,
+    violations,
+    passed: violations === 0,
+    detail: `${array.length} nodes, ${violations} parent<child violations`,
+  };
+}
+
+export interface InvariantCase {
+  id: string;
+  passed: boolean;
+  detail: string;
+}
+
+/**
+ * PL4 invariant sweep: AVL balance after adversarial insertion orders and
+ * heap property after repeated builds, plus a negative control on a raw BST.
+ */
+export function runInvariantDiagnostics(seed = 20261214): InvariantCase[] {
+  const out: InvariantCase[] = [];
+  let a = seed >>> 0;
+  const rand = (): number => {
+    a = (a + 0x6d2b79f5) >>> 0;
+    let t = a;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+
+  const sizes = [1, 2, 7, 15, 31, 63, 127];
+  let worstBf = 0;
+  let allAvlOk = true;
+  for (const n of sizes) {
+    const ascending: TreeOp[] = Array.from({ length: n }, (_, i) => ({ op: 'insert' as const, value: i + 1 }));
+    const shuffled = [...ascending];
+    for (let i = shuffled.length - 1; i > 0; i -= 1) {
+      const j = Math.floor(rand() * (i + 1));
+      [shuffled[i], shuffled[j]] = [shuffled[j]!, shuffled[i]!];
+    }
+    for (const ops of [ascending, shuffled, [...ascending].reverse()]) {
+      const report = avlBalanceReport(runTreeOps(ops, 'avl').at(-1)!.root);
+      worstBf = Math.max(worstBf, report.maxAbsBalance);
+      if (!report.passed) allAvlOk = false;
+    }
+  }
+  out.push({
+    id: 'avl-balance-factor',
+    passed: allAvlOk && worstBf <= 1,
+    detail: `7 sizes × 3 orders, max |bf| = ${worstBf} (require ≤ 1)`,
+  });
+
+  // Negative control: an unbalanced BST from ascending inserts must violate.
+  const bstReport = avlBalanceReport(
+    runTreeOps(Array.from({ length: 15 }, (_, i) => ({ op: 'insert' as const, value: i + 1 })), 'bst').at(-1)!.root,
+  );
+  out.push({
+    id: 'bst-negative-control',
+    passed: bstReport.violations > 0 && bstReport.maxAbsBalance >= 7,
+    detail: `ascending BST max |bf| = ${bstReport.maxAbsBalance}, violations = ${bstReport.violations}`,
+  });
+
+  let heapOk = true;
+  for (const n of [1, 2, 9, 25, 100]) {
+    const values = Array.from({ length: n }, () => Math.floor(rand() * 1000));
+    const report = heapInvariantReport(buildHeap(values).array);
+    if (!report.passed) heapOk = false;
+  }
+  out.push({ id: 'heap-invariant', passed: heapOk, detail: '5 sizes satisfy parent ≥ child at every node' });
+
+  const emptyHeap = heapInvariantReport([]);
+  out.push({ id: 'heap-empty', passed: emptyHeap.passed, detail: 'empty heap trivially satisfies invariant' });
+  return out;
+}
