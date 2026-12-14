@@ -10,6 +10,8 @@ interface PanelWidthBind {
   onPointerDown: (e: React.PointerEvent<HTMLDivElement>) => void;
   onPointerMove: (e: React.PointerEvent<HTMLDivElement>) => void;
   onPointerUp: (e: React.PointerEvent<HTMLDivElement>) => void;
+  /** Double-click the resize handle to restore the default width. */
+  onDoubleClick: () => void;
 }
 
 export function usePanelWidth(
@@ -73,5 +75,10 @@ export function usePanelWidth(
     }
   }, []);
 
-  return { width, onPointerDown, onPointerMove, onPointerUp };
+  const onDoubleClick = useCallback(() => {
+    dragRef.current = null;
+    setWidth(clamp(defaultValue, min, max));
+  }, [defaultValue, min, max]);
+
+  return { width, onPointerDown, onPointerMove, onPointerUp, onDoubleClick };
 }

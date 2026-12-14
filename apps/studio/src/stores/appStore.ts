@@ -296,6 +296,10 @@ interface AppStore {
   setError: (pluginId: string) => void;
   notify: (kind: Notification['kind'], message: string, action?: Notification['action']) => void;
   dismissNotification: (id: number) => void;
+  /** Freeze a toast's auto-dismiss countdown (e.g. while hovered). */
+  pauseNotification: (id: number) => void;
+  /** Resume a paused toast with the remaining time left on its countdown. */
+  resumeNotification: (id: number) => void;
 
   setFps: (fps: number, frameMs: number) => void;
   setGpuMs: (ms: number) => void;
@@ -391,6 +395,23 @@ let notifId = 0;
 /** Track notification auto-dismiss timers so an early dismiss cancels them. */
 const notifTimers = new Map<number, ReturnType<typeof setTimeout>>();
 const notifTimes = new Map<number, number>();
+/** Countdown bookkeeping for hover-to-pause: absolute deadline and remaining ms. */
+const notifDeadlines = new Map<number, number>();
+const notifRemaining = new Map<number, number>();
+
+/** Arm (or re-arm) a toast's auto-dismiss timer for `ttl` milliseconds. */
+function armNotifTimer(id: number, ttl: number, dismiss: (id: number) => void) {
+  const existing = notifTimers.get(id);
+  if (existing) clearTimeout(existing);
+  notifDeadlines.set(id, Date.now() + ttl);
+  notifRemaining.delete(id);
+  const timer = setTimeout(() => {
+    notifTimers.delete(id);
+    notifDeadlines.delete(id);
+    dismiss(id);
+  }, ttl);
+  notifTimers.set(id, timer);
+}
 
 /** Warn when GPU memory exceeds 80% of this assumed budget (spec §7.3). */
 const MEMORY_WARN_MB = 0.8 * 512;
@@ -559,11 +580,21 @@ export const useAppStore = create<AppStore>((set, get) => {
       useSettingsStore.getState().notificationDuration
     ];
     const ttl = action ? baseTtl * 2 : baseTtl;
-    const timer = setTimeout(() => {
-      notifTimers.delete(id);
-      get().dismissNotification(id);
-    }, ttl);
-    notifTimers.set(id, timer);
+    armNotifTimer(id, ttl, (toastId) => get().dismissNotification(toastId));
+  },
+  pauseNotification: (id) => {
+    const timer = notifTimers.get(id);
+    const deadline = notifDeadlines.get(id);
+    if (!timer || deadline === undefined) return;
+    clearTimeout(timer);
+    notifTimers.delete(id);
+    // Keep whatever time was left, so hovering mid-countdown freezes it.
+    notifRemaining.set(id, Math.max(1, deadline - Date.now()));
+  },
+  resumeNotification: (id) => {
+    const remaining = notifRemaining.get(id);
+    if (remaining === undefined) return;
+    armNotifTimer(id, remaining, (toastId) => get().dismissNotification(toastId));
   },
   markNotificationRead: (id) =>
     set((s) => ({
@@ -586,6 +617,8 @@ export const useAppStore = create<AppStore>((set, get) => {
       notifTimers.delete(id);
     }
     notifTimes.delete(id);
+    notifDeadlines.delete(id);
+    notifRemaining.delete(id);
     set((s) => ({ notifications: s.notifications.filter((n) => n.id !== id) }));
   },
 

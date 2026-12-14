@@ -300,6 +300,7 @@ export function Sidebar() {
         onPointerDown={resize.onPointerDown}
         onPointerMove={resize.onPointerMove}
         onPointerUp={resize.onPointerUp}
+        onDoubleClick={resize.onDoubleClick}
       />
       {!heading && <Button unstyled
         className="panel-collapse-btn panel-collapse-right"

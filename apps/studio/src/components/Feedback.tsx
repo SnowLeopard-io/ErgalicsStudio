@@ -116,6 +116,8 @@ export function BannerStack() {
 export function ToastStack() {
   const notifications = useAppStore((s) => s.notifications);
   const dismiss = useAppStore((s) => s.dismissNotification);
+  const pause = useAppStore((s) => s.pauseNotification);
+  const resume = useAppStore((s) => s.resumeNotification);
   const centerOpen = useAppStore((s) => s.notificationCenterOpen);
   const items = useAnimatedItems(notifications);
   const t = useT();
@@ -136,6 +138,10 @@ export function ToastStack() {
           key={n.id}
           className={`toast toast-${n.kind} ${n.leaving ? 'leaving' : ''}`}
           onClick={() => dismiss(n.id)}
+          onMouseEnter={() => pause(n.id)}
+          onMouseLeave={() => resume(n.id)}
+          onFocus={() => pause(n.id)}
+          onBlur={() => resume(n.id)}
           role="button"
           tabIndex={0}
           aria-label={t('common.close')}

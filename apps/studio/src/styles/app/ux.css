@@ -2296,6 +2296,22 @@
   touch-action: pan-x;
 }
 
+/* Edge fade hints that the strip continues beyond the visible area. The
+   mask keeps the tab row background intact while softening only the clipped
+   edge, so it reads as "more tabs this way" without adding DOM. */
+.central-tool-tabs.has-overflow-right {
+  -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 18px), transparent 100%);
+  mask-image: linear-gradient(to right, #000 calc(100% - 18px), transparent 100%);
+}
+.central-tool-tabs.has-overflow-left {
+  -webkit-mask-image: linear-gradient(to right, transparent 0, #000 18px);
+  mask-image: linear-gradient(to right, transparent 0, #000 18px);
+}
+.central-tool-tabs.has-overflow-left.has-overflow-right {
+  -webkit-mask-image: linear-gradient(to right, transparent 0, #000 18px, #000 calc(100% - 18px), transparent 100%);
+  mask-image: linear-gradient(to right, transparent 0, #000 18px, #000 calc(100% - 18px), transparent 100%);
+}
+
 /* 标签条不再遮挡画布：overlay 栈里出现标签条时，插件画布宿主从标签�?
    下方开始（标签行高 + 1px 分隔线，均取�?--central-tabs-height 以便紧凑
    档同步缩放）——VS Code 编辑区同款布局，标签条独占一行，画布/窗格占满
@@ -3752,6 +3768,11 @@
 }
 .notif-clear:hover:not(:disabled) {
   color: var(--color-accent-text);
+}
+
+.notif-clear.is-confirming {
+  color: var(--color-error);
+  background: var(--color-error-soft, var(--color-bg-hover));
 }
 
 .notif-list {

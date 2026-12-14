@@ -4,7 +4,7 @@
 // ==========================================================================
 
 import { Button, IconButton } from '@ergalics/ui';
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useT } from '@/i18n';
 import { useAppStore } from '@/stores/appStore';
 import { BellIcon } from '@/components/icons';
@@ -19,6 +19,18 @@ export function NotificationCenter() {
   const setOpen = useAppStore((s) => s.setNotificationCenterOpen);
   const hostRef = useRef<HTMLDivElement>(null);
   const unread = history.filter((n) => !n.read).length;
+  const [confirmClear, setConfirmClear] = useState(false);
+
+  // Reset the two-step clear confirmation when the panel closes or after a
+  // short window, so a stale "Clear all?" never catches the user off guard.
+  useEffect(() => {
+    if (!open) setConfirmClear(false);
+  }, [open]);
+  useEffect(() => {
+    if (!confirmClear) return;
+    const timer = window.setTimeout(() => setConfirmClear(false), 3000);
+    return () => window.clearTimeout(timer);
+  }, [confirmClear]);
 
   useEffect(() => {
     if (!open) return;
@@ -50,11 +62,18 @@ export function NotificationCenter() {
           <div className="notif-head">
             <span>{t('notify.center')}</span>
             <Button unstyled
-              className="menu-item notif-clear"
+              className={`menu-item notif-clear${confirmClear ? ' is-confirming' : ''}`}
               disabled={history.length === 0}
-              onClick={clear}
+              onClick={() => {
+                if (!confirmClear) {
+                  setConfirmClear(true);
+                  return;
+                }
+                clear();
+                setConfirmClear(false);
+              }}
             >
-              {t('notify.clear')}
+              {t(confirmClear ? 'notify.clear_confirm' : 'notify.clear')}
             </Button>
           </div>
           <div className="notif-list">

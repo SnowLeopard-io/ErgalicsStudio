@@ -111,6 +111,17 @@ export function useTabAnimations({
 
   // Strip panning: wheel (vertical delta → horizontal) and mouse drag. A small
   // movement threshold keeps tab clicks working while dragging pans the row.
+  // Toggle edge-fade classes so the user can tell the strip continues past
+  // either edge. Works for wheel, drag and native touch scrolling alike via
+  // the scroll event; ResizeObserver covers viewport / panel-width changes.
+  const updateOverflow = useCallback(() => {
+    const el = tabStripRef.current;
+    if (!el) return;
+    const max = el.scrollWidth - el.clientWidth;
+    el.classList.toggle('has-overflow-left', el.scrollLeft > 1);
+    el.classList.toggle('has-overflow-right', el.scrollLeft < max - 1);
+  }, []);
+
   const setTabStripEl = useCallback((el: HTMLDivElement | null) => {
     tabStripCleanupRef.current?.();
     tabStripCleanupRef.current = null;
@@ -189,6 +200,10 @@ export function useTabAnimations({
       e.preventDefault();
     };
     el.addEventListener('click', onClickCapture, true);
+    el.addEventListener('scroll', updateOverflow, { passive: true });
+    const resizeObserver = typeof ResizeObserver === 'function' ? new ResizeObserver(updateOverflow) : null;
+    resizeObserver?.observe(el);
+    updateOverflow();
     tabStripCleanupRef.current = () => {
       el.removeEventListener('wheel', onWheel);
       if (raf) cancelAnimationFrame(raf);
@@ -197,16 +212,19 @@ export function useTabAnimations({
       el.removeEventListener('pointerup', endDrag);
       el.removeEventListener('pointercancel', endDrag);
       el.removeEventListener('click', onClickCapture, true);
+      el.removeEventListener('scroll', updateOverflow);
+      resizeObserver?.disconnect();
     };
-  }, []);
+  }, [updateOverflow]);
 
   // Keep the active tab visible when switching tabs or opening beyond the edge.
   useEffect(() => {
     const el = tabStripRef.current;
+    if (el) updateOverflow();
     if (!el || !activeTab) return;
     el.querySelector<HTMLElement>('.central-tool-tab.active')
       ?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
-  }, [activeTab, tabs.length]);
+  }, [activeTab, tabs.length, updateOverflow]);
 
   const markLanded = useCallback((key: string) => {
     setLandedKey(key);

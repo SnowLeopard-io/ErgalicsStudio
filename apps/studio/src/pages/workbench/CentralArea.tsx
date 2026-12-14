@@ -220,6 +220,41 @@ export function CentralArea() {
   // P5): key of the tab, null when no confirmation is active.
   const [confirmCloseKey, setConfirmCloseKey] = useState<string | null>(null);
   const [tabMenu, setTabMenu] = useState<{ key: string; x: number; y: number } | null>(null);
+
+  // Dismiss the tab context menu on outside click / Escape.
+  useEffect(() => {
+    if (!tabMenu) return;
+    const onDown = (e: MouseEvent) => {
+      if (!(e.target as HTMLElement)?.closest?.('.gutter-menu')) setTabMenu(null);
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setTabMenu(null);
+    };
+    window.addEventListener('mousedown', onDown);
+    window.addEventListener('keydown', onKey);
+    return () => {
+      window.removeEventListener('mousedown', onDown);
+      window.removeEventListener('keydown', onKey);
+    };
+  }, [tabMenu]);
+
+  // Close a batch of tabs, skipping dirty editors (they need the save/discard
+  // prompt, which the animated close bypasses) and reporting how many were
+  // kept. Uses the sorted order snapshot from when the menu was opened.
+  const closeTabsInBatch = (keys: string[]) => {
+    let skipped = 0;
+    for (const key of keys) {
+      if (editorTabMeta.get(key)?.dirty) {
+        skipped += 1;
+        continue;
+      }
+      closeTabAnimated(key);
+    }
+    if (skipped > 0) {
+      useAppStore.getState().notify('warning', t('tab.unsaved_skipped', { count: skipped }));
+    }
+    setTabMenu(null);
+  };
   // Tab drag-reorder: source key while a native drag is in flight (ref —
   // read in dragover without re-rendering), and the tab currently hovered
   // as a drop target (state — drives the drop-target highlight).
@@ -979,8 +1014,9 @@ export function CentralArea() {
                     syncSurfaceTabSession(tab);
                   }}
                   onContextMenu={(e) => {
-                    if (tab.kind !== 'editor') return;
                     e.preventDefault();
+                    // Snapshot the visible tab order so "close to the right"
+                    // is stable even though closing mutates canvasTabs.
                     setTabMenu({ key: tab.key, x: e.clientX, y: e.clientY });
                   }}
                   onAuxClick={(e) => {
@@ -1103,20 +1139,39 @@ export function CentralArea() {
                 </div>
               );
             })}
-            {tabMenu && (
-              <div className="gutter-menu" style={{ left: tabMenu.x, top: tabMenu.y }} role="menu">
-                <Button unstyled
-                  role="menuitem"
-                  onClick={() => {
-                    const path = tabMenu.key.startsWith('editor:') ? tabMenu.key.slice(7) : '';
-                    if (path) useAppStore.getState().toggleTabPin(path);
-                    setTabMenu(null);
-                  }}
-                >
-                  {editorTabMeta.get(tabMenu.key)?.pinned ? t('tab.unpin') : t('tab.pin')}
-                </Button>
-              </div>
-            )}
+            {tabMenu && (() => {
+              const visible = sortedTabs.filter((tab) => !renderSplitKeys.includes(tab.key));
+              const idx = visible.findIndex((tab) => tab.key === tabMenu.key);
+              const others = visible.filter((tab) => tab.key !== tabMenu.key).map((tab) => tab.key);
+              const right = idx >= 0 ? visible.slice(idx + 1).map((tab) => tab.key) : [];
+              const isEditor = tabMenu.key.startsWith('editor:');
+              const path = isEditor ? tabMenu.key.slice(7) : '';
+              return (
+                <div className="gutter-menu" style={{ left: tabMenu.x, top: tabMenu.y }} role="menu">
+                  {isEditor && (
+                    <Button unstyled
+                      role="menuitem"
+                      onClick={() => {
+                        if (path) useAppStore.getState().toggleTabPin(path);
+                        setTabMenu(null);
+                      }}
+                    >
+                      {editorTabMeta.get(tabMenu.key)?.pinned ? t('tab.unpin') : t('tab.pin')}
+                    </Button>
+                  )}
+                  {others.length > 0 && (
+                    <Button unstyled role="menuitem" onClick={() => closeTabsInBatch(others)}>
+                      {t('tab.close_others')}
+                    </Button>
+                  )}
+                  {right.length > 0 && (
+                    <Button unstyled role="menuitem" onClick={() => closeTabsInBatch(right)}>
+                      {t('tab.close_right')}
+                    </Button>
+                  )}
+                </div>
+              );
+            })()}
           </div>
           {/* Secondary group's strip: same row, same height, split by the same
               6px gap as the pane divider below. Its tabs switch independently

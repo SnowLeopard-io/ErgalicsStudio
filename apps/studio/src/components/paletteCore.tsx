@@ -264,6 +264,12 @@ export function usePaletteEngine() {
     return scored.map((x) => x.c);
   }, [commands, term, composing, recents]);
 
+  // Results shrink as the query narrows; keep the highlight inside the list
+  // so Enter always targets a real command and one row stays visibly active.
+  useEffect(() => {
+    if (active > results.length - 1) setActive(Math.max(0, results.length - 1));
+  }, [active, results.length, setActive]);
+
   // Keep the highlighted row in view when navigating with the keyboard.
   useEffect(() => {
     const el = listRef.current?.querySelector('[data-active="true"]');

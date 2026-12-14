@@ -426,6 +426,7 @@ export function RightPanel() {
         onPointerDown={resize.onPointerDown}
         onPointerMove={resize.onPointerMove}
         onPointerUp={resize.onPointerUp}
+        onDoubleClick={resize.onDoubleClick}
       />
       {surfaceActive && !flowActive && <Button unstyled
         className="panel-collapse-btn panel-collapse-left"

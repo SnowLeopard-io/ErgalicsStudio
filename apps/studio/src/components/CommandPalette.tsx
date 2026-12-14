@@ -147,12 +147,26 @@ export function CommandCenterPanel() {
         setOpen(false);
         return;
       }
+      const count = engine.results.length;
       if (e.key === 'ArrowDown') {
         e.preventDefault();
-        engine.setActive((a) => Math.min(a + 1, engine.results.length - 1));
+        // Wrap around so keyboard users never hit a dead end at the last row.
+        engine.setActive((a) => (count === 0 ? 0 : (a + 1) % count));
       } else if (e.key === 'ArrowUp') {
         e.preventDefault();
-        engine.setActive((a) => Math.max(a - 1, 0));
+        engine.setActive((a) => (count === 0 ? 0 : (a - 1 + count) % count));
+      } else if (e.key === 'Home') {
+        e.preventDefault();
+        engine.setActive(0);
+      } else if (e.key === 'End') {
+        e.preventDefault();
+        engine.setActive(Math.max(0, count - 1));
+      } else if (e.key === 'PageDown') {
+        e.preventDefault();
+        engine.setActive((a) => (count === 0 ? 0 : Math.min(a + 5, count - 1)));
+      } else if (e.key === 'PageUp') {
+        e.preventDefault();
+        engine.setActive((a) => (count === 0 ? 0 : Math.max(a - 5, 0)));
       } else if (e.key === 'Enter') {
         e.preventDefault();
         const cmd = engine.results[useCommandPaletteStore.getState().active];
