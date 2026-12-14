@@ -38,6 +38,7 @@ import { usePlanStore } from '@/stores/planStore';
 import { ExportArtifacts } from '@/components/ExportArtifacts';
 import { fmt } from '../research/researchUi';
 import { ToolShell } from '@/components/ToolShell';
+import { ResearchPageHead } from '@/pages/research/ResearchPageHead';
 
 /**
  * Best-effort runtime + dependency fingerprint from the live browser
@@ -229,7 +230,8 @@ export default function ReproLockPage() {
 
   return (
     <ToolShell toolId="reprolock">
-      <div className="analysis-body">
+      <div className="analysis-body research-workspace">
+        <ResearchPageHead toolId="reprolock" />
         <p className="analysis-note">{t('reprolock.intro')}</p>
 
         <div className="repro-runs">

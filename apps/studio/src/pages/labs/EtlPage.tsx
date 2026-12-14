@@ -34,6 +34,7 @@ import type {
   StepStat,
 } from '@/core/dataeng/etl';
 import { ToolShell } from '@/components/ToolShell';
+import { ResearchPageHead } from '@/pages/research/ResearchPageHead';
 import { ExportArtifacts } from '@/components/ExportArtifacts';
 import { DataFilePickerModal } from '@/components/DataFilePickerModal';
 import { resolveDataFile } from '@/core/dataFiles';
@@ -282,7 +283,8 @@ export default function EtlPage() {
 
   return (
     <ToolShell toolId="etl">
-      <div className="analysis-body">
+      <div className="analysis-body research-workspace">
+        <ResearchPageHead toolId="etl" />
         <input
           ref={fileRef}
           type="file"

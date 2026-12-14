@@ -35,6 +35,7 @@ import {
 } from '../research/researchUi';
 import { DataFilePickField } from '@/components/DataFilePickerModal';
 import { ToolShell } from '@/components/ToolShell';
+import { ResearchPageHead } from '@/pages/research/ResearchPageHead';
 import { ExportArtifacts } from '@/components/ExportArtifacts';
 
 const PALETTE = ['#0072B2', '#D55E00', '#009E73', '#CC79A7'];
@@ -342,7 +343,8 @@ export default function InferenceForgePage() {
 
   return (
     <ToolShell toolId="inference">
-      <div className="analysis-body">
+      <div className="analysis-body research-workspace">
+        <ResearchPageHead toolId="inference" />
         <div className="analysis-row">
           <DataFilePickField
             value={file}

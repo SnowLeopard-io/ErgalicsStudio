@@ -30,6 +30,41 @@
   min-width: 0;
 }
 
+/* --- Page head -----------------------------------------------------------
+   Canonical page-head style for the research suite (the industrial suite will
+   migrate to this later): registry icon + title on the left, optional meta on
+   the right. Uses research tokens only — no ind-* dependency. It complements
+   (not replaces) the ToolShell top bar title, anchoring the content column. */
+.research-workspace > .res-page-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  margin: 0;
+}
+.res-page-head-title {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin: 0;
+  font-size: var(--font-size-lg);
+  font-weight: 600;
+  color: var(--color-text-primary);
+}
+.res-page-head-icon {
+  display: inline-flex;
+  color: var(--color-text-secondary);
+}
+.res-page-head-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-sm);
+}
+
 /* --- Section titles ------------------------------------------------------
    The legacy .share-section-title is mono/uppercase with an accent tick.
    Here it becomes a calm document heading, scoped so other surfaces that

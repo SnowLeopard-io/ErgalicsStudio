@@ -13,6 +13,7 @@ import { Button, Select, Textarea } from '@ergalics/ui';
 import { useMemo, useRef, useState } from 'react';
 import { useT, useLocale } from '@/i18n';
 import { ToolShell } from '@/components/ToolShell';
+import { ResearchPageHead } from '@/pages/research/ResearchPageHead';
 import { DataFilePickField } from '@/components/DataFilePickerModal';
 import { saveTextArtifact } from '@/core/workspace-artifacts';
 import { getGpuBackend } from '@/core/gpu';
@@ -209,7 +210,8 @@ export default function InferencePage() {
 
   return (
     <ToolShell toolId="model-inference">
-      <div className="analysis-body">
+      <div className="analysis-body research-workspace">
+        <ResearchPageHead toolId="model-inference" />
         {/* ---- Model picker ---- */}
         <h4 className="share-section-title">{t('infer.model')}</h4>
         <div className="analysis-row">

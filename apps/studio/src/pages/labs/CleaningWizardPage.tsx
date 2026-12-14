@@ -14,6 +14,7 @@
 import { Button, Input, Select, Textarea } from '@ergalics/ui';
 import { useCallback, useEffect, useMemo, useState } from 'react';import { useT } from '@/i18n';
 import { ToolShell } from '@/components/ToolShell';
+import { ResearchPageHead } from '@/pages/research/ResearchPageHead';
 import { useProjectStore } from '@/stores/projectStore';
 import { saveTextArtifact } from '@/core/workspace-artifacts';
 import { useEditorStore } from '@/stores/editorStore';
@@ -204,7 +205,8 @@ export default function CleaningWizardPage() {
 
   return (
     <ToolShell toolId="cleaning">
-      <div className="analysis-body">
+      <div className="analysis-body research-workspace">
+        <ResearchPageHead toolId="cleaning" />
         {!project ? (
           <p className="analysis-note">{t('clean.need_project')}</p>
         ) : (

@@ -12,6 +12,7 @@ import { Button } from '@ergalics/ui';
 import { useEffect, useMemo, useState } from 'react';
 import { useT, useLocale } from '@/i18n';
 import { ToolShell } from '@/components/ToolShell';
+import { ResearchPageHead } from '@/pages/research/ResearchPageHead';
 import { useAppStore } from '@/stores/appStore';
 import { useBlockStore } from '@/stores/blockStore';
 import { blockRegistry } from '@/blocks/registry';
@@ -93,7 +94,8 @@ export default function PerformancePage() {
 
   return (
     <ToolShell toolId="performance">
-      <div className="analysis-body">
+      <div className="analysis-body research-workspace">
+        <ResearchPageHead toolId="performance" />
         <div className="analysis-row">
           <Button variant="primary" onClick={() => setTick((value) => value + 1)}>
             {t('perfLab.refresh')}

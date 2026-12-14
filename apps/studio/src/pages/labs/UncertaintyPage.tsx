@@ -24,6 +24,7 @@ import {
 } from '@/core/uncertainty/gpu-engine';
 import { mcmcEngine, type McmcEngineResult } from '@/core/uncertainty/gpu-mcmc';
 import { ToolShell } from '@/components/ToolShell';
+import { ResearchPageHead } from '@/pages/research/ResearchPageHead';
 import { ExportArtifacts } from '@/components/ExportArtifacts';
 
 type StatKind = GpuStat;
@@ -454,7 +455,8 @@ export default function UncertaintyPage() {
 
   return (
     <ToolShell toolId="uncertainty">
-      <div className="analysis-body">
+      <div className="analysis-body research-workspace">
+        <ResearchPageHead toolId="uncertainty" />
         {/* ---- Data source (shared) ---- */}
         <div className="analysis-row">
           <label className="analysis-label">{t('analysis.data_file')}</label>

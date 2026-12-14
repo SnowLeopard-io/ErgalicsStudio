@@ -26,6 +26,7 @@ import { parseDataText } from '@/blocks/fileData';
 import { ExportArtifacts } from '@/components/ExportArtifacts';
 import { sendSpecToFigure, fmt } from '../research/researchUi';
 import { ToolShell } from '@/components/ToolShell';
+import { ResearchPageHead } from '@/pages/research/ResearchPageHead';
 
 interface ScanState {
   profile: TableProfile;
@@ -211,7 +212,8 @@ export default function ProfilerPage() {
 
   return (
     <ToolShell toolId="profiler">
-      <div className="analysis-body">
+      <div className="analysis-body research-workspace">
+        <ResearchPageHead toolId="profiler" />
         <div className="analysis-row">
           <DataFilePickField
             value={file}

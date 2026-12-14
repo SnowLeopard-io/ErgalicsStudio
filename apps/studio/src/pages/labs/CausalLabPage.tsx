@@ -12,6 +12,7 @@ import { Button, Input, Textarea } from '@ergalics/ui';
 import { useMemo, useState } from 'react';
 import { useT } from '@/i18n';
 import { ToolShell } from '@/components/ToolShell';
+import { ResearchPageHead } from '@/pages/research/ResearchPageHead';
 import { DataFilePickField } from '@/components/DataFilePickerModal';
 import { resolveDataFile } from '@/core/dataFiles';
 import { parseDataRows } from '@/core/dataeng/schema';
@@ -174,7 +175,8 @@ export default function CausalLabPage() {
 
   return (
     <ToolShell toolId="causal-lab">
-      <div className="analysis-body">
+      <div className="analysis-body research-workspace">
+        <ResearchPageHead toolId="causal-lab" />
         <div className="analysis-row">
           <DataFilePickField
             value={file}

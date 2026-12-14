@@ -30,6 +30,7 @@ import {
 import type { Cell, PrivacyMode, SynthMode, SynthResult, SynthTable } from '@/core/dataeng/synth';
 import { extent } from '@ergalics/sci-kernels/stats';
 import { ToolShell } from '@/components/ToolShell';
+import { ResearchPageHead } from '@/pages/research/ResearchPageHead';
 import { ExportArtifacts } from '@/components/ExportArtifacts';
 import { DataFilePickField } from '@/components/DataFilePickerModal';
 
@@ -304,7 +305,8 @@ export function SynthPage() {
 
   return (
     <ToolShell toolId="synth">
-      <div className="analysis-body">
+      <div className="analysis-body research-workspace">
+        <ResearchPageHead toolId="synth" />
         <input
           ref={fileRef}
           type="file"

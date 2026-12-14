@@ -39,6 +39,7 @@ import { parseDataText } from '@/blocks/fileData';
 import { isNumericType } from '@/blocks/ops';
 import { takeLabHandoff } from '@/core/labHandoff';
 import { ToolShell } from '@/components/ToolShell';
+import { ResearchPageHead } from '@/pages/research/ResearchPageHead';
 import { ExportArtifacts } from '@/components/ExportArtifacts';
 import { NarrativePanel } from '@/components/NarrativePanel';
 
@@ -448,6 +449,7 @@ export default function ModelLabPage() {
   return (
     <ToolShell toolId="model-lab">
       <div className="analysis-body research-workspace">
+        <ResearchPageHead toolId="model-lab" />
         <div className="analysis-row">
           <DataFilePickField value={file} onChange={(name) => selectFile(name)} />
           <Select nativeArrow value={kind} onChange={(e) => {

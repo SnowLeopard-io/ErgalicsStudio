@@ -28,6 +28,7 @@ import {
 import type { DataContract, DriftItem, TableSchema, ValidationResult } from '@/core/dataeng/schema';
 import { resolveDataFile } from '@/core/dataFiles';
 import { ToolShell } from '@/components/ToolShell';
+import { ResearchPageHead } from '@/pages/research/ResearchPageHead';
 import { ExportArtifacts } from '@/components/ExportArtifacts';
 import { DataFilePickField } from '@/components/DataFilePickerModal';
 
@@ -183,7 +184,8 @@ export default function SchemaPage() {
 
   return (
     <ToolShell toolId="schema">
-      <div className="analysis-body">
+      <div className="analysis-body research-workspace">
+        <ResearchPageHead toolId="schema" />
         <div className="analysis-row">
           <label className="btn">
             {t('schema.upload')}
