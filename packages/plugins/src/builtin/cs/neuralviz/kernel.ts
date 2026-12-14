@@ -386,3 +386,133 @@ export function importNetworkJson(text: string): { mlp: Mlp; data: Sample[] } | 
     return null;
   }
 }
+
+
+// ---- research-grade reproducibility & distribution diagnostics -------------
+
+export interface DistributionStats {
+  count: number;
+  mean: number;
+  stdDev: number;
+  min: number;
+  max: number;
+  deadFraction: number;
+}
+
+/** Summary statistics of a layer's activations or gradients. */
+export function distributionStats(values: ArrayLike<number>, zeroTol = 1e-7): DistributionStats {
+  const n = values.length;
+  if (n === 0) return { count: 0, mean: 0, stdDev: 0, min: 0, max: 0, deadFraction: 0 };
+  let sum = 0;
+  let min = Infinity;
+  let max = -Infinity;
+  let dead = 0;
+  for (let i = 0; i < n; i += 1) {
+    const v = values[i]!;
+    sum += v;
+    min = Math.min(min, v);
+    max = Math.max(max, v);
+    if (Math.abs(v) <= zeroTol) dead += 1;
+  }
+  const mean = sum / n;
+  let variance = 0;
+  for (let i = 0; i < n; i += 1) variance += (values[i]! - mean) ** 2;
+  return {
+    count: n,
+    mean,
+    stdDev: Math.sqrt(variance / n),
+    min,
+    max,
+    deadFraction: dead / n,
+  };
+}
+
+export interface TrainingDiagnostics {
+  finalAccuracy: number;
+  firstLoss: number;
+  lastLoss: number;
+  lossDecreased: boolean;
+  gradientNorm: number;
+  activationStats: DistributionStats;
+  passed: boolean;
+  detail: string;
+}
+
+/**
+ * Post-training diagnostics: loss trend, L2 gradient norm on a sample and
+ * per-layer activation distribution (including the dead-unit fraction).
+ */
+export function trainingDiagnostics(
+  mlp: Mlp,
+  data: Sample[],
+  options: TrainOptions,
+): TrainingDiagnostics {
+  const result = train(mlp, data, options);
+  const sample = data[0] ?? { x: [0, 0] as [number, number], y: 0 as const };
+  const grad = backward(mlp, sample);
+  let sumSq = 0;
+  for (const layer of grad.weights) {
+    for (const row of layer) for (const w of row) sumSq += w * w;
+  }
+  for (const row of grad.biases) for (const b of row) sumSq += b * b;
+  const gradientNorm = Math.sqrt(sumSq);
+  const acts = forward(mlp, sample.x).activations.flat();
+  const activationStats = distributionStats(acts);
+  const firstLoss = result.losses[0] ?? Number.NaN;
+  const lastLoss = result.losses.at(-1) ?? Number.NaN;
+  const lossDecreased = result.losses.length < 2 || lastLoss <= firstLoss;
+  const passed = Number.isFinite(lastLoss) && lossDecreased && gradientNorm > 0 && activationStats.count > 0;
+  return {
+    finalAccuracy: result.accuracy,
+    firstLoss,
+    lastLoss,
+    lossDecreased,
+    gradientNorm,
+    activationStats,
+    passed,
+    detail: `loss ${firstLoss.toFixed(5)} → ${lastLoss.toFixed(5)}, |∇|=${gradientNorm.toFixed(5)}, dead=${(activationStats.deadFraction * 100).toFixed(1)}%`,
+  };
+}
+
+export interface ReproducibilityReport {
+  epochs: number;
+  maxPointwiseLossDiff: number;
+  accuracyEqual: boolean;
+  weightsEqual: boolean;
+  passed: boolean;
+  detail: string;
+}
+
+/**
+ * Train two fresh networks from the same seed and require the loss curves,
+ * accuracy and final weights to match point-for-point.
+ */
+export function reproducibilityCheck(
+  config: MlpConfig,
+  data: Sample[],
+  options: TrainOptions,
+  seedA = 20261214,
+  seedB = 20261214,
+): ReproducibilityReport {
+  const netA = createMlp({ ...config, seed: seedA });
+  const netB = createMlp({ ...config, seed: seedB });
+  const optA: TrainOptions = { ...options, seed: options.seed ?? seedA };
+  const optB: TrainOptions = { ...options, seed: options.seed ?? seedB };
+  const a = train(netA, data, optA);
+  const b = train(netB, data, optB);
+  const epochs = Math.min(a.losses.length, b.losses.length);
+  let maxDiff = 0;
+  for (let i = 0; i < epochs; i += 1) maxDiff = Math.max(maxDiff, Math.abs(a.losses[i]! - b.losses[i]!));
+  const accuracyEqual = a.accuracy === b.accuracy;
+  const weightsEqual = JSON.stringify(netA.weights) === JSON.stringify(netB.weights)
+    && JSON.stringify(netA.biases) === JSON.stringify(netB.biases);
+  const passed = a.losses.length === b.losses.length && maxDiff === 0 && accuracyEqual && weightsEqual;
+  return {
+    epochs,
+    maxPointwiseLossDiff: maxDiff,
+    accuracyEqual,
+    weightsEqual,
+    passed,
+    detail: `${epochs} epochs, max Δloss=${maxDiff.toExponential(2)}, weights ${weightsEqual ? 'identical' : 'DIFFERENT'}`,
+  };
+}
