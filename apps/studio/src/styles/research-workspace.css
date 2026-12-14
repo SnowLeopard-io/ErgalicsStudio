@@ -398,3 +398,37 @@
   background: var(--color-bg-secondary);
   color: var(--color-text-secondary);
 }
+
+/* ==========================================================================
+   Settings page: align with the shared visual language
+   The settings page predates the token-driven component library. Its section
+   headings still use the legacy mono/uppercase/tracked "shout" that the
+   research, industrial and utility suites have already retired. Normalise
+   only the visual layer — structure, controls and behaviour stay untouched.
+   ========================================================================== */
+
+/* Section headings become calm document titles, same as util-card-title. */
+.settings .settings-section-title {
+  margin: 0 0 var(--space-3);
+  font-family: var(--font-family);
+  font-size: var(--font-size-base);
+  font-weight: 600;
+  line-height: 1.5;
+  color: var(--color-text-primary);
+  letter-spacing: normal;
+  text-transform: none;
+}
+
+/* Page title: give it the same weight/colour as the suite page heads. */
+.settings .settings-title {
+  font-size: var(--font-size-lg);
+  font-weight: 650;
+  line-height: 1.5;
+  color: var(--color-text-primary);
+  letter-spacing: normal;
+}
+
+/* Standalone top-bar title: drop the legacy tracking. */
+.settings .settings-topbar-title {
+  letter-spacing: normal;
+}
