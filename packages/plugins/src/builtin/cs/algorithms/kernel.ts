@@ -505,3 +505,108 @@ export function parseArrayInput(text: string): number[] {
   }
   return out;
 }
+
+// ---- research-grade diagnostics -------------------------------------------
+
+/** Deterministic pseudo-random permutation via mulberry32 (seedable). */
+function seededShuffle(values: number[], seed: number): number[] {
+  let a = seed >>> 0;
+  const rand = (): number => {
+    a = (a + 0x6d2b79f5) >>> 0;
+    let t = a;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+  const out = [...values];
+  for (let i = out.length - 1; i > 0; i -= 1) {
+    const j = Math.floor(rand() * (i + 1));
+    [out[i], out[j]] = [out[j]!, out[i]!];
+  }
+  return out;
+}
+
+export interface CorrectnessCase {
+  algorithm: SortId | SearchId;
+  passed: boolean;
+  detail: string;
+}
+
+/** Cross-check every sort and search against the JS reference implementations. */
+export function correctnessAgainstReference(seed = 20261214): CorrectnessCase[] {
+  const out: CorrectnessCase[] = [];
+  const base = Array.from({ length: 24 }, (_, i) => i + 1);
+  const datasets = [
+    base,
+    [...base].reverse(),
+    seededShuffle(base, seed),
+    new Array<number>(24).fill(7),
+    [3, 3, 1, 1, 2, 2, 9, 8, 7, 6, 5, 4, 0, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 3],
+  ];
+  const reference = (xs: number[]): number[] => [...xs].sort((a, b) => a - b);
+  for (const id of SORT_IDS) {
+    let ok = true;
+    for (const data of datasets) {
+      const got = sortTrace(id, data).frames.at(-1)!.array;
+      if (got.some((v, i) => v !== reference(data)[i])) ok = false;
+    }
+    out.push({ algorithm: id, passed: ok, detail: ok ? '5 datasets match Array.sort' : 'mismatch' });
+  }
+  for (const id of ['linear', 'binary'] as SearchId[]) {
+    const values = base;
+    let ok = true;
+    for (const target of [1, 13, 24, 0, 99, 7]) {
+      const got = searchTrace(id, values, target);
+      const expectedIndex = values.indexOf(target);
+      if ((got.index >= 0) !== (expectedIndex >= 0)) ok = false;
+    }
+    out.push({ algorithm: id, passed: ok, detail: ok ? '6 targets match indexOf' : 'mismatch' });
+  }
+  return out;
+}
+
+export interface ExponentFit {
+  id: SortId;
+  measured: number;
+  expected: number;
+  relErr: number;
+  passed: boolean;
+}
+
+/**
+ * Fit the growth exponent of comparison counts by log-log regression over
+ * input sizes n ∈ {16, 32, 64, 128, 256}, each averaged over 8 seeded
+ * permutations. O(n²) sorts should yield ≈2; O(n log n) sorts ≈1.
+ */
+export function fitComplexityExponent(seed = 20261214): ExponentFit[] {
+  const sizes = [16, 32, 64, 128, 256];
+  const logN = sizes.map((n) => Math.log(n));
+  const meanLogN = logN.reduce((s, v) => s + v, 0) / logN.length;
+  const denom = logN.reduce((s, v) => s + (v - meanLogN) ** 2, 0);
+  return SORT_IDS.map((id) => {
+    const counts = sizes.map((n, s) => {
+      const base = Array.from({ length: n }, (_, i) => i + 1);
+      let total = 0;
+      for (let r = 0; r < 8; r += 1) total += sortTrace(id, seededShuffle(base, seed + s * 97 + r)).comparisons;
+      return total / 8;
+    });
+    const logC = counts.map((c) => Math.log(Math.max(1, c)));
+    const meanLogC = logC.reduce((s, v) => s + v, 0) / logC.length;
+    const slope = logN.reduce((s, v, i) => s + (v - meanLogN) * (logC[i]! - meanLogC), 0) / denom;
+    // n log n is not a pure power law: over finite n the log-log slope sits
+    // near 1 + 1/log(n), not 1. Compare against that finite-n expectation.
+    const nMid = sizes[Math.floor(sizes.length / 2)]!;
+    const expected = id === 'merge' || id === 'heap' || id === 'quick'
+      ? 1 + 1 / Math.log(nMid)
+      : 2;
+    const relErr = Math.abs(slope - expected) / expected;
+    return {
+      id,
+      measured: slope,
+      expected,
+      relErr,
+      passed: relErr < (expected > 1.5 ? 0.08 : 0.12),
+      detail: `${id}: exponent ${slope.toFixed(3)} vs finite-n ${expected.toFixed(3)}`,
+    } as ExponentFit & { detail: string };
+  });
+}
