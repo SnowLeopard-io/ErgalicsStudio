@@ -81,6 +81,24 @@
   gap: var(--space-2);
 }
 
+/* Share dialog: the two plain export buttons occupy row 1. The paired
+   artifact cards carry their own 2-column grid, so they must span the full
+   row — otherwise they collapse into a single half-width cell and each card's
+   download / save buttons get crushed together. */
+.share-actions.share-export-grid > .export-channels {
+  grid-column: 1 / -1;
+  gap: var(--space-3);
+}
+
+.share-actions.share-export-grid > .export-channels .export-card {
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-4);
+}
+
+.share-actions.share-export-grid > .export-channels .export-card-actions {
+  gap: var(--space-2);
+}
+
 .share-hint {
   /* No negative top margin: this hint follows checkboxes as well as headings,
      and the old -1*space-2 pull-up painted it over the control above. */
