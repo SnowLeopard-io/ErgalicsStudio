@@ -6,7 +6,10 @@ import { displayMetricLabel } from './metric-label';
 import { ChevronDownIcon, ClipboardIcon, DownloadIcon, RefreshIcon } from '@/components/icons';
 import { useResultStore } from '@/stores/resultStore';
 import { usePluginStore } from '@/stores/pluginStore';
+import { useProjectStore } from '@/stores/projectStore';
+import { useAppStore } from '@/stores/appStore';
 import { downloadBlob } from '@/core/download';
+import { saveTextArtifact } from '@/core/workspace-artifacts';
 import { bilingualMethodDescription } from '@/core/result/methods';
 import { buildReproductionScript } from '@/core/result/reproduceScript';
 import { metricDisplayText } from '@/core/result/format';
@@ -26,6 +29,8 @@ export function ProvenanceCard({ resultId, onClose }: Props) {
   const record = useResultStore((s) => s.records.find((r) => r.resultId === resultId));
   const publishResult = useResultStore((s) => s.publishResult);
   const name = usePluginStore((s) => s.registry.find((p) => p.id === record?.pluginId)?.name);
+  const project = useProjectStore((s) => s.project);
+  const notify = useAppStore((s) => s.notify);
   const [outcome, setOutcome] = useState<ReproductionOutcome | null>(null);
   const [copied, setCopied] = useState<CopyKind | null>(null);
 
@@ -63,6 +68,25 @@ export function ProvenanceCard({ resultId, onClose }: Props) {
       buildReproductionScript(record),
       'text/x-python;charset=utf-8',
     );
+  // Workspace channel of the reproduction script — mirrors the ExportArtifacts
+  // dual-channel convention (download + save-to-workspace) used everywhere.
+  const saveScript = async () => {
+    if (!project) {
+      notify('error', t('labs.no_project'));
+      return;
+    }
+    try {
+      const path = await saveTextArtifact(
+        project,
+        'code',
+        `reproduce-${record.resultId}.py`,
+        buildReproductionScript(record),
+      );
+      notify('success', t('labs.saved_ws', { path }));
+    } catch {
+      notify('error', t('labs.save_failed'));
+    }
+  };
 
   const copyButton = (value: string, kind: 'id' | 'hash', label: string) => (
     <IconButton
@@ -86,6 +110,7 @@ export function ProvenanceCard({ resultId, onClose }: Props) {
           </Button>
           <Button onClick={reproduce}><RefreshIcon size={15} />{t('prov.reproduce')}</Button>
           <Button onClick={downloadScript}><DownloadIcon size={15} />{t('prov.downloadScript')}</Button>
+          <Button onClick={() => void saveScript()}>{t('prov.saveScript')}</Button>
           <Button variant="ghost" onClick={onClose}>{t('prov.close')}</Button>
         </>
       }
