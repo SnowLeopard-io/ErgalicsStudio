@@ -421,3 +421,183 @@ export function components(
   for (const v of comps.values()) max = Math.max(max, v);
   return { components: comps.size, maxComponent: max };
 }
+
+// ---- research diagnostics: enrichment significance / centrality / benchmarks ----
+
+function logFactorial(n: number): number {
+  let s = 0;
+  for (let i = 2; i <= Math.floor(n); i += 1) s += Math.log(i);
+  return s;
+}
+
+function logChoose(n: number, k: number): number {
+  if (k < 0 || k > n || n < 0) return Number.NaN;
+  return logFactorial(n) - logFactorial(k) - logFactorial(n - k);
+}
+
+/** Hypergeometric PMF P(X = k) for a population N with K successes, n draws. */
+export function hypergeometricPmf(k: number, K: number, N: number, n: number): number {
+  if (![k, K, N, n].every(Number.isFinite) || N < 0 || K < 0 || n < 0 || K > N || n > N) return Number.NaN;
+  if (k < Math.max(0, n - (N - K)) || k > Math.min(K, n)) return 0;
+  return Math.exp(logChoose(K, k) + logChoose(N - K, n - k) - logChoose(N, n));
+}
+
+/** One-sided enrichment p-value P(X ≥ k) — the standard over-representation test. */
+export function hypergeometricTail(k: number, K: number, N: number, n: number): number {
+  if (!Number.isFinite(k) || k <= 0) return 1;
+  let sum = 0;
+  for (let j = k; j <= Math.min(K, n); j += 1) sum += hypergeometricPmf(j, K, N, n);
+  return Math.min(1, sum);
+}
+
+export interface EnrichmentResult {
+  /** Population size (nodes actually present in the network). */
+  population: number;
+  /** Term-annotated nodes in the population. */
+  term: number;
+  /** Selected nodes (e.g. a module or the significant hits). */
+  selected: number;
+  overlap: number;
+  expected: number;
+  pValue: number;
+}
+
+/**
+ * Over-representation of a GO/term annotation in a selected node set. All
+ * sets are intersected with the network node ids so the universe is explicit;
+ * the p-value is the hypergeometric tail, not a permutation approximation.
+ */
+export function networkEnrichment(nodes: WNode[], selectedIds: string[], termIds: string[]): EnrichmentResult {
+  const ids = new Set(nodes.map((n) => n.id));
+  const selected = new Set(selectedIds.filter((id) => ids.has(id)));
+  const term = new Set(termIds.filter((id) => ids.has(id)));
+  let overlap = 0;
+  for (const id of selected) if (term.has(id)) overlap += 1;
+  const population = ids.size;
+  return {
+    population,
+    term: term.size,
+    selected: selected.size,
+    overlap,
+    expected: population > 0 ? (selected.size * term.size) / population : 0,
+    pValue: hypergeometricTail(overlap, term.size, population, selected.size),
+  };
+}
+
+export interface CentralityStats {
+  /** Degree / (n−1), closeness (n−1)/Σd and normalised Brandes betweenness. */
+  degree: number[];
+  closeness: number[];
+  betweenness: number[];
+  meanDegree: number;
+  maxBetweenness: number;
+}
+
+/**
+ * Structural centrality trio: degree, closeness and betweenness (Brandes,
+ * 2001, unweighted BFS). Betweenness is normalised by (n−1)(n−2)/2.
+ */
+export function centralityStats(n: number, edges: WEdge[]): CentralityStats {
+  const nbr = buildAdjacency(n, edges).adj.map((list) => list.map((e) => e.j));
+  const degree = nbr.map((list) => list.length);
+  const betweenness = new Array<number>(n).fill(0);
+  const closeness = new Array<number>(n).fill(0);
+  const norm = n > 2 ? ((n - 1) * (n - 2)) / 2 : 1;
+  for (let s = 0; s < n; s += 1) {
+    const stack: number[] = [];
+    const pred: number[][] = Array.from({ length: n }, () => []);
+    const sigma = new Array<number>(n).fill(0);
+    const dist = new Array<number>(n).fill(-1);
+    sigma[s] = 1;
+    dist[s] = 0;
+    const queue: number[] = [s];
+    for (let qi = 0; qi < queue.length; qi += 1) {
+      const v = queue[qi]!;
+      stack.push(v);
+      for (const w of nbr[v]!) {
+        if (dist[w] === -1) {
+          dist[w] = dist[v]! + 1;
+          queue.push(w);
+        }
+        if (dist[w] === dist[v]! + 1) {
+          sigma[w] = sigma[w]! + sigma[v]!;
+          pred[w]!.push(v);
+        }
+      }
+    }
+    const sumDist = dist.reduce((a, d) => a + (d > 0 ? d : 0), 0);
+    const reached = dist.filter((d) => d > 0).length;
+    closeness[s] = reached === n - 1 && sumDist > 0 ? (n - 1) / sumDist : 0;
+    const delta = new Array<number>(n).fill(0);
+    while (stack.length) {
+      const w = stack.pop()!;
+      for (const v of pred[w]!) {
+        delta[v] = delta[v]! + (sigma[v]! / sigma[w]!) * (1 + delta[w]!);
+      }
+      if (w !== s) betweenness[w] = betweenness[w]! + delta[w]!;
+    }
+  }
+  // Each unordered pair contributes from both endpoints in an undirected
+  // graph; Brandes' raw accumulation therefore needs the final factor 1/2.
+  for (let i = 0; i < n; i += 1) betweenness[i] = betweenness[i]! / (2 * norm);
+  return {
+    degree: degree.map((d) => (n > 1 ? d / (n - 1) : 0)),
+    closeness,
+    betweenness,
+    meanDegree: degree.reduce((a, b) => a + b, 0) / Math.max(1, n),
+    maxBetweenness: betweenness.length ? Math.max(...betweenness) : 0,
+  };
+}
+
+export interface ProteinCheck {
+  key: string;
+  label: string;
+  value: number;
+  expected: number;
+  relErr: number;
+  tolerance: number;
+  pass: boolean;
+}
+
+function proteinCheck(key: string, label: string, value: number, expected: number, tolerance: number): ProteinCheck {
+  const relErr = expected === 0 ? Math.abs(value) : Math.abs(value - expected) / Math.abs(expected);
+  return { key, label, value, expected, relErr, tolerance, pass: relErr <= tolerance };
+}
+
+/**
+ * Benchmarks on graphs with closed-form topology (K₅, star, path, empty
+ * graph) plus a hand-computed hypergeometric enrichment p-value.
+ */
+export function runProteinResearchBenchmarks(): ProteinCheck[] {
+  const complete = Array.from({ length: 5 }, (_, i) =>
+    Array.from({ length: 5 }, (_, j) => (i < j ? { a: i, b: j, weight: 1 } : null)).filter(
+      (e): e is WEdge => e !== null,
+    ),
+  ).flat();
+  const star = Array.from({ length: 4 }, (_, i) => ({ a: 0, b: i + 1, weight: 1 }));
+  const path = Array.from({ length: 4 }, (_, i) => ({ a: i, b: i + 1, weight: 1 }));
+  const k5 = analyzeNetwork(Array.from({ length: 5 }, (_, i) => ({ id: `P${i}`, name: `P${i}` })), complete);
+  const starC = centralityStats(5, star);
+  const pathC = clusteringCoefficients(5, path);
+  const empty = components(3, []);
+  const nodes = Array.from({ length: 10 }, (_, i) => ({ id: `P${i}`, name: `P${i}` }));
+  const enr = networkEnrichment(
+    nodes,
+    nodes.slice(0, 5).map((n) => n.id),
+    nodes.slice(0, 4).map((n) => n.id),
+  );
+  // selected=P0..P4, term=P0..P3 → overlap k=4;
+  // P(X=4)=C(4,4)C(6,1)/C(10,5)=6/252
+  const handP = 6 / 252;
+  return [
+    proteinCheck('complete-edges', 'K₅ has 10 edges', k5.m, 10, 1e-12),
+    proteinCheck('complete-degree', 'K₅ mean degree = 4', k5.meanDegree, 4, 1e-12),
+    proteinCheck('complete-clustering', 'K₅ clustering = 1', k5.meanClustering, 1, 1e-12),
+    proteinCheck('star-betweenness', 'Star centre betweenness = 1', starC.betweenness[0]!, 1, 1e-12),
+    proteinCheck('star-leaf-betweenness', 'Star leaves betweenness = 0', Math.max(...starC.betweenness.slice(1)), 0, 0),
+    proteinCheck('path-clustering', 'Path P₅ clustering = 0', Math.max(...pathC), 0, 0),
+    proteinCheck('empty-components', '3 isolated nodes → 3 components', empty.components, 3, 0),
+    proteinCheck('enrichment-p', 'Hypergeometric P(X≥4; N=10,K=4,n=5)', enr.pValue, handP, 1e-9),
+    proteinCheck('enrichment-null', 'No overlap → p = 1', hypergeometricTail(0, 4, 10, 5), 1, 0),
+  ];
+}

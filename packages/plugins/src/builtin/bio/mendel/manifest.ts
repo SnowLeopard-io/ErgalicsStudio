@@ -18,17 +18,17 @@ export const bioMendelManifest: PluginManifest = {
   entry: 'example.bio-mendel',
   category: 'scientific',
   research: {
-    tier: 'quasi-research',
+    tier: 'research',
     units: { count: 'individuals' },
-    benchmarks: ['mendel-chi2-numeric'],
+    benchmarks: ['mendel-chi2-numeric', 'mendel-research-diagnostics'],
     reproducible: true,
     notes:
-      'Embedded validation battery: hand-computed χ²=2.4 exact; df=1 quantile χ²=3.8414588→p=0.05 within 1e-4; even-df closed forms Q(2,x)=e^(−x/2) and Q(4,x)=e^(−x/2)(1+x/2) within 1e-9; Mendel round:wrinkled 5474:1850 → χ²≈0.262879 (E=[5493,1831]) within 1e-9. Reference data: Mendel (1866) "Versuche über Pflanzen-Hybriden", public domain.',
+      'Embedded validation battery: hand-computed χ²=2.4 exact; df=1 quantile χ²=3.8414588→p=0.05 within 1e-4; even-df closed forms Q(2,x)=e^(−x/2) and Q(4,x)=e^(−x/2)(1+x/2) within 1e-9; Mendel round:wrinkled 5474:1850 → χ²≈0.262879 (E=[5493,1831]) within 1e-9. Reference data: Mendel (1866) "Versuche über Pflanzen-Hybriden", public domain. Research layer: Cramér’s V effect size, Cochran expected-count diagnostics (E≥5) and a 9:3:3:1 R `chisq.test` reference (χ²≈0.4700, p≈0.9254).',
     notesI18n: {
       'zh-CN':
-        '内嵌验证：手算例 χ²=2.4 精确成立；df=1 分位数 χ²=3.8414588→p=0.05（误差<1e-4）；偶数自由度闭式 Q(2,x)=e^(−x/2)、Q(4,x)=e^(−x/2)(1+x/2)（误差<1e-9）；孟德尔圆粒:皱粒 5474:1850 → χ²≈0.262879（E=[5493,1831]，误差<1e-9）。数据出处：Mendel (1866)《植物杂交试验》，公版。',
+        '内嵌验证：手算例 χ²=2.4 精确成立；df=1 分位数 χ²=3.8414588→p=0.05（误差<1e-4）；偶数自由度闭式 Q(2,x)=e^(−x/2)、Q(4,x)=e^(−x/2)(1+x/2)（误差<1e-9）；孟德尔圆粒:皱粒 5474:1850 → χ²≈0.262879（E=[5493,1831]，误差<1e-9）。数据出处：Mendel (1866)《植物杂交试验》，公版。科研层：Cramér’s V 效应量、Cochran 期望频数前提诊断（E≥5），以及 9:3:3:1 的 R `chisq.test` 参考值（χ²≈0.4700，p≈0.9254）。',
       'en-US':
-        'Embedded validation battery: hand-computed χ²=2.4 exact; df=1 quantile χ²=3.8414588→p=0.05 within 1e-4; even-df closed forms Q(2,x)=e^(−x/2) and Q(4,x)=e^(−x/2)(1+x/2) within 1e-9; Mendel round:wrinkled 5474:1850 → χ²≈0.262879 (E=[5493,1831]) within 1e-9. Reference data: Mendel (1866) "Versuche über Pflanzen-Hybriden", public domain.',
+        'Embedded validation battery: hand-computed χ²=2.4 exact; df=1 quantile χ²=3.8414588→p=0.05 within 1e-4; even-df closed forms Q(2,x)=e^(−x/2) and Q(4,x)=e^(−x/2)(1+x/2) within 1e-9; Mendel round:wrinkled 5474:1850 → χ²≈0.262879 (E=[5493,1831]) within 1e-9. Reference data: Mendel (1866) "Versuche über Pflanzen-Hybriden", public domain. Research layer: Cramér’s V effect size, Cochran expected-count diagnostics (E≥5) and a 9:3:3:1 R `chisq.test` reference (χ²≈0.4700, p≈0.9254).',
     },
   },
   formats: [

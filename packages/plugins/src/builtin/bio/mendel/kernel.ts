@@ -315,3 +315,113 @@ export function runMendelBenchmarks(): MendelBenchmark[] {
     bench('mendel-chi2', 'Mendel 5474:1850 → χ² ≈ 0.262879', mendel.chi2, mendelChi2Exact, 1e-9),
   ];
 }
+
+// ---- effect size, χ² assumptions & research battery ----------------------------
+
+export interface GofAssumption {
+  /** Expected counts in the same category order as the input. */
+  expected: number[];
+  minExpected: number;
+  below5: number;
+  below1: number;
+  /** Rule of thumb: all expected counts ≥ 5. */
+  allAtLeast5: boolean;
+  valid: boolean;
+  warnings: string[];
+}
+
+/**
+ * Cochran's expected-count rule for a χ² goodness-of-fit test. A test with
+ * sparse cells is still computed but flagged: the χ² approximation is then
+ * unreliable and an exact/Monte-Carlo test should be preferred.
+ */
+export function gofAssumptionCheck(observed: number[], ratios: number[]): GofAssumption {
+  const total = observed.reduce((a, b) => a + b, 0);
+  const ratioSum = ratios.reduce((a, b) => a + b, 0);
+  const expected = observed.map((_, i) => (ratioSum > 0 ? (total * ratios[i]!) / ratioSum : 0));
+  const warnings: string[] = [];
+  if (observed.length !== ratios.length) warnings.push('observed/ratio length mismatch');
+  if (observed.some((o) => !Number.isFinite(o) || o < 0)) warnings.push('observed counts must be finite and non-negative');
+  if (total <= 0 || ratioSum <= 0) warnings.push('empty table or all-zero expected ratios');
+  const below5 = expected.filter((e) => e < 5).length;
+  const below1 = expected.filter((e) => e < 1).length;
+  if (below5 > 0) warnings.push(`${below5} expected count(s) below 5`);
+  if (below1 > 0) warnings.push(`${below1} expected count(s) below 1`);
+  return {
+    expected,
+    minExpected: expected.length ? Math.min(...expected) : 0,
+    below5,
+    below1,
+    allAtLeast5: expected.length > 0 && below5 === 0,
+    valid: warnings.length === 0,
+    warnings,
+  };
+}
+
+/**
+ * Cramér's V for a goodness-of-fit table (one observed row, k ratio columns):
+ * V = √(χ² / (n · min(r−1, c−1))) = √(χ² / (n(k−1))), bounded in [0, 1].
+ */
+export function cramersV(chi2: number, n: number, categories: number): number {
+  if (!Number.isFinite(chi2) || !Number.isFinite(n) || n <= 0 || categories < 2) return Number.NaN;
+  return Math.sqrt(Math.max(0, chi2) / (n * (categories - 1)));
+}
+
+/** Effect size + validity diagnostics for one segregation-ratio test. */
+export function segregationEffectSize(observed: number[], ratios: number[]): {
+  chi2: number;
+  n: number;
+  categories: number;
+  effectSize: number;
+  assumption: GofAssumption;
+} {
+  const gof = chiSquareGof(observed, ratios);
+  const n = observed.reduce((a, b) => a + b, 0);
+  const assumption = gofAssumptionCheck(observed, ratios);
+  return {
+    chi2: gof.chi2,
+    n,
+    categories: observed.length,
+    // An invalid table must not produce a seemingly usable effect size.
+    effectSize: assumption.valid ? cramersV(gof.chi2, n, observed.length) : Number.NaN,
+    assumption,
+  };
+}
+
+export interface MendelCheck {
+  key: string;
+  label: string;
+  value: number;
+  expected: number;
+  relErr: number;
+  tolerance: number;
+  pass: boolean;
+}
+
+function mendelCheck(key: string, label: string, value: number, expected: number, tolerance: number): MendelCheck {
+  const relErr = expected === 0 ? Math.abs(value) : Math.abs(value - expected) / Math.abs(expected);
+  return { key, label, value, expected, relErr, tolerance, pass: relErr <= tolerance };
+}
+
+/**
+ * Research battery against R `chisq.test` references and the requirement's
+ * premise checks: 3:1 and 9:3:3:1 hand-computed χ², the 9:3:3:1 p-value,
+ * Cramér's V, and sparse-table warnings.
+ */
+export function runMendelResearchBenchmarks(): MendelCheck[] {
+  const mono = chiSquareGof([12, 8], [3, 1]);
+  const di = chiSquareGof([315, 108, 101, 32], [9, 3, 3, 1]);
+  const diExpected = [312.75, 104.25, 104.25, 34.75];
+  const diHand = diExpected.reduce((a, e, i) => a + ([315, 108, 101, 32][i]! - e) ** 2 / e, 0);
+  const sparse = gofAssumptionCheck([8, 2], [3, 1]);
+  const ample = gofAssumptionCheck([5474, 1850], [3, 1]);
+  return [
+    mendelCheck('mono-chi2-r', '3:1 χ² = 2.4 (R chisq.test)', mono.chi2, 2.4, 1e-9),
+    mendelCheck('mono-cramers-v', 'Cramér\'s V for O=[12,8]', cramersV(mono.chi2, 20, 2), Math.sqrt(0.12), 1e-12),
+    mendelCheck('di-chi2-r', '9:3:3:1 χ² ≈ 0.4700 (R)', di.chi2, diHand, 1e-9),
+    mendelCheck('di-p-r', '9:3:3:1 p ≈ 0.9254 (R)', di.p, 0.9254, 1e-4),
+    mendelCheck('di-cramers-v', 'Cramér\'s V for Mendel dihybrid', cramersV(di.chi2, 556, 4), Math.sqrt(diHand / (556 * 3)), 1e-12),
+    mendelCheck('sparse-warning', 'E=[7.5,2.5] → 1 cell below 5', sparse.below5, 1, 0),
+    mendelCheck('ample-valid', 'Mendel counts pass expected-count rule', ample.allAtLeast5 ? 1 : 0, 1, 0),
+  ];
+}

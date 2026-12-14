@@ -545,3 +545,155 @@ export function parseSequenceTable(text: string): SeqEntry[] {
   }
   return out.filter((e) => e.sequence.length > 0);
 }
+
+// ---- research diagnostics: E-value / reference DP / score metadata -----------
+
+/** Karlin–Altschul parameters λ and K for the score distribution. */
+export interface KarlinAltschul {
+  lambda: number;
+  K: number;
+}
+
+/**
+ * NCBI BLAST defaults for BLOSUM62 (gap 11/1). Only matrices with published
+ * λ/K values are listed; an absent matrix must not silently get borrowed
+ * parameters from BLOSUM62 since E-values would then be meaningless.
+ */
+export const KARLIN_ALTSCHUL: Partial<Record<MatrixName, KarlinAltschul>> = {
+  BLOSUM62: { lambda: 0.267, K: 0.041 },
+};
+
+/** Version label recorded with each score for reproducibility. */
+export function matrixVersion(name: MatrixName): string {
+  return name === 'BLOSUM62'
+    ? 'BLOSUM62 (Henikoff & Henikoff 1992; NCBI λ=0.267, K=0.041)'
+    : 'NUC.4.4 (NCBI; λ/K not published here — report empirical p, not E-value)';
+}
+
+/**
+ * Karlin–Altschul E-value E = K·m·n·exp(−λS). Scores from a database search
+ * follow this extreme-value approximation; pairwise empirical significance
+ * should still use `shuffleSignificance` (a permutation p-value, not a
+ * homology probability). Returns null when the matrix has no λ/K pair.
+ */
+export function eValue(
+  score: number,
+  lengthA: number,
+  lengthB: number,
+  params: KarlinAltschul | null = KARLIN_ALTSCHUL.BLOSUM62 ?? null,
+): number | null {
+  if (!params || !Number.isFinite(score)) return null;
+  return params.K * Math.max(0, lengthA) * Math.max(0, lengthB) * Math.exp(-params.lambda * score);
+}
+
+/** Number of contiguous gap openings (runs) in a pairwise alignment. */
+export function gapOpenings(alignedA: string, alignedB: string): number {
+  let openings = 0;
+  let inGap = false;
+  for (let k = 0; k < Math.max(alignedA.length, alignedB.length); k += 1) {
+    const isGap = alignedA[k] === '-' || alignedB[k] === '-';
+    if (isGap && !inGap) openings += 1;
+    inGap = isGap;
+  }
+  return openings;
+}
+
+/**
+ * Independent Needleman–Wunsch implementation with a uniform linear gap cost
+ * (used as a reference implementation, not shared with `runAlign`). When
+ * `gap.open === gap.extend`, the affine model degenerates to this linear one
+ * and the two scores must agree exactly.
+ */
+export function linearGlobalScore(a: string, b: string, matrix: SubMatrix, gap: GapModel): number {
+  const g = gap.extend;
+  const dp = Array.from({ length: a.length + 1 }, () => new Array<number>(b.length + 1).fill(0));
+  for (let i = 1; i <= a.length; i += 1) dp[i]![0] = i * g;
+  for (let j = 1; j <= b.length; j += 1) dp[0]![j] = j * g;
+  for (let i = 1; i <= a.length; i += 1) {
+    for (let j = 1; j <= b.length; j += 1) {
+      dp[i]![j] = Math.max(
+        dp[i - 1]![j - 1]! + matrix.build(a[i - 1]!, b[j - 1]!),
+        dp[i - 1]![j]! + g,
+        dp[i]![j - 1]! + g,
+      );
+    }
+  }
+  return dp[a.length]![b.length]!;
+}
+
+/** Independent Smith–Waterman implementation with a uniform linear gap cost. */
+export function linearLocalScore(a: string, b: string, matrix: SubMatrix, gap: GapModel): number {
+  const g = gap.extend;
+  const dp = Array.from({ length: a.length + 1 }, () => new Array<number>(b.length + 1).fill(0));
+  let best = 0;
+  for (let i = 1; i <= a.length; i += 1) {
+    for (let j = 1; j <= b.length; j += 1) {
+      const v = Math.max(
+        0,
+        dp[i - 1]![j - 1]! + matrix.build(a[i - 1]!, b[j - 1]!),
+        dp[i - 1]![j]! + g,
+        dp[i]![j - 1]! + g,
+      );
+      dp[i]![j] = v;
+      best = Math.max(best, v);
+    }
+  }
+  return best;
+}
+
+export interface SeqalignCheck {
+  key: string;
+  label: string;
+  value: number;
+  expected: number;
+  relErr: number;
+  tolerance: number;
+  pass: boolean;
+}
+
+function seqalignCheck(key: string, label: string, value: number, expected: number, tolerance: number): SeqalignCheck {
+  const relErr = expected === 0 ? Math.abs(value) : Math.abs(value - expected) / Math.abs(expected);
+  return { key, label, value, expected, relErr, tolerance, pass: relErr <= tolerance };
+}
+
+/**
+ * Research battery: canonical substitution scores, an independent DP
+ * implementation cross-check, Karlin–Altschul E-value ordering/magnitude and
+ * structural checks for gap counting and matrix version metadata.
+ */
+export function runSeqalignResearchBenchmarks(): SeqalignCheck[] {
+  const blosum = makeMatrix('BLOSUM62');
+  const nuc = makeMatrix('NUC.4.4');
+  const linearGap: GapModel = { open: -2, extend: -2 };
+  const pairs: Array<[string, string, SubMatrix, GapModel]> = [
+    ['ACGTACGT', 'ACGTACGT', nuc, linearGap],
+    ['ACGT', 'AGT', nuc, linearGap],
+    ['GATTACA', 'GCATGC', nuc, linearGap],
+    ['WYKPQ', 'WYQPQ', blosum, linearGap],
+    ['ACDEFGHIK', 'ACDWFGHIK', blosum, linearGap],
+  ];
+  let maxGlobalDiff = 0;
+  for (const [a, b, matrix, gap] of pairs) {
+    maxGlobalDiff = Math.max(maxGlobalDiff, Math.abs(alignGlobal(a, b, matrix, gap).score - linearGlobalScore(a, b, matrix, gap)));
+  }
+  const motifA = 'TTTTACGTACGGGGG';
+  const motifB = 'CCCCACGTACGCCC';
+  const localDiff = Math.abs(
+    alignLocal(motifA, motifB, nuc, linearGap).score - linearLocalScore(motifA, motifB, nuc, linearGap),
+  );
+  const strong = eValue(100, 200, 200)!;
+  const weak = eValue(20, 200, 200)!;
+  return [
+    seqalignCheck('blosum-aa', 'BLOSUM62 A/A = 4', blosum.build('A', 'A'), 4, 1e-12),
+    seqalignCheck('blosum-ww', 'BLOSUM62 W/W = 11', blosum.build('W', 'W'), 11, 1e-12),
+    seqalignCheck('blosum-ad', 'BLOSUM62 A/D = −2', blosum.build('A', 'D'), -2, 1e-12),
+    seqalignCheck('nuc-match', 'NUC.4.4 A/A = 5', nuc.build('A', 'A'), 5, 1e-12),
+    seqalignCheck('global-ref-dp', 'NW affine(open=extend) vs independent DP', maxGlobalDiff, 0, 1e-9),
+    seqalignCheck('local-ref-dp', 'SW affine(open=extend) vs independent DP', localDiff, 0, 1e-9),
+    seqalignCheck('evalue-monotone', 'E(20) > E(100) for equal lengths', weak > strong ? 1 : 0, 1, 0),
+    seqalignCheck('evalue-magnitude', 'S=100, m=n=200 → E < 1e−6', strong < 1e-6 ? 1 : 0, 1, 0),
+    seqalignCheck('evalue-unpublished', 'NUC.4.4 has no λ/K → null', eValue(10, 50, 50, null) === null ? 1 : 0, 1, 0),
+    seqalignCheck('gap-openings', 'AC--GT/ACTTGT → 1 gap run', gapOpenings('AC--GT', 'ACTTGT'), 1, 0),
+    seqalignCheck('matrix-version', 'BLOSUM62 version label present', matrixVersion('BLOSUM62').includes('0.267') ? 1 : 0, 1, 0),
+  ];
+}

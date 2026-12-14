@@ -248,3 +248,142 @@ export function runHhBenchmarks(dt = 0.01): HhBenchmark[] {
     },
   ];
 }
+
+// ---- research diagnostics: rheobase / AP amplitude / timestep convergence -----
+
+export interface DtStability {
+  dts: number[];
+  peaks: number[];
+  spikeCounts: number[];
+  /** Largest absolute peak deviation from the finest-grid result. */
+  maxPeakDiff: number;
+  /** The same deviation normalised by the reference peak. */
+  relPeakDiff: number;
+  maxSpikeDiff: number;
+  pass: boolean;
+}
+
+export interface ThresholdOptions {
+  /** Upper bracket for the sustained-current search, µA/cm². */
+  maxCurrent?: number;
+  /** Current resolution of the bisection, µA/cm². */
+  resolution?: number;
+  tMaxMs?: number;
+  dt?: number;
+}
+
+function firesWithin(p: HHParams, hold: number, tMaxMs: number, dt: number): boolean {
+  const s = simulateHH(p, { hold, pulseAmp: 0, pulseStart: 0, pulseDur: 0 }, tMaxMs, dt);
+  return countSpikes(s.v) > 0;
+}
+
+/**
+ * Rheobase (threshold sustained current) found by bisection: the smallest
+ * hold current in [0, maxCurrent] that produces at least one action potential
+ * within the observation window. Returns NaN if even maxCurrent is subthreshold.
+ */
+export function thresholdCurrent(p: HHParams, opts: ThresholdOptions = {}): number {
+  const maxCurrent = opts.maxCurrent ?? 20;
+  const resolution = opts.resolution ?? 0.25;
+  const tMaxMs = opts.tMaxMs ?? 200;
+  const dt = opts.dt ?? 0.01;
+  if (firesWithin(p, 0, tMaxMs, dt)) return 0;
+  if (!firesWithin(p, maxCurrent, tMaxMs, dt)) return Number.NaN;
+  let lo = 0;
+  let hi = maxCurrent;
+  while (hi - lo > resolution) {
+    const mid = (lo + hi) / 2;
+    if (firesWithin(p, mid, tMaxMs, dt)) hi = mid;
+    else lo = mid;
+  }
+  return hi;
+}
+
+/** Action-potential amplitude above the −65 mV resting baseline. */
+export function actionPotentialAmplitude(v: ArrayLike<number>, baseline = REST_V): number {
+  let peak = -Infinity;
+  for (let i = 0; i < v.length; i += 1) peak = Math.max(peak, v[i]!);
+  return Number.isFinite(peak) ? peak - baseline : Number.NaN;
+}
+
+/** RK4 timestep-convergence check for a fixed stimulus. */
+export function dtStability(
+  p: HHParams,
+  stim: HHStim,
+  tMaxMs = 100,
+  dts: number[] = [0.01, 0.02, 0.05],
+): DtStability {
+  const peaks: number[] = [];
+  const spikeCounts: number[] = [];
+  for (const dt of dts) {
+    const s = simulateHH(p, stim, tMaxMs, dt);
+    peaks.push(Math.max(...s.v));
+    spikeCounts.push(countSpikes(s.v));
+  }
+  const ref = peaks[0] ?? 0;
+  const maxPeakDiff = peaks.reduce((a, peak) => Math.max(a, Math.abs(peak - ref)), 0);
+  const maxSpikeDiff = spikeCounts.reduce((a, c) => Math.max(a, Math.abs(c - spikeCounts[0]!)), 0);
+  return {
+    dts,
+    peaks,
+    spikeCounts,
+    maxPeakDiff,
+    relPeakDiff: maxPeakDiff / Math.max(1e-12, Math.abs(ref)),
+    maxSpikeDiff,
+    pass: spikeCounts.every((c) => c === spikeCounts[0]) && maxPeakDiff / Math.max(1, Math.abs(ref)) < 0.05,
+  };
+}
+
+/** Requirement-facing summary: spike count, firing rate, threshold, AP amplitude, stability. */
+export function hhDiagnostics(p: HHParams, stim: HHStim, tMaxMs = 200, dt = 0.01): {
+  spikeCount: number;
+  firingRate: number;
+  threshold: number;
+  apAmplitude: number;
+  stability: DtStability;
+} {
+  const series = simulateHH(p, stim, tMaxMs, dt);
+  return {
+    spikeCount: countSpikes(series.v),
+    firingRate: countSpikes(series.v) / (tMaxMs / 1000),
+    threshold: thresholdCurrent(p, { dt }),
+    apAmplitude: actionPotentialAmplitude(series.v),
+    stability: dtStability(p, stim, Math.min(tMaxMs, 100), [0.01, 0.02, 0.05]),
+  };
+}
+
+export interface NeuronCheck {
+  key: string;
+  label: string;
+  value: number;
+  expected: number;
+  relErr: number;
+  tolerance: number;
+  pass: boolean;
+}
+
+function neuronCheck(key: string, label: string, value: number, expected: number, tolerance: number): NeuronCheck {
+  const relErr = expected === 0 ? Math.abs(value) : Math.abs(value - expected) / Math.abs(expected);
+  return { key, label, value, expected, relErr, tolerance, pass: relErr <= tolerance };
+}
+
+/**
+ * Research battery beyond runHhBenchmarks(): literature AP peak, rheobase,
+ * subthreshold selectivity, RK4 timestep convergence and Q10 = 3 scaling.
+ */
+export function runHhResearchBenchmarks(dt = 0.01): NeuronCheck[] {
+  const p = DEFAULT_HH_PARAMS;
+  const pulse: HHStim = { hold: 0, pulseAmp: 10, pulseStart: 5, pulseDur: 2 };
+  const spike = simulateHH(p, pulse, 30, dt);
+  const peak = Math.max(...spike.v);
+  const threshold = thresholdCurrent(p, { dt });
+  const stability = dtStability(p, pulse, 30, [0.01, 0.02, 0.05]);
+  const subFires = firesWithin(p, 2, 60, dt);
+  return [
+    neuronCheck('ap-peak-hh1952', 'AP peak ≈ +40 mV (HH 1952)', peak, 40, 0.05),
+    neuronCheck('rheobase', 'sustained-current rheobase ≈ 2.3 µA/cm²', threshold, 2.3, 0.05),
+    neuronCheck('subthreshold', '2 µA/cm² does not fire', subFires ? 1 : 0, 0, 0),
+    neuronCheck('dt-convergence', 'RK4 peak convergence across dt', stability.relPeakDiff, 0, 0.05),
+    neuronCheck('q10-10c', 'Q10=3 over +10 °C → 3×', phiFactor(16.3), 3, 1e-12),
+  ];
+}

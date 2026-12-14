@@ -376,3 +376,135 @@ export function parseVcfGenotypes(text: string): GenotypeCounts | null {
   if (seen === 0) return null;
   return { AA, Aa, aa };
 }
+
+// ---- research diagnostics: analytic drift / fixation / confidence bands -------
+
+/**
+ * Neutral expectation of heterozygosity after t generations of drift:
+ * H(t) = H₀(1 − 1/(2N))ᵗ with H₀ = 2p₀(1−p₀) for a diploid population of N.
+ */
+export function expectedHeterozygosity(p0: number, diploidN: number, generation: number): number {
+  const h0 = 2 * p0 * (1 - p0);
+  const gametes = 2 * Math.max(1, diploidN);
+  return h0 * (1 - 1 / gametes) ** Math.max(0, generation);
+}
+
+export interface FixationSummary {
+  /** First hitting generation (1-based) per replicate; empty if never fixed. */
+  times: number[];
+  count: number;
+  mean: number | null;
+  median: number | null;
+  fixedA: number;
+  lostA: number;
+}
+
+/** Fixation/loss times read directly from allele-frequency paths. */
+export function fixationTimes(paths: number[][]): FixationSummary {
+  const times: number[] = [];
+  let fixedA = 0;
+  let lostA = 0;
+  for (const path of paths) {
+    const hit = path.findIndex((p) => p === 0 || p === 1);
+    if (hit <= 0) continue;
+    times.push(hit);
+    if (path[hit] === 1) fixedA += 1;
+    else lostA += 1;
+  }
+  const sorted = [...times].sort((a, b) => a - b);
+  return {
+    times,
+    count: times.length,
+    mean: times.length ? times.reduce((a, b) => a + b, 0) / times.length : null,
+    median: times.length ? sorted[Math.floor(sorted.length / 2)]! : null,
+    fixedA,
+    lostA,
+  };
+}
+
+export interface TrackCI {
+  mean: number;
+  /** Half-width of the normal-approximation interval. */
+  halfWidth: number;
+  lo: number;
+  hi: number;
+  se: number;
+}
+
+/**
+ * Cross-replicate confidence band of the allele-frequency trajectory.
+ * The per-generation standard error is sd/√R; bounds are clipped to [0, 1].
+ */
+export function trajectoryCI(paths: number[][], z = 1.959963985): TrackCI[] {
+  const steps = paths[0]?.length ?? 0;
+  const out: TrackCI[] = [];
+  for (let g = 0; g < steps; g += 1) {
+    const vals = paths.map((p) => p[g] ?? 0);
+    const mean = vals.reduce((a, b) => a + b, 0) / Math.max(1, vals.length);
+    const varr = vals.reduce((a, b) => a + (b - mean) ** 2, 0) / Math.max(1, vals.length - 1);
+    const se = Math.sqrt(varr / Math.max(1, vals.length));
+    const halfWidth = z * se;
+    out.push({
+      mean,
+      halfWidth,
+      lo: Math.max(0, mean - halfWidth),
+      hi: Math.min(1, mean + halfWidth),
+      se,
+    });
+  }
+  return out;
+}
+
+export interface PopgenCheck {
+  key: string;
+  label: string;
+  value: number;
+  expected: number;
+  relErr: number;
+  tolerance: number;
+  pass: boolean;
+}
+
+function popgenCheck(key: string, label: string, value: number, expected: number, tolerance: number): PopgenCheck {
+  const relErr = expected === 0 ? Math.abs(value) : Math.abs(value - expected) / Math.abs(expected);
+  return { key, label, value, expected, relErr, tolerance, pass: relErr <= tolerance };
+}
+
+/**
+ * Research battery: Monte-Carlo heterozygosity vs the closed-form neutral
+ * decay (< 1 % requirement), fixation-time agreement with the simulator,
+ * Hardy–Weinberg χ² against a hand-computed R reference, and CI integrity.
+ */
+export function runPopgenResearchBenchmarks(seed = 20261214): PopgenCheck[] {
+  const cfg: WfConfig = {
+    p0: 0.5,
+    diploidN: 200,
+    generations: 8,
+    replicates: 4000,
+    selection: 0,
+    dominance: 0.5,
+    seed,
+  };
+  const wf = wrightFisher(cfg);
+  let driftErr = 0;
+  for (let g = 1; g <= cfg.generations; g += 1) {
+    const analytic = expectedHeterozygosity(cfg.p0, cfg.diploidN, g);
+    if (analytic <= 1e-9) continue;
+    driftErr = Math.max(driftErr, Math.abs(wf.heterozygosity[g]! - analytic) / analytic);
+  }
+  // Small-N, long-horizon scenario supplies fixation events; the large-N
+  // scenario above is intentionally too short to fix within the window.
+  const fixCfg: WfConfig = { ...cfg, diploidN: 8, generations: 120, replicates: 60 };
+  const fixRun = wrightFisher(fixCfg);
+  const times = fixationTimes(fixRun.paths);
+  const ci = trajectoryCI(wf.paths);
+  const ciValid = ci.every((c) => c.lo <= c.mean && c.mean <= c.hi && c.lo >= 0 && c.hi <= 1);
+  const hwe = hweTest({ AA: 30, Aa: 40, aa: 30 }); // p=0.5 → E=[25,50,25], χ²=2
+  return [
+    popgenCheck('drift-heterozygosity', 'H(t) vs H₀(1−1/2N)ᵗ (<1%)', driftErr, 0, 0.01),
+    popgenCheck('fixation-time-agreement', 'path-derived mean fixation time', times.mean ?? Number.NaN, fixRun.meanFixationTime ?? Number.NaN, 1e-12),
+    popgenCheck('hwe-chi2-r', 'HWE χ² = 4 (R chisq.test)', hwe.chi2, 4, 1e-12),
+    popgenCheck('hwe-p-r', 'HWE p = 0.045500 (R)', hwe.pValue, 0.045500124028503786, 1e-4),
+    popgenCheck('ci-integrity', 'trajectory CI bounds are ordered', ciValid ? 1 : 0, 1, 0),
+  ];
+}

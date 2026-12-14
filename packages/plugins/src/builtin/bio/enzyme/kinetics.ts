@@ -162,14 +162,17 @@ export function lbInitialGuess(data: FitPoint[]): { vmax: number; km: number } |
  * when the data are noise-free; otherwise converges to a robust least-squares
  * optimum. Returns null when the data cannot constrain the model.
  */
-export function fitMichaelisMenten(data: FitPoint[], maxIter = 60): { vmax: number; km: number } | null {
+type ResidualWeight = (v: number) => number;
+
+function lmFit(data: FitPoint[], weight: ResidualWeight, maxIter: number): { vmax: number; km: number } | null {
   const guess = lbInitialGuess(data);
   if (!guess) return null;
   let vmax = guess.vmax;
   let km = guess.km;
   let lambda = 1e-2;
   const model = (v: number, k: number, s: number) => (v * s) / (k + s);
-  const residual = (v: number, k: number) => data.reduce((a, d) => a + (model(v, k, d.s) - d.v) ** 2, 0);
+  const residual = (v: number, k: number) =>
+    data.reduce((a, d) => a + weight(d.v) * (model(v, k, d.s) - d.v) ** 2, 0);
   let err = residual(vmax, km);
   for (let it = 0; it < maxIter; it += 1) {
     let j11 = 0;
@@ -183,11 +186,12 @@ export function fitMichaelisMenten(data: FitPoint[], maxIter = 60): { vmax: numb
       const dv = d.s / den;
       const dk = (-vmax * d.s) / (den * den);
       const r = model(vmax, km, d.s) - d.v;
-      j11 += dv * dv;
-      j22 += dk * dk;
-      j12 += dv * dk;
-      g1 += dv * r;
-      g2 += dk * r;
+      const w = weight(d.v);
+      j11 += w * dv * dv;
+      j22 += w * dk * dk;
+      j12 += w * dv * dk;
+      g1 += w * dv * r;
+      g2 += w * dk * r;
     }
     j11 += lambda;
     j22 += lambda;
@@ -211,6 +215,11 @@ export function fitMichaelisMenten(data: FitPoint[], maxIter = 60): { vmax: numb
     }
   }
   return { vmax, km };
+}
+
+/** Ordinary least-squares fit (existing public API; identical numerics). */
+export function fitMichaelisMenten(data: FitPoint[], maxIter = 60): { vmax: number; km: number } | null {
+  return lmFit(data, () => 1, maxIter);
 }
 
 export interface FitReport {
@@ -449,4 +458,166 @@ export function runMichaelisMentenBenchmark(): BenchmarkResult | null {
     r2,
     rmse,
   };
+}
+
+// ---- research diagnostics: weighting / Hill law / method agreement ---------
+
+/** Residual weighting strategies named in the enzyme requirement (PL4). */
+export type RateWeighting = 'none' | '1/y' | '1/y2';
+
+function rateWeight(mode: RateWeighting, v: number): number {
+  if (mode === '1/y') return 1 / Math.max(Math.abs(v), 1e-9);
+  if (mode === '1/y2') return 1 / Math.max(v * v, 1e-18);
+  return 1;
+}
+
+/**
+ * Weighted LM fit of (Vmax, Km). `1/y` minimises relative (not absolute)
+ * residuals and `1/y²` corresponds to constant relative measurement error;
+ * both are standard choices for heteroscedastic enzyme-rate data.
+ */
+export function fitMichaelisMentenWeighted(
+  data: FitPoint[],
+  weighting: RateWeighting = 'none',
+  maxIter = 60,
+): { vmax: number; km: number } | null {
+  return lmFit(data, (v) => rateWeight(weighting, v), maxIter);
+}
+
+/** Hill (allosteric) rate law v = Vmax·Sⁿ/(Kⁿ+Sⁿ); v(K)=Vmax/2 for any n. */
+export function hillRate(vmax: number, km: number, hillN: number, s: number): number {
+  const sn = Math.max(0, s) ** hillN;
+  const kn = Math.max(km, 1e-12) ** hillN;
+  return (vmax * sn) / (kn + sn);
+}
+
+export interface ResidualDiagnostics {
+  n: number;
+  weightedSse: number;
+  rmse: number;
+  r2: number;
+  mean: number;
+  sd: number;
+  maxAbs: number;
+}
+
+/** Residual summary for a fitted MM model under a chosen weighting. */
+export function residualDiagnostics(
+  data: FitPoint[],
+  vmax: number,
+  km: number,
+  weighting: RateWeighting = 'none',
+): ResidualDiagnostics {
+  if (data.length === 0) {
+    return { n: 0, weightedSse: 0, rmse: 0, r2: 0, mean: 0, sd: 0, maxAbs: 0 };
+  }
+  const res = data.map((d) => d.v - (vmax * d.s) / (km + d.s));
+  const sse = res.reduce((a, r) => a + r * r, 0);
+  const mean = res.reduce((a, r) => a + r, 0) / res.length;
+  const sd = Math.sqrt(res.reduce((a, r) => a + (r - mean) ** 2, 0) / Math.max(1, res.length - 1));
+  const weightedSse = data.reduce((a, d, i) => a + rateWeight(weighting, d.v) * res[i]! ** 2, 0);
+  const obsMean = data.reduce((a, d) => a + d.v, 0) / data.length;
+  const ssTot = data.reduce((a, d) => a + (d.v - obsMean) ** 2, 0);
+  return {
+    n: data.length,
+    weightedSse,
+    rmse: Math.sqrt(sse / data.length),
+    r2: ssTot < 1e-30 ? 1 : 1 - sse / ssTot,
+    mean,
+    sd,
+    maxAbs: Math.max(...res.map((r) => Math.abs(r))),
+  };
+}
+
+export interface LbAgreement {
+  lb: { vmax: number; km: number };
+  nonlinear: { vmax: number; km: number };
+  relErrVmax: number;
+  relErrKm: number;
+}
+
+/**
+ * Cross-check the linearised (Lineweaver–Burk) estimate against the nonlinear
+ * fit on the same data. The two estimators are algebraically equivalent in
+ * the noise-free limit; divergence on noisy data is the known LB bias, not a
+ * solver defect.
+ */
+export function lineweaverBurkAgreement(data: FitPoint[]): LbAgreement | null {
+  const lb = lbInitialGuess(data);
+  const nonlinear = fitMichaelisMenten(data);
+  if (!lb || !nonlinear) return null;
+  return {
+    lb,
+    nonlinear,
+    relErrVmax: Math.abs(lb.vmax - nonlinear.vmax) / Math.max(1e-12, Math.abs(nonlinear.vmax)),
+    relErrKm: Math.abs(lb.km - nonlinear.km) / Math.max(1e-12, Math.abs(nonlinear.km)),
+  };
+}
+
+/** Uniform shape for the plugin's embedded numerical checks. */
+export interface EnzymeCheck {
+  key: string;
+  label: string;
+  value: number;
+  expected: number;
+  relErr: number;
+  tolerance: number;
+  pass: boolean;
+}
+
+function enzymeCheck(key: string, label: string, value: number, expected: number, tolerance: number): EnzymeCheck {
+  // For a zero reference, report the absolute error instead of dividing by a
+  // machine epsilon (which would inflate a 1e-4 deviation to 1e8).
+  const relErr = expected === 0 ? Math.abs(value) : Math.abs(value - expected) / Math.abs(expected);
+  return { key, label, value, expected, relErr, tolerance, pass: relErr <= tolerance };
+}
+
+/**
+ * Embedded research battery for enzyme kinetics:
+ *  - noisy MM recovery of Vmax and Km (< 5 % target from the requirement)
+ *  - Lineweaver–Burk vs nonlinear agreement on noise-free data
+ *  - 1/y-weighted recovery under proportional noise
+ *  - Hill saturation, competitive apparent-Km law and residual sanity
+ */
+export function runEnzymeResearchBenchmarks(seed = 20261214): EnzymeCheck[] {
+  const truth: RateParams = { vmax: 100, km: 5, inhibitor: 0, ki: 10, mode: 'none' };
+  // Four independent initial-rate measurements per substrate level (the
+  // built-in synthesizer emits two per S, hence the duplicated S list) give
+  // the LM estimator enough information for the requirement's <5% recovery
+  // target at the benchmark's 8% proportional noise. Still seeded and
+  // synthetic — never presented as experimental data.
+  const mmTruth: RateParams = {
+    ...DEFAULT_RATE_PARAMS,
+    vmax: MM_BENCHMARK.trueVmax,
+    km: MM_BENCHMARK.trueKm,
+    inhibitor: 0,
+    mode: 'none',
+  };
+  const mmData = synthesizeRates(
+    mmTruth,
+    [...DEFAULT_S_SUBSTRATES, ...DEFAULT_S_SUBSTRATES],
+    MM_BENCHMARK.noise,
+    MM_BENCHMARK.seed,
+  );
+  const mmFit = fitMichaelisMenten(mmData);
+  const clean = synthesizeRates(truth, DEFAULT_S_SUBSTRATES, 0, seed);
+  const agreement = lineweaverBurkAgreement(clean);
+  const noisy = synthesizeRates(truth, DEFAULT_S_SUBSTRATES, 0.1, seed);
+  const weighted = fitMichaelisMentenWeighted(noisy, '1/y');
+  const unweighted = fitMichaelisMenten(noisy);
+  const resid = unweighted ? residualDiagnostics(noisy, unweighted.vmax, unweighted.km, '1/y') : null;
+  const comp = apparentParams({ ...truth, inhibitor: 10, mode: 'competitive' });
+  const checks: EnzymeCheck[] = [
+    enzymeCheck('mm-vmax-recovery', 'MM fit recovers Vmax (<5%, 4 reps/level)', mmFit?.vmax ?? Number.NaN, MM_BENCHMARK.trueVmax, 0.05),
+    enzymeCheck('mm-km-recovery', 'MM fit recovers Km (<5%, 4 reps/level)', mmFit?.km ?? Number.NaN, MM_BENCHMARK.trueKm, 0.05),
+    enzymeCheck('lb-vmax-agreement', 'LB vs nonlinear Vmax (noise-free)', agreement?.lb.vmax ?? Number.NaN, agreement?.nonlinear.vmax ?? 100, 1e-6),
+    enzymeCheck('lb-km-agreement', 'LB vs nonlinear Km (noise-free)', agreement?.lb.km ?? Number.NaN, agreement?.nonlinear.km ?? 5, 1e-6),
+    enzymeCheck('weighted-vmax-recovery', '1/y-weighted Vmax under 10% noise', weighted?.vmax ?? Number.NaN, truth.vmax, 0.12),
+    enzymeCheck('weighted-km-recovery', '1/y-weighted Km under 10% noise', weighted?.km ?? Number.NaN, truth.km, 0.2),
+    enzymeCheck('hill-saturation', 'Hill n=2 saturates at Vmax', hillRate(100, 5, 2, 1e6), 100, 1e-9),
+    enzymeCheck('hill-half-point', 'Hill n=2 crosses half at S=K', hillRate(100, 5, 2, 5), 50, 1e-12),
+    enzymeCheck('competitive-km-shift', 'Competitive Kapp = Km(1+I/Ki)', comp.Kapp, 10, 1e-12),
+    enzymeCheck('residual-rmse-finite', 'Residual RMSE is finite', Number.isFinite(resid?.rmse) ? 1 : 0, 1, 0),
+  ];
+  return checks;
 }

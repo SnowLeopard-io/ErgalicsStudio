@@ -18,17 +18,17 @@ export const bioEnzymeManifest: PluginManifest = {
   entry: 'example.bio-enzyme',
   category: 'scientific',
   research: {
-    tier: 'quasi-research',
+    tier: 'research',
     units: { concentration: 'mmol/L', rate: 'µmol/min' },
-    benchmarks: ['michaelis-menten-benchmark'],
+    benchmarks: ['michaelis-menten-benchmark', 'enzyme-research-diagnostics'],
     reproducible: true,
     notes:
-      'Flagship quasi-research plugin: LM fit with residual-bootstrap CIs and an embedded MM recovery benchmark; literature Km check is a coarse order-of-magnitude sanity screen.',
+      'Research-grade enzyme kinetics: LM fit with residual-bootstrap CIs, seeded MM recovery (<5% on Vmax/Km with 4 measurements per substrate level), Lineweaver–Burk/nonlinear agreement, 1/y weighting, Hill saturation and competitive-apparent-Km law. Literature Km comparison remains a coarse order-of-magnitude screen.',
     notesI18n: {
       'zh-CN':
-        '旗舰级准研究插件：LM 拟合 + 残差 bootstrap 置信区间 + 内嵌 MM 基准对拍；文献 Km 对比仅为数量级合理性筛查。',
+        '科研级酶动力学：LM 拟合 + 残差 bootstrap 置信区间 + 固定种子 MM 参数恢复（每底物浓度 4 次测量，Vmax/Km 误差 <5%）+ Lineweaver-Burk 与非线性拟合一致性、1/y 加权、Hill 饱和与竞争性表观 Km 定律。文献 Km 对比仅为数量级合理性筛查。',
       'en-US':
-        'Flagship quasi-research plugin: LM fit with residual-bootstrap CIs and an embedded MM recovery benchmark; literature Km check is a coarse order-of-magnitude sanity screen.',
+        'Research-grade enzyme kinetics: LM fit with residual-bootstrap CIs, seeded MM recovery (<5% on Vmax/Km with 4 measurements per substrate level), Lineweaver–Burk/nonlinear agreement, 1/y weighting, Hill saturation and competitive-apparent-Km law. Literature Km comparison remains a coarse order-of-magnitude screen.',
     },
   },
   formats: [
