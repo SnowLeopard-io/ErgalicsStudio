@@ -216,44 +216,11 @@
 }
 
 /* Open: the trigger is the input (single input row, no duplicate inside).
-   The shape change is a KEYFRAME animation, not a transition: the element is
-   ~26px tall, so every radius >= 13px renders as the same full pill — a
-   999px→6px transition is invisible until its last frame ("suddenly
-   square"). The keyframes jump straight into the visible range instead. */
+   Both states share the same square radius now, so the former pill→square
+   morph animation was removed — nothing animates, the style just changes. */
 .cc-trigger.is-open {
-  border-radius: var(--radius-md);
   cursor: text;
   box-shadow: 0 8px 24px -12px rgba(0, 0, 0, 0.35);
-  animation: cc-morph 240ms cubic-bezier(0.22, 0.61, 0.36, 1);
-}
-
-@keyframes cc-morph {
-  0% {
-    border-radius: 999px;
-  }
-  40% {
-    border-radius: 10px;
-  }
-  100% {
-    border-radius: var(--radius-md);
-  }
-}
-
-/* Closing: reverse morph (square back to pill) while the dropdown unmounts. */
-.cc-trigger.is-closing {
-  animation: cc-unmorph 200ms cubic-bezier(0.22, 0.61, 0.36, 1);
-}
-
-@keyframes cc-unmorph {
-  0% {
-    border-radius: var(--radius-md);
-  }
-  40% {
-    border-radius: 10px;
-  }
-  100% {
-    border-radius: 999px;
-  }
 }
 
 .cc-input {
@@ -360,9 +327,7 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .cc-panel,
-  .cc-trigger.is-open,
-  .cc-trigger.is-closing {
+  .cc-panel {
     animation: none;
   }
 }

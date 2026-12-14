@@ -530,7 +530,7 @@ export function Sidebar() {
                 <span className="plugin-group-name">{group.label}</span>
                 <span className="plugin-group-count">{group.entries.length}</span>
               </Button>
-              {!isCollapsed && (
+              <div className={`plugin-group-body${isCollapsed ? ' is-collapsed' : ''}`}>
                 <ul className="plugin-list">
                   {group.entries.map((entry) => (
                     <li key={entry.id}>
@@ -553,7 +553,7 @@ export function Sidebar() {
                     </li>
                   ))}
                 </ul>
-              )}
+              </div>
             </div>
           );
         })}

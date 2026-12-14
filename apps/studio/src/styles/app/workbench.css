@@ -391,6 +391,30 @@
   gap: 2px;
 }
 
+/* Group expand/collapse animation: the list wrapper is a grid whose row
+   animates between 1fr (open) and 0fr (collapsed) — a pure-CSS height
+   animation that also fades the items. */
+.plugin-group-body {
+  display: grid;
+  grid-template-rows: 1fr;
+  opacity: 1;
+  transition: grid-template-rows var(--transition-base), opacity var(--transition-base);
+}
+
+.plugin-group-body.is-collapsed {
+  grid-template-rows: 0fr;
+  opacity: 0;
+  pointer-events: none;
+  visibility: hidden;
+  transition: grid-template-rows var(--transition-base), opacity var(--transition-base),
+    visibility 0s var(--transition-base);
+}
+
+.plugin-group-body > .plugin-list {
+  overflow: hidden;
+  min-height: 0;
+}
+
 /* Collapsible discipline groups in the sidebar plugin list. */
 .plugin-group {
   margin-top: var(--space-2);

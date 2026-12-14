@@ -38,32 +38,13 @@ export function CommandCenterTrigger() {
   const paletteChord = useKeybindingsStore((s) => s.bindings.palette ?? 'Ctrl+K');
   const inputRef = useRef<HTMLInputElement>(null);
 
-  // Closing morph: the dropdown can close from anywhere (outside click, Esc,
-  // Enter, overflow menu), so the trigger watches the store's open flag and
-  // plays a short unmorph animation on the true→false edge.
-  const [closing, setClosing] = useState(false);
-  const prevOpen = useRef(open);
-  useEffect(() => {
-    const wasOpen = prevOpen.current;
-    prevOpen.current = open;
-    if (wasOpen && !open) {
-      setClosing(true);
-      const id = window.setTimeout(() => setClosing(false), 220);
-      return () => window.clearTimeout(id);
-    }
-  }, [open]);
-
   // Focus the input once the trigger morphs into it.
   useEffect(() => {
     if (open) requestAnimationFrame(() => inputRef.current?.focus());
   }, [open]);
 
   return (
-    <div
-      className={`cc-trigger${open ? ' is-open' : ''}${closing ? ' is-closing' : ''}`}
-      aria-expanded={open}
-      aria-haspopup="dialog"
-    >
+    <div className={`cc-trigger${open ? ' is-open' : ''}`} aria-expanded={open} aria-haspopup="dialog">
       {SEARCH_ICON}
       {open ? (
         <Input unstyled
