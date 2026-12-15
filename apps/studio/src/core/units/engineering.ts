@@ -118,7 +118,7 @@ export function assertEngineeringUnits(study: EngineeringStudy): void {
 
 /** CFD boundary gate — called by `validateEngineeringUnits` (solver entry)
  *  and by the host-side plugin parameter gate. The one-off competition fluid
- *  solver itself is intentionally out of scope for v2.3. */
+ *  solver itself is intentionally out of scope. */
 export function checkCfdBoundary(params: Record<string, { value: number; unit?: string }>): UnitCheckResult[] {
   return Object.entries(CFD_BOUNDARY_UNITS)
     .filter(([key]) => key in params)

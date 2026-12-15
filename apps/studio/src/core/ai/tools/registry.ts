@@ -68,7 +68,7 @@ export interface ToolValidation {
 /**
  * Validate `args` against the published JSON Schema and R2.2 unit metadata.
  * A unit mismatch is fatal; a bare number is accepted but warned about, since
- * pre-v2.3 tools legitimately relied on dimensionless arguments.
+ * legacy tools legitimately relied on dimensionless arguments.
  */
 export function validateToolArgsDetailed(
   schema: JsonSchema,
@@ -240,7 +240,7 @@ export class ToolRegistry {
     if (validation.error) return errorResult(`invalid arguments for "${name}": ${validation.error}`);
     if (validation.warnings.length > 0) {
       // Surface the dimensional caveat to the user-visible transcript without
-      // failing the call (pre-v2.3 tools used bare numbers by convention).
+      // failing the call (legacy tools used bare numbers by convention).
       return textResultWithWarnings(handler, args, validation.warnings);
     }
     try {
