@@ -147,6 +147,11 @@ try {
   assert(tools && canvas && tools.y + tools.height <= canvas.y + 1, 'Export controls obscure the plot');
   await demo.click();
   await page.locator('.science-strip .prov-chip').waitFor();
+  // The success toast pauses its countdown while hovered; Playwright's mouse
+  // rests wherever the last click happened (the demo button, right under the
+  // toast corner), which kept the toast alive forever in headless runs. Park
+  // the pointer in a neutral corner before waiting for auto-dismiss.
+  await page.mouse.move(4, 4);
   await page.locator('.toast-stack .toast').first().waitFor({ state: 'hidden', timeout: 15000 });
   await page.screenshot({ path: shot('new-02-workbench.png') });
   await page.locator('.science-strip .prov-chip').click();
