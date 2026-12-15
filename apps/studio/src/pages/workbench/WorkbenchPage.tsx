@@ -161,18 +161,29 @@ export default function WorkbenchPage() {
         </ErrorBoundary>
       </div>
       {/* Terminal drawer sits above the status bar (VS Code style); mounted
-          once so it exists in every surface — see components/terminal. */}
-      <TerminalPanel />
+          once so it exists in every surface — see components/terminal. Its own
+          boundary keeps a terminal crash from taking down the workspace. */}
+      <ErrorBoundary>
+        <TerminalPanel />
+      </ErrorBoundary>
       <ErrorBoundary>
         <StatusBar />
       </ErrorBoundary>
-      <PythonRuntimeNotice />
-      <AiAssistantOverlay />
-      <ModeConvertDialog />
-      <DataFilePickerDialog />
-      <DataEditorModalHost />
-      <ColumnMappingModal />
-      <ValidationErrorModal />
+      <ErrorBoundary>
+        <PythonRuntimeNotice />
+      </ErrorBoundary>
+      <ErrorBoundary>
+        <AiAssistantOverlay />
+      </ErrorBoundary>
+      {/* Dialogs are independent surfaces: one broken modal must not strip the
+          others from the workbench. */}
+      <ErrorBoundary>
+        <ModeConvertDialog />
+        <DataFilePickerDialog />
+        <DataEditorModalHost />
+        <ColumnMappingModal />
+        <ValidationErrorModal />
+      </ErrorBoundary>
     </div>
   );
 }

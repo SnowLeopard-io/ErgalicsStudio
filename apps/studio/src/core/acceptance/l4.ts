@@ -13,6 +13,8 @@ export interface L4Evidence {
   discipline: string;
   /** Recorded default run metrics: key → formatted value. */
   defaultMetrics?: Record<string, string | number>;
+  /** Full canonical parameter snapshot used for the evidenced run. */
+  params?: Record<string, unknown>;
   /** At least one non-default parameter run. */
   extremeParams?: Record<string, unknown>;
   extremeMetrics?: Record<string, string | number>;
@@ -22,6 +24,14 @@ export interface L4Evidence {
     firstLine: string;
     lastLine: string;
     sidecar: string[];
+    /** SHA-256 of the exported artifact bound to the sidecar. */
+    sha256?: string;
+    /** SHA-256 of the canonical ResultRecord the sidecar was built from. */
+    fingerprint?: string;
+    /** Exported artifact name (CSV when the plugin emits one). */
+    artifact?: string;
+    /** How the reconciliation was performed, stated explicitly in the report. */
+    detail?: string;
   };
   refresh?: { paramsMatch: boolean; metricsMatch: boolean; detail: string };
   independent?: { expression?: string; expected?: string; actual?: string; detail: string };
@@ -61,6 +71,20 @@ export function evaluateL4Card(evidence: L4Evidence): L4Card {
     }
     if (exp.sidecar.length !== exp.page.length || exp.sidecar.some((v, i) => !same(v, exp.page[i]))) {
       reasons.push('sidecar metrics differ from the page numbers');
+    }
+    if (exp.page.length < 2) {
+      reasons.push('at least two published metrics are required for export reconciliation');
+    }
+    // The trusted-unit path binds page metrics to a sidecar and the artifact
+    // hash. When present, these fields must be real SHA-256 values — an
+    // evidence card may not claim a hash without one.
+    if (exp.sha256 !== undefined) {
+      if (!/^[0-9a-f]{64}$/.test(exp.sha256)) reasons.push('export SHA-256 is malformed');
+      if (!exp.artifact) reasons.push('export artifact name is missing');
+      if (!exp.detail) reasons.push('export reconciliation method is not documented');
+    }
+    if (exp.fingerprint !== undefined && !/^[0-9a-f]{64}$/.test(exp.fingerprint)) {
+      reasons.push('ResultRecord fingerprint is malformed');
     }
   }
   if (!evidence.refresh?.paramsMatch || !evidence.refresh.metricsMatch) {
@@ -108,7 +132,11 @@ export function renderL4Card(card: L4Card): string {
               i === exp.page.length - 1 ? exp.lastLine : '—'
             } | ${exp.sidecar[i] ?? '—'} |`,
         )
-        .join('\n')
+        .join('\n') +
+      (exp.detail ? `\n\n- Method: ${exp.detail}` : '') +
+      (exp.artifact ? `\n- Artifact: \`${exp.artifact}\`` : '') +
+      (exp.sha256 ? `\n- Artifact SHA-256: \`${exp.sha256}\`` : '') +
+      (exp.fingerprint ? `\n- ResultRecord fingerprint: \`${exp.fingerprint}\`` : '')
     : '_not recorded_';
 
   return [
@@ -158,5 +186,5 @@ export function renderL4Report(cards: L4Card[]): string {
     'Release gate: any FAIL blocks publication.',
     '',
     ...cards.map(renderL4Card),
-  ].join('\n');
+  ].join('\n').replace(/\s+$/, '') + '\n';
 }

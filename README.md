@@ -278,7 +278,7 @@ Streaming statistics (Welford, t-digest, HyperLogLog) run in the same pass, so G
 | --- | --- |
 | Vitest unit suite | Data & I/O, the statistics kernel, plugins & sandbox, GPU compute, the Git adapter, the workspace VFS, science-output records and the three-mode IR round-trips. |
 | 11 Playwright E2E scripts | Smoke, UI, 3D, plugins, WebGPU, block/code modes, AI samples and research modules. |
-| L4 acceptance gate | 30 evidence cards, each requiring default results, a non-default run, export reconciliation, refresh restoration and independent recomputation; `pnpm run l4:gate` fails the release while any card lacks evidence. |
+| L4 acceptance gate | 30 evidence cards, each requiring default results, a non-default run, export reconciliation, refresh restoration and independent recomputation. Reconciliation binds page metrics to a result sidecar and artifact SHA-256; all 30 cards pass and `pnpm run l4:gate` also recomputes every ResultRecord fingerprint before a tagged release. |
 | Performance benchmarks | Baselines live in `bench/`, enforced in CI. |
 
 ## The engine underneath

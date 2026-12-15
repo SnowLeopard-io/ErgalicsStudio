@@ -19,7 +19,35 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  # A tagged release is published only when all 30 L4 evidence cards pass and
+  # every ResultRecord fingerprint can be recomputed from the committed data.
+  l4:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: ./.github/actions/setup-web-build
+        with:
+          stub-native: 'false'
+          build-web: 'false'
+
+      - name: Regenerate L4 evidence and report
+        run: pnpm run l4:report
+
+      - name: Enforce L4 gate and reproduction chain
+        run: pnpm run l4:gate
+
+      - name: Upload L4 evidence
+        uses: actions/upload-artifact@v4
+        with:
+          name: l4-evidence
+          path: |
+            bench/l4-evidence.json
+            bench/l4-report.md
+            bench/l4-collection.log
+
   build:
+    needs: [l4]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -175,7 +203,7 @@ jobs:
           } >> "$GITHUB_STEP_SUMMARY"
 
   release:
-    needs: [build, archive, android, linux, windows]
+    needs: [l4, build, archive, android, linux, windows]
     runs-on: ubuntu-latest
     steps:
       - name: Download dist artifact
@@ -206,6 +234,12 @@ jobs:
           name: windows-installer
           path: windows-installer
 
+      - name: Download L4 evidence artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: l4-evidence
+          path: l4-evidence
+
       - name: Publish GitHub Release
         uses: softprops/action-gh-release@v2
         with:
@@ -216,6 +250,8 @@ jobs:
             linux-packages/*.AppImage
             linux-packages/*.deb
             windows-installer/*.exe
+            l4-evidence/l4-report.md
+            l4-evidence/l4-evidence.json
           body: |
             ## Ergalics Studio ${{ github.ref_name }}
 
@@ -224,4 +260,5 @@ jobs:
             - Android APK — unsigned debug build of the same web renderer
             - Linux AppImage + deb — Electron desktop build of the same renderer
             - Windows NSIS installer — unsigned Electron desktop build of the same renderer
+            - `l4-report.md` / `l4-evidence.json` — 30/30 acceptance cards and their fingerprints
             ${{ needs.archive.outputs.doi != '' && format('- Zenodo DOI: https://doi.org/{0}', needs.archive.outputs.doi) || '' }}

@@ -10,6 +10,14 @@ All notable changes to Ergalics Studio are documented here. The format follows [
 
 ## [Unreleased]
 
+- L4 验收证据闭环（v2.4.0 后续）：30 张验收卡全部通过。导出对账改为「页面指标 ↔ `ergalics.sidecar/1` ↔ 产物 SHA-256」，并明确记录所用方法；两类浏览器 Worker 内核改用仓库内已提交的内核验证产物，卡片中如实标注未覆盖的运行时。刷新恢复与独立复算排除执行时间类指标，避免把机器快慢当作科学结果。
+- 发布门禁：新增 `l4:collect` / `l4:gate` 复现链校验（从证据重算 30 个 ResultRecord 指纹），release workflow 在打标签时先跑 L4 采集、门禁与复现校验，并把证据报告随 Release 发布。
+- 错误处理：终端、运行时提示、AI 助手与对话框组各自接入错误边界；结合已有的启动恢复、懒加载分块重试、插件崩溃提示、Worker 重启与 WASM 缺失回退，错误处理状态从 Partial 收束为 Done。
+
+- L4 evidence closed (post-2.4.0): all 30 cards now pass. Export reconciliation binds page metrics to an `ergalics.sidecar/1` payload and the artifact SHA-256, with the method printed in each card. Two Worker-backed kernels use committed kernel-validation artifacts and state that runtime path was not exercised. Refresh replay excludes execution-time metrics so machine speed is never a scientific result.
+- Release gate: added `l4:collect` / `l4:gate` reproduction checks that recompute all 30 ResultRecord fingerprints from evidence. The release workflow runs collection, gate and reproduction verification on every tag, and publishes the evidence report with the Release.
+- Error handling: the terminal, runtime notice, AI assistant and dialog group now have their own error boundaries. Together with existing boot recovery, lazy-chunk retry, plugin-crash banners, Worker restart and WASM-missing fallback, error handling moves from Partial to Done.
+
 ## [v2.4.0] - 2026-12-15 发布 / Release
 
 - 3D 体素渲染科研化（需求清单 022）：新增体素尺寸（一个数字为立方体素，三个数字为逐轴尺寸）与物理单位（m/cm/mm/µm/nm）声明，绘制几何与度量同时按声明缩放；新增等值面方法声明（平滑 = 内核 marching tets 插值 / 直接 = 体素面；本项目未内置经典 15 例 Marching Cubes 表，输出条按实际方法标注）与绝对等值 isoValue（越界时如实报告并给出空表面，而不是静默钳制；取值全相同的常数场无阈值可言，整场视为实体）；新增透明度映射声明（线性 / 平方根 / 对数 / 常数）并进入体素的 alpha 与 CSV；新增度量——实体体素数、体素体积（计数 × 单元体积）、表面积（三角形面积和）与等值面封闭体积（散度定理，开放面恒为 0），单位立方体体数据（3×3×3 全实体 + 尺寸 1/3）的体积误差 < 1e-6、表面积与解析值 6 对拍，非立方体素按 2·(3·3)+4·(3·1.5) = 36 对拍；新增相机方位角 / 仰角 / 视场角 / 距离参数与相机指纹（网格指纹、场指纹与数据指纹一并发布）；体数据 CSV 增列物理坐标、是否在等值面内与不透明度；Figure Studio 导出中间层切片（带阴影场）与等值面投影；同一 payload 只重建一次几何

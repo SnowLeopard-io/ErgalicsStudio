@@ -1460,11 +1460,11 @@ Everything reads from that one record: the Σ strip shows an 8-character result 
 L4 acceptance (`tests/acceptance/`, artifacts in `bench/`):
 
 ```bash
-npm run l4:report   # regenerate bench/l4-report.md from bench/l4-evidence.json
-npm run l4:gate     # fail the release gate while any of the 30 cards lacks evidence
+npm run l4:report   # collect fresh evidence, then regenerate bench/l4-report.md
+npm run l4:gate     # fail on any missing card, then recompute all 30 ResultRecord fingerprints
 ```
 
-A card passes only with default results, a non-default run, export reconciliation, refresh restoration, independent recomputation and documented limitations. First honest baseline: **8 PASS / 22 FAIL** — failures are explicit, mostly reflecting headless-harness limits (no UI export CSV) and kernels that require browser Workers.
+A card passes only with default results, a non-default run, export reconciliation, refresh restoration, independent recomputation and documented limitations. The collector binds page metrics to an `ergalics.sidecar/1` payload and the exported artifact's SHA-256; plugins that require a browser Worker use their committed kernel-validation artifacts and say so in the card. Current baseline: **30 PASS / 0 FAIL**.
 
 ---
 

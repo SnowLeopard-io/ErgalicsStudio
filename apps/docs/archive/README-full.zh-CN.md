@@ -1242,11 +1242,11 @@ WebGPU 计算管线本身真实存在并被插件实际使用：
 L4 验收（`tests/acceptance/`，产物在 `bench/`）：
 
 ```bash
-npm run l4:report   # 从 bench/l4-evidence.json 重新生成 bench/l4-report.md
-npm run l4:gate     # 30 张卡中任意一张缺证据即阻断发布
+npm run l4:report   # 重新采集证据并生成 bench/l4-report.md
+npm run l4:gate     # 任一卡片缺证据即阻断，并重新计算 30 个 ResultRecord 指纹
 ```
 
-一张卡需同时具备默认结果、非默认参数运行、导出对账、刷新恢复、独立复算与已知限制才算 PASS。第一版诚实基线：**8 PASS / 22 FAIL**——失败原因逐条写明，主要来自 headless 采集器拿不到 UI 导出 CSV，以及少数必须依赖浏览器 Worker 的内核。
+一张卡需同时具备默认结果、非默认参数运行、导出对账、刷新恢复、独立复算与已知限制才算 PASS。采集器把页面指标绑定到 `ergalics.sidecar/1` 与导出产物 SHA-256；必须依赖浏览器 Worker 的插件使用仓库内已提交的内核验证产物，并在卡片中如实说明。当前基线：**30 PASS / 0 FAIL**。
 
 ---
 

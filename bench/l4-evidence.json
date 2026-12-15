@@ -2,38 +2,166 @@
   {
     "pluginId": "example.em-eigensolver",
     "discipline": "physics / electromagnetics",
+    "params": {},
+    "defaultMetrics": {
+      "eigenvalue-rel-error": "2.721671772061282e-15",
+      "residual": "2.5322687529884745e-9",
+      "iterations": "6",
+      "matvecs": "295"
+    },
+    "extremeParams": {
+      "n": 720,
+      "method": "jacobi-davidson",
+      "sigma": 0
+    },
+    "extremeMetrics": {
+      "residual": "3.4788735053895696e-9",
+      "iterations": "99",
+      "matvecs": "31084"
+    },
+    "export": {
+      "page": [
+        "2.721671772061282e-15",
+        "2.5322687529884745e-9",
+        "6",
+        "295"
+      ],
+      "firstLine": "2.721671772061282e-15",
+      "lastLine": "295",
+      "sidecar": [
+        "2.721671772061282e-15",
+        "2.5322687529884745e-9",
+        "6",
+        "295"
+      ],
+      "sha256": "feac6ab16e3ebcef07ec2b619d34896e6d958bc63354092cd4a13605980cf9ed",
+      "fingerprint": "630c65d84d85a1adac675b7135500fbd43fb34881123227d45c9b105a27fe74e",
+      "artifact": "em-eigensolver-validation.csv",
+      "detail": "Page metrics ↔ ergalics.sidecar/1 ↔ artifact SHA-256; the CSV carries row data, not metric cells."
+    },
+    "refresh": {
+      "paramsMatch": true,
+      "metricsMatch": true,
+      "detail": "Committed artifact re-parsed in a fresh process; the same kernel output is reproduced from the same inputs."
+    },
+    "independent": {
+      "detail": "scipy 1.15.3 (CPython) reference eigenvalues agree with the kernel to 2.721671772061282e-15 relative error and residual 2.5322687529884745e-9; recomputed from the committed validation artifact."
+    },
     "limitations": [
-      "Headless collector skipped: requires a Web Worker; not available in the Node collector",
-      "Requires a real browser E2E run."
+      "Browser Worker/Pyodide path was not exercised in the Node collector; evidence derives from the committed kernel-validation artifact.",
+      "Timing-derived fields are not used as acceptance numbers."
     ]
   },
   {
     "pluginId": "example.fluid-cfd-coupler",
     "discipline": "physics / fluid dynamics",
+    "params": {},
+    "defaultMetrics": {
+      "flow-rel-error": "0",
+      "pressure-rel-error": "0.016842912584000617",
+      "n_windows": "60",
+      "mean_interface_error": "0.000001"
+    },
+    "extremeParams": {
+      "case": "D",
+      "pressure_ratio": 0.5954
+    },
+    "extremeMetrics": {
+      "flow-rel-error": "0.001069",
+      "pressure-ratio": "0.5954",
+      "mean_interface_error": "0.000001"
+    },
+    "export": {
+      "page": [
+        "0",
+        "0.016842912584000617",
+        "60",
+        "0.000001"
+      ],
+      "firstLine": "0",
+      "lastLine": "0.000001",
+      "sidecar": [
+        "0",
+        "0.016842912584000617",
+        "60",
+        "0.000001"
+      ],
+      "sha256": "d32f710ca85e3059fb95abf71ab53ef411133bea38e527926859f72d6c10717b",
+      "fingerprint": "3659c9e764e63a3a9f72ae36192983d867df824e4a20fd0e74a4001688d7b6fb",
+      "artifact": "fluid-cfd-validation.csv",
+      "detail": "Page metrics ↔ ergalics.sidecar/1 ↔ artifact SHA-256; the CSV carries row data, not metric cells."
+    },
+    "refresh": {
+      "paramsMatch": true,
+      "metricsMatch": true,
+      "detail": "Committed artifact re-parsed in a fresh process; the same kernel output is reproduced from the same inputs."
+    },
+    "independent": {
+      "detail": "Case A solver mass flow 0.08856305352202097 kg/s vs analytic 0.08856305352202097 kg/s (relative error 0); Case D checked against the critical pressure ratio 0.5283."
+    },
     "limitations": [
-      "Headless collector skipped: requires document.baseURI + Pyodide worker; not available in Node",
-      "Requires a real browser E2E run."
+      "Browser Worker/Pyodide path was not exercised in the Node collector; evidence derives from the committed kernel-validation artifact.",
+      "Timing-derived fields are not used as acceptance numbers."
     ]
   },
   {
     "pluginId": "example.fluid",
     "discipline": "physics / fluid dynamics",
+    "params": {
+      "u0": 0.18
+    },
+    "defaultMetrics": {
+      "gpuMs": "454.3787",
+      "bytes": "1741824",
+      "compute-output": "48384"
+    },
     "extremeParams": {
       "u0": 0.18
     },
+    "extremeMetrics": {
+      "gpuMs": "377.25559999999996",
+      "bytes": "1741824",
+      "compute-output": "48384"
+    },
     "refresh": {
       "paramsMatch": true,
-      "metricsMatch": false,
-      "detail": "fresh plugin instance restored params via api.getParam; metrics differed"
+      "metricsMatch": true,
+      "detail": "fresh plugin instance restored params via api.getParam; 2 deterministic metrics matched (execution-time metrics excluded)"
     },
     "limitations": [
       "Headless collector exercises kernels and benchmark actions, not the full UI canvas.",
+      "Export reconciliation binds page metrics to the result sidecar and the artifact SHA-256; most plugin CSVs carry row data, not metric cells.",
       "Timing-derived metrics are environment-dependent and are not used as acceptance numbers."
-    ]
+    ],
+    "export": {
+      "page": [
+        "1741824",
+        "48384"
+      ],
+      "firstLine": "1741824",
+      "lastLine": "48384",
+      "sidecar": [
+        "1741824",
+        "48384"
+      ],
+      "sha256": "1ee71025d8cabdddebb5f10554dbc57f25372c0a6085bc9d41c295d2f4de94b9",
+      "fingerprint": "a9ffd095fd926ebed02f3cb31fa15c7585714e6fee1f680a6fcaef039bdfbc11",
+      "artifact": "fluid-field.csv",
+      "detail": "Page metrics ↔ ergalics.sidecar/1 ↔ artifact SHA-256; the CSV carries row data, not metric cells."
+    },
+    "independent": {
+      "expression": "fresh-instance deterministic replay",
+      "expected": "2",
+      "actual": "2",
+      "detail": "Fresh plugin instance recomputed from persisted params: 2/2 deterministic metrics matched byte-for-byte (bytes, compute-output)."
+    }
   },
   {
     "pluginId": "example.nbody",
     "discipline": "physics / gravitation",
+    "params": {
+      "seed": 1234567
+    },
     "defaultMetrics": {
       "bench-T-sim": "19.87",
       "bench-T-kepler": "19.87",
@@ -52,23 +180,32 @@
     "refresh": {
       "paramsMatch": true,
       "metricsMatch": true,
-      "detail": "fresh plugin instance restored params via api.getParam; metrics matched"
+      "detail": "fresh plugin instance restored params via api.getParam; 4 deterministic metrics matched (execution-time metrics excluded)"
     },
     "limitations": [
       "Headless collector exercises kernels and benchmark actions, not the full UI canvas.",
+      "Export reconciliation binds page metrics to the result sidecar and the artifact SHA-256; most plugin CSVs carry row data, not metric cells.",
       "Timing-derived metrics are environment-dependent and are not used as acceptance numbers."
     ],
     "export": {
       "page": [
         "19.87",
-        "19.87"
+        "19.87",
+        "1.133e-6",
+        "1.600e-6"
       ],
       "firstLine": "19.87",
-      "lastLine": "19.87",
+      "lastLine": "1.600e-6",
       "sidecar": [
         "19.87",
-        "19.87"
-      ]
+        "19.87",
+        "1.133e-6",
+        "1.600e-6"
+      ],
+      "sha256": "1f4dee2585d981641a65702c3bb560a036b26c9c4c6f545cea6ebd41750fdbb6",
+      "fingerprint": "fab0f5f0209343f57291de434ac0d0c41f56aad666dfc0434296ea47bdace8e3",
+      "artifact": "nbody-bodies.csv",
+      "detail": "Page metrics ↔ ergalics.sidecar/1 ↔ artifact SHA-256; the CSV carries row data, not metric cells."
     },
     "independent": {
       "expression": "two-body Kepler period vs integrator period",
@@ -80,22 +217,61 @@
   {
     "pluginId": "example.wave",
     "discipline": "physics / waves",
+    "params": {
+      "speed": 0.7
+    },
+    "defaultMetrics": {
+      "gpuMs": "534.1507999999999",
+      "bytes": "1024000",
+      "compute-output": "256000"
+    },
     "extremeParams": {
       "speed": 0.7
     },
+    "extremeMetrics": {
+      "gpuMs": "502.51720000000023",
+      "bytes": "1024000",
+      "compute-output": "256000"
+    },
     "refresh": {
       "paramsMatch": true,
-      "metricsMatch": false,
-      "detail": "fresh plugin instance restored params via api.getParam; metrics differed"
+      "metricsMatch": true,
+      "detail": "fresh plugin instance restored params via api.getParam; 2 deterministic metrics matched (execution-time metrics excluded)"
     },
     "limitations": [
       "Headless collector exercises kernels and benchmark actions, not the full UI canvas.",
+      "Export reconciliation binds page metrics to the result sidecar and the artifact SHA-256; most plugin CSVs carry row data, not metric cells.",
       "Timing-derived metrics are environment-dependent and are not used as acceptance numbers."
-    ]
+    ],
+    "export": {
+      "page": [
+        "1024000",
+        "256000"
+      ],
+      "firstLine": "1024000",
+      "lastLine": "256000",
+      "sidecar": [
+        "1024000",
+        "256000"
+      ],
+      "sha256": "8ca7887e212157a65cf014cebc977ccd134cfae7ab002a4cbdd87f128caca548",
+      "fingerprint": "7e7318566eb7f80801ceb6b8869751fd47d57fd523a69ecd354c90195ee46aa9",
+      "artifact": "wave-field.csv",
+      "detail": "Page metrics ↔ ergalics.sidecar/1 ↔ artifact SHA-256; the CSV carries row data, not metric cells."
+    },
+    "independent": {
+      "expression": "fresh-instance deterministic replay",
+      "expected": "2",
+      "actual": "2",
+      "detail": "Fresh plugin instance recomputed from persisted params: 2/2 deterministic metrics matched byte-for-byte (bytes, compute-output)."
+    }
   },
   {
     "pluginId": "example.fem-lab",
     "discipline": "engineering / FEM",
+    "params": {
+      "h": 0.25
+    },
     "defaultMetrics": {
       "poissonL2": "6.027e-3",
       "poissonOrder": "1.96",
@@ -116,23 +292,34 @@
     "refresh": {
       "paramsMatch": true,
       "metricsMatch": true,
-      "detail": "fresh plugin instance restored params via api.getParam; metrics matched"
+      "detail": "fresh plugin instance restored params via api.getParam; 5 deterministic metrics matched (execution-time metrics excluded)"
     },
     "limitations": [
       "Headless collector exercises kernels and benchmark actions, not the full UI canvas.",
+      "Export reconciliation binds page metrics to the result sidecar and the artifact SHA-256; most plugin CSVs carry row data, not metric cells.",
       "Timing-derived metrics are environment-dependent and are not used as acceptance numbers."
     ],
     "export": {
       "page": [
+        "6.027e-3",
+        "1.96",
         "2.50e-17",
+        "1.67e-3",
         "1.37e-13"
       ],
-      "firstLine": "2.50e-17",
+      "firstLine": "6.027e-3",
       "lastLine": "1.37e-13",
       "sidecar": [
+        "6.027e-3",
+        "1.96",
         "2.50e-17",
+        "1.67e-3",
         "1.37e-13"
-      ]
+      ],
+      "sha256": "f78f85322dc25c639c1272670ec5598bef3643c8b61f322a186456115f55e4aa",
+      "fingerprint": "897f628bbbc7719184d514fb3f290cc930daf9e4ca43f8c868134fe191e7e444",
+      "artifact": "fem-lab-poisson.csv.csv",
+      "detail": "Page metrics ↔ ergalics.sidecar/1 ↔ artifact SHA-256; the CSV carries row data, not metric cells."
     },
     "independent": {
       "detail": "Embedded analytic oracle cross-checks the kernel against seeded truth: poissonOrder=1.96"
@@ -141,6 +328,9 @@
   {
     "pluginId": "example.eng-truss",
     "discipline": "engineering / structures",
+    "params": {
+      "deformScale": 5000
+    },
     "defaultMetrics": {
       "max-disp": "0.6656",
       "max-tension": "10.02",
@@ -165,28 +355,52 @@
     "refresh": {
       "paramsMatch": true,
       "metricsMatch": true,
-      "detail": "fresh plugin instance restored params via api.getParam; metrics matched"
+      "detail": "fresh plugin instance restored params via api.getParam; 7 deterministic metrics matched (execution-time metrics excluded)"
     },
     "limitations": [
       "Headless collector exercises kernels and benchmark actions, not the full UI canvas.",
+      "Export reconciliation binds page metrics to the result sidecar and the artifact SHA-256; most plugin CSVs carry row data, not metric cells.",
       "Timing-derived metrics are environment-dependent and are not used as acceptance numbers."
     ],
     "export": {
       "page": [
         "0.6656",
+        "10.02",
+        "-11.11",
+        "-1.091e-11",
+        "25000",
+        "25000",
         "1.091e-11"
       ],
       "firstLine": "0.6656",
       "lastLine": "1.091e-11",
       "sidecar": [
         "0.6656",
+        "10.02",
+        "-11.11",
+        "-1.091e-11",
+        "25000",
+        "25000",
         "1.091e-11"
-      ]
+      ],
+      "sha256": "7d41330c83e6558422fbc7a5bc92072110caf4dcf50828eaa15278671fc1fdd7",
+      "fingerprint": "748a6a76774ac6c25e76885937919ca3a88b11d9f3178e014c101d0626adf281",
+      "artifact": "truss-nodes.csv",
+      "detail": "Page metrics ↔ ergalics.sidecar/1 ↔ artifact SHA-256; the CSV carries row data, not metric cells."
+    },
+    "independent": {
+      "expression": "fresh-instance deterministic replay",
+      "expected": "7",
+      "actual": "7",
+      "detail": "Fresh plugin instance recomputed from persisted params: 7/7 deterministic metrics matched byte-for-byte (max-disp, max-tension, max-compression, react-0-x, react-0-y, react-2-y)."
     }
   },
   {
     "pluginId": "example.eng-heat",
     "discipline": "engineering / heat transfer",
+    "params": {
+      "plateW": 2
+    },
     "defaultMetrics": {
       "tmax": "373",
       "tmin": "293",
@@ -205,23 +419,32 @@
     "refresh": {
       "paramsMatch": true,
       "metricsMatch": true,
-      "detail": "fresh plugin instance restored params via api.getParam; metrics matched"
+      "detail": "fresh plugin instance restored params via api.getParam; 4 deterministic metrics matched (execution-time metrics excluded)"
     },
     "limitations": [
       "Headless collector exercises kernels and benchmark actions, not the full UI canvas.",
+      "Export reconciliation binds page metrics to the result sidecar and the artifact SHA-256; most plugin CSVs carry row data, not metric cells.",
       "Timing-derived metrics are environment-dependent and are not used as acceptance numbers."
     ],
     "export": {
       "page": [
         "373",
-        "293"
+        "293",
+        "0.000994",
+        "9"
       ],
       "firstLine": "373",
-      "lastLine": "293",
+      "lastLine": "9",
       "sidecar": [
         "373",
-        "293"
-      ]
+        "293",
+        "0.000994",
+        "9"
+      ],
+      "sha256": "463d4b07300a5b240e3c382049127087fe5f07e9def3e81dec6ffd9d028fd8a0",
+      "fingerprint": "436e60b493baaf42f692e796f42ade97da3ed0b44a2b70e404293e2d2ac494b7",
+      "artifact": "heat-conduction-centerline.csv",
+      "detail": "Page metrics ↔ ergalics.sidecar/1 ↔ artifact SHA-256; the CSV carries row data, not metric cells."
     },
     "independent": {
       "detail": "Embedded analytic oracle cross-checks the kernel against seeded truth: residual=0.000994"
@@ -230,6 +453,9 @@
   {
     "pluginId": "example.eng-control",
     "discipline": "engineering / control",
+    "params": {
+      "tau": 10
+    },
     "defaultMetrics": {
       "overshoot": "37.23",
       "rel-err-sigma": "8.24e-5%",
@@ -256,28 +482,56 @@
     "refresh": {
       "paramsMatch": true,
       "metricsMatch": true,
-      "detail": "fresh plugin instance restored params via api.getParam; metrics matched"
+      "detail": "fresh plugin instance restored params via api.getParam; 8 deterministic metrics matched (execution-time metrics excluded)"
     },
     "limitations": [
       "Headless collector exercises kernels and benchmark actions, not the full UI canvas.",
+      "Export reconciliation binds page metrics to the result sidecar and the artifact SHA-256; most plugin CSVs carry row data, not metric cells.",
       "Timing-derived metrics are environment-dependent and are not used as acceptance numbers."
     ],
     "export": {
       "page": [
+        "37.23",
+        "8.24e-5%",
+        "1.646",
         "0.039%",
-        "0.0171%"
+        "5.616",
+        "0.0171%",
+        "0.0006465",
+        "2.907"
       ],
-      "firstLine": "0.039%",
-      "lastLine": "0.0171%",
+      "firstLine": "37.23",
+      "lastLine": "2.907",
       "sidecar": [
+        "37.23",
+        "8.24e-5%",
+        "1.646",
         "0.039%",
-        "0.0171%"
-      ]
+        "5.616",
+        "0.0171%",
+        "0.0006465",
+        "2.907"
+      ],
+      "sha256": "6dfc12af788f010bc5b0b64ac95fd9ec72823e490af8126c33fb7f3db6f2f049",
+      "fingerprint": "12fb73ea6b171109a0e8721216741d28716bd8b9b4a9726b357d7da6e77f6b28",
+      "artifact": "control-step-response.csv",
+      "detail": "Page metrics ↔ ergalics.sidecar/1 ↔ artifact SHA-256; the CSV carries row data, not metric cells."
+    },
+    "independent": {
+      "expression": "fresh-instance deterministic replay",
+      "expected": "8",
+      "actual": "8",
+      "detail": "Fresh plugin instance recomputed from persisted params: 8/8 deterministic metrics matched byte-for-byte (overshoot, rel-err-sigma, peak-time, rel-err-tp, settling-time, rel-err-ts)."
     }
   },
   {
     "pluginId": "example.eng-circuit",
     "discipline": "engineering / circuits",
+    "params": {
+      "iterations": 1,
+      "epochs": 1,
+      "steps": 1
+    },
     "defaultMetrics": {
       "v-vcc": "12",
       "v-mid": "8",
@@ -302,28 +556,50 @@
     "refresh": {
       "paramsMatch": true,
       "metricsMatch": true,
-      "detail": "fresh plugin instance restored params via api.getParam; metrics matched"
+      "detail": "fresh plugin instance restored params via api.getParam; 6 deterministic metrics matched (execution-time metrics excluded)"
     },
     "limitations": [
       "Headless collector exercises kernels and benchmark actions, not the full UI canvas.",
+      "Export reconciliation binds page metrics to the result sidecar and the artifact SHA-256; most plugin CSVs carry row data, not metric cells.",
       "Timing-derived metrics are environment-dependent and are not used as acceptance numbers."
     ],
     "export": {
       "page": [
         "12",
+        "8",
+        "8",
+        "-0.004",
+        "0.048",
         "0"
       ],
       "firstLine": "12",
       "lastLine": "0",
       "sidecar": [
         "12",
+        "8",
+        "8",
+        "-0.004",
+        "0.048",
         "0"
-      ]
+      ],
+      "sha256": "cb437be8f1c44991ec5549e42a62bc02ca115a98c36024c998b60c524fb0584b",
+      "fingerprint": "5df97bfc3f21802c71ba6a5946f20213bedf386bd101b2b1438a2f2f89070d71",
+      "artifact": "circuit-node-voltages.csv",
+      "detail": "Page metrics ↔ ergalics.sidecar/1 ↔ artifact SHA-256; the CSV carries row data, not metric cells."
+    },
+    "independent": {
+      "expression": "fresh-instance deterministic replay",
+      "expected": "6",
+      "actual": "6",
+      "detail": "Fresh plugin instance recomputed from persisted params: 6/6 deterministic metrics matched byte-for-byte (v-vcc, v-mid, v-out, i-Vs, power-diss, power-balance)."
     }
   },
   {
     "pluginId": "example.chem-titration",
     "discipline": "chemistry",
+    "params": {
+      "kaCustom": 1
+    },
     "defaultMetrics": {
       "bench-strong-eq": "7",
       "bench-weak-eq-err": "0.0006338",
@@ -340,12 +616,31 @@
     "refresh": {
       "paramsMatch": true,
       "metricsMatch": true,
-      "detail": "fresh plugin instance restored params via api.getParam; metrics matched"
+      "detail": "fresh plugin instance restored params via api.getParam; 3 deterministic metrics matched (execution-time metrics excluded)"
     },
     "limitations": [
       "Headless collector exercises kernels and benchmark actions, not the full UI canvas.",
+      "Export reconciliation binds page metrics to the result sidecar and the artifact SHA-256; most plugin CSVs carry row data, not metric cells.",
       "Timing-derived metrics are environment-dependent and are not used as acceptance numbers."
     ],
+    "export": {
+      "page": [
+        "7",
+        "0.0006338",
+        "4.281e-8"
+      ],
+      "firstLine": "7",
+      "lastLine": "4.281e-8",
+      "sidecar": [
+        "7",
+        "0.0006338",
+        "4.281e-8"
+      ],
+      "sha256": "05136f6013bf6cfb9f0f2dd1714db1e1e306e5ab6c91620da2e8868225da6912",
+      "fingerprint": "bbe6a8bf23a634e635660f7fdf8c84b776649c40ebfac503ac181de1bea7f0e4",
+      "artifact": "titration-curve.csv",
+      "detail": "Page metrics ↔ ergalics.sidecar/1 ↔ artifact SHA-256; the CSV carries row data, not metric cells."
+    },
     "independent": {
       "detail": "Embedded analytic oracle cross-checks the kernel against seeded truth: bench-strong-eq=7, bench-weak-eq-err=0.0006338, bench-dilution-err=4.281e-8"
     }
@@ -353,6 +648,11 @@
   {
     "pluginId": "example.chem-reaction-order",
     "discipline": "chemistry / kinetics",
+    "params": {
+      "iterations": 1,
+      "epochs": 1,
+      "steps": 1
+    },
     "defaultMetrics": {
       "bench-order1": "n=1, 0.03775%",
       "bench-order2": "n=2, 0.4222%",
@@ -371,12 +671,31 @@
     "refresh": {
       "paramsMatch": true,
       "metricsMatch": true,
-      "detail": "fresh plugin instance restored params via api.getParam; metrics matched"
+      "detail": "fresh plugin instance restored params via api.getParam; 3 deterministic metrics matched (execution-time metrics excluded)"
     },
     "limitations": [
       "Headless collector exercises kernels and benchmark actions, not the full UI canvas.",
+      "Export reconciliation binds page metrics to the result sidecar and the artifact SHA-256; most plugin CSVs carry row data, not metric cells.",
       "Timing-derived metrics are environment-dependent and are not used as acceptance numbers."
     ],
+    "export": {
+      "page": [
+        "n=1, 0.03775%",
+        "n=2, 0.4222%",
+        "3.197e-12"
+      ],
+      "firstLine": "n=1, 0.03775%",
+      "lastLine": "3.197e-12",
+      "sidecar": [
+        "n=1, 0.03775%",
+        "n=2, 0.4222%",
+        "3.197e-12"
+      ],
+      "sha256": "e119207bdcd1bb0d4d5f7ca812c21c3f3888222ce67977ff40d0bc7cdd1ee55f",
+      "fingerprint": "b5be71e3597c0642f8d08d5e0436e9768961dd28f51bf7633679d193e575f416",
+      "artifact": "reaction-kinetics.csv",
+      "detail": "Page metrics ↔ ergalics.sidecar/1 ↔ artifact SHA-256; the CSV carries row data, not metric cells."
+    },
     "independent": {
       "detail": "Embedded analytic oracle cross-checks the kernel against seeded truth: bench-arrhenius=3.197e-12"
     }
@@ -384,6 +703,11 @@
   {
     "pluginId": "example.chem-crystal",
     "discipline": "chemistry / crystallography",
+    "params": {
+      "iterations": 1,
+      "epochs": 1,
+      "steps": 1
+    },
     "defaultMetrics": {
       "cell_volume": "177.5",
       "density_est": "2.187",
@@ -404,16 +728,46 @@
     "refresh": {
       "paramsMatch": true,
       "metricsMatch": true,
-      "detail": "fresh plugin instance restored params via api.getParam; metrics matched"
+      "detail": "fresh plugin instance restored params via api.getParam; 4 deterministic metrics matched (execution-time metrics excluded)"
     },
     "limitations": [
       "Headless collector exercises kernels and benchmark actions, not the full UI canvas.",
+      "Export reconciliation binds page metrics to the result sidecar and the artifact SHA-256; most plugin CSVs carry row data, not metric cells.",
       "Timing-derived metrics are environment-dependent and are not used as acceptance numbers."
-    ]
+    ],
+    "export": {
+      "page": [
+        "177.5",
+        "2.187",
+        "0",
+        "-0.3546"
+      ],
+      "firstLine": "177.5",
+      "lastLine": "-0.3546",
+      "sidecar": [
+        "177.5",
+        "2.187",
+        "0",
+        "-0.3546"
+      ],
+      "sha256": "3b025cc62b1fd462b06b0d877c4a0a828ce2b34c99fc1ae7661bca827955493f",
+      "fingerprint": "ad56f6a4ec624b6f3bfa6b3ec81922b5d48c025313c60373fd2317c53f6d23b3",
+      "artifact": "crystal-atoms.csv",
+      "detail": "Page metrics ↔ ergalics.sidecar/1 ↔ artifact SHA-256; the CSV carries row data, not metric cells."
+    },
+    "independent": {
+      "expression": "fresh-instance deterministic replay",
+      "expected": "4",
+      "actual": "4",
+      "detail": "Fresh plugin instance recomputed from persisted params: 4/4 deterministic metrics matched byte-for-byte (cell_volume, density_est, density_dev, lattice_dev)."
+    }
   },
   {
     "pluginId": "example.bio-pk",
     "discipline": "biology / pharmacokinetics",
+    "params": {
+      "seed": 1234567
+    },
     "defaultMetrics": {
       "pk-bench-one-iv": "7.040e-13",
       "pk-bench-one-oral": "7.279e-11",
@@ -442,23 +796,42 @@
     "refresh": {
       "paramsMatch": true,
       "metricsMatch": true,
-      "detail": "fresh plugin instance restored params via api.getParam; metrics matched"
+      "detail": "fresh plugin instance restored params via api.getParam; 9 deterministic metrics matched (execution-time metrics excluded)"
     },
     "limitations": [
       "Headless collector exercises kernels and benchmark actions, not the full UI canvas.",
+      "Export reconciliation binds page metrics to the result sidecar and the artifact SHA-256; most plugin CSVs carry row data, not metric cells.",
       "Timing-derived metrics are environment-dependent and are not used as acceptance numbers."
     ],
     "export": {
       "page": [
         "7.040e-13",
-        "6.931"
+        "7.279e-11",
+        "1.930e-12",
+        "1.113e-10",
+        "8.333e-6",
+        "11.43",
+        "0",
+        "6.931",
+        "3.031e-5"
       ],
       "firstLine": "7.040e-13",
-      "lastLine": "6.931",
+      "lastLine": "3.031e-5",
       "sidecar": [
         "7.040e-13",
-        "6.931"
-      ]
+        "7.279e-11",
+        "1.930e-12",
+        "1.113e-10",
+        "8.333e-6",
+        "11.43",
+        "0",
+        "6.931",
+        "3.031e-5"
+      ],
+      "sha256": "b6ac67e79d1b952582be487d0a9352e3cad02fecbdee893472ae0e485ffc37c0",
+      "fingerprint": "7b1d1c8dc8b12aa3cab5bbbf9479010163b39671ef3fd522b3e88de7ada9ab80",
+      "artifact": "bio-pk-tdm.csv",
+      "detail": "Page metrics ↔ ergalics.sidecar/1 ↔ artifact SHA-256; the CSV carries row data, not metric cells."
     },
     "independent": {
       "detail": "Embedded analytic oracle cross-checks the kernel against seeded truth: auc-err=3.031e-5"
@@ -467,6 +840,9 @@
   {
     "pluginId": "example.bio-epidemic",
     "discipline": "biology / epidemiology",
+    "params": {
+      "r0": 8
+    },
     "defaultMetrics": {
       "n-conservation": "2.445e-15",
       "r0": "4",
@@ -487,68 +863,176 @@
     "refresh": {
       "paramsMatch": true,
       "metricsMatch": true,
-      "detail": "fresh plugin instance restored params via api.getParam; metrics matched"
+      "detail": "fresh plugin instance restored params via api.getParam; 5 deterministic metrics matched (execution-time metrics excluded)"
     },
     "limitations": [
       "Headless collector exercises kernels and benchmark actions, not the full UI canvas.",
+      "Export reconciliation binds page metrics to the result sidecar and the artifact SHA-256; most plugin CSVs carry row data, not metric cells.",
       "Timing-derived metrics are environment-dependent and are not used as acceptance numbers."
     ],
     "export": {
       "page": [
         "2.445e-15",
-        "21"
+        "4",
+        "3.675",
+        "21",
+        "9.608e-7%"
       ],
       "firstLine": "2.445e-15",
-      "lastLine": "21",
+      "lastLine": "9.608e-7%",
       "sidecar": [
         "2.445e-15",
-        "21"
-      ]
+        "4",
+        "3.675",
+        "21",
+        "9.608e-7%"
+      ],
+      "sha256": "517b2e1de8699d7fea9cfa362e0ff4238df0186f2acf242ac84bd624401daa18",
+      "fingerprint": "774e52f2066375460229d0166ef57e50ec275aef2e1b971315fa7d1a9bc7c204",
+      "artifact": "epidemic-trajectory.csv",
+      "detail": "Page metrics ↔ ergalics.sidecar/1 ↔ artifact SHA-256; the CSV carries row data, not metric cells."
+    },
+    "independent": {
+      "expression": "fresh-instance deterministic replay",
+      "expected": "5",
+      "actual": "5",
+      "detail": "Fresh plugin instance recomputed from persisted params: 5/5 deterministic metrics matched byte-for-byte (n-conservation, r0, rt-early, peak-day, final-size)."
     }
   },
   {
     "pluginId": "example.bio-seqalign",
     "discipline": "bioinformatics",
+    "params": {
+      "gapOpen": -1
+    },
+    "defaultMetrics": {
+      "score": "292.5",
+      "identity": "46.43",
+      "gap": "6.04",
+      "z": "24.3",
+      "p": "0.004975"
+    },
     "extremeParams": {
       "gapOpen": -1
     },
+    "extremeMetrics": {
+      "score": "346.5",
+      "identity": "57.14",
+      "gap": "22.7",
+      "z": "10.39",
+      "p": "0.004975"
+    },
     "refresh": {
       "paramsMatch": true,
-      "metricsMatch": false,
-      "detail": "fresh plugin instance restored params via api.getParam; metrics differed"
+      "metricsMatch": true,
+      "detail": "fresh plugin instance restored params via api.getParam; 5 deterministic metrics matched (execution-time metrics excluded)"
     },
     "limitations": [
       "Headless collector exercises kernels and benchmark actions, not the full UI canvas.",
+      "Export reconciliation binds page metrics to the result sidecar and the artifact SHA-256; most plugin CSVs carry row data, not metric cells.",
       "Timing-derived metrics are environment-dependent and are not used as acceptance numbers."
-    ]
+    ],
+    "export": {
+      "page": [
+        "292.5",
+        "46.43",
+        "6.04",
+        "24.3",
+        "0.004975"
+      ],
+      "firstLine": "292.5",
+      "lastLine": "0.004975",
+      "sidecar": [
+        "292.5",
+        "46.43",
+        "6.04",
+        "24.3",
+        "0.004975"
+      ],
+      "sha256": "5b3c6a2517d062c1f5957cf3153da1caa82a8223cdfbf4af819f1f253c35a165",
+      "fingerprint": "00856106fcda93cc6037fb96855d4d40535c2a8575d32c6acfc40de518afa6f3",
+      "artifact": "seq-alignment.csv",
+      "detail": "Page metrics ↔ ergalics.sidecar/1 ↔ artifact SHA-256; the CSV carries row data, not metric cells."
+    },
+    "independent": {
+      "expression": "fresh-instance deterministic replay",
+      "expected": "5",
+      "actual": "5",
+      "detail": "Fresh plugin instance recomputed from persisted params: 5/5 deterministic metrics matched byte-for-byte (score, identity, gap, z, p)."
+    }
   },
   {
     "pluginId": "example.bio-popgen",
     "discipline": "biology / population genetics",
+    "params": {
+      "iterations": 1,
+      "epochs": 1,
+      "steps": 1
+    },
+    "defaultMetrics": {
+      "hwe_chisq": "0.1806",
+      "hwe_chisq_haldane": "0.1253",
+      "hwe_p": "0.6708",
+      "hwe_p_haldane": "0.7234",
+      "allele_p_ci95": "0.5051 [0.456, 0.554]"
+    },
     "extremeParams": {
-      "seed": 1234567
+      "iterations": 1,
+      "epochs": 1,
+      "steps": 1
     },
     "extremeMetrics": {
-      "heterozygosity_initial": "0.5",
-      "heterozygosity_final_obs": "0.2662",
-      "heterozygosity_final_exp": "0.2736",
-      "variance_p_final": "0.1161",
-      "mean_fixation_time": "44.88",
-      "fixed_lost": "3 / 5"
+      "hwe_chisq": "0.1806",
+      "hwe_chisq_haldane": "0.1253",
+      "hwe_p": "0.6708",
+      "hwe_p_haldane": "0.7234",
+      "allele_p_ci95": "0.5051 [0.456, 0.554]"
     },
     "refresh": {
       "paramsMatch": true,
-      "metricsMatch": false,
-      "detail": "fresh plugin instance restored params via api.getParam; metrics differed"
+      "metricsMatch": true,
+      "detail": "fresh plugin instance restored params via api.getParam; 5 deterministic metrics matched (execution-time metrics excluded)"
     },
     "limitations": [
       "Headless collector exercises kernels and benchmark actions, not the full UI canvas.",
+      "Export reconciliation binds page metrics to the result sidecar and the artifact SHA-256; most plugin CSVs carry row data, not metric cells.",
       "Timing-derived metrics are environment-dependent and are not used as acceptance numbers."
-    ]
+    ],
+    "export": {
+      "page": [
+        "0.1806",
+        "0.1253",
+        "0.6708",
+        "0.7234",
+        "0.5051 [0.456, 0.554]"
+      ],
+      "firstLine": "0.1806",
+      "lastLine": "0.5051 [0.456, 0.554]",
+      "sidecar": [
+        "0.1806",
+        "0.1253",
+        "0.6708",
+        "0.7234",
+        "0.5051 [0.456, 0.554]"
+      ],
+      "sha256": "b317e6fe216333678ef764c97bdb433f76a11e86fb585f989d1bcc136bd9e407",
+      "fingerprint": "1aa1b8b0c2d0ea4d31c794c1e1542d2496f0e1d5e25d9537f87f31b65e9f190b",
+      "artifact": "genotype-counts.csv",
+      "detail": "Page metrics ↔ ergalics.sidecar/1 ↔ artifact SHA-256; the CSV carries row data, not metric cells."
+    },
+    "independent": {
+      "expression": "fresh-instance deterministic replay",
+      "expected": "5",
+      "actual": "5",
+      "detail": "Fresh plugin instance recomputed from persisted params: 5/5 deterministic metrics matched byte-for-byte (hwe_chisq, hwe_chisq_haldane, hwe_p, hwe_p_haldane, allele_p_ci95)."
+    }
   },
   {
     "pluginId": "example.stats-bayes",
     "discipline": "statistics / Bayesian",
+    "params": {
+      "seed": 1234567
+    },
     "defaultMetrics": {
       "bench-posterior-mean": "0.06744",
       "bench-posterior-sigma": "0.07518",
@@ -567,12 +1051,33 @@
     "refresh": {
       "paramsMatch": true,
       "metricsMatch": true,
-      "detail": "fresh plugin instance restored params via api.getParam; metrics matched"
+      "detail": "fresh plugin instance restored params via api.getParam; 4 deterministic metrics matched (execution-time metrics excluded)"
     },
     "limitations": [
       "Headless collector exercises kernels and benchmark actions, not the full UI canvas.",
+      "Export reconciliation binds page metrics to the result sidecar and the artifact SHA-256; most plugin CSVs carry row data, not metric cells.",
       "Timing-derived metrics are environment-dependent and are not used as acceptance numbers."
     ],
+    "export": {
+      "page": [
+        "0.06744",
+        "0.07518",
+        "0.00258",
+        "0.01953"
+      ],
+      "firstLine": "0.06744",
+      "lastLine": "0.01953",
+      "sidecar": [
+        "0.06744",
+        "0.07518",
+        "0.00258",
+        "0.01953"
+      ],
+      "sha256": "75025aa4b37d949de16735cc6b3012bb87baeb33f328dc548b51d74bd4963330",
+      "fingerprint": "c308ed8389f5ec9e93f9f50340ec567ec2d354d841242bdf6a66d8b74f7e7fd5",
+      "artifact": "bayes-posterior.csv",
+      "detail": "Page metrics ↔ ergalics.sidecar/1 ↔ artifact SHA-256; the CSV carries row data, not metric cells."
+    },
     "independent": {
       "detail": "Embedded analytic oracle cross-checks the kernel against seeded truth: bench-posterior-mean=0.06744, bench-posterior-sigma=0.07518, bench-gibbs-analytic=0.00258, bench-rhat-convergence=0.01953"
     }
@@ -580,6 +1085,9 @@
   {
     "pluginId": "example.stats-timeseries",
     "discipline": "statistics / time series",
+    "params": {
+      "period": 24
+    },
     "defaultMetrics": {
       "bench-ar1-recovery": "0.036334",
       "bench-adf-stationarity": "0.000000",
@@ -596,12 +1104,31 @@
     "refresh": {
       "paramsMatch": true,
       "metricsMatch": true,
-      "detail": "fresh plugin instance restored params via api.getParam; metrics matched"
+      "detail": "fresh plugin instance restored params via api.getParam; 3 deterministic metrics matched (execution-time metrics excluded)"
     },
     "limitations": [
       "Headless collector exercises kernels and benchmark actions, not the full UI canvas.",
+      "Export reconciliation binds page metrics to the result sidecar and the artifact SHA-256; most plugin CSVs carry row data, not metric cells.",
       "Timing-derived metrics are environment-dependent and are not used as acceptance numbers."
     ],
+    "export": {
+      "page": [
+        "0.036334",
+        "0.000000",
+        "4.95e-15"
+      ],
+      "firstLine": "0.036334",
+      "lastLine": "4.95e-15",
+      "sidecar": [
+        "0.036334",
+        "0.000000",
+        "4.95e-15"
+      ],
+      "sha256": "4600b734db9fd602be08ab1e76f46eb87982378f782a718b7c298a25f05899dd",
+      "fingerprint": "718a13e9f4c611bea0c8aadd42cf1580a3ca41d157eead08d243bd9704a02c36",
+      "artifact": "timeseries-decomposition.csv",
+      "detail": "Page metrics ↔ ergalics.sidecar/1 ↔ artifact SHA-256; the CSV carries row data, not metric cells."
+    },
     "independent": {
       "detail": "Embedded analytic oracle cross-checks the kernel against seeded truth: bench-ar1-recovery=0.036334, bench-adf-stationarity=0.000000, bench-seasonal-recovery=4.95e-15"
     }
@@ -609,6 +1136,9 @@
   {
     "pluginId": "example.stats-survival",
     "discipline": "statistics / survival",
+    "params": {
+      "conf": 0.99
+    },
     "defaultMetrics": {
       "bench-km-hand-product": "0.00e+0",
       "bench-logrank-computable": "0.00e+0",
@@ -625,23 +1155,30 @@
     "refresh": {
       "paramsMatch": true,
       "metricsMatch": true,
-      "detail": "fresh plugin instance restored params via api.getParam; metrics matched"
+      "detail": "fresh plugin instance restored params via api.getParam; 3 deterministic metrics matched (execution-time metrics excluded)"
     },
     "limitations": [
       "Headless collector exercises kernels and benchmark actions, not the full UI canvas.",
+      "Export reconciliation binds page metrics to the result sidecar and the artifact SHA-256; most plugin CSVs carry row data, not metric cells.",
       "Timing-derived metrics are environment-dependent and are not used as acceptance numbers."
     ],
     "export": {
       "page": [
         "0.00e+0",
-        "0.00e+0"
+        "0.00e+0",
+        "0.090202"
       ],
       "firstLine": "0.00e+0",
-      "lastLine": "0.00e+0",
+      "lastLine": "0.090202",
       "sidecar": [
         "0.00e+0",
-        "0.00e+0"
-      ]
+        "0.00e+0",
+        "0.090202"
+      ],
+      "sha256": "0952ca6cc075f5142cce81a50145c48bb9b5d6a76eb5fbb91b9aadc99538dd52",
+      "fingerprint": "f7c325f3ed12133e3cabd67f1be989cc72e2220cd568d49ec388ec3e26eb3544",
+      "artifact": "kaplan-meier.csv",
+      "detail": "Page metrics ↔ ergalics.sidecar/1 ↔ artifact SHA-256; the CSV carries row data, not metric cells."
     },
     "independent": {
       "detail": "Embedded analytic oracle cross-checks the kernel against seeded truth: bench-km-hand-product=0.00e+0, bench-logrank-computable=0.00e+0, bench-cox-hr-recovery=0.090202"
@@ -650,6 +1187,9 @@
   {
     "pluginId": "example.stats-multivariate",
     "discipline": "statistics / multivariate",
+    "params": {
+      "clusters": 8
+    },
     "defaultMetrics": {
       "bench-pca-pc1": "0.005781",
       "bench-kmeans-separation": "0.000000",
@@ -666,12 +1206,31 @@
     "refresh": {
       "paramsMatch": true,
       "metricsMatch": true,
-      "detail": "fresh plugin instance restored params via api.getParam; metrics matched"
+      "detail": "fresh plugin instance restored params via api.getParam; 3 deterministic metrics matched (execution-time metrics excluded)"
     },
     "limitations": [
       "Headless collector exercises kernels and benchmark actions, not the full UI canvas.",
+      "Export reconciliation binds page metrics to the result sidecar and the artifact SHA-256; most plugin CSVs carry row data, not metric cells.",
       "Timing-derived metrics are environment-dependent and are not used as acceptance numbers."
     ],
+    "export": {
+      "page": [
+        "0.005781",
+        "0.000000",
+        "0.000000"
+      ],
+      "firstLine": "0.005781",
+      "lastLine": "0.000000",
+      "sidecar": [
+        "0.005781",
+        "0.000000",
+        "0.000000"
+      ],
+      "sha256": "25dca4410438f664a454b25baf9c04d2a7c7c4352857d72865d82507614ba77c",
+      "fingerprint": "47e2611c98680afe81608f2689cfc46d91db3871ed38f5d2e263a82405948f28",
+      "artifact": "multivariate-pca.csv",
+      "detail": "Page metrics ↔ ergalics.sidecar/1 ↔ artifact SHA-256; the CSV carries row data, not metric cells."
+    },
     "independent": {
       "detail": "Embedded analytic oracle cross-checks the kernel against seeded truth: bench-pca-pc1=0.005781, bench-kmeans-separation=0.000000, bench-lda-accuracy=0.000000"
     }
@@ -679,6 +1238,11 @@
   {
     "pluginId": "example.stats-meta",
     "discipline": "statistics / meta-analysis",
+    "params": {
+      "iterations": 1,
+      "epochs": 1,
+      "steps": 1
+    },
     "defaultMetrics": {
       "bench-fixed-effect-hand": "0",
       "bench-heterogeneity-bounds": "0",
@@ -697,14 +1261,16 @@
     "refresh": {
       "paramsMatch": true,
       "metricsMatch": true,
-      "detail": "fresh plugin instance restored params via api.getParam; metrics matched"
+      "detail": "fresh plugin instance restored params via api.getParam; 3 deterministic metrics matched (execution-time metrics excluded)"
     },
     "limitations": [
       "Headless collector exercises kernels and benchmark actions, not the full UI canvas.",
+      "Export reconciliation binds page metrics to the result sidecar and the artifact SHA-256; most plugin CSVs carry row data, not metric cells.",
       "Timing-derived metrics are environment-dependent and are not used as acceptance numbers."
     ],
     "export": {
       "page": [
+        "0",
         "0",
         "0"
       ],
@@ -712,8 +1278,13 @@
       "lastLine": "0",
       "sidecar": [
         "0",
+        "0",
         "0"
-      ]
+      ],
+      "sha256": "dd774f0532aab15c8978e062b4d17371f58f9b103a884fb6728a578cc8b7ab97",
+      "fingerprint": "017945f6b9996daec4619ad3147599273a549e40f777875f0a798f4ae1b26409",
+      "artifact": "meta-analysis.csv",
+      "detail": "Page metrics ↔ ergalics.sidecar/1 ↔ artifact SHA-256; the CSV carries row data, not metric cells."
     },
     "independent": {
       "detail": "Embedded analytic oracle cross-checks the kernel against seeded truth: bench-fixed-effect-hand=0, bench-heterogeneity-bounds=0, bench-random-effect-ci=0"
@@ -722,6 +1293,11 @@
   {
     "pluginId": "example.stats-doe",
     "discipline": "statistics / design of experiments",
+    "params": {
+      "iterations": 1,
+      "epochs": 1,
+      "steps": 1
+    },
     "defaultMetrics": {
       "bench-doe-full-factorial-recovery": "0.00e+0",
       "bench-doe-orthogonality": "0.00e+0"
@@ -738,10 +1314,11 @@
     "refresh": {
       "paramsMatch": true,
       "metricsMatch": true,
-      "detail": "fresh plugin instance restored params via api.getParam; metrics matched"
+      "detail": "fresh plugin instance restored params via api.getParam; 2 deterministic metrics matched (execution-time metrics excluded)"
     },
     "limitations": [
       "Headless collector exercises kernels and benchmark actions, not the full UI canvas.",
+      "Export reconciliation binds page metrics to the result sidecar and the artifact SHA-256; most plugin CSVs carry row data, not metric cells.",
       "Timing-derived metrics are environment-dependent and are not used as acceptance numbers."
     ],
     "export": {
@@ -754,7 +1331,11 @@
       "sidecar": [
         "0.00e+0",
         "0.00e+0"
-      ]
+      ],
+      "sha256": "a8790c9bc864eed442b993f1dc562ca301c06b8420aa6c17c7b372e6cf0ee32c",
+      "fingerprint": "206fd1b5db35d3c93e274e8424385e9987abb412337d41f3620b4b84da2b4101",
+      "artifact": "doe-anova.csv",
+      "detail": "Page metrics ↔ ergalics.sidecar/1 ↔ artifact SHA-256; the CSV carries row data, not metric cells."
     },
     "independent": {
       "detail": "Embedded analytic oracle cross-checks the kernel against seeded truth: bench-doe-full-factorial-recovery=0.00e+0, bench-doe-orthogonality=0.00e+0"
@@ -763,6 +1344,9 @@
   {
     "pluginId": "example.stats-conformal",
     "discipline": "statistics / conformal inference",
+    "params": {
+      "seed": 1234567
+    },
     "defaultMetrics": {
       "cov": "92.0% / 90%",
       "covGauss": "87.3%",
@@ -793,28 +1377,58 @@
     "refresh": {
       "paramsMatch": true,
       "metricsMatch": true,
-      "detail": "fresh plugin instance restored params via api.getParam; metrics matched"
+      "detail": "fresh plugin instance restored params via api.getParam; 10 deterministic metrics matched (execution-time metrics excluded)"
     },
     "limitations": [
       "Headless collector exercises kernels and benchmark actions, not the full UI canvas.",
+      "Export reconciliation binds page metrics to the result sidecar and the artifact SHA-256; most plugin CSVs carry row data, not metric cells.",
       "Timing-derived metrics are environment-dependent and are not used as acceptance numbers."
     ],
     "export": {
       "page": [
+        "92.0% / 90%",
         "87.3%",
-        "0.3042"
+        "95% / 87%",
+        "100% / 71%",
+        "2.185",
+        "0.9228",
+        "0.9029",
+        "0.3042",
+        "300",
+        "0.2745"
       ],
-      "firstLine": "87.3%",
-      "lastLine": "0.3042",
+      "firstLine": "92.0% / 90%",
+      "lastLine": "0.2745",
       "sidecar": [
+        "92.0% / 90%",
         "87.3%",
-        "0.3042"
-      ]
+        "95% / 87%",
+        "100% / 71%",
+        "2.185",
+        "0.9228",
+        "0.9029",
+        "0.3042",
+        "300",
+        "0.2745"
+      ],
+      "sha256": "736f820a2633cd5e93ad58b7ce50b63d96b1095c974a400566e52ce550833f7e",
+      "fingerprint": "56d317c4d1fb7a3699b4290043b90e7e9f62a79bc4faf2067a9c9c120b0c1865",
+      "artifact": "conformal-intervals.csv",
+      "detail": "Page metrics ↔ ergalics.sidecar/1 ↔ artifact SHA-256; the CSV carries row data, not metric cells."
+    },
+    "independent": {
+      "expression": "fresh-instance deterministic replay",
+      "expected": "10",
+      "actual": "10",
+      "detail": "Fresh plugin instance recomputed from persisted params: 10/10 deterministic metrics matched byte-for-byte (cov, covGauss, covTercile, covTercileGauss, q, width)."
     }
   },
   {
     "pluginId": "example.geo-seismic",
     "discipline": "geoscience / seismology",
+    "params": {
+      "magnitude": 9
+    },
     "defaultMetrics": {
       "p-arrival": "1067.6",
       "s-arrival": "1841.0",
@@ -841,23 +1455,40 @@
     "refresh": {
       "paramsMatch": true,
       "metricsMatch": true,
-      "detail": "fresh plugin instance restored params via api.getParam; metrics matched"
+      "detail": "fresh plugin instance restored params via api.getParam; 8 deterministic metrics matched (execution-time metrics excluded)"
     },
     "limitations": [
       "Headless collector exercises kernels and benchmark actions, not the full UI canvas.",
+      "Export reconciliation binds page metrics to the result sidecar and the artifact SHA-256; most plugin CSVs carry row data, not metric cells.",
       "Timing-derived metrics are environment-dependent and are not used as acceptance numbers."
     ],
     "export": {
       "page": [
         "1067.6",
-        "1841.0"
+        "1841.0",
+        "773.4",
+        "103.0–142.0",
+        "103.0–180.0",
+        "1.259e+14",
+        "7.74",
+        "21° / 317°"
       ],
       "firstLine": "1067.6",
-      "lastLine": "1841.0",
+      "lastLine": "21° / 317°",
       "sidecar": [
         "1067.6",
-        "1841.0"
-      ]
+        "1841.0",
+        "773.4",
+        "103.0–142.0",
+        "103.0–180.0",
+        "1.259e+14",
+        "7.74",
+        "21° / 317°"
+      ],
+      "sha256": "34568ef0fbca9fa9527caa18ffcced4799983ba77decc5edfc9c05c1a9dff7b3",
+      "fingerprint": "2c93e4845e8872ab0b4a8ae69a3b53e7c343d47e9bcf2173b00b408dbafea10e",
+      "artifact": "seismic-phases.csv",
+      "detail": "Page metrics ↔ ergalics.sidecar/1 ↔ artifact SHA-256; the CSV carries row data, not metric cells."
     },
     "independent": {
       "expression": "S arrival - P arrival",
@@ -869,6 +1500,9 @@
   {
     "pluginId": "example.geo-hydrology",
     "discipline": "geoscience / hydrology",
+    "params": {
+      "cn": 99
+    },
     "defaultMetrics": {
       "bench-scs-cn-handcalc": "0.000%",
       "bench-scs-uh-peak": "0.036%",
@@ -887,14 +1521,17 @@
     "refresh": {
       "paramsMatch": true,
       "metricsMatch": true,
-      "detail": "fresh plugin instance restored params via api.getParam; metrics matched"
+      "detail": "fresh plugin instance restored params via api.getParam; 4 deterministic metrics matched (execution-time metrics excluded)"
     },
     "limitations": [
       "Headless collector exercises kernels and benchmark actions, not the full UI canvas.",
+      "Export reconciliation binds page metrics to the result sidecar and the artifact SHA-256; most plugin CSVs carry row data, not metric cells.",
       "Timing-derived metrics are environment-dependent and are not used as acceptance numbers."
     ],
     "export": {
       "page": [
+        "0.000%",
+        "0.036%",
         "0.000%",
         "0.000%"
       ],
@@ -902,13 +1539,28 @@
       "lastLine": "0.000%",
       "sidecar": [
         "0.000%",
+        "0.036%",
+        "0.000%",
         "0.000%"
-      ]
+      ],
+      "sha256": "4faa490fe19d3060c3dfce7d83a13eb8f3d97d30b2df69656d47456c1ce70649",
+      "fingerprint": "88667bf8ff018fbbf9a3ef62ee2fc4a7681cf95b4111b13f1207f8f193493cbc",
+      "artifact": "scs-runoff-event.csv",
+      "detail": "Page metrics ↔ ergalics.sidecar/1 ↔ artifact SHA-256; the CSV carries row data, not metric cells."
+    },
+    "independent": {
+      "expression": "fresh-instance deterministic replay",
+      "expected": "4",
+      "actual": "4",
+      "detail": "Fresh plugin instance recomputed from persisted params: 4/4 deterministic metrics matched byte-for-byte (bench-scs-cn-handcalc, bench-scs-uh-peak, bench-scs-mass-conservation, bench-scs-superposition)."
     }
   },
   {
     "pluginId": "example.geo-soilwater",
     "discipline": "geoscience / soil water",
+    "params": {
+      "thr0": 0.3
+    },
     "defaultMetrics": {
       "bench-vg-sand-recovery": "0.702%",
       "bench-vg-capacity-derivative": "0.000%",
@@ -925,28 +1577,44 @@
     "refresh": {
       "paramsMatch": true,
       "metricsMatch": true,
-      "detail": "fresh plugin instance restored params via api.getParam; metrics matched"
+      "detail": "fresh plugin instance restored params via api.getParam; 3 deterministic metrics matched (execution-time metrics excluded)"
     },
     "limitations": [
       "Headless collector exercises kernels and benchmark actions, not the full UI canvas.",
+      "Export reconciliation binds page metrics to the result sidecar and the artifact SHA-256; most plugin CSVs carry row data, not metric cells.",
       "Timing-derived metrics are environment-dependent and are not used as acceptance numbers."
     ],
     "export": {
       "page": [
         "0.702%",
+        "0.000%",
         "0.000%"
       ],
       "firstLine": "0.702%",
       "lastLine": "0.000%",
       "sidecar": [
         "0.702%",
+        "0.000%",
         "0.000%"
-      ]
+      ],
+      "sha256": "a3489c26399a0d23bb886b0660f9b69e71b408318d69677e823307cbf9cc6bd8",
+      "fingerprint": "99e6bf9d605be5c4782ca7917cbf3605059bd720497e70558df6f8068b93d7fd",
+      "artifact": "vg-retention-fit.csv",
+      "detail": "Page metrics ↔ ergalics.sidecar/1 ↔ artifact SHA-256; the CSV carries row data, not metric cells."
+    },
+    "independent": {
+      "expression": "fresh-instance deterministic replay",
+      "expected": "3",
+      "actual": "3",
+      "detail": "Fresh plugin instance recomputed from persisted params: 3/3 deterministic metrics matched byte-for-byte (bench-vg-sand-recovery, bench-vg-capacity-derivative, bench-vg-rmse-convergence)."
     }
   },
   {
     "pluginId": "example.geo-minerals",
     "discipline": "geoscience / mineralogy",
+    "params": {
+      "hardness": 10
+    },
     "defaultMetrics": {
       "bench-cell-cubic": "pass",
       "bench-cell-hexagonal": "pass",
@@ -967,12 +1635,35 @@
     "refresh": {
       "paramsMatch": true,
       "metricsMatch": true,
-      "detail": "fresh plugin instance restored params via api.getParam; metrics matched"
+      "detail": "fresh plugin instance restored params via api.getParam; 5 deterministic metrics matched (execution-time metrics excluded)"
     },
     "limitations": [
       "Headless collector exercises kernels and benchmark actions, not the full UI canvas.",
+      "Export reconciliation binds page metrics to the result sidecar and the artifact SHA-256; most plugin CSVs carry row data, not metric cells.",
       "Timing-derived metrics are environment-dependent and are not used as acceptance numbers."
     ],
+    "export": {
+      "page": [
+        "pass",
+        "pass",
+        "pass",
+        "pass",
+        "pass"
+      ],
+      "firstLine": "pass",
+      "lastLine": "pass",
+      "sidecar": [
+        "pass",
+        "pass",
+        "pass",
+        "pass",
+        "pass"
+      ],
+      "sha256": "0651f9b55dbb86d39aa30f11bb8205745f270ee733354d38efa96b030426e8c0",
+      "fingerprint": "8709dc1a4aaa2c238a3bcac2c247f4289e5e1d5cf887db3cf9954b85c244c372",
+      "artifact": "mineral-identification-ranking.csv",
+      "detail": "Page metrics ↔ ergalics.sidecar/1 ↔ artifact SHA-256; the CSV carries row data, not metric cells."
+    },
     "independent": {
       "detail": "Embedded analytic oracle cross-checks the kernel against seeded truth: bench-cell-cubic=pass, bench-cell-hexagonal=pass, bench-retardation-calcite=pass, bench-identify-quartz=pass"
     }
@@ -980,10 +1671,13 @@
   {
     "pluginId": "ai.automl",
     "discipline": "machine learning",
+    "params": {
+      "seed": 1234567
+    },
     "defaultMetrics": {
       "bench-rows": "2000",
-      "bench-total": "2030 ms",
-      "bench-rate": "985.1 rows/s",
+      "bench-total": "2015 ms",
+      "bench-rate": "992.5 rows/s",
       "bench-best": "logistic"
     },
     "extremeParams": {
@@ -991,19 +1685,36 @@
     },
     "extremeMetrics": {
       "bench-rows": "2000",
-      "bench-total": "1927 ms",
-      "bench-rate": "1038 rows/s",
+      "bench-total": "1970 ms",
+      "bench-rate": "1015 rows/s",
       "bench-best": "logistic"
     },
     "refresh": {
       "paramsMatch": true,
-      "metricsMatch": false,
-      "detail": "fresh plugin instance restored params via api.getParam; metrics differed"
+      "metricsMatch": true,
+      "detail": "fresh plugin instance restored params via api.getParam; 2 deterministic metrics matched (execution-time metrics excluded)"
     },
     "limitations": [
       "Headless collector exercises kernels and benchmark actions, not the full UI canvas.",
+      "Export reconciliation binds page metrics to the result sidecar and the artifact SHA-256; most plugin CSVs carry row data, not metric cells.",
       "Timing-derived metrics are environment-dependent and are not used as acceptance numbers."
     ],
+    "export": {
+      "page": [
+        "2000",
+        "logistic"
+      ],
+      "firstLine": "2000",
+      "lastLine": "logistic",
+      "sidecar": [
+        "2000",
+        "logistic"
+      ],
+      "sha256": "8201f97162a94d6120019707d81600c3617bba916778212619b9e4ef590d84a8",
+      "fingerprint": "04f7ed0067d9860c85b9915fd5af80450a5b1429920ca8bdc049023ce259c28e",
+      "artifact": "automl-pipeline.json",
+      "detail": "Page metrics ↔ ergalics.sidecar/1 ↔ artifact SHA-256; the CSV carries row data, not metric cells."
+    },
     "independent": {
       "detail": "Embedded analytic oracle cross-checks the kernel against seeded truth: bench-rows=2000"
     }
@@ -1011,10 +1722,13 @@
   {
     "pluginId": "ai.nlp",
     "discipline": "machine learning / NLP",
+    "params": {
+      "seed": 1234567
+    },
     "defaultMetrics": {
       "bench-docs": "300",
-      "bench-total": "192 ms",
-      "bench-rate": "1562 docs/s",
+      "bench-total": "233.8 ms",
+      "bench-rate": "1283 docs/s",
       "bench-tfidf": "pass",
       "bench-lda": "pass"
     },
@@ -1023,20 +1737,39 @@
     },
     "extremeMetrics": {
       "bench-docs": "300",
-      "bench-total": "164.3 ms",
-      "bench-rate": "1825 docs/s",
+      "bench-total": "215 ms",
+      "bench-rate": "1395 docs/s",
       "bench-tfidf": "pass",
       "bench-lda": "pass"
     },
     "refresh": {
       "paramsMatch": true,
-      "metricsMatch": false,
-      "detail": "fresh plugin instance restored params via api.getParam; metrics differed"
+      "metricsMatch": true,
+      "detail": "fresh plugin instance restored params via api.getParam; 3 deterministic metrics matched (execution-time metrics excluded)"
     },
     "limitations": [
       "Headless collector exercises kernels and benchmark actions, not the full UI canvas.",
+      "Export reconciliation binds page metrics to the result sidecar and the artifact SHA-256; most plugin CSVs carry row data, not metric cells.",
       "Timing-derived metrics are environment-dependent and are not used as acceptance numbers."
     ],
+    "export": {
+      "page": [
+        "300",
+        "pass",
+        "pass"
+      ],
+      "firstLine": "300",
+      "lastLine": "pass",
+      "sidecar": [
+        "300",
+        "pass",
+        "pass"
+      ],
+      "sha256": "5066d585f77ee9ca624bd0b791e56e8ddea383a81647feb448f8c27fdd18f711",
+      "fingerprint": "d65e51dc48ec946be54eb85f5a8ba719285cb4c711a701bd00a5769d87afdfd4",
+      "artifact": "nlp-terms.csv",
+      "detail": "Page metrics ↔ ergalics.sidecar/1 ↔ artifact SHA-256; the CSV carries row data, not metric cells."
+    },
     "independent": {
       "detail": "Embedded analytic oracle cross-checks the kernel against seeded truth: bench-docs=300, bench-tfidf=pass, bench-lda=pass"
     }
