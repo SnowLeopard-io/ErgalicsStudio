@@ -1,6 +1,15 @@
 /* Research-plugin specs for Engineering. */
 import type { ParamDefinition } from '@ergalics/plugin-sdk';
 import { column, defineSpec, finite, synthetic, type ResearchSpec } from '../shared/researchPlugin';
+import {
+  weibullB10,
+  weibullCdf,
+  weibullFitMLE,
+  weibullFitRegression,
+  weibullHazard,
+  weibullMtbf,
+  weibullReliability,
+} from '../shared/reliability';
 
 const num = (key: string, en: string, zh: string, value: number, min: number, max: number, step: number): ParamDefinition =>
   ({ key, label: en, labelI18n: { 'zh-CN': zh, 'en-US': en }, type: 'range', min, max, step, value });
@@ -116,30 +125,77 @@ const reliability = defineSpec({
   columns: [{ name: 'life', en: 'Time to failure', zh: '失效时间', role: 'y', required: true }],
   sample: [{ life: 10 }, { life: 20 }, { life: 35 }, { life: 60 }],
   generate: (seed) => synthetic(seed, 30, ['life'], (rng) => [50 * (-Math.log(Math.max(1e-9, 1 - rng()))) ** (1 / 2)]),
-  params: [],
+  primaryMetric: 'shape_beta',
+  params: [
+    {
+      key: 'method', label: 'Estimator', labelI18n: { 'zh-CN': '参数估计法', 'en-US': 'Estimator' },
+      type: 'select', value: 'mle',
+      options: [
+        { value: 'mle', label: 'Maximum likelihood', labelI18n: { 'zh-CN': '极大似然', 'en-US': 'Maximum likelihood' } },
+        { value: 'regression', label: 'Log–log regression', labelI18n: { 'zh-CN': '双对数回归', 'en-US': 'Log–log regression' } },
+      ],
+    },
+    num('missionTime', 'Mission time t', '任务时间 t', 50, 1, 1000, 1),
+    num('confidence', 'Confidence level', '置信水平', 0.95, 0.5, 0.999, 0.005),
+  ],
   run(input) {
     const life = finite(column(input, 'life')).sort((a, b) => a - b);
-    const n = life.length;
-    const xs: number[] = []; const ys: number[] = [];
-    life.forEach((v, i) => {
-      const F = (i + 1 - 0.3) / (n + 0.4);
-      xs.push(Math.log(Math.max(1e-9, v)));
-      ys.push(Math.log(-Math.log(Math.max(1e-9, 1 - F))));
-    });
-    const mx = xs.reduce((a, b) => a + b, 0) / n; const my = ys.reduce((a, b) => a + b, 0) / n;
-    let sxy = 0; let sxx = 0;
-    for (let i = 0; i < n; i += 1) { sxy += (xs[i]! - mx) * (ys[i]! - my); sxx += (xs[i]! - mx) ** 2; }
-    const beta = sxx > 0 ? sxy / sxx : NaN;
-    const eta = Math.exp((my - beta * mx) / beta);
-    const reliabilityCurve = life.map((v) => Math.exp(-((v / eta) ** beta)));
+    const method = String(input.params.method ?? 'mle');
+    const missionTime = Math.max(0, Number(input.params.missionTime ?? 50));
+    const confidence = Math.min(0.999, Math.max(0.5, Number(input.params.confidence ?? 0.95)));
+    const fit = method === 'regression'
+      ? weibullFitRegression(life, confidence)
+      : weibullFitMLE(life, confidence);
+    const beta = fit.beta;
+    const eta = fit.eta;
+    const reliabilityCurve = life.map((v) => weibullReliability(v, beta, eta));
+    const hazardCurve = life.map((v) => weibullHazard(v, beta, eta));
+    const warnings: Array<[string, string]> = [];
+    if (!fit.converged) {
+      warnings.push([
+        'The Weibull fit did not converge — the parameters and everything derived from them are unreliable.',
+        'Weibull 拟合未收敛，参数及其派生量不可靠。',
+      ]);
+    }
+    if (life.length < 20) {
+      warnings.push([
+        `Only ${life.length} failure(s): Weibull parameters with fewer than 20 observations are unstable.`,
+        `仅 ${life.length} 个失效观测，少于 20 个时 Weibull 参数不稳定。`,
+      ]);
+    }
+    if (Number.isFinite(beta) && beta < 1) {
+      warnings.push([
+        `The shape β = ${beta.toFixed(2)} is below 1: the hazard is decreasing, so failures are concentrated early (infant mortality).`,
+        `形状 β = ${beta.toFixed(2)} 小于 1，失效率递减，失效集中在早期（婴儿死亡率型）。`,
+      ]);
+    }
+    const pct = (confidence * 100).toFixed(0);
     return {
       metrics: [
         { key: 'shape_beta', en: 'Weibull shape β', zh: 'Weibull 形状 β', value: beta },
+        { key: 'shape_beta_se', en: 'Shape β std. error', zh: '形状 β 标准误', value: fit.betaStdError },
+        { key: 'shape_beta_ci_low', en: `Shape β lower ${pct}%`, zh: `形状 β 下限 ${pct}%`, value: fit.betaCiLower },
+        { key: 'shape_beta_ci_high', en: `Shape β upper ${pct}%`, zh: `形状 β 上限 ${pct}%`, value: fit.betaCiUpper },
         { key: 'scale_eta', en: 'Weibull scale η', zh: 'Weibull 尺度 η', value: eta },
-        { key: 'mtbf', en: 'Mean time to failure', zh: '平均失效时间', value: eta * (1 / beta) * Math.exp(0 + 1 / beta) },
+        { key: 'scale_eta_se', en: 'Scale η std. error', zh: '尺度 η 标准误', value: fit.etaStdError },
+        { key: 'mtbf', en: 'Mean time to failure', zh: '平均失效时间', value: weibullMtbf(beta, eta) },
+        { key: 'b10_life', en: 'B10 life', zh: 'B10 寿命', value: weibullB10(beta, eta) },
+        { key: 'mission_time', en: 'Mission time', zh: '任务时间', value: missionTime },
+        { key: 'reliability_at_mission', en: `R(t) at ${missionTime}`, zh: `t = ${missionTime} 时的可靠度`, value: weibullReliability(missionTime, beta, eta) },
+        { key: 'failure_prob_mission', en: 'Failure probability', zh: '失效概率', value: weibullCdf(missionTime, beta, eta) },
+        { key: 'hazard_at_mission', en: 'Hazard at t', zh: 't 处失效率', value: weibullHazard(missionTime, beta, eta) },
+        { key: 'observations', en: 'Failures', zh: '失效数', value: fit.n },
       ],
-      series: [{ key: 'reliability', en: 'Reliability R(t)', zh: '可靠度 R(t)', points: life.map((v, i) => ({ x: v, y: reliabilityCurve[i]! })), kind: 'line' }],
-      csv: { baseName: 'eng-reliability', header: ['life', 'reliability'], rows: life.map((v, i) => [v, reliabilityCurve[i] ?? '']) },
+      series: [
+        { key: 'reliability', en: 'Reliability R(t)', zh: '可靠度 R(t)', points: life.map((v, i) => ({ x: v, y: reliabilityCurve[i]! })), kind: 'line' },
+        { key: 'hazard', en: 'Hazard h(t)', zh: '失效率 h(t)', points: life.map((v, i) => ({ x: v, y: hazardCurve[i]! })), kind: 'line', color: '#ef6f6c' },
+      ],
+      csv: {
+        baseName: 'eng-reliability',
+        header: ['life', 'reliability', 'hazard'],
+        rows: life.map((v, i) => [v, reliabilityCurve[i] ?? '', hazardCurve[i] ?? '']),
+      },
+      ...(warnings.length ? { warnings } : {}),
     };
   },
 });
