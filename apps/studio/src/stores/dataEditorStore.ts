@@ -520,7 +520,7 @@ export const useDataEditorStore = create<DataEditorStore>((set, get) => ({
     return get().ingestForPlugin({
       pluginId,
       schemaId: schema.id,
-      fileName: `${schema.id}-template${ext}`,
+      fileName: `${pluginId.replace(/^example\./, '')}-${schema.id === 'primary' ? '' : `${schema.id}-`}template${ext}`,
       text,
       origin: 'example',
     });

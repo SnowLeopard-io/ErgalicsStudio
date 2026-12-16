@@ -71,6 +71,7 @@ export const BUILTIN_PLUGIN_DATA_SCHEMAS: Readonly<
   'example.stats-multivariate': {
     preset: 'ergalics:tabular/multi-numeric',
     overrides: {
+      minRows: 3,
       title: 'Multivariate Observations',
       titleI18n: { 'zh-CN': '多元统计观测矩阵', 'en-US': 'Multivariate Observations' },
     },
@@ -99,6 +100,7 @@ export const BUILTIN_PLUGIN_DATA_SCHEMAS: Readonly<
   'example.astro-transit': {
     preset: 'ergalics:tabular/xy-error',
     overrides: {
+      minRows: 20,
       title: 'Exoplanet Light Curve',
       titleI18n: { 'zh-CN': '凌星光变曲线 (time, flux, err)', 'en-US': 'Transit Light Curve' },
     },
@@ -106,6 +108,7 @@ export const BUILTIN_PLUGIN_DATA_SCHEMAS: Readonly<
   'example.astro-hrdiagram': {
     preset: 'ergalics:tabular/xy-series',
     overrides: {
+      minRows: 5,
       title: 'HR Diagram Star Table',
       titleI18n: { 'zh-CN': '赫罗图恒星色-星等表', 'en-US': 'HR Diagram Star Table' },
     },
@@ -115,6 +118,7 @@ export const BUILTIN_PLUGIN_DATA_SCHEMAS: Readonly<
   'example.bio-enzyme': {
     preset: 'ergalics:tabular/xy-series',
     overrides: {
+      minRows: 4,
       title: 'Enzyme Kinetics ([S], v₀)',
       titleI18n: { 'zh-CN': '酶动力学曲线 ([S], v₀)', 'en-US': 'Enzyme Kinetics ([S], v0)' },
     },
@@ -147,6 +151,7 @@ export const BUILTIN_PLUGIN_DATA_SCHEMAS: Readonly<
   'example.chem-reaction-order': {
     preset: 'ergalics:tabular/xy-series',
     overrides: {
+      minRows: 3,
       title: 'Reaction Kinetics (t, c)',
       titleI18n: { 'zh-CN': '反应级数浓度-时间表 (t, c)', 'en-US': 'Reaction Kinetics (t, c)' },
     },
@@ -154,6 +159,7 @@ export const BUILTIN_PLUGIN_DATA_SCHEMAS: Readonly<
   'example.mats-mech': {
     preset: 'ergalics:tabular/xy-series',
     overrides: {
+      minRows: 5,
       title: 'Stress-Strain Curve',
       titleI18n: { 'zh-CN': '应力-应变曲线 (strain, stress)', 'en-US': 'Stress-Strain Curve' },
     },
@@ -161,6 +167,7 @@ export const BUILTIN_PLUGIN_DATA_SCHEMAS: Readonly<
   'example.mats-thermal': {
     preset: 'ergalics:tabular/xy-series',
     overrides: {
+      minRows: 8,
       title: 'Thermal Analysis Curve',
       titleI18n: { 'zh-CN': '热分析曲线 (temperature, signal)', 'en-US': 'Thermal Analysis Curve' },
     },
@@ -198,6 +205,7 @@ export const BUILTIN_PLUGIN_DATA_SCHEMAS: Readonly<
   'example.geo-soilwater': {
     preset: 'ergalics:tabular/xy-series',
     overrides: {
+      minRows: 5,
       title: 'Soil Water Retention (h, theta)',
       titleI18n: { 'zh-CN': '土壤水分特征曲线 (吸力, 含水率)', 'en-US': 'Soil Water Retention' },
     },
@@ -205,6 +213,7 @@ export const BUILTIN_PLUGIN_DATA_SCHEMAS: Readonly<
   'example.env-predator-prey': {
     preset: 'ergalics:tabular/multi-numeric',
     overrides: {
+      minRows: 8,
       title: 'Predator-Prey Population Series',
       titleI18n: { 'zh-CN': '捕食者-猎物种群时序表', 'en-US': 'Predator-Prey Series' },
     },

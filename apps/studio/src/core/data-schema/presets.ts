@@ -1297,17 +1297,69 @@ export const SHARED_DATA_PRESETS: Readonly<Record<string, PluginDataSchema>> = {
 };
 
 /** Resolve a single `PluginDataSchemaSpec` (inline or preset ref) to concrete schema. */
+/**
+ * Template rows must be long enough for every plugin's own runtime minimum
+ * (some require 8–20 observations). Extend short tabular presets with
+ * deterministic, lightly perturbed rows so "insert template" always produces
+ * an importable dataset rather than a 3–5 row token sample.
+ */
+const TEMPLATE_ROW_TARGET = 24;
+
+function expandTabularSampleRows(schema: PluginDataSchema): PluginDataSchema {
+  if (schema.kind !== 'tabular') return schema;
+  // Categorical / edge-list templates (sankey, treemap, …) carry semantic
+  // relationships in their rows. Perturbing or cycling those rows creates
+  // duplicate labels and broken flows — leave them authored as-is.
+  const propMap = (schema.rowSchema?.properties ?? {}) as Record<string, {
+    type?: string;
+    enum?: unknown[];
+    'x-ergalics'?: { role?: string };
+  }>;
+  const props = Object.values(propMap);
+  const categorical = props.filter((p) => p.type === 'string' || (p.enum?.length ?? 0) > 0);
+  // Plain group labels are safe to repeat; edge lists / label-size trees are not.
+  if (categorical.some((p) => p['x-ergalics']?.role !== 'group')) return schema;
+  const base = schema.sampleRows;
+  if (!Array.isArray(base) || base.length === 0) return schema;
+  const target = Math.max(TEMPLATE_ROW_TARGET, schema.minRows ?? 0);
+  if (base.length >= target) return schema;
+  let state = 0x9e3779b9;
+  const next = () => {
+    state = (Math.imul(state, 1664525) + 1013904223) >>> 0;
+    return state / 4294967296;
+  };
+  const rows = [...base];
+  while (rows.length < target) {
+    const source = base[rows.length % base.length]!;
+    const row: Record<string, unknown> = {};
+    for (const [key, value] of Object.entries(source)) {
+      if (typeof value === 'number' && Number.isFinite(value)) {
+        const scale = 0.92 + next() * 0.16;
+        const jitter = (next() - 0.5) * Math.max(0.01, Math.abs(value) * 0.04);
+        const perturbed = Number((value * scale + jitter).toPrecision(12));
+        row[key] = propMap[key]?.type === 'integer' ? Math.round(perturbed) : perturbed;
+      } else {
+        row[key] = value;
+      }
+    }
+    rows.push(row as (typeof base)[number]);
+  }
+  return { ...schema, sampleRows: rows };
+}
+
 export function resolveDataSchemaSpec(spec: PluginDataSchemaSpec): PluginDataSchema | null {
-  if (!isPresetRef(spec)) return spec;
+  if (!isPresetRef(spec)) return expandTabularSampleRows(spec);
   const base = SHARED_DATA_PRESETS[spec.preset];
   if (!base) return null;
-  if (!spec.overrides) return base;
-  return {
-    ...base,
-    ...spec.overrides,
-    // Keep presetId traceable unless explicitly overridden.
-    presetId: spec.overrides.presetId ?? base.presetId ?? spec.preset,
-  } as PluginDataSchema;
+  const resolved = spec.overrides
+    ? ({
+        ...base,
+        ...spec.overrides,
+        // Keep presetId traceable unless explicitly overridden.
+        presetId: spec.overrides.presetId ?? base.presetId ?? spec.preset,
+      } as PluginDataSchema)
+    : base;
+  return expandTabularSampleRows(resolved);
 }
 
 /** Resolve all declared `PluginDataSchema` entries for a plugin manifest. */

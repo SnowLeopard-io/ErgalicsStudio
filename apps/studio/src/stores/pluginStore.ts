@@ -130,6 +130,30 @@ const runningParamUpdates = new Set<string>();
  * sees no change, updateParams skips the recompute, nothing republishes —
  * and the Σ strip would stay hidden until the next real run.
  */
+/** Strip command buttons from a param payload; only data inputs invalidate results. */
+export function dataParamsFromPayload(
+  defs: ReadonlyArray<{ key: string; type?: string }>,
+  payload: Record<string, unknown>,
+): Record<string, unknown> {
+  const actionKeys = new Set(defs.filter((d) => d.type === 'button').map((d) => d.key));
+  const data: Record<string, unknown> = {};
+  for (const [key, value] of Object.entries(payload)) {
+    if (!actionKeys.has(key)) data[key] = value;
+  }
+  return data;
+}
+
+/** True only when a payload changes real inputs (commands never invalidate). */
+export function shouldInvalidateOutputs(
+  defs: ReadonlyArray<{ key: string; type?: string }>,
+  prev: Record<string, unknown> | undefined,
+  payload: Record<string, unknown>,
+): boolean {
+  const data = dataParamsFromPayload(defs, payload);
+  if (Object.keys(data).length === 0) return false;
+  return prev === undefined || !sameParams(prev, data);
+}
+
 function flushParamUpdates(id: string, plugin: Plugin): void {
   if (runningParamUpdates.has(id)) return;
   const payload = pendingParamUpdates.get(id);
@@ -143,8 +167,15 @@ function flushParamUpdates(id: string, plugin: Plugin): void {
     const defs = (await plugin.getParams?.()) ?? [];
     assertPluginParamUnits(defs, payload);
     const prev = lastParams.get(id);
-    const changed = prev === undefined || !sameParams(prev, payload);
-    lastParams.set(id, { ...payload });
+    // Button presses (Run / Export / Send to Figure Studio) are commands, not
+    // data changes. Comparing the whole payload made each click look like a
+    // parameter edit, clearing the Σ strip even though the analysis was still
+    // valid. Track only real inputs for invalidation + persistence.
+    const dataPayload = dataParamsFromPayload(defs, payload);
+    // A pure command payload (first interaction after loading data, before any
+    // slider event) has no data to compare — never invalidate results for it.
+    const changed = shouldInvalidateOutputs(defs, prev, payload);
+    if (Object.keys(dataPayload).length > 0) lastParams.set(id, dataPayload);
     if (changed) {
       clearScienceOutputs(id);
       // Persist the accepted param batch into the project snapshot so a refresh
@@ -152,7 +183,7 @@ function flushParamUpdates(id: string, plugin: Plugin): void {
       // left behind. Previously only host/api-driven `setParam` did this — UI
       // slider/toggle changes went straight to the plugin and were never written
       // back, so a refresh silently reverted to the plugin defaults.
-      useProjectStore.getState().setPluginParamValues(id, payload);
+      useProjectStore.getState().setPluginParamValues(id, dataPayload);
     }
     await plugin.updateParams?.(payload);
   })()
