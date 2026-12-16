@@ -791,7 +791,13 @@ export function createResearchPlugin(spec: ResearchSpec): Plugin {
         value: typeof m.value === 'number' ? fmtMetric(m.value) : m.value,
         hint: this.zh ? m.hintZh : m.hintEn,
       }));
-      setScienceOutputs(spec.id, metrics);
+      // The resolved parameters and the seed travel with the numbers: a
+      // ResultRecord that only carries the metrics the user happened to
+      // touch cannot be reproduced.
+      setScienceOutputs(spec.id, metrics, {
+        params: { ...this.state },
+        seed: Number(this.state.seed ?? 42),
+      });
       this.publishArtifacts(result);
     }
 

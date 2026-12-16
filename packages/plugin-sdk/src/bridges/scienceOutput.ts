@@ -40,6 +40,26 @@ export interface ScienceOutputEntry {
   /** Publish counter — bumps on every setScienceOutputs so the UI can replay
    *  its entrance animation when genuinely fresh numbers arrive. */
   seq: number;
+  /**
+   * The resolved parameters that produced these numbers.
+   *
+   * A ResultRecord is only reproducible if it carries the parameters that
+   * were actually in force — including the ones the user never touched.
+   * The host stores this snapshot in the record.
+   */
+  params?: Record<string, string | number | boolean>;
+  /** The seed that produced these numbers, when the computation is stochastic. */
+  seed?: number;
+}
+
+/**
+ * Extra context a publisher can attach to a set of metrics.
+ */
+export interface ScienceOutputContext {
+  /** Resolved parameter values, including defaults. */
+  params?: Record<string, string | number | boolean>;
+  /** Random seed used by the computation. */
+  seed?: number;
 }
 
 type Listener = (snapshot: Record<string, ScienceOutputEntry>) => void;
@@ -70,7 +90,11 @@ function emit(): void {
 // The result store registers a publisher at boot. Keeping the callback here
 // (instead of importing the store) avoids a store → core → store cycle while
 // still guaranteeing every metrics publish produces a ResultRecord.
-export type ResultPublisher = (pluginId: string, metrics: ScienceMetric[]) => { resultId: string };
+export type ResultPublisher = (
+  pluginId: string,
+  metrics: ScienceMetric[],
+  context?: ScienceOutputContext,
+) => { resultId: string };
 let resultPublisher: ResultPublisher | null = null;
 
 export function setResultPublisher(publisher: ResultPublisher | null): void {
@@ -82,7 +106,11 @@ export function setResultPublisher(publisher: ResultPublisher | null): void {
  * empty array or call `clearScienceOutputs` when the plugin has no valid
  * results (e.g. no data loaded) so stale conclusions never linger.
  */
-export function setScienceOutputs(pluginId: string, metrics: ScienceMetric[]): void {
+export function setScienceOutputs(
+  pluginId: string,
+  metrics: ScienceMetric[],
+  context?: ScienceOutputContext,
+): void {
   if (metrics.length === 0) {
     if (outputs.delete(pluginId)) emit();
     return;
@@ -100,7 +128,7 @@ export function setScienceOutputs(pluginId: string, metrics: ScienceMetric[]): v
   if (unchanged && (!resultPublisher || prev?.resultId)) return;
   let resultId = prev?.resultId;
   try {
-    resultId = resultPublisher?.(pluginId, metrics)?.resultId ?? resultId;
+    resultId = resultPublisher?.(pluginId, metrics, context)?.resultId ?? resultId;
   } catch {
     // Provenance must never take down a computation; the numbers still show.
   }
@@ -109,6 +137,8 @@ export function setScienceOutputs(pluginId: string, metrics: ScienceMetric[]): v
     metrics,
     updatedAt: unchanged ? (prev?.updatedAt ?? Date.now()) : Date.now(),
     ...(resultId ? { resultId } : {}),
+    ...(context?.params ? { params: { ...context.params } } : {}),
+    ...(context?.seed !== undefined ? { seed: context.seed } : {}),
     seq: unchanged ? (prev?.seq ?? 0) : (prev?.seq ?? 0) + 1,
   });
   emit();

@@ -48,7 +48,7 @@ interface ResultStore {
   /** Fast lookup of the last result id per plugin. */
   latestByPlugin: Record<string, string>;
   publishResult: (args: CreateResultRecordArgs) => ResultRecord;
-  publishMetrics: (pluginId: string, metrics: ScienceMetric[]) => ResultRecord;
+  publishMetrics: (pluginId: string, metrics: ScienceMetric[], context?: { params?: Record<string, string | number | boolean>; seed?: number }) => ResultRecord;
   getResult: (resultId: string) => ResultRecord | undefined;
   getLatest: (pluginId: string) => ResultRecord | undefined;
   compare: (originalId: string, reproduced: ResultRecord) => ResultComparisonRow[];
@@ -122,10 +122,16 @@ export const useResultStore = create<ResultStore>((set, get) => ({
   /**
    * Adapter for the existing `setScienceOutputs` bus: every plugin that
    * publishes metrics gets a ResultRecord without changing plugin code.
+   *
+   * The publisher context carries the resolved parameters and the seed, so
+   * the record captures what actually produced the numbers — including the
+   * defaults the user never touched.
    */
-  publishMetrics: (pluginId, metrics) =>
+  publishMetrics: (pluginId, metrics, context) =>
     get().publishResult({
       pluginId,
+      ...(context?.params ? { params: { ...context.params } } : {}),
+      ...(context?.seed !== undefined ? { seed: context.seed } : {}),
       metrics: metrics.map((m) => ({
         key: m.key,
         label: m.label,
@@ -193,15 +199,14 @@ export const withExamplePreview = withAuditSuppressed;
 
 /** Register the metrics→record bridge once at app boot. */
 export function initResultStore(): void {
-  setResultPublisher((pluginId, metrics) => {
+  setResultPublisher((pluginId, metrics, context) => {
     if (isAuditSuppressed()) {
       // Empty id clears any stale provenance on this plugin's output: the
       // preview numbers must not inherit an earlier research run's badge.
       return { resultId: '' };
     }
-    return useResultStore.getState().publishMetrics(pluginId, metrics);
-  });
-  setExportSidecarHook((fileName, data, _mimeType, pluginId) => {
+    return useResultStore.getState().publishMetrics(pluginId, metrics, context);
+  });  setExportSidecarHook((fileName, data, _mimeType, pluginId) => {
     const match = /\.(svg|png|pdf|csv)$/i.exec(fileName);
     if (!match) return;
     const record = useResultStore.getState().getLatest(pluginId);
