@@ -2,6 +2,7 @@
 import type { ParamDefinition } from '@ergalics/plugin-sdk';
 import { column, defineSpec, finite, synthetic, type ResearchSpec } from '../shared/researchPlugin';
 import { fitLinearModel } from '../shared/inference';
+import { bootstrapRows } from '../shared/bootstrap';
 
 const num = (key: string, en: string, zh: string, value: number, min: number, max: number, step: number): ParamDefinition =>
   ({ key, label: en, labelI18n: { 'zh-CN': zh, 'en-US': en }, type: 'range', min, max, step, value });
@@ -218,11 +219,11 @@ const regression = defineSpec({
 const causal = defineSpec({
   id: 'example.stats-causal', en: 'Causal Inference', zh: '因果推断',
   discipline: 'stats', tier: 'quasi-research',
-  desc: ['Propensity-score overlap weighting and inverse-probability-weighted average treatment effect.',
-    '倾向得分重叠加权与逆概率加权平均处理效应。'],
-  notes: ['A logistic propensity model predicts treatment from covariates; IPW weights treated by 1/e and controls by 1/(1−e). The ATT is the weighted mean difference.',
-    'Logistic 倾向模型由协变量预测处理；IPW 对处理组加权 1/e、对照组加权 1/(1−e)；ATT 为加权均值差。'],
-  benchmarks: ['propensity-logistic', 'ipw-att', 'overlap-diagnostic'],
+  desc: ['Propensity-score overlap weighting and inverse-probability-weighted average treatment effect with a bootstrap interval.',
+    '倾向得分重叠加权与逆概率加权平均处理效应，含 Bootstrap 置信区间。'],
+  notes: ['A logistic propensity model predicts treatment from covariates; IPW weights treated by 1/e and controls by 1/(1−e). The ATT is the weighted mean difference. A percentile bootstrap over rows gives the interval.',
+    'Logistic 倾向模型由协变量预测处理；IPW 对处理组加权 1/e、对照组加权 1/(1−e)；ATT 为加权均值差。行级 Bootstrap 给出置信区间。'],
+  benchmarks: ['propensity-logistic', 'ipw-att', 'overlap-diagnostic', 'att-bootstrap-interval'],
   columns: [
     { name: 'treated', en: 'Treatment (0/1)', zh: '处理 (0/1)', role: 'group', required: true },
     { name: 'covariate', en: 'Covariate', zh: '协变量', role: 'x', required: true },
@@ -234,44 +235,160 @@ const causal = defineSpec({
     const tr = rng() < 1 / (1 + Math.exp(-(cov - 2.5))) ? 1 : 0;
     return [tr, cov, 3 + 2 * cov + 2 * tr + (rng() - 0.5) * 2];
   }),
-  params: [],
+  params: [
+    {
+      key: 'trim', label: 'Propensity trimming', labelI18n: { 'zh-CN': '倾向得分截断', 'en-US': 'Propensity trimming' },
+      type: 'range', min: 0.01, max: 0.2, step: 0.01, value: 0.05,
+    },
+    {
+      key: 'bootstrap', label: 'Bootstrap replicates', labelI18n: { 'zh-CN': 'Bootstrap 重抽样次数', 'en-US': 'Bootstrap replicates' },
+      type: 'range', min: 0, max: 1000, step: 50, value: 200,
+    },
+    {
+      key: 'confidence', label: 'Confidence level', labelI18n: { 'zh-CN': '置信水平', 'en-US': 'Confidence level' },
+      type: 'range', min: 0.5, max: 0.999, step: 0.005, value: 0.95,
+    },
+  ],
   run(input) {
-    const tr = finite(column(input, 'treated'));
-    const cov = finite(column(input, 'covariate'));
-    const out = finite(column(input, 'outcome'));
-    // Logistic propensity by IRLS: p = sigmoid(b0 + b1*cov).
-    let b0 = 0; let b1 = 0;
-    for (let it = 0; it < 30; it += 1) {
-      let a00 = 0; let a01 = 0; let a11 = 0; let g0 = 0; let g1 = 0;
-      tr.forEach((yy, i) => {
-        const p = 1 / (1 + Math.exp(-(b0 + b1 * cov[i]!)));
-        const w = Math.max(1e-6, p * (1 - p));
-        a00 += w; a01 += w * cov[i]!; a11 += w * cov[i]! ** 2;
-        g0 += yy - p; g1 += (yy - p) * cov[i]!;
-      });
-      const det = a00 * a11 - a01 * a01;
-      if (Math.abs(det) < 1e-12) break;
-      b0 += (a11 * g0 - a01 * g1) / det;
-      b1 += (-a01 * g0 + a00 * g1) / det;
+    const trAll = column(input, 'treated');
+    const covAll = column(input, 'covariate');
+    const outAll = column(input, 'outcome');
+    const trim = Math.min(0.2, Math.max(0.01, Number(input.params.trim ?? 0.05)));
+    const replicates = Math.max(0, Math.floor(Number(input.params.bootstrap ?? 200)));
+    const confidence = Math.min(0.999, Math.max(0.5, Number(input.params.confidence ?? 0.95)));
+    const seed = Number(input.params.seed ?? 42) >>> 0;
+
+    // Rows where every used column is finite.
+    const rows: number[][] = [];
+    for (let i = 0; i < trAll.length; i += 1) {
+      const t = trAll[i]!; const c = covAll[i]; const o = outAll[i];
+      if (!Number.isFinite(t) || c === undefined || !Number.isFinite(c)) continue;
+      if (o === undefined || !Number.isFinite(o)) continue;
+      rows.push([t, c, o]);
     }
-    const propensity = cov.map((v) => 1 / (1 + Math.exp(-(b0 + b1 * v))));
-    let wSum1 = 0; let wSum0 = 0; let y1 = 0; let y0 = 0;
-    tr.forEach((t, i) => {
-      const e = Math.max(0.01, Math.min(0.99, propensity[i]!));
-      if (t === 1) { const w = 1 / e; wSum1 += w; y1 += w * out[i]!; }
-      else { const w = 1 / (1 - e); wSum0 += w; y0 += w * out[i]!; }
-    });
-    const att = y1 / wSum1 - y0 / wSum0;
-    const overlap = propensity.filter((e) => e > 0.1 && e < 0.9).length / propensity.length;
+    if (rows.length < 10) {
+      return {
+        metrics: [
+          { key: 'att', en: 'IPW ATT', zh: 'IPW 平均处理效应', value: NaN },
+          { key: 'n', en: 'Units', zh: '个体数', value: rows.length },
+        ],
+        warnings: [['Too few complete rows for a propensity model.', '完整行数过少，无法拟合倾向模型。']],
+      };
+    }
+
+    /** Logistic propensity by IRLS: p = sigmoid(b0 + b1·cov). */
+    const fitPropensity = (data: number[][]) => {
+      let b0 = 0; let b1 = 0;
+      let converged = false;
+      for (let it = 0; it < 100; it += 1) {
+        let a00 = 0; let a01 = 0; let a11 = 0; let g0 = 0; let g1 = 0;
+        for (const [ty, cx] of data) {
+          const p = 1 / (1 + Math.exp(-(b0 + b1 * cx!)));
+          const w = Math.max(1e-6, p * (1 - p));
+          a00 += w; a01 += w * cx!; a11 += w * cx! ** 2;
+          g0 += ty! - p; g1 += (ty! - p) * cx!;
+        }
+        const det = a00 * a11 - a01 * a01;
+        if (Math.abs(det) < 1e-12) break;
+        const d0 = (a11 * g0 - a01 * g1) / det;
+        const d1 = (-a01 * g0 + a00 * g1) / det;
+        b0 += d0; b1 += d1;
+        if (Math.hypot(d0, d1) < 1e-8) { converged = true; break; }
+      }
+      return { b0, b1, converged };
+    };
+
+    const propensityOf = (data: number[][], b0: number, b1: number) =>
+      data.map((r) => 1 / (1 + Math.exp(-(b0 + b1 * r[1]!))));
+
+    /** IPW average treatment effect on the treated. */
+    const attOf = (data: number[][], e: number[]) => {
+      let wSum1 = 0; let wSum0 = 0; let y1 = 0; let y0 = 0;
+      for (let i = 0; i < data.length; i += 1) {
+        const raw = e[i]!;
+        if (!Number.isFinite(raw)) continue;
+        const p = Math.min(1 - trim, Math.max(trim, raw));
+        if (data[i]![0] === 1) { const w = 1 / p; wSum1 += w; y1 += w * data[i]![2]!; }
+        else { const w = 1 / (1 - p); wSum0 += w; y0 += w * data[i]![2]!; }
+      }
+      if (wSum1 <= 0 || wSum0 <= 0) return NaN;
+      return y1 / wSum1 - y0 / wSum0;
+    };
+
+    const model = fitPropensity(rows);
+    const propensity = propensityOf(rows, model.b0, model.b1);
+    const att = attOf(rows, propensity);
+
+    const inBand = propensity.filter((e) => e > trim && e < 1 - trim).length;
+    const overlap = inBand / propensity.length;
+
+    const warnings: Array<[string, string]> = [];
+    if (!model.converged) {
+      warnings.push(['The propensity model did not converge within 100 IRLS iterations.', '倾向模型在 100 次 IRLS 迭代内未收敛。']);
+    }
+    if (overlap < 0.5) {
+      warnings.push([
+        `Only ${(overlap * 100).toFixed(0)}% of units have overlapping propensity — the causal estimate is fragile.`,
+        `仅 ${(overlap * 100).toFixed(0)}% 的个体倾向得分重叠，因果估计较为脆弱。`,
+      ]);
+    }
+
+    let ciLower = NaN;
+    let ciUpper = NaN;
+    let bootSe = NaN;
+    let validReplicates = 0;
+    if (replicates >= 20) {
+      const boot = bootstrapRows(rows, (sample) => {
+        const m = fitPropensity(sample);
+        return attOf(sample, propensityOf(sample, m.b0, m.b1));
+      }, { replicates, seed, confidenceLevel: confidence });
+      ciLower = boot.ciLower;
+      ciUpper = boot.ciUpper;
+      bootSe = boot.stdError;
+      validReplicates = boot.validReplicates;
+      if (boot.failedReplicates > 0) {
+        warnings.push([
+          `${boot.failedReplicates} bootstrap replicate(s) produced no finite estimate and were excluded.`,
+          `${boot.failedReplicates} 次 Bootstrap 重抽样未能给出有限估计，已被剔除。`,
+        ]);
+      }
+      if (validReplicates > 0 && ciLower <= 0 && ciUpper >= 0) {
+        warnings.push(['The ATT interval contains zero — no detectable effect at this confidence level.', 'ATT 置信区间包含零，在该置信水平下未检出效应。']);
+      }
+    }
+
     return {
       metrics: [
         { key: 'att', en: 'IPW ATT', zh: 'IPW 平均处理效应', value: att },
+        { key: 'att_ci_low', en: `ATT lower ${(confidence * 100).toFixed(0)}%`, zh: `ATT 下限 ${(confidence * 100).toFixed(0)}%`, value: ciLower },
+        { key: 'att_ci_high', en: `ATT upper ${(confidence * 100).toFixed(0)}%`, zh: `ATT 上限 ${(confidence * 100).toFixed(0)}%`, value: ciUpper },
+        { key: 'att_se', en: 'Bootstrap SE', zh: 'Bootstrap 标准误', value: bootSe },
         { key: 'overlap', en: 'Propensity overlap', zh: '倾向得分重叠率', value: overlap },
-        { key: 'propensity_slope', en: 'Propensity slope', zh: '倾向模型斜率', value: b1 },
-        { key: 'n', en: 'Units', zh: '个体数', value: tr.length },
+        { key: 'propensity_slope', en: 'Propensity slope', zh: '倾向模型斜率', value: model.b1 },
+        { key: 'n', en: 'Units', zh: '个体数', value: rows.length },
+        { key: 'trimmed', en: 'Trim threshold', zh: '截断阈值', value: trim },
+        { key: 'bootstrap_valid', en: 'Valid replicates', zh: '有效重抽样次数', value: validReplicates },
       ],
-      series: [{ key: 'prop', en: 'Propensity score', zh: '倾向得分', points: cov.map((v, i) => ({ x: v, y: propensity[i]! })), kind: 'scatter' }],
-      csv: { baseName: 'stats-causal', header: ['treated', 'covariate', 'outcome', 'propensity'], rows: tr.map((v, i) => [v, cov[i] ?? '', out[i] ?? '', propensity[i] ?? '']) },
+      table: {
+        headerEn: ['Quantity', 'Value'],
+        headerZh: ['量', '数值'],
+        rows: [
+          ['ATT', att.toFixed(4)],
+          [`Lower ${(confidence * 100).toFixed(0)}%`, Number.isFinite(ciLower) ? ciLower.toFixed(4) : '—'],
+          [`Upper ${(confidence * 100).toFixed(0)}%`, Number.isFinite(ciUpper) ? ciUpper.toFixed(4) : '—'],
+          ['Bootstrap SE', Number.isFinite(bootSe) ? bootSe.toFixed(4) : '—'],
+          ['Overlap', overlap.toFixed(3)],
+        ],
+      },
+      series: [
+        { key: 'prop', en: 'Propensity score', zh: '倾向得分', points: rows.map((r, i) => ({ x: r[1]!, y: propensity[i]! })), kind: 'scatter' },
+      ],
+      csv: {
+        baseName: 'stats-causal',
+        header: ['treated', 'covariate', 'outcome', 'propensity'],
+        rows: rows.map((r, i) => [r[0]!, r[1]!, r[2]!, propensity[i] ?? '']),
+      },
+      ...(warnings.length ? { warnings } : {}),
     };
   },
 });
