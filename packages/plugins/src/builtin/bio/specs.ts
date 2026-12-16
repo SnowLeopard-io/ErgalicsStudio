@@ -16,10 +16,17 @@ const phylogeny = defineSpec({
     'p-距离为比对位点差异比例，Jukes–Cantor 校正 d = −¾·ln(1−4p/3)；邻接法按 Q 准则最小化选择合并类群。'],
   benchmarks: ['p-distance', 'jukes-cantor', 'neighbour-joining'],
   columns: [
-    { name: 's1', en: 'Sequence 1', zh: '序列 1', role: 'value', required: true },
-    { name: 's2', en: 'Sequence 2', zh: '序列 2', role: 'value', required: true },
+    { name: 'a', en: 'Site 1 (taxon a)', zh: '位点 1（类群 a）', role: 'value', required: true },
+    { name: 'b', en: 'Site 2 (taxon b)', zh: '位点 2（类群 b）', role: 'value', required: true },
+    { name: 'c', en: 'Site 3 (taxon c)', zh: '位点 3（类群 c）', role: 'value', required: true },
+    { name: 'd', en: 'Site 4 (taxon d)', zh: '位点 4（类群 d）', role: 'value', required: true },
   ],
-  sample: [{ s1: 1, s2: 1 }, { s1: 2, s2: 2 }, { s1: 3, s2: 3 }, { s1: 4, s2: 4 }],
+  sample: [
+    { a: 0.2, b: 0.8, c: 0.1, d: 0.9 },
+    { a: 0.3, b: 0.7, c: 0.2, d: 0.8 },
+    { a: 0.1, b: 0.9, c: 0.1, d: 0.9 },
+    { a: 0.4, b: 0.6, c: 0.3, d: 0.7 },
+  ],
   generate: (seed) => synthetic(seed, 12, ['a', 'b', 'c', 'd'], (rng) => [0, 1, 2, 3].map((i) => i % 2 === 0 ? rng() : rng() * 0.3)),
   params: [],
   run(input) {

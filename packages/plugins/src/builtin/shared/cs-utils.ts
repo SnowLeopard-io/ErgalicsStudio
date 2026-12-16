@@ -221,6 +221,45 @@ export function drawFootnote(
   g.fillText(text, 24, h - 12);
 }
 
+/**
+ * Empty-state canvas for data-driven plugins. Data plugins must start with no
+ * rows loaded (never a bundled sample); this is the panel shown until a CSV is
+ * imported, with a bilingual import hint.
+ */
+export function drawEmptyState(
+  g: CanvasRenderingContext2D,
+  w: number,
+  h: number,
+  title: string,
+  zh: boolean,
+  hintEn: string,
+  hintZh: string,
+): void {
+  drawHeader(g, w, title, zh ? '未加载数据 · 等待导入' : 'No data loaded · awaiting import', zh);
+  const lines = (zh ? hintZh : hintEn).split('\n');
+  const boxW = Math.min(480, Math.max(320, w * 0.6));
+  const boxH = 40 + lines.length * 20 + 14;
+  const bx = Math.round((w - boxW) / 2);
+  const by = Math.round(h / 2 - boxH / 2 + 10);
+  g.save();
+  g.strokeStyle = CS.axis;
+  g.fillStyle = CS.panel;
+  g.beginPath();
+  g.roundRect(bx, by, boxW, boxH, 10);
+  g.fill();
+  g.stroke();
+  g.fillStyle = CS.dim;
+  g.font = font(zh, 13, '600');
+  g.textAlign = 'center';
+  g.fillText(zh ? '暂无数据' : 'No data loaded', w / 2, by + 28);
+  g.fillStyle = CS.faint;
+  g.font = font(zh, 11);
+  lines.forEach((line, i) => {
+    g.fillText(line, w / 2, by + 52 + i * 20);
+  });
+  g.restore();
+}
+
 export function clamp(v: number, lo: number, hi: number): number {
   return Math.min(hi, Math.max(lo, v));
 }

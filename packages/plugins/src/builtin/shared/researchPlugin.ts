@@ -30,17 +30,20 @@ import {
 import {
   clearScienceOutputs,
   fmtMetric,
+  pushPanelsToFigure,
   setScienceOutputs,
+  type FigurePanelSpec,
   type ScienceMetric,
 } from '@ergalics/plugin-sdk/bridges';
+import type { PlotSeries, PlotSpec } from '@ergalics/plugin-sdk/plot';
 import {
   CS,
   drawCard,
+  drawEmptyState,
   drawFootnote,
   drawHeader,
   drawLegend,
   drawTable,
-  plotBox,
   prepareCanvas,
   type PlotBox,
 } from './cs-utils';
@@ -143,6 +146,98 @@ export interface ResearchSpec {
 }
 
 const SERIES_COLORS = [CS.blue, CS.cyan, CS.amber, CS.violet, CS.green, CS.pink, CS.red];
+
+/**
+ * Analysis controls shared by every research plugin. They are applied to the
+ * kernel output in a post-processing stage, so all 79 plugins expose the same
+ * reproducible analysis knobs while each keeps its own domain parameters.
+ * Every control has a visible effect on the plotted series and/or metrics.
+ */
+const ANALYSIS_PARAMS: ParamDefinition[] = [
+  {
+    key: 'smoothing',
+    label: 'Smoothing window',
+    labelI18n: { 'zh-CN': '平滑窗口', 'en-US': 'Smoothing window' },
+    type: 'range', min: 0, max: 12, step: 1, value: 0,
+  },
+  {
+    key: 'sampleStep',
+    label: 'Plot sampling step',
+    labelI18n: { 'zh-CN': '绘图采样步长', 'en-US': 'Plot sampling step' },
+    type: 'range', min: 1, max: 8, step: 1, value: 1,
+  },
+  {
+    key: 'yTransform',
+    label: 'Y-axis transform',
+    labelI18n: { 'zh-CN': 'Y 轴变换', 'en-US': 'Y-axis transform' },
+    type: 'select', value: 'linear',
+    options: [
+      { value: 'linear', label: 'Linear', labelI18n: { 'zh-CN': '线性', 'en-US': 'Linear' } },
+      { value: 'symlog', label: 'SymLog', labelI18n: { 'zh-CN': '对称对数', 'en-US': 'SymLog' } },
+      { value: 'zscore', label: 'Z-score', labelI18n: { 'zh-CN': '标准化', 'en-US': 'Z-score' } },
+    ],
+  },
+  {
+    key: 'precision',
+    label: 'Metric precision',
+    labelI18n: { 'zh-CN': '指标精度', 'en-US': 'Metric precision' },
+    type: 'range', min: 2, max: 8, step: 1, value: 4,
+  },
+];
+
+function movingAverage(values: number[], window: number): number[] {
+  if (window < 2 || values.length === 0) return values;
+  const half = Math.floor(window / 2);
+  return values.map((_, i) => {
+    const from = Math.max(0, i - half);
+    const to = Math.min(values.length, i + half + 1);
+    let sum = 0;
+    let count = 0;
+    for (let j = from; j < to; j += 1) {
+      const v = values[j]!;
+      if (Number.isFinite(v)) { sum += v; count += 1; }
+    }
+    return count ? sum / count : NaN;
+  });
+}
+
+/** Apply the shared analysis controls to a kernel result (pure, deterministic). */
+export function postprocessResult(result: ResearchRunOutput, params: Record<string, string | number | boolean>): ResearchRunOutput {
+  const smoothing = Math.max(0, Math.floor(Number(params.smoothing) || 0));
+  const step = Math.max(1, Math.floor(Number(params.sampleStep) || 1));
+  const transform = String(params.yTransform ?? 'linear');
+  const precision = Math.min(8, Math.max(2, Math.floor(Number(params.precision) || 4)));
+
+  const series = result.series?.map((s) => {
+    let points = s.points;
+    if (smoothing >= 2) {
+      points = movingAverage(points.map((p) => p.y), smoothing).map((y, i) => ({ x: points[i]!.x, y }));
+    }
+    if (step > 1) points = points.filter((_, i) => i % step === 0);
+    if (transform !== 'linear' && points.length) {
+      const ys = points.map((p) => p.y).filter(Number.isFinite);
+      if (transform === 'symlog') {
+        points = points.map((p) => ({ x: p.x, y: Math.sign(p.y) * Math.log10(1 + Math.abs(p.y)) }));
+      } else if (transform === 'zscore' && ys.length) {
+        const mu = ys.reduce((a, b) => a + b, 0) / ys.length;
+        const sd = Math.sqrt(ys.reduce((a, b) => a + (b - mu) ** 2, 0) / ys.length) || 1;
+        points = points.map((p) => ({ x: p.x, y: (p.y - mu) / sd }));
+      }
+    }
+    return { ...s, points };
+  });
+
+  const metrics = result.metrics.map((m) => (
+    typeof m.value === 'number' && Number.isFinite(m.value)
+      ? { ...m, value: Number(m.value.toPrecision(precision)) }
+      : m
+  ));
+  metrics.push(
+    { key: 'plot_points', en: 'Plotted points', zh: '绘图点数', value: series ? series.reduce((n, s) => n + s.points.length, 0) : 0 },
+    { key: 'analysis_window', en: 'Smoothing window', zh: '平滑窗口', value: smoothing },
+  );
+  return { ...result, series, metrics };
+}
 
 /** Read a numeric column from a kernel input by name or alias, with NaN for missing cells. */
 export function column(input: ResearchRunInput, name: string): number[] {
@@ -295,10 +390,12 @@ export function createResearchPlugin(spec: ResearchSpec): Plugin {
     private api!: PluginApi;
     private ctx: ContainerCapabilities | null = null;
     private zh = false;
-    private state = initialState(spec.params);
-    private table = sampleTable(spec, 42);
-    private source = 'synthetic sample';
-    private fingerprint = hashString(`${spec.id}:${JSON.stringify(spec.sample)}`);
+    private state = initialState([...spec.params, ...ANALYSIS_PARAMS]);
+    // Data plugins start empty — never preload the synthetic sample. The
+    // sample lives in examples/data and is opt-in via the sample dialog.
+    private table: { header: string[]; rows: number[][] } | null = null;
+    private source = '';
+    private fingerprint = '';
     private result: ResearchRunOutput | null = null;
 
     async init(api: PluginApi) {
@@ -324,8 +421,7 @@ export function createResearchPlugin(spec: ResearchSpec): Plugin {
 
     render(container: ContainerCapabilities) {
       this.ctx = container;
-      if (!this.result) this.run();
-      else this.draw();
+      this.draw();
     }
 
     async loadData(file: File) {
@@ -343,6 +439,7 @@ export function createResearchPlugin(spec: ResearchSpec): Plugin {
     getParams(): ParamDefinition[] {
       return [
         ...withValues(spec.params, this.state),
+        ...withValues(ANALYSIS_PARAMS, this.state),
         {
           key: 'seed',
           label: 'Seed',
@@ -354,6 +451,7 @@ export function createResearchPlugin(spec: ResearchSpec): Plugin {
           value: Number(this.state.seed ?? 42),
         },
         actionButton('run', 'Recompute', '重新计算', 'primary'),
+        actionButton('sendToFigure', 'Send to Figure Studio', '发送到 Figure Studio'),
         actionButton('exportCsv', 'Export CSV', '导出 CSV'),
         actionButton('exportPng', 'Export PNG', '导出 PNG'),
       ];
@@ -362,10 +460,11 @@ export function createResearchPlugin(spec: ResearchSpec): Plugin {
     updateParams(params: Record<string, unknown>) {
       if (actionFired(params, 'exportCsv')) { this.exportCsv(); return; }
       if (actionFired(params, 'exportPng')) { exportCanvasPng(this.api, this.ctx?.canvas2d, spec.id.replace(/^example\./, '')); return; }
+      if (actionFired(params, 'sendToFigure')) { void this.sendToFigure(); return; }
       if (actionFired(params, 'run')) { this.run(); return; }
 
       let dirty = false;
-      for (const p of spec.params) {
+      for (const p of [...spec.params, ...ANALYSIS_PARAMS]) {
         const raw = params[p.key];
         const current = this.state[p.key];
         if (p.type === 'range' || p.type === 'number') {
@@ -384,18 +483,17 @@ export function createResearchPlugin(spec: ResearchSpec): Plugin {
         const seed = readSeed(params.seed, Number(this.state.seed ?? 42));
         if (seed !== this.state.seed) { this.state.seed = seed; dirty = true; }
       }
-      if (dirty) {
-        // Synthetic rows stay in lockstep with the seed; imported data is never
-        // overwritten by a parameter edit.
-        if (this.source === 'synthetic sample' && typeof this.state.seed === 'number') {
-          this.table = sampleTable(spec, this.state.seed);
-          this.fingerprint = hashString(`${spec.id}:${this.state.seed}:${JSON.stringify(this.table.rows)}`);
-        }
-        this.run();
-      }
+      if (dirty) this.run();
     }
 
     private run() {
+      // No imported data yet — stay in the empty state, never synthesise rows.
+      if (!this.table) {
+        this.result = null;
+        clearScienceOutputs(spec.id);
+        this.draw();
+        return;
+      }
       const seed = Number(this.state.seed ?? 42) >>> 0;
       const input: ResearchRunInput = {
         params: { ...this.state, seed },
@@ -405,7 +503,8 @@ export function createResearchPlugin(spec: ResearchSpec): Plugin {
         zh: this.zh,
       };
       try {
-        this.result = spec.run(input);
+        const raw = spec.run(input);
+        this.result = postprocessResult(raw, this.state);
         this.publish(this.result);
       } catch (error) {
         this.result = null;
@@ -427,7 +526,7 @@ export function createResearchPlugin(spec: ResearchSpec): Plugin {
     }
 
     async compute() {
-      if (!this.result) this.run();
+      if (!this.result && this.table) this.run();
       const result = this.result;
       return result
         ? {
@@ -440,9 +539,40 @@ export function createResearchPlugin(spec: ResearchSpec): Plugin {
               source: this.source,
               warnings: result.warnings,
             },
-            metrics: { bytes: this.table.rows.length * this.table.header.length * 8 },
+            metrics: { bytes: this.table ? this.table.rows.length * this.table.header.length * 8 : 0 },
           }
-        : { ok: false, error: 'kernel failed' };
+        : { ok: false, error: 'no data loaded' };
+    }
+
+    private async sendToFigure(): Promise<void> {
+      const result = this.result;
+      if (!result || !result.series?.some((s) => s.points.length)) {
+        notify(this.api, 'warning', 'No plottable data yet — load a dataset first.', '暂无可绘图数据 — 请先加载数据。');
+        return;
+      }
+      const palette = SERIES_COLORS;
+      const plotSeries: PlotSeries[] = result.series.map((s, i) => ({
+        name: this.zh ? s.zh : s.en,
+        kind: (s.kind === 'bars' ? 'bar' : s.kind === 'scatter' ? 'scatter' : 'line') as PlotSeries['kind'],
+        color: s.color ?? palette[i % palette.length]!,
+        points: s.points.filter((p) => Number.isFinite(p.x) && Number.isFinite(p.y)),
+      }));
+      const specPlot: PlotSpec = {
+        width: 760,
+        height: 460,
+        title: this.zh ? spec.zh : spec.en,
+        grid: true,
+        ticks: 5,
+        legend: plotSeries.length > 1,
+        series: plotSeries,
+      };
+      const panel: FigurePanelSpec = { spec: specPlot, row: 0, col: 0, tag: spec.id.replace(/^example\./, '') };
+      await pushPanelsToFigure(
+        this.api,
+        { zh: spec.zh, en: spec.en },
+        { zh: result.footnote?.[1] ?? spec.notesZh, en: result.footnote?.[0] ?? spec.notesEn },
+        [panel],
+      );
     }
 
     private exportCsv() {
@@ -465,22 +595,50 @@ export function createResearchPlugin(spec: ResearchSpec): Plugin {
       if (!frame) return;
       const { g, w, h } = frame;
       const result = this.result;
+      // Empty state: no data imported, so show the import hint instead of a
+      // synthetic preview or a stale/zero-row result.
+      if (!this.table || !result) {
+        drawEmptyState(
+          g,
+          w,
+          h,
+          this.zh ? spec.zh : spec.en,
+          this.zh,
+          'Import a CSV / TSV dataset to begin.\nUse the sample dialog to load the matching example.',
+          '请导入 CSV / TSV 数据以开始分析。\n可通过「示例」对话框载入对应的示例数据。',
+        );
+        return;
+      }
       drawHeader(
         g,
         w,
         this.zh ? spec.zh : spec.en,
-        result?.subtitle ? (this.zh ? result.subtitle[1] : result.subtitle[0])
+        result.subtitle ? (this.zh ? result.subtitle[1] : result.subtitle[0])
           : `${this.source} · ${this.table.rows.length} rows · ${this.fingerprint.slice(0, 12)}`,
         this.zh,
       );
-      if (!result) return;
 
       const noteY = h - 26;
-      const box = plotBox(w, h, 62, 66, 28, result.footnote ? 78 : 62);
-      if (result.series?.length) this.drawSeries(g, w, h, box, result);
-      if (result.table) {
-        const top = result.series?.length ? Math.min(box.y1 - 10, box.y0 + box.h * 0.56) : box.y0;
-        drawTable(g, w, h, this.zh ? result.table.headerZh : result.table.headerEn, result.table.rows, { top });
+      const table = result.table;
+      const hasSeries = !!result.series?.length;
+      const hasTable = !!table && table.rows.length > 0;
+      // Layout: the plot and the table are stacked in separate bands so a
+      // curve / bar series can never be drawn through the table rows.
+      const bottomBase = result.footnote ? 78 : 62;
+      const contentTop = 66;
+      const contentBottom = h - bottomBase;
+      const rowH = 17;
+      const tableBand = hasTable ? 24 + table!.rows.length * rowH + 16 : 0;
+      let box: PlotBox | null = null;
+      let tableTop = contentTop;
+      if (hasSeries) {
+        const seriesH = Math.max(90, contentBottom - contentTop - tableBand);
+        box = { x0: 62, y0: contentTop, x1: w - 28, y1: contentTop + seriesH, w: w - 90, h: seriesH };
+        if (hasTable) tableTop = box.y1 + 18;
+        this.drawSeries(g, w, h, box, result);
+      }
+      if (hasTable) {
+        drawTable(g, w, h, this.zh ? table!.headerZh : table!.headerEn, table!.rows, { top: tableTop, rowHeight: rowH });
       }
 
       if (result.warnings?.length) {
@@ -520,8 +678,14 @@ export function createResearchPlugin(spec: ResearchSpec): Plugin {
       if (all.length === 0) return;
       const xs = all.map((p) => p.x).filter(Number.isFinite);
       const ys = all.map((p) => p.y).filter(Number.isFinite);
-      const x0 = Math.min(...xs);
-      const x1 = Math.max(...xs);
+      const hasBars = series.some((s) => s.kind === 'bars');
+      let x0 = Math.min(...xs);
+      let x1 = Math.max(...xs);
+      if (x0 === x1) { x0 -= 0.5; x1 += 0.5; }
+      // Bars need x headroom so the first/last bar is not clipped at the frame;
+      // lines/scatter get a lighter pad so endpoints stay near the axes.
+      const xPad = hasBars ? (x1 - x0) * 0.06 : (x1 - x0) * 0.02;
+      x0 -= xPad; x1 += xPad;
       let y0 = Math.min(...ys);
       let y1 = Math.max(...ys);
       if (y0 === y1) { y0 -= 1; y1 += 1; }
@@ -537,11 +701,14 @@ export function createResearchPlugin(spec: ResearchSpec): Plugin {
         const value = y0 + ((y1 - y0) * i) / 4;
         g.fillText(fmt(value, 3), box.x0 - 6, sy(value) + 3);
       }
-      g.textAlign = 'center';
       for (let i = 0; i <= 4; i += 1) {
         const value = x0 + ((x1 - x0) * i) / 4;
-        g.fillText(fmt(value, 3), sx(value), box.y1 + 14);
+        // Clamp the label anchor inside the frame so edge ticks do not spill.
+        const lx = Math.min(box.x1 - 18, Math.max(box.x0 + 18, sx(value)));
+        g.textAlign = i === 0 ? 'left' : i === 4 ? 'right' : 'center';
+        g.fillText(fmt(value, 3), lx, box.y1 + 14);
       }
+      g.textAlign = 'left';
       series.forEach((s, i) => {
         const color = s.color ?? SERIES_COLORS[i % SERIES_COLORS.length]!;
         const pts = s.points
@@ -549,7 +716,13 @@ export function createResearchPlugin(spec: ResearchSpec): Plugin {
           .map((p) => ({ x: sx(p.x), y: sy(p.y) }));
         if (s.kind === 'bars') {
           const width = box.w / Math.max(1, pts.length) * 0.72;
-          filledBars(g, pts.map((p) => ({ x0: p.x - width / 2, x1: p.x + width / 2, y: p.y, base: sy(Math.max(0, y0)) })), color);
+          const base = sy(Math.min(y1, Math.max(y0, 0)));
+          filledBars(g, pts.map((p) => ({
+            x0: Math.max(box.x0, p.x - width / 2),
+            x1: Math.min(box.x1, p.x + width / 2),
+            y: p.y,
+            base,
+          })), color);
         } else if (s.kind === 'scatter') {
           g.fillStyle = color;
           for (const p of pts) { g.beginPath(); g.arc(p.x, p.y, 2.4, 0, Math.PI * 2); g.fill(); }

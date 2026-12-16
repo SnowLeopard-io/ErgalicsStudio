@@ -20,16 +20,22 @@ import {
   exportRowsCsv,
   notify,
 } from '@ergalics/plugin-sdk/tools';
-import { clearScienceOutputs, fmtMetric, setScienceOutputs, type ScienceMetric } from '@ergalics/plugin-sdk/bridges';
-import { CS, drawHeader, drawLegend, plotBox, prepareCanvas } from '../../shared/cs-utils';
+import {
+  clearScienceOutputs,
+  fmtMetric,
+  pushPanelsToFigure,
+  setScienceOutputs,
+  type FigurePanelSpec,
+  type ScienceMetric,
+} from '@ergalics/plugin-sdk/bridges';
+import type { PlotSeries, PlotSpec } from '@ergalics/plugin-sdk/plot';
+import { CS, drawEmptyState, drawHeader, drawLegend, plotBox, prepareCanvas } from '../../shared/cs-utils';
 import { drawFrame } from '../../shared/stats-utils';
-import { readSeed } from '../../shared/chartResearch';
 import { econEconometricsManifest } from './manifest';
 import {
   parseDataset,
   pValue,
   runEconometrics,
-  sampleDataset,
   type EconConfig,
   type EconDataset,
   type FitResult,
@@ -52,8 +58,6 @@ interface State {
   treated: string;
   post: string;
   alpha: number;
-  seed: number;
-  n: number;
 }
 
 export class EconometricsPlugin implements Plugin {
@@ -61,7 +65,8 @@ export class EconometricsPlugin implements Plugin {
   private api!: PluginApi;
   private ctx: ContainerCapabilities | null = null;
   private zh = false;
-  private dataset: EconDataset = sampleDataset();
+  // Data plugin: start empty, load the bundled sample only via the sample dialog.
+  private dataset: EconDataset | null = null;
   private result: FitResult | null = null;
   private state: State = {
     mode: 'residuals',
@@ -76,8 +81,6 @@ export class EconometricsPlugin implements Plugin {
     treated: 'treated',
     post: 'post',
     alpha: 0.05,
-    seed: 42,
-    n: 240,
   };
 
   async init(api: PluginApi) {
@@ -102,8 +105,7 @@ export class EconometricsPlugin implements Plugin {
 
   render(container: ContainerCapabilities) {
     this.ctx = container;
-    if (!this.result) this.run();
-    else this.draw();
+    this.draw();
   }
 
   async loadData(file: File) {
@@ -118,7 +120,10 @@ export class EconometricsPlugin implements Plugin {
   }
 
   private names(): string[] {
-    return this.dataset.columns.map((c) => c.name);
+    // Before data is loaded the selects still need coherent options so the
+    // parameter panel is usable; fall back to the documented default columns.
+    if (this.dataset) return this.dataset.columns.map((c) => c.name);
+    return ['wage', 'education', 'experience', 'ability', 'treated', 'post', 'outcome'];
   }
 
   private select(key: keyof State, label: string, zhLabel: string, includeNone = false): ParamDefinition {
@@ -193,26 +198,6 @@ export class EconometricsPlugin implements Plugin {
         value: s.alpha,
       },
       {
-        key: 'n',
-        label: 'Sample size (synthetic)',
-        labelI18n: { 'zh-CN': '样本量（合成数据）', 'en-US': 'Sample size (synthetic)' },
-        type: 'number',
-        min: 20,
-        max: 2000,
-        step: 10,
-        value: s.n,
-      },
-      {
-        key: 'seed',
-        label: 'Seed',
-        labelI18n: { 'zh-CN': '随机种子', 'en-US': 'Seed' },
-        type: 'number',
-        min: 0,
-        max: 4294967295,
-        step: 1,
-        value: s.seed,
-      },
-      {
         key: 'mode',
         label: 'View',
         labelI18n: { 'zh-CN': '视图', 'en-US': 'View' },
@@ -223,6 +208,7 @@ export class EconometricsPlugin implements Plugin {
           option('coefficients', 'Coefficients', '系数表'),
         ],
       },
+      actionButton('sendToFigure', 'Send to Figure Studio', '发送到 Figure Studio'),
       actionButton('exportCsv', 'Export coefficient CSV', '导出系数 CSV'),
       actionButton('exportPng', 'Export PNG', '导出 PNG'),
     ];
@@ -232,6 +218,7 @@ export class EconometricsPlugin implements Plugin {
     const s = this.state;
     if (actionFired(params, 'exportCsv')) { this.exportCsv(); return; }
     if (actionFired(params, 'exportPng')) { exportCanvasPng(this.api, this.ctx?.canvas2d, 'econometrics'); return; }
+    if (actionFired(params, 'sendToFigure')) { void this.sendToFigure(); return; }
     if (actionFired(params, 'run')) { this.run(); return; }
     let dirty = false;
     for (const key of ['model', 'robust', 'y', 'x1', 'x2', 'weight', 'endogenous', 'instrument', 'treated', 'post'] as const) {
@@ -239,22 +226,12 @@ export class EconometricsPlugin implements Plugin {
       if (typeof value === 'string' && value !== s[key]) { (s[key] as string) = value; dirty = true; }
     }
     if (typeof params.alpha === 'number') { s.alpha = Math.min(0.2, Math.max(0.01, params.alpha)); dirty = true; }
-    if (typeof params.seed === 'number') { s.seed = readSeed(params.seed, s.seed); dirty = true; }
-    if (typeof params.n === 'number') {
-      s.n = Math.min(2000, Math.max(20, Math.round(params.n)));
-      dirty = true;
-    }
     if (params.mode === 'residuals' || params.mode === 'coefficients') {
       s.mode = params.mode;
       this.draw();
       return;
     }
-    if (dirty) {
-      // Changing the synthetic sample size/seed must regenerate the sample;
-      // a real import is never overwritten by a parameter update.
-      if (this.dataset.source.startsWith('synthetic')) this.dataset = sampleDataset(s.seed, s.n);
-      this.run();
-    }
+    if (dirty) this.run();
   }
 
   private config(): EconConfig {
@@ -274,6 +251,12 @@ export class EconometricsPlugin implements Plugin {
   }
 
   private run() {
+    if (!this.dataset) {
+      this.result = null;
+      clearScienceOutputs(this.manifest.id);
+      this.draw();
+      return;
+    }
     try {
       this.result = runEconometrics(this.dataset, this.config());
       this.publish(this.result);
@@ -303,11 +286,41 @@ export class EconometricsPlugin implements Plugin {
   }
 
   async compute() {
-    if (!this.result) this.run();
+    if (!this.result && this.dataset) this.run();
     const r = this.result;
     return r
       ? { ok: true, output: { rows: r.rows, r2: r.r2, rmse: r.rmse, n: r.n }, metrics: { bytes: r.n * r.k * 8 } }
-      : { ok: false, error: 'estimation failed' };
+      : { ok: false, error: 'no data loaded' };
+  }
+
+  private async sendToFigure(): Promise<void> {
+    const r = this.result;
+    if (!r) { notify(this.api, 'warning', 'Run an estimate first.', '请先完成估计。'); return; }
+    const fitted: PlotSeries = {
+      name: this.zh ? '拟合值' : 'fitted',
+      kind: 'scatter',
+      color: CS.blue,
+      points: r.fitted.map((v, i) => ({ x: i + 1, y: v })),
+    };
+    const residual: PlotSeries = {
+      name: this.zh ? '残差' : 'residual',
+      kind: 'scatter',
+      color: CS.amber,
+      points: r.residuals.map((v, i) => ({ x: i + 1, y: v })),
+    };
+    const specPlot: PlotSpec = {
+      width: 760, height: 460,
+      title: this.zh ? '计量经济学 · 拟合值与残差' : 'Econometrics · Fitted & Residuals',
+      grid: true, ticks: 5, legend: true,
+      series: [fitted, residual],
+    };
+    const panel: FigurePanelSpec = { spec: specPlot, row: 0, col: 0, tag: 'econometrics' };
+    await pushPanelsToFigure(
+      this.api,
+      { zh: '计量经济学工作台', en: 'Econometrics Workbench' },
+      { zh: `${this.state.model.toUpperCase()} · ${this.state.robust} · n=${r.n}`, en: `${this.state.model.toUpperCase()} · ${this.state.robust} · n=${r.n}` },
+      [panel],
+    );
   }
 
   private exportCsv() {
@@ -322,11 +335,17 @@ export class EconometricsPlugin implements Plugin {
     const frame = prepareCanvas(this.ctx?.canvas2d);
     if (!frame) return;
     const { g, w, h } = frame;
+    const title = this.zh ? '计量经济学工作台' : 'Econometrics Workbench';
+    if (!this.dataset || !this.result) {
+      drawEmptyState(g, w, h, title, this.zh,
+        'Import a CSV / TSV dataset to begin.\nUse the sample dialog to load the wage-panel example.',
+        '请导入 CSV / TSV 数据以开始分析。\n可通过「示例」对话框载入工资面板示例数据。');
+      return;
+    }
     drawHeader(g, w,
-      this.zh ? '计量经济学工作台' : 'Econometrics Workbench',
-      `${this.state.model.toUpperCase()} · ${this.state.robust} · n=${this.result?.n ?? 0} · ${this.dataset.source}`,
+      title,
+      `${this.state.model.toUpperCase()} · ${this.state.robust} · n=${this.result.n} · ${this.dataset.source}`,
       this.zh);
-    if (!this.result) return;
     const box = plotBox(w, h);
     if (this.state.mode === 'coefficients') {
       this.drawCoefficients(g, w, h, box, this.result);
@@ -334,11 +353,17 @@ export class EconometricsPlugin implements Plugin {
     }
     const f = this.result.fitted;
     const r = this.result.residuals;
-    const lo = Math.min(...f, ...r);
-    const hi = Math.max(...f, ...r);
-    const pad = (hi - lo) * 0.08 || 1;
-    const sx = (v: number) => box.x0 + ((v - lo - pad) / (hi - lo + 2 * pad)) * box.w;
-    const sy = (v: number) => box.y1 - ((v - lo - pad) / (hi - lo + 2 * pad)) * box.h;
+    // Fitted values and residuals live on very different scales; a shared
+    // domain collapses every point into one corner. Scale each axis on its
+    // own range (with the zero line always inside the y domain).
+    const xLo = Math.min(...f);
+    const xHi = Math.max(...f);
+    const yLo = Math.min(0, ...r);
+    const yHi = Math.max(0, ...r);
+    const xPad = (xHi - xLo) * 0.08 || 1;
+    const yPad = (yHi - yLo) * 0.12 || 1;
+    const sx = (v: number) => box.x0 + ((v - xLo + xPad) / (xHi - xLo + 2 * xPad)) * box.w;
+    const sy = (v: number) => box.y1 - ((v - yLo + yPad) / (yHi - yLo + 2 * yPad)) * box.h;
     drawFrame(g, box, this.zh, this.zh ? '拟合值' : 'fitted', this.zh ? '残差' : 'residual');
     const zero = sy(0);
     if (zero >= box.y0 && zero <= box.y1) {

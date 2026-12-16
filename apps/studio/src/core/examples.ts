@@ -121,6 +121,7 @@ import {
   MED_PHANTOM_SLICES_DCM_BASE64,
   TEST_PATTERN_PNG_BASE64,
 } from './exampleAssets';
+import { RESEARCH_EXAMPLES } from './researchExamples';
 
 // Social science suite samples (demography / political science / sociology).
 import socioPopforecastCsv from '../../../../examples/data/socio-popforecast-age-structure.csv?raw';
@@ -3580,6 +3581,11 @@ export const BUILTIN_EXAMPLES: BuiltinExample[] = [
         'A 40-node ring lattice (degree 4) with ~12% random long-range weighted ties. Suited to demonstrating independent-cascade / linear-threshold spreading, influence maximization and the echo-chamber index.',
     },
   },
+
+  // Declarative research plugins + econometrics workbench: one opt-in sample
+  // per data-driven plugin. Kept in a generated module so the 80 entries stay
+  // in sync with the kernels that declare their columns.
+  ...RESEARCH_EXAMPLES,
 ];
 
 /** Localized label for an example. */

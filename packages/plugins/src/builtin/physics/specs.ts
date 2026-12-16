@@ -74,31 +74,40 @@ const quantumInfo = defineSpec({
   params: [
     { key: 'axis', label: 'Rotation axis', labelI18n: { 'zh-CN': '旋转轴', 'en-US': 'Rotation axis' }, type: 'select', value: 'z',
       options: [{ value: 'x', label: 'X' }, { value: 'y', label: 'Y' }, { value: 'z', label: 'Z' }] },
+    num('phase', 'Phase φ (rad)', '相位 φ (rad)', 0, -Math.PI, Math.PI, 0.05),
   ],
   run(input) {
     const angles = finite(column(input, 'angle'));
     const axis = String(input.params.axis ?? 'z');
-    // Start from |0⟩ = (1,0). R_z leaves |0⟩ invariant; R_x/R_y rotate on Bloch sphere.
-    const states = angles.map((theta) => {
-      const alpha = Math.cos(theta / 2);
-      const beta = Math.sin(theta / 2);
-      return { alpha, beta };
-    });
-    void axis;
-    // Represent Bloch vector for state cos(θ/2)|0⟩ + sin(θ/2)|1⟩: (sinθ, 0, cosθ).
-    const bloch = angles.map((theta) => ({ x: Math.sin(theta), y: 0, z: Math.cos(theta) }));
+    const phase = Number(input.params.phase ?? 0);
+    // Pure qubit state with polar angle θ (data column) and azimuth φ (phase):
+    // |ψ⟩ = cos(θ/2)|0⟩ + e^{iφ}·sin(θ/2)|1⟩, Bloch = (sinθcosφ, sinθsinφ, cosθ).
+    // `axis` selects the measurement basis, i.e. which Bloch pair is plotted.
+    const bloch = angles.map((theta) => ({
+      x: Math.sin(theta) * Math.cos(phase),
+      y: Math.sin(theta) * Math.sin(phase),
+      z: Math.cos(theta),
+    }));
+    const expectations = bloch.map((b) => (axis === 'x' ? b.x : axis === 'y' ? b.y : b.z));
     const purity = bloch.map((b) => b.x ** 2 + b.y ** 2 + b.z ** 2);
+    const meanBloch = (key: 'x' | 'y' | 'z') => bloch.reduce((s, b) => s + b[key], 0) / Math.max(1, bloch.length);
+    const second = bloch.map((b, i) => ({
+      x: angles[i]!,
+      y: axis === 'x' ? b.z : b.x,
+    }));
     return {
       metrics: [
-        { key: 'purity', en: 'State purity', zh: '态纯度', value: purity.reduce((s, v) => s + v, 0) / purity.length },
+        { key: 'purity', en: 'State purity', zh: '态纯度', value: purity.reduce((s, v) => s + v, 0) / Math.max(1, purity.length) },
         { key: 'bell_concurrence', en: 'Bell concurrence', zh: 'Bell 态并发度', value: 1 },
-        { key: 'n_states', en: 'States evolved', zh: '演化态数', value: states.length },
+        { key: 'mean_expectation', en: `⟨σ${axis}⟩ mean`, zh: `⟨σ${axis}⟩ 均值`, value: expectations.reduce((s, v) => s + v, 0) / Math.max(1, expectations.length) },
+        { key: 'bloch_x', en: '⟨σx⟩ mean', zh: '⟨σx⟩ 均值', value: meanBloch('x') },
+        { key: 'bloch_y', en: '⟨σy⟩ mean', zh: '⟨σy⟩ 均值', value: meanBloch('y') },
       ],
       series: [
-        { key: 'sx', en: '⟨σx⟩', zh: '⟨σx⟩', points: bloch.map((b, i) => ({ x: angles[i]!, y: b.x })), kind: 'line' },
-        { key: 'sz', en: '⟨σz⟩', zh: '⟨σz⟩', points: bloch.map((b, i) => ({ x: angles[i]!, y: b.z })), kind: 'line', color: '#ffd166' },
+        { key: 'primary', en: `⟨σ${axis}⟩`, zh: `⟨σ${axis}⟩`, points: bloch.map((_, i) => ({ x: angles[i]!, y: expectations[i]! })), kind: 'line' },
+        { key: 'secondary', en: axis === 'x' ? '⟨σz⟩' : '⟨σx⟩', zh: axis === 'x' ? '⟨σz⟩' : '⟨σx⟩', points: second, kind: 'line', color: '#ffd166' },
       ],
-      csv: { baseName: 'physics-qinfo', header: ['angle', 'bloch_x', 'bloch_z'], rows: angles.map((a, i) => [a, bloch[i]!.x, bloch[i]!.z]) },
+      csv: { baseName: 'physics-qinfo', header: ['angle', 'bloch_x', 'bloch_y', 'bloch_z', `expect_${axis}`], rows: angles.map((a, i) => [a, bloch[i]!.x, bloch[i]!.y, bloch[i]!.z, expectations[i]!]) },
     };
   },
 });
