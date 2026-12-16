@@ -19,7 +19,7 @@ import { solveLinear } from './numericToolbox';
 export type Matrix = number[][];
 
 /** How the covariance of the coefficients is estimated. */
-export type CovarianceType = 'classical' | 'hc1' | 'hc3';
+export type CovarianceType = 'classical' | 'hc1' | 'hc3' | 'hac';
 
 /** One estimated coefficient with its uncertainty. */
 export interface Coefficient {
@@ -354,6 +354,12 @@ export interface LinearFitOptions {
   covariance?: CovarianceType;
   /** Ridge penalty; 0 gives ordinary least squares. The intercept is unpenalised. */
   ridgeLambda?: number;
+  /**
+   * Bartlett bandwidth for the HAC (Newey–West) covariance.
+   * Only used when `covariance` is `hac`; the default is the common
+   * floor(4(n/100)^(2/9)) rule.
+   */
+  hacLag?: number;
 }
 
 /**
@@ -435,6 +441,46 @@ export function fitLinearModel(
   if (XtXInv) {
     if (covarianceType === 'classical') {
       covariance = XtXInv.map((row) => row.map((v) => v * sigma2));
+    } else if (covarianceType === 'hac') {
+      // Newey–West (HAC) sandwich with a Bartlett kernel:
+      //   S = Γ₀ + Σ_{l=1..L} w_l (Γ_l + Γ_lᵀ),  w_l = 1 − l/(L+1)
+      //   Γ_l = Xᵀ diag(u_t u_{t−l}) X,  u_t = X_t e_t
+      const L = Math.max(
+        0,
+        Math.min(
+          n - 1,
+          options.hacLag !== undefined
+            ? Math.floor(options.hacLag)
+            : Math.floor(4 * Math.pow(n / 100, 2 / 9)),
+        ),
+      );
+      const u = new Array<number>(n).fill(0);
+      for (let r = 0; r < n; r += 1) {
+        let acc = 0;
+        for (let i = 0; i < k; i += 1) acc += X[r]![i]! * residuals[r]!;
+        u[r] = acc;
+      }
+      const meat: Matrix = Array.from({ length: k }, () => new Array<number>(k).fill(0));
+      for (let l = 0; l <= L; l += 1) {
+        const weight = 1 - l / (L + 1);
+        for (let t = l; t < n; t += 1) {
+          const w = weight * u[t]! * u[t - l]!;
+          for (let i = 0; i < k; i += 1) {
+            for (let j = 0; j < k; j += 1) {
+              meat[i]![j]! += w * X[t]![i]! * X[t - l]![j]!;
+            }
+          }
+        }
+      }
+      covariance = Array.from({ length: k }, (_, i) =>
+        Array.from({ length: k }, (_, j) => {
+          let s = 0;
+          for (let a = 0; a < k; a += 1) {
+            for (let b = 0; b < k; b += 1) s += XtXInv[i]![a]! * meat[a]![b]! * XtXInv[b]![j]!;
+          }
+          return s;
+        }),
+      );
     } else {
       // Heteroskedasticity-robust (White / HC0) sandwich:
       //   (XᵀX)⁻¹ Xᵀ diag(e²) X (XᵀX)⁻¹

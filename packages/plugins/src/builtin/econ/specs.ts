@@ -4,6 +4,7 @@
 import type { ParamDefinition } from '@ergalics/plugin-sdk';
 import { normalInv } from '@ergalics/sci-kernels/stats/special';
 import { meanOf, sdOf, ols } from '../shared/chartStats';
+import { fitLinearModel } from '../shared/inference';
 import {
   column,
   finite,
@@ -97,24 +98,121 @@ const econTimeseries: ResearchSpec = {
     const x = 0.5 * i * 0.1 + (rng() - 0.5) * 0.6;
     return [x + 0.3 + (rng() - 0.5) * 0.4, x];
   }),
-  params: [num('lags', 'ADF lags', 'ADF 滞后阶数', 2, 0, 8, 1)],
+  primaryMetric: 'adf_t',
+  params: [
+    num('lags', 'ADF lags', 'ADF 滞后阶数', 2, 0, 8, 1),
+    num('hacLag', 'HAC bandwidth', 'HAC 带宽', 3, 0, 12, 1),
+    num('confidence', 'Confidence level', '置信水平', 0.95, 0.5, 0.999, 0.005),
+    {
+      key: 'covariance', label: 'Standard errors', labelI18n: { 'zh-CN': '标准误估计', 'en-US': 'Standard errors' },
+      type: 'select', value: 'hac',
+      options: [
+        { value: 'hac', label: 'HAC (Newey–West)' },
+        { value: 'classical', label: 'Classical' },
+        { value: 'hc1', label: 'HC1' },
+        { value: 'hc3', label: 'HC3' },
+      ],
+    },
+    {
+      key: 'cointegration', label: 'Cointegration test', labelI18n: { 'zh-CN': '协整检验', 'en-US': 'Cointegration test' },
+      type: 'checkbox', value: true,
+    },
+  ],
   run(input: ResearchRunInput): ResearchRunOutput {
     const y = finite(column(input, 'y'));
     const x = finite(column(input, 'x'));
     const lags = Number(input.params.lags ?? 2);
+    const hacLag = Number(input.params.hacLag ?? 3);
+    const confidence = Math.min(0.999, Math.max(0.5, Number(input.params.confidence ?? 0.95)));
+    const covariance = String(input.params.covariance ?? 'hac') as 'classical' | 'hc1' | 'hc3' | 'hac';
+    const testCointegration = input.params.cointegration !== false;
     const adf = adfRegression(y, lags);
-    const reg = y.length === x.length ? ols(x, y) : null;
-    const resid = reg && y.map((v, i) => v - (reg.intercept + reg.slope * x[i]!));
-    const cog = resid ? adfRegression(resid, lags) : null;
+
+    // The cointegration regression is a real linear model: coefficients with
+    // standard errors, an interval and the usual diagnostics.
+    const paired: number[] = [];
+    const pairedX: number[] = [];
+    for (let i = 0; i < Math.min(y.length, x.length); i += 1) {
+      paired.push(y[i]!);
+      pairedX.push(x[i]!);
+    }
+    const fit = paired.length >= 4
+      ? fitLinearModel(paired, [pairedX], {
+        confidenceLevel: confidence,
+        covariance,
+        hacLag,
+        termNames: ['const', 'x'],
+      })
+      : null;
+    const resid = fit ? fit.residuals : null;
+    const cog = resid && testCointegration ? adfRegression(resid, lags) : null;
+
     const gammaVol = y.slice(1).map((v, i) => (v - y[i]!) ** 2);
+    const warnings: Array<[string, string]> = [];
+    if (fit) {
+      for (const w of fit.warnings) warnings.push([w.en, w.zh]);
+    }
+    if (y.length < 30) {
+      warnings.push([
+        `Only ${y.length} observation(s): unit-root tests need a long series to have usable power.`,
+        `仅 ${y.length} 个观测值，单位根检验需要更长的时间序列才有足够检验功效。`,
+      ]);
+    }
+    if (adf && adf.t > -2.9) {
+      warnings.push([
+        'The ADF statistic does not reject a unit root at the 5% level — the series looks non-stationary.',
+        'ADF 统计量在 5% 水平下不能拒绝单位根，序列看起来非平稳。',
+      ]);
+    }
+    if (cog && cog.t > -2.9) {
+      warnings.push([
+        'The cointegration residual does not reject a unit root — the two series may not be cointegrated.',
+        '协整残差不能拒绝单位根，两个序列可能不存在协整关系。',
+      ]);
+    }
+
+    const metrics = [
+      { key: 'adf_t', en: 'ADF t', zh: 'ADF t 值', value: adf?.t ?? NaN },
+      { key: 'rho', en: 'ρ estimate', zh: 'ρ 估计', value: adf?.rho ?? NaN },
+      { key: 'coint_t', en: 'Cointegration t', zh: '协整 t 值', value: cog?.t ?? NaN },
+      { key: 'vol_persist', en: 'Volatility persistence', zh: '波动持续性', value: meanOf(gammaVol.slice(-20)) / Math.max(1e-12, meanOf(gammaVol)) },
+      { key: 'n', en: 'Observations', zh: '样本量', value: y.length },
+    ];
+    if (fit) {
+      const slope = fit.coefficients[1]!;
+      const intercept = fit.coefficients[0]!;
+      metrics.push(
+        { key: 'slope', en: 'Cointegration slope', zh: '协整斜率', value: slope.estimate },
+        { key: 'slope_se', en: 'Slope std. error', zh: '斜率标准误', value: slope.stdError },
+        { key: 'slope_t', en: 'Slope t', zh: '斜率 t 值', value: slope.tStatistic },
+        { key: 'slope_p', en: 'Slope p-value', zh: '斜率 p 值', value: slope.pValue },
+        { key: 'slope_ci_low', en: `Slope lower ${(confidence * 100).toFixed(0)}%`, zh: `斜率下限 ${(confidence * 100).toFixed(0)}%`, value: slope.ciLower },
+        { key: 'slope_ci_high', en: `Slope upper ${(confidence * 100).toFixed(0)}%`, zh: `斜率上限 ${(confidence * 100).toFixed(0)}%`, value: slope.ciUpper },
+        { key: 'intercept', en: 'Intercept', zh: '截距', value: intercept.estimate },
+        { key: 'r2', en: 'R²', zh: 'R²', value: fit.r2 },
+        { key: 'adj_r2', en: 'Adjusted R²', zh: '调整 R²', value: fit.adjustedR2 },
+        { key: 'durbin_watson', en: 'Durbin–Watson', zh: 'Durbin–Watson', value: fit.durbinWatson },
+        { key: 'condition_number', en: 'Condition number', zh: '条件数', value: fit.conditionNumber },
+      );
+    }
+
     return {
-      metrics: [
-        { key: 'adf_t', en: 'ADF t', zh: 'ADF t 值', value: adf?.t ?? NaN },
-        { key: 'rho', en: 'ρ estimate', zh: 'ρ 估计', value: adf?.rho ?? NaN },
-        { key: 'coint_t', en: 'Cointegration t', zh: '协整 t 值', value: cog?.t ?? NaN },
-        { key: 'vol_persist', en: 'Volatility persistence', zh: '波动持续性', value: meanOf(gammaVol.slice(-20)) / Math.max(1e-12, meanOf(gammaVol)) },
-        { key: 'n', en: 'Observations', zh: '样本量', value: y.length },
-      ],
+      metrics,
+      ...(fit ? {
+        table: {
+          headerEn: ['Term', 'Estimate', 'Std. error', 't', 'p', `CI ${(confidence * 100).toFixed(1)}% low`, `CI ${(confidence * 100).toFixed(1)}% high`],
+          headerZh: ['项', '估计值', '标准误', 't 值', 'p 值', `${(confidence * 100).toFixed(1)}% 置信下限`, `${(confidence * 100).toFixed(1)}% 置信上限`],
+          rows: fit.coefficients.map((c) => [
+            c.name,
+            c.estimate.toFixed(5),
+            Number.isFinite(c.stdError) ? c.stdError.toFixed(5) : '—',
+            Number.isFinite(c.tStatistic) ? c.tStatistic.toFixed(3) : '—',
+            Number.isFinite(c.pValue) ? (c.pValue < 1e-4 ? '<0.0001' : c.pValue.toFixed(4)) : '—',
+            Number.isFinite(c.ciLower) ? c.ciLower.toFixed(5) : '—',
+            Number.isFinite(c.ciUpper) ? c.ciUpper.toFixed(5) : '—',
+          ]),
+        },
+      } : {}),
       series: [
         { key: 'y', en: 'y', zh: 'y', points: y.map((v, i) => ({ x: i, y: v })), kind: 'line' },
         { key: 'x', en: 'x', zh: 'x', points: x.map((v, i) => ({ x: i, y: v })), kind: 'line' },
@@ -126,6 +224,7 @@ const econTimeseries: ResearchSpec = {
         header: ['t', 'y', 'x', 'coint_residual'],
         rows: y.map((v, i) => [i, v, x[i] ?? '', resid?.[i] ?? '']),
       },
+      ...(warnings.length ? { warnings } : {}),
     };
   },
 };
