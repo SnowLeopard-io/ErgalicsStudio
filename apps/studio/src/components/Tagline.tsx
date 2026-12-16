@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { useT } from '@/i18n';
+import { td, useLocale } from '@/i18n';
 
 /** Rotating hero taglines — one shows at a time, cycling every 3 s. */
 const TAGLINE_COUNT = 6;
@@ -11,7 +11,7 @@ const TAGLINE_COUNT = 6;
  * (`.welcome-tagline`) replays.
  */
 export function Tagline({ className }: { className?: string }) {
-  const t = useT();
+  useLocale(); // re-render when the locale changes; td() reads the active locale
   const [index, setIndex] = useState(0);
   useEffect(() => {
     const timer = window.setInterval(() => setIndex((i) => (i + 1) % TAGLINE_COUNT), 3000);
@@ -19,7 +19,7 @@ export function Tagline({ className }: { className?: string }) {
   }, []);
   return (
     <p className={className} key={index}>
-      {t(`welcome.tagline.${index}`)}
+      {td(`welcome.tagline.${index}`)}
     </p>
   );
 }

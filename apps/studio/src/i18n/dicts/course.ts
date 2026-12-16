@@ -2,7 +2,7 @@
 // `course.` prefix. Merged into the base catalogs by src/i18n/modules.ts.
 import type { LocaleDictionary } from '../types';
 
-export const courseZh: LocaleDictionary = {
+export const courseZh = {
   'course.title': '课程模式',
   'tool.course.title': '课程模式',
   'tool.course.desc': '教师布置练习、学生提交 repro.lock 快照、教师批改并导出全班作业包（纯本地）',
@@ -101,9 +101,9 @@ export const courseZh: LocaleDictionary = {
   'course.confirm': '确认',
   'course.storage_error': '课程数据保存失败（存储不可用）',
   'course.saved': '已保存',
-};
+} satisfies LocaleDictionary;
 
-export const courseEn: LocaleDictionary = {
+export const courseEn = {
   'course.title': 'Course Mode',
   'tool.course.title': 'Course Mode',
   'tool.course.desc': 'Teachers publish exercises, students submit repro.lock snapshots, teachers grade and export the whole-class package (fully local)',
@@ -202,4 +202,4 @@ export const courseEn: LocaleDictionary = {
   'course.confirm': 'Confirm',
   'course.storage_error': 'Course data could not be saved (storage unavailable)',
   'course.saved': 'Saved',
-};
+} satisfies LocaleDictionary;

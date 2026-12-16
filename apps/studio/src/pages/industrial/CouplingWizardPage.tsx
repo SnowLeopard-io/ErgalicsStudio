@@ -10,7 +10,7 @@
 
 import { Button, Input } from '@ergalics/ui';
 import { useMemo, useState } from 'react';
-import { useT } from '@/i18n';
+import { td, useT } from '@/i18n';
 import { Page, PageHead, NoStudy } from './shared';
 import { useEngineeringStore } from '@/stores/engineeringStore';
 import {
@@ -139,7 +139,7 @@ export function CouplingWizardPage() {
               className={wizardStep === index ? 'is-active' : wizardStep > index ? 'is-done' : ''}
               aria-current={wizardStep === index ? 'step' : undefined}
             >
-              {t(labelKey)}
+              {td(labelKey)}
             </li>
           ))}
         </ol>
@@ -166,8 +166,8 @@ export function CouplingWizardPage() {
                   className={`ind-eng-preset${presetId === preset.id ? ' is-active' : ''}`}
                   onClick={() => setPresetId(preset.id)}
                 >
-                  <strong>{t(preset.labelKey)}</strong>
-                  <span>{t(preset.descKey)}</span>
+                  <strong>{td(preset.labelKey)}</strong>
+                  <span>{td(preset.descKey)}</span>
                   {preset.steps.length > 0 && (
                     <span className="ind-eng-preset-path">{preset.steps.join(' → ')}</span>
                   )}

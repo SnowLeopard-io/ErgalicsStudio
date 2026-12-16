@@ -5,7 +5,7 @@
 // category colour legend plus live node/connection counts.
 // ==========================================================================
 
-import { useT } from '@/i18n';
+import { td, useT } from '@/i18n';
 import { useBlockStore } from '@/stores/blockStore';
 import { BLOCK_CATEGORIES, blockRegistry } from '@/blocks/registry';
 import type { BlockCategory } from '@/types/block';
@@ -49,7 +49,7 @@ export function FlowLegend() {
         {legend.map(({ cat, color }) => (
           <li key={cat} className="flow-legend-item">
             <span className="flow-legend-dot" style={{ background: color }} />
-            {t(CATEGORY_LABEL_KEYS[cat])}
+            {td(CATEGORY_LABEL_KEYS[cat])}
           </li>
         ))}
       </ul>

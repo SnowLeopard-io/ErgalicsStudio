@@ -1,3 +1,4 @@
+import { tl } from '@/i18n';
 // ==========================================================================
 // Ergalics Studio — figure caption drafting (FR-03, core)
 //
@@ -48,48 +49,32 @@ function describeChart(kind: ChartKind, columns: string[], lang: NarrativeLang):
   switch (kind) {
     case 'line':
       return x && y
-        ? zh
-          ? `${noun}：${y} 随 ${x} 的变化趋势`
-          : `${noun} of ${y} as a function of ${x}`
-        : zh
-          ? `${noun}`
-          : `A ${noun.toLowerCase()}`;
+        ? tl(lang, 'caption.p0_of_p1_as_a_function', { p0: noun, p1: y, p2: x })
+        : tl(lang, 'caption.a_p0', { p0: noun.toLowerCase() });
     case 'scatter':
       return x && y
-        ? zh
-          ? `${noun}：${x} 与 ${y} 的关系`
-          : `${noun} of ${y} against ${x}`
-        : zh
-          ? `${noun}`
-          : `A ${noun.toLowerCase()}`;
+        ? tl(lang, 'caption.p0_of_p1_against_p2', { p0: noun, p1: x, p2: y })
+        : tl(lang, 'caption.a_p0_2', { p0: noun.toLowerCase() });
     case 'bar':
       if (clean.length >= 2) {
-        const items = clean.slice(1).join(zh ? '、' : ', ');
-        return zh ? `${noun}：按 ${x} 比较 ${items}` : `${noun} comparing ${items} by ${x}`;
+        const items = clean.slice(1).join(tl(lang, 'caption.list_separator'));
+        return tl(lang, 'caption.p0_comparing_p1_by_p2', {
+          p0: noun,
+          p1: clean[0]!,
+          p2: items,
+        });
       }
       return y
-        ? zh
-          ? `${noun}：${y} 的分组比较`
-          : `${noun} comparing ${y} across groups`
-        : zh
-          ? `${noun}`
-          : `A ${noun.toLowerCase()}`;
+        ? tl(lang, 'caption.p0_comparing_p1_across_groups', { p0: noun, p1: y })
+        : tl(lang, 'caption.a_p0_3', { p0: noun.toLowerCase() });
     case 'histogram':
       return x
-        ? zh
-          ? `${noun}：${x} 的分布`
-          : `${noun} of the distribution of ${x}`
-        : zh
-          ? `${noun}`
-          : `A ${noun.toLowerCase()}`;
+        ? tl(lang, 'caption.p0_of_the_distribution_of_p1', { p0: noun, p1: x })
+        : tl(lang, 'caption.a_p0_4', { p0: noun.toLowerCase() });
     case 'field':
       return y
-        ? zh
-          ? `${noun}：${y} 的空间分布`
-          : `${noun} of the spatial distribution of ${y}`
-        : zh
-          ? `${noun}`
-          : `A ${noun.toLowerCase()}`;
+        ? tl(lang, 'caption.p0_of_the_spatial_distribution_of', { p0: noun, p1: y })
+        : tl(lang, 'caption.a_p0_5', { p0: noun.toLowerCase() });
   }
 }
 
@@ -138,11 +123,11 @@ export function deriveStatsFromPanels(
  * gracefully to the parts that are available.
  */
 export function draftCaption(input: CaptionDraftInput): string {
-  const zh = input.lang === 'zh-CN';
-  const prefix = zh ? '图 1.' : 'Figure 1.';
-  const desc = cap(describeChart(input.chartType, input.columns ?? [], input.lang));
-  const head = zh ? `${prefix}${desc}` : `${prefix} ${desc}`;
-  if (!input.stats) return zh ? `${head}。` : `${head}.`;
-  const sentence = generateNarrative(input.stats, input.lang);
-  return zh ? `${head}。${sentence}` : `${head} ${sentence}`;
+  const lang = input.lang;
+  const prefix = tl(lang, 'caption.figure_1');
+  const desc = cap(describeChart(input.chartType, input.columns ?? [], lang));
+  const head = tl(lang, 'caption.p0_p1', { p0: prefix, p1: desc });
+  if (!input.stats) return tl(lang, 'caption.p0', { p0: head });
+  const sentence = generateNarrative(input.stats, lang);
+  return tl(lang, 'caption.p0_p1_2', { p0: head, p1: sentence });
 }

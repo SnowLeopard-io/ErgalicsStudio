@@ -19,7 +19,7 @@
 
 import { Button, Checkbox, Input, Select, Textarea } from '@ergalics/ui';
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { useT, useLocale } from '@/i18n';
+import { td, useT, useLocale } from '@/i18n';
 import { ToolShell } from '@/components/ToolShell';
 import { useProjectStore } from '@/stores/projectStore';
 import { SUBJECT_TEMPLATES, getTemplate, pickLocale } from '@/core/templates/catalog';
@@ -362,7 +362,7 @@ export default function CoursePage() {
         {/* ---- identity bar + global alerts ---- */}
         <div className="course-identitybar">
           <span className="course-identity-chip">
-            <span className={`course-chip-role course-chip-${role}`}>{t(`course.role.${role}`)}</span>
+            <span className={`course-chip-role course-chip-${role}`}>{td(`course.role.${role}`)}</span>
             {identity}
           </span>
           <Button size="sm" className="course-change-btn" onClick={editIdentityClick}>
@@ -537,7 +537,7 @@ export default function CoursePage() {
                                       setCommentText(sub.review?.comment ?? '');
                                     }}
                                   >
-                                    {t(`course.state.${cell?.state ?? 'not_submitted'}`)}
+                                    {td(`course.state.${cell?.state ?? 'not_submitted'}`)}
                                     {cell?.graded ? ` · ${t('course.graded')}` : ''}
                                   </Button>
                                 </td>
@@ -601,7 +601,7 @@ export default function CoursePage() {
                             {a.dueAt !== undefined && <span className={`course-badge ${isOverdue(a) ? 'course-overdue' : ''}`}>{fmtTime(a.dueAt)}</span>}
                             {sub && (
                               <span className={`course-badge ${STATE_CLASS[verification.state]}`}>
-                                {t(`course.state.${verification.state}`)}
+                                {td(`course.state.${verification.state}`)}
                               </span>
                             )}
                           </span>
@@ -609,7 +609,7 @@ export default function CoursePage() {
                         {a.description && <p className="analysis-note">{a.description}</p>}
                         {verification.reasons.length > 0 && (
                           <p className="analysis-note course-reasons">
-                            {t('course.reasons')}: {verification.reasons.map((r) => reasonText(t, r)).join('; ')}
+                            {t('course.reasons')}: {verification.reasons.map((r) => reasonText(td, r)).join('; ')}
                           </p>
                         )}
                         {sub && (

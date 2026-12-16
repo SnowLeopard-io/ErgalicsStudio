@@ -4,7 +4,7 @@
 
 import type { LocaleDictionary } from '../../types';
 
-export const labsModelZh: LocaleDictionary = {
+export const labsModelZh = {
   'uncertainty.title': '不确定性套件',
   'uncertainty.bootstrap': 'Bootstrap 置信区间',
   'uncertainty.montecarlo': '蒙特卡洛抽样',
@@ -270,9 +270,9 @@ export const labsModelZh: LocaleDictionary = {
   'mm.error_unknown': '无法识别的元素符号：{symbol}',
   'mm.error_syntax': '化学式格式有误',
   'uncertainty.handoff_note': '数据来自统计速算的移交，未关联项目文件',
-};
+} satisfies LocaleDictionary;
 
-export const labsModelEn: LocaleDictionary = {
+export const labsModelEn = {
   'synth.skipped_columns': 
     'These columns could not be compared (no values on one side) and are excluded from the score: {names}',
   'model.not_enough_finite': 
@@ -540,4 +540,4 @@ export const labsModelEn: LocaleDictionary = {
   'mm.error_unknown': 'Unrecognized element symbol: {symbol}',
   'mm.error_syntax': 'Malformed chemical formula',
   'uncertainty.handoff_note': 'Data handed off from Quick Stats, not linked to a project file',
-};
+} satisfies LocaleDictionary;

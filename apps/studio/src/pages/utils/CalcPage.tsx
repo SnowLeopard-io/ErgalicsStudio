@@ -8,7 +8,7 @@
 
 import { Button, Input, Select } from '@ergalics/ui';
 import { useEffect, useMemo, useRef, useState, type RefObject } from 'react';
-import { useT } from '@/i18n';
+import { td, useT } from '@/i18n';
 import { ToolShell } from '@/components/ToolShell';
 import { PageHead } from '@/pages/research/ResearchPageHead';
 import { ClipboardIcon, TrashIcon } from '@/components/icons';
@@ -465,7 +465,7 @@ export default function CalcPage() {
               {kernel === 'symbolic' && (
                 <Select nativeArrow className="calc-op-select" value={symOp} onChange={(e) => setSymOp(e.target.value as CasOperation)} aria-label={t('cas.op')}>
                   {(['simplify', 'expand', 'factor', 'diff', 'integrate', 'solve', 'series', 'limit'] as CasOperation[]).map((op) => (
-                    <option key={op} value={op}>{t(`cas.op.${op}`)}</option>
+                    <option key={op} value={op}>{td(`cas.op.${op}`)}</option>
                   ))}
                 </Select>
               )}
@@ -498,7 +498,7 @@ export default function CalcPage() {
                 <div className="calc-chip-groups">
                   {FN_GROUPS.map((group) => (
                     <div className="calc-chip-group" key={group.labelKey}>
-                      <span className="calc-chip-label">{t(group.labelKey)}</span>
+                      <span className="calc-chip-label">{td(group.labelKey)}</span>
                       <div className="util-chiprow">
                         {group.items.map((item) => (
                           <Button unstyled

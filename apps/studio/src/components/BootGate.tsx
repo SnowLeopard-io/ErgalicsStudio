@@ -7,7 +7,7 @@
 // failure/timeout a small recovery UI offers retry / enter-anyway.
 import { Button } from '@ergalics/ui';
 import { useEffect, useRef, useState } from 'react';
-import { useT } from '@/i18n';
+import { td, useT } from '@/i18n';
 import {
   BOOT_FADE_MS,
   installBootChunkRecovery,
@@ -56,7 +56,7 @@ export function BootGate({ children }: { children: React.ReactNode }) {
 
     void runBoot({
       onStep: (step) => {
-        if (alive) updateSplash(step, t(`boot.status.${step}`));
+        if (alive) updateSplash(step, td(`boot.status.${step}`));
       },
     }).then((result) => {
       if (!alive) return;
@@ -86,7 +86,6 @@ export function BootGate({ children }: { children: React.ReactNode }) {
     // `t` is intentionally excluded: a locale switch during boot cannot
     // happen (the splash blocks all interaction) and re-running the boot on
     // identity churn would double-fire the checklist.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [phase, attempt]);
 
   const retry = () => {

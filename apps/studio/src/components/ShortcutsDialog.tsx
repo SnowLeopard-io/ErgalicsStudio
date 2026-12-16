@@ -10,7 +10,7 @@
 
 import { Button } from '@ergalics/ui';
 import { useEffect, useState } from 'react';
-import { useT } from '@/i18n';
+import { td, useT } from '@/i18n';
 import { Modal } from './Modal';
 import { useShortcutsStore } from '@/stores/shortcutsStore';
 import { useCommandPaletteStore } from '@/stores/commandPaletteStore';
@@ -114,7 +114,7 @@ export function ShortcutsDialog() {
       <div className="shortcuts-list">
         {GROUPS.map((group) => (
           <section key={group.groupKey} className="shortcuts-group">
-            <h3 className="shortcuts-group-label">{t(group.groupKey)}</h3>
+            <h3 className="shortcuts-group-label">{td(group.groupKey)}</h3>
             <ul className="shortcuts-rows">
               {group.rows.map((row) => {
                 const keys = row.commandId && bindings[row.commandId]
@@ -122,12 +122,12 @@ export function ShortcutsDialog() {
                   : row.keys;
                 return (
                   <li key={row.labelKey} className="shortcuts-row">
-                    <span className="shortcuts-desc">{t(row.labelKey)}</span>
+                    <span className="shortcuts-desc">{td(row.labelKey)}</span>
                     <span className="shortcuts-keys">
                       {keys.map((k, i) => (
                         <span key={`${k}-${i}`}>
                           {i > 0 && <span className="shortcuts-plus">+</span>}
-                          <kbd className="shortcuts-kbd">{row.keysKey ? t(row.keysKey) : k}</kbd>
+                          <kbd className="shortcuts-kbd">{row.keysKey ? td(row.keysKey) : k}</kbd>
                         </span>
                       ))}
                     </span>

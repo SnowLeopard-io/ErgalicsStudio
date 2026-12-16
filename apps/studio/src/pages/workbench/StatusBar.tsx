@@ -1,6 +1,6 @@
 import { Button } from '@ergalics/ui';
 import { useEffect, useRef, useState } from 'react';
-import { useT } from '@/i18n';
+import { td, useT } from '@/i18n';
 import { useAppStore } from '@/stores/appStore';
 import { usePluginStore } from '@/stores/pluginStore';
 import { useProjectStore } from '@/stores/projectStore';
@@ -123,7 +123,7 @@ export function StatusBar() {
         ? t('project.saved')
         : projectStatus === 'saving'
           ? t('status.saving')
-          : t(statusKey[status] ?? 'status.ready');
+          : td(statusKey[status] ?? 'status.ready');
 
   // Long-running task indicator: visible while the host computes, loads or
   // saves. The cancel button is capability-aware: it only appears when the

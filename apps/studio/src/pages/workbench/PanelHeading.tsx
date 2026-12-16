@@ -10,7 +10,7 @@ interface PanelHeadingProps {
 /** Keep the panel control within its heading, clear of chart axes and ticks. */
 export function PanelHeading({ side, title, onCollapse }: PanelHeadingProps) {
   const t = useT();
-  const label = t(side === 'left' ? 'ux.panel.collapse_sidebar' : 'ux.panel.collapse_right');
+  const label = side === 'left' ? t('ux.panel.collapse_sidebar') : t('ux.panel.collapse_right');
   return (
     <div className="panel-heading">
       <h3 className="panel-title">{title}</h3>

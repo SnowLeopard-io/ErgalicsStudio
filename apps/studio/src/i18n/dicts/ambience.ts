@@ -2,7 +2,7 @@
 // Keys use the `ambience.*` and `badges.*` prefixes.
 import type { LocaleDictionary } from '../types';
 
-export const ambienceZh: LocaleDictionary = {
+export const ambienceZh = {
   'settings.profile': '用户资料',
   'profile.section_desc': '个性化资料仅保存在本地浏览器中，不会上传或共享。',
   'profile.anonymous': '未命名用户',
@@ -115,9 +115,9 @@ export const ambienceZh: LocaleDictionary = {
   'badges.night-owl.desc': '在 0 点至 5 点之间完成一次计算',
   'badges.xp-master.name': '积分达人',
   'badges.xp-master.desc': '累计获得 2500 经验',
-};
+} satisfies LocaleDictionary;
 
-export const ambienceEn: LocaleDictionary = {
+export const ambienceEn = {
   'settings.profile': 'User profile',
   'profile.section_desc': 'Your profile stays in this browser only — nothing is uploaded or shared.',
   'profile.anonymous': 'Unnamed user',
@@ -230,4 +230,4 @@ export const ambienceEn: LocaleDictionary = {
   'badges.night-owl.desc': 'Complete a computation between 0:00 and 5:00',
   'badges.xp-master.name': 'XP Collector',
   'badges.xp-master.desc': 'Earn 2500 XP in total',
-};
+} satisfies LocaleDictionary;

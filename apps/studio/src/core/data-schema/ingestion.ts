@@ -1,3 +1,4 @@
+import { tl } from '@/i18n';
 // ==========================================================================
 // Ergalics Studio — Unified Plugin Data Ingestion & Validation Pipeline
 //
@@ -82,7 +83,6 @@ export function validatePluginDataText(
   opts: ValidateDataOptions = {},
 ): ValidationPipelineResult {
   const locale = opts.locale ?? 'zh-CN';
-  const zh = locale.toLowerCase().startsWith('zh');
   const fileName = opts.fileName ?? defaultFileName(schema);
   const origin: DataSourceOrigin = opts.origin ?? 'upload';
   const maxIssues = opts.maxIssues ?? 200;
@@ -98,7 +98,7 @@ export function validatePluginDataText(
           fieldLabel: schema.title,
           code: 'schema.invalid',
           severity: 'error',
-          message: zh ? '二进制格式不支持文本校验' : 'Binary format cannot be validated as text',
+          message: tl(locale, 'schemaMsg.binary_format_cannot_be_validated_as'),
         },
       ],
     };
@@ -115,7 +115,7 @@ export function validatePluginDataText(
           fieldLabel: schema.titleI18n?.[locale] ?? schema.title,
           code: 'parse.empty',
           severity: 'error',
-          message: zh ? '数据内容为空，请先录入或导入数据。' : 'Data content is empty.',
+          message: tl(locale, 'schemaMsg.data_content_is_empty'),
         },
       ],
     };
@@ -136,9 +136,15 @@ export function validatePluginDataText(
             fieldLabel: 'JSON',
             code: 'parse.syntax',
             severity: 'error',
-            message: zh
-              ? `JSON 语法错误${details?.line ? `（第 ${details.line} 行，第 ${details.column ?? 1} 列）` : ''}：${parsed.error.message}`
-              : parsed.error.message,
+            message: tl(locale, 'schemaMsg.json_syntax_error', {
+              p0: details?.line
+                ? tl(locale, 'schemaMsg.json_syntax_location', {
+                    p0: details.line,
+                    p1: details.column ?? 1,
+                  })
+                : '',
+              p1: parsed.error.message,
+            }),
           },
         ],
       };
@@ -234,7 +240,7 @@ export function validatePluginDataText(
           fieldLabel: schema.titleI18n?.[locale] ?? schema.title,
           code: 'table.min_rows',
           severity: 'error',
-          message: zh ? '表格中不包含任何数据行。' : 'Table contains no data rows.',
+          message: tl(locale, 'schemaMsg.table_contains_no_data_rows'),
         },
       ],
     };
@@ -259,9 +265,7 @@ export function validatePluginDataText(
           colKey,
         code: 'table.missing_column',
         severity: 'warning',
-        message: zh
-          ? `未自动匹配到必填列「${colKey}」，请手动指定映射列`
-          : `Required column "${colKey}" could not be auto-mapped`,
+        message: tl(locale, 'schemaMsg.required_column_p0_could_not_be', { p0: colKey }),
       })),
     };
   }
@@ -284,7 +288,7 @@ export function validatePluginDataText(
           colKey,
         code: 'table.missing_column',
         severity: 'error',
-        message: zh ? `缺少必填列映射：「${colKey}」` : `Missing mapping for required column "${colKey}"`,
+        message: tl(locale, 'schemaMsg.missing_mapping_for_required_column_p0', { p0: colKey }),
       })),
     };
   }
@@ -344,9 +348,7 @@ export function validatePluginDataText(
       fieldLabel: schema.titleI18n?.[locale] ?? schema.title,
       code: 'table.min_rows',
       severity: 'error',
-      message: zh
-        ? `有效数据行不足（当前 ${validRows.length} 行，至少需要 ${schema.minRows} 行）`
-        : `Not enough valid rows (${validRows.length}, need at least ${schema.minRows})`,
+      message: tl(locale, 'schemaMsg.not_enough_valid_rows_p0_need', { p0: validRows.length, p1: schema.minRows }),
     };
     return {
       status: 'invalid',
@@ -364,9 +366,7 @@ export function validatePluginDataText(
       fieldLabel: schema.titleI18n?.[locale] ?? schema.title,
       code: 'table.max_rows',
       severity: 'error',
-      message: zh
-        ? `数据行数超过上限（当前 ${validRows.length} 行，上限 ${schema.maxRows} 行）`
-        : `Too many rows (${validRows.length}, maximum ${schema.maxRows})`,
+      message: tl(locale, 'schemaMsg.too_many_rows_p0_maximum_p1', { p0: validRows.length, p1: schema.maxRows }),
     };
     return {
       status: 'invalid',

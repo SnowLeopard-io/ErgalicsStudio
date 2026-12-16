@@ -18,7 +18,7 @@ import { labsDataEn } from './dicts/base/labs-data';
 import { labsModelEn } from './dicts/base/labs-model';
 import { miscEn } from './dicts/base/misc';
 
-export const enUS: LocaleDictionary = {
+export const enUS = {
   ...shellCommonEn,
   ...welcomeTourEn,
   ...toolsEn,
@@ -29,4 +29,4 @@ export const enUS: LocaleDictionary = {
   ...labsDataEn,
   ...labsModelEn,
   ...miscEn,
-};
+} satisfies LocaleDictionary;

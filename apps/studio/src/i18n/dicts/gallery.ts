@@ -3,7 +3,7 @@
 // (owned by the app shell — do not edit it here).
 import type { LocaleDictionary } from '../types';
 
-export const galleryZh: LocaleDictionary = {
+export const galleryZh = {
   // ---- 页面骨架 / 标签页 ----
   'gallery.title': '作品画廊',
   'gallery.tab.curated': '精选作品',
@@ -107,9 +107,9 @@ export const galleryZh: LocaleDictionary = {
   'gallery.delete_failed': '删除未生效：{reason}',
   'tool.gallery.title': '作品画廊',
   'tool.gallery.desc': '按学科、图表类型与复现状态浏览可复现作品，查看快照或在 Ergalics 中打开',
-};
+} satisfies LocaleDictionary;
 
-export const galleryEn: LocaleDictionary = {
+export const galleryEn = {
   // ---- page skeleton / tabs ----
   'gallery.title': 'Work Gallery',
   'gallery.tab.curated': 'Curated works',
@@ -213,4 +213,4 @@ export const galleryEn: LocaleDictionary = {
   'gallery.delete_failed': 'Delete did not take effect: {reason}',
   'tool.gallery.title': 'Work Gallery',
   'tool.gallery.desc': 'Browse reproducible works by subject, chart type and repro status; view the snapshot or open it in Ergalics',
-};
+} satisfies LocaleDictionary;

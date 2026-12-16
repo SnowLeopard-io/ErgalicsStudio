@@ -283,12 +283,12 @@ describe('v2 html report', () => {
       result,
       convergence,
       note: 'verification chain',
-      appVersion: '2.4.0',
+      appVersion: __APP_VERSION__,
       extraMetrics: { custom: 1 },
     });
     expect(report.html).toContain('<!doctype html>');
     expect(report.html).toContain('verification chain');
-    expect(report.html).toContain('2.4.0');
+    expect(report.html).toContain(__APP_VERSION__);
     expect(report.html).toContain(fingerprintHash(report.fingerprint.meshHash));
     expect(report.html).toContain('123.45');
     expect(report.html).toContain('error');

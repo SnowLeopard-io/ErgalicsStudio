@@ -1,6 +1,17 @@
 // i18n tests (spec §8 — 中英双语)
-import { describe, it, expect, beforeEach } from 'vitest';
-import { setLocale, getLocale, t, LOCALES, dictionaries } from '@/i18n';
+import { describe, it, expect, beforeEach, vi } from 'vitest';
+import {
+  setLocale,
+  getLocale,
+  t,
+  td,
+  tl,
+  tdl,
+  LOCALES,
+  dictionaries,
+  clearMissingTranslationKeys,
+  getMissingTranslationKeys,
+} from '@/i18n';
 import { zhCN } from '@/i18n/zh-CN';
 import { enUS } from '@/i18n/en-US';
 import { MODULE_ZH, MODULE_EN } from '@/i18n/modules';
@@ -33,8 +44,13 @@ describe('i18n', () => {
     expect(t('plugin.load_failed')).toBe('插件加载失败');
   });
 
-  it('falls back to the key when unknown', () => {
-    expect(t('no.such.key')).toBe('no.such.key');
+  it('reports dynamic keys that are absent from both dictionaries', () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    clearMissingTranslationKeys();
+    expect(td('no.such.key')).toBe('no.such.key');
+    expect(getMissingTranslationKeys()).toContain('zh-CN:no.such.key');
+    warn.mockRestore();
+    clearMissingTranslationKeys();
   });
 
   it('falls back to zh-CN for missing en-US keys', () => {
@@ -58,6 +74,18 @@ describe('i18n', () => {
     // turns the base translation into dead copy. Each key needs one owner.
     expect(Object.keys(MODULE_ZH).filter((k) => k in zhCN)).toEqual([]);
     expect(Object.keys(MODULE_EN).filter((k) => k in enUS)).toEqual([]);
+  });
+
+  it('translates with an explicit locale for pure helpers', () => {
+    expect(tl('en-US', 'dataEditor.cancel')).toBe('Cancel');
+    expect(tl('zh-CN', 'dataEditor.cancel')).toBe('取消');
+    expect(tdl('en-US', 'dataEditor.cancel')).toBe('Cancel');
+  });
+
+  it('interpolates migrated inline copy', () => {
+    expect(t('dataEditor.validation_summary_truncated', { p0: 3 })).toBe('（下方仅显示前 3 条）');
+    setLocale('en-US');
+    expect(t('dataEditor.validation_summary_truncated', { p0: 3 })).toBe(' (only the first 3 shown)');
   });
 
   it('translates every research-module key in both locales', () => {

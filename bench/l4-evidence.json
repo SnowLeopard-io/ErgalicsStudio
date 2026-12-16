@@ -111,7 +111,6 @@
       "u0": 0.18
     },
     "defaultMetrics": {
-      "gpuMs": "454.3787",
       "bytes": "1741824",
       "compute-output": "48384"
     },
@@ -119,7 +118,6 @@
       "u0": 0.18
     },
     "extremeMetrics": {
-      "gpuMs": "377.25559999999996",
       "bytes": "1741824",
       "compute-output": "48384"
     },
@@ -221,7 +219,6 @@
       "speed": 0.7
     },
     "defaultMetrics": {
-      "gpuMs": "534.1507999999999",
       "bytes": "1024000",
       "compute-output": "256000"
     },
@@ -229,7 +226,6 @@
       "speed": 0.7
     },
     "extremeMetrics": {
-      "gpuMs": "502.51720000000023",
       "bytes": "1024000",
       "compute-output": "256000"
     },
@@ -1676,8 +1672,6 @@
     },
     "defaultMetrics": {
       "bench-rows": "2000",
-      "bench-total": "2015 ms",
-      "bench-rate": "992.5 rows/s",
       "bench-best": "logistic"
     },
     "extremeParams": {
@@ -1685,8 +1679,6 @@
     },
     "extremeMetrics": {
       "bench-rows": "2000",
-      "bench-total": "1970 ms",
-      "bench-rate": "1015 rows/s",
       "bench-best": "logistic"
     },
     "refresh": {
@@ -1727,8 +1719,6 @@
     },
     "defaultMetrics": {
       "bench-docs": "300",
-      "bench-total": "233.8 ms",
-      "bench-rate": "1283 docs/s",
       "bench-tfidf": "pass",
       "bench-lda": "pass"
     },
@@ -1737,8 +1727,6 @@
     },
     "extremeMetrics": {
       "bench-docs": "300",
-      "bench-total": "215 ms",
-      "bench-rate": "1395 docs/s",
       "bench-tfidf": "pass",
       "bench-lda": "pass"
     },

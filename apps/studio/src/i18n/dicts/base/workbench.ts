@@ -4,7 +4,7 @@
 
 import type { LocaleDictionary } from '../../types';
 
-export const workbenchZh: LocaleDictionary = {
+export const workbenchZh = {
   'workbench.right.whats_new_2': 
     '内置插件达 {total} 个：{autoload} 个科学/分析插件随启动自动加载，{manual} 个趣味工具按需加载，分 {disciplines} 个学科分组',
   'project.file_too_large': 
@@ -376,9 +376,9 @@ export const workbenchZh: LocaleDictionary = {
   'explorer.dir_git': 'Git 内部数据 · 预装钩子位于 .git/hooks（pre-commit 校验 repro.lock）',
   'explorer.dir_ignore': '忽略规则 · .gitignore 与 .gitattributes（LFS 属性）',
   'explorer.file_clproj': '项目核心 · 全部区块、参数与研究资产',
-};
+} satisfies LocaleDictionary;
 
-export const workbenchEn: LocaleDictionary = {
+export const workbenchEn = {
   'workbench.right.welcome_intro': 
     'Select a plugin to see its data requirements and adjust its parameters here.',
   'workbench.right.whats_new_2': 
@@ -751,4 +751,4 @@ export const workbenchEn: LocaleDictionary = {
   'explorer.dir_git': 'Git internals · preinstalled hooks at .git/hooks (pre-commit verifies repro.lock)',
   'explorer.dir_ignore': 'Ignore rules · .gitignore and .gitattributes (LFS patterns)',
   'explorer.file_clproj': 'Project core · all blocks, parameters and research assets',
-};
+} satisfies LocaleDictionary;

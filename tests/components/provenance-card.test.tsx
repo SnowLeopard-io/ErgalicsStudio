@@ -40,7 +40,7 @@ const record: ResultRecord = {
   pluginId: 'example.astro-transit',
   pluginVersion: '1.0.0',
   createdAt: '2026-12-12T13:25:00Z',
-  environment: { appVersion: '2.4.0', locale: 'zh-CN', backend: 'cpu' },
+  environment: { appVersion: __APP_VERSION__, locale: 'zh-CN', backend: 'cpu' },
   input: { dataHash: '', sources: [] },
   params: { model: 'demo' },
   metrics: [

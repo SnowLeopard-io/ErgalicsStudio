@@ -2,7 +2,7 @@
 // the `clean.` prefix. Merged into the base catalogs by src/i18n/modules.ts.
 import type { LocaleDictionary } from '../types';
 
-export const cleaningZh: LocaleDictionary = {
+export const cleaningZh = {
   'clean.title': '数据清洗向导',
   'tool.cleaning.title': '数据清洗向导',
   'tool.cleaning.desc': '步骤流可视化清洗：类型转换、缺失值、离群值、去重、重命名，自动生成可重跑脚本',
@@ -67,9 +67,9 @@ export const cleaningZh: LocaleDictionary = {
   'clean.apply': '应用',
   'clean.cancel': '取消',
   'clean.sample_note': '预览基于抽样（前 {n} 行），大文件不影响完整执行',
-};
+} satisfies LocaleDictionary;
 
-export const cleaningEn: LocaleDictionary = {
+export const cleaningEn = {
   'clean.title': 'Data Cleaning Wizard',
   'tool.cleaning.title': 'Data Cleaning Wizard',
   'tool.cleaning.desc': 'Step-flow cleaning: type conversion, missing values, outliers, dedupe, rename — with a re-runnable generated script',
@@ -134,4 +134,4 @@ export const cleaningEn: LocaleDictionary = {
   'clean.apply': 'Apply',
   'clean.cancel': 'Cancel',
   'clean.sample_note': 'Preview is sampled (first {n} rows); full execution is unaffected on large files',
-};
+} satisfies LocaleDictionary;

@@ -5,7 +5,7 @@
 
 import { Button, Input, Select } from '@ergalics/ui';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { useT } from '@/i18n';
+import { td, useT } from '@/i18n';
 import { buildFrameSequence, selectFrameRange } from '@/core/engineering/frameSequence';
 import {
   encodeAnimation,
@@ -278,7 +278,7 @@ export function FramePanel({
       {activeField && (
         <>
           <p className="ind-hint">
-            {t('industrial.frames.active')}: {fieldLabel(t, activeField.name)} ·
+            {t('industrial.frames.active')}: {fieldLabel(td, activeField.name)} ·
             {' '}{t('industrial.frames.time')} {activeFrame.time.toFixed(3)}
           </p>
           {is3d ? (

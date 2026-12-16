@@ -9,7 +9,7 @@
 
 import { Button } from '@ergalics/ui';
 import { useEffect, useState } from 'react';
-import { useT } from '@/i18n';
+import { td, useT } from '@/i18n';
 import {
   NETWORK_RESOURCES,
   getInstallPrompt,
@@ -199,7 +199,7 @@ export function PwaPanel({ classPrefix }: PwaPanelProps) {
       <ul className="settings-value" style={{ margin: 0, paddingLeft: '1.2em' }}>
         {NETWORK_RESOURCES.map((r) => (
           <li key={r.id}>
-            {t(r.labelKey)} — <span className="empty-hint">{t(r.reasonKey)}</span>
+            {td(r.labelKey)} — <span className="empty-hint">{td(r.reasonKey)}</span>
           </li>
         ))}
       </ul>

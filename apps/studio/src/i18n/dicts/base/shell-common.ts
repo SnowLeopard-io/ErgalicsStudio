@@ -4,7 +4,7 @@
 
 import type { LocaleDictionary } from '../../types';
 
-export const shellCommonZh: LocaleDictionary = {
+export const shellCommonZh = {
   'common.cancel': '取消',
   'common.undo': '撤销',
   'common.confirm': '确定',
@@ -81,9 +81,9 @@ export const shellCommonZh: LocaleDictionary = {
   'mode.convert.note': '转换经由统一 IR 中枢完成；请核对预览后再应用。',
   'mode.convert.cancel': '取消',
   'mode.convert.apply': '应用转换',
-};
+} satisfies LocaleDictionary;
 
-export const shellCommonEn: LocaleDictionary = {
+export const shellCommonEn = {
   'error.file_unsupported_formats': 
     'No plugin can open this format. Supported file formats: {formats}',
   'common.cancel': 'Cancel',
@@ -161,4 +161,4 @@ export const shellCommonEn: LocaleDictionary = {
   'mode.convert.note': 'Conversions go through the unified IR hub; review the preview before applying.',
   'mode.convert.cancel': 'Cancel',
   'mode.convert.apply': 'Apply conversion',
-};
+} satisfies LocaleDictionary;

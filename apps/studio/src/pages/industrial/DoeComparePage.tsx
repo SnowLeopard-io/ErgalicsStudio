@@ -10,7 +10,7 @@
 
 import { Button, Select } from '@ergalics/ui';
 import { useMemo, useState } from 'react';
-import { useT } from '@/i18n';
+import { td, useT } from '@/i18n';
 import { Page, PageHead, NoStudy, SvgPlot } from './shared';
 import { useEngineeringStore } from '@/stores/engineeringStore';
 import {
@@ -114,7 +114,7 @@ export function DoeComparePage() {
               aria-selected={view === entry.id}
               onClick={() => setView(entry.id)}
             >
-              {t(entry.labelKey)}
+              {td(entry.labelKey)}
             </Button>
           ))}
         </div>

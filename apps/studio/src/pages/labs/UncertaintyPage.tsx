@@ -1,6 +1,6 @@
 import { Button, Checkbox, Input, Select } from '@ergalics/ui';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { useT } from '@/i18n';
+import { td, useT } from '@/i18n';
 import { useAppStore } from '@/stores/appStore';
 import { useProjectStore } from '@/stores/projectStore';
 import { useExperimentStore } from '@/stores/experimentStore';
@@ -506,7 +506,7 @@ export default function UncertaintyPage() {
               >
                 {STAT_KINDS.map((s) => (
                   <option key={s} value={s}>
-                    {t(`uncertainty.stat_${s.replace('-', '_')}`)}
+                    {td(`uncertainty.stat_${s.replace('-', '_')}`)}
                   </option>
                 ))}
               </Select>

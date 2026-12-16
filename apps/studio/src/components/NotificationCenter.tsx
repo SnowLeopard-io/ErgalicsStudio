@@ -5,7 +5,7 @@
 
 import { Button, IconButton } from '@ergalics/ui';
 import { useEffect, useRef, useState } from 'react';
-import { useT } from '@/i18n';
+import { td, useT } from '@/i18n';
 import { useAppStore } from '@/stores/appStore';
 import { BellIcon } from '@/components/icons';
 
@@ -73,7 +73,7 @@ export function NotificationCenter() {
                 setConfirmClear(false);
               }}
             >
-              {t(confirmClear ? 'notify.clear_confirm' : 'notify.clear')}
+              {td(confirmClear ? 'notify.clear_confirm' : 'notify.clear')}
             </Button>
           </div>
           <div className="notif-list">
@@ -96,7 +96,7 @@ export function NotificationCenter() {
                 >
                   <div className="notif-item-head">
                     <span className="notif-item-kind">
-                      {t(n.action ? 'notify.task_done' : `notify.category.${n.kind}`)}
+                      {td(n.action ? 'notify.task_done' : `notify.category.${n.kind}`)}
                     </span>
                     <time className="notif-item-time">
                       {new Date(n.at ?? Date.now()).toLocaleTimeString()}

@@ -8,7 +8,7 @@
 
 import { Button, Checkbox, Select, Textarea } from '@ergalics/ui';
 import { useMemo, useRef, useState } from 'react';
-import { useT } from '@/i18n';
+import { td, useT } from '@/i18n';
 import { ToolShell } from '@/components/ToolShell';
 import { PageHead } from '@/pages/research/ResearchPageHead';
 import { ClipboardIcon, DownloadIcon } from '@/components/icons';
@@ -252,7 +252,7 @@ export default function FormatConvertPage() {
 
   const detectedLabel = parsed.inFmt === null
     ? ''
-    : t('fc.detected', { fmt: t(`fc.fmt.${parsed.inFmt}`) });
+    : t('fc.detected', { fmt: td(`fc.fmt.${parsed.inFmt}`) });
 
   const readFile = (file: File) => {
     const reader = new FileReader();
@@ -357,7 +357,7 @@ export default function FormatConvertPage() {
                   value={delimId}
                   onChange={(e) => setDelimId(e.target.value)}
                 >
-                  {DELIMS.map((d) => <option key={d.id} value={d.id}>{t(d.key)}</option>)}
+                  {DELIMS.map((d) => <option key={d.id} value={d.id}>{td(d.key)}</option>)}
                 </Select>
               </>
             )}

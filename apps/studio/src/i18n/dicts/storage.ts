@@ -4,7 +4,7 @@
 // Merge into src/i18n/modules.ts (storageZh / storageEn).
 import type { LocaleDictionary } from '../types';
 
-export const storageZh: LocaleDictionary = {
+export const storageZh = {
   'store2.section_title': '分块存储',
   'store2.opfs_available': 'OPFS 可用（大文件将以私有文件系统分块存储）',
   'store2.opfs_unavailable': 'OPFS 不可用（将使用 IndexedDB 回退存储）',
@@ -59,9 +59,9 @@ export const storageZh: LocaleDictionary = {
   'store2.py_restarted': '解释器已重启',
   'store2.py_restart_failed': '解释器重启失败',
   'store2.py_cache_note': '包缓存由离线服务 Worker 管理，刷新页面不会重新下载。',
-};
+} satisfies LocaleDictionary;
 
-export const storageEn: LocaleDictionary = {
+export const storageEn = {
   'store2.section_title': 'Chunk Storage',
   'store2.opfs_available': 'OPFS available (large files are chunked into the private file system)',
   'store2.opfs_unavailable': 'OPFS unavailable (falling back to IndexedDB storage)',
@@ -116,4 +116,4 @@ export const storageEn: LocaleDictionary = {
   'store2.py_restarted': 'Interpreter restarted',
   'store2.py_restart_failed': 'Interpreter restart failed',
   'store2.py_cache_note': 'Wheel caching is handled by the offline service worker — refreshing never re-downloads.',
-};
+} satisfies LocaleDictionary;

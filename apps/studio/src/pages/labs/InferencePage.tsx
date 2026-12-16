@@ -11,7 +11,7 @@
 
 import { Button, Select, Textarea } from '@ergalics/ui';
 import { useMemo, useRef, useState } from 'react';
-import { useT, useLocale } from '@/i18n';
+import { td, useT, useLocale } from '@/i18n';
 import { ToolShell } from '@/components/ToolShell';
 import { ResearchPageHead } from '@/pages/research/ResearchPageHead';
 import { DataFilePickField } from '@/components/DataFilePickerModal';
@@ -259,7 +259,7 @@ export default function InferencePage() {
           <span className={`infer-device-badge is-${deviceChoice.device}`}>
             {deviceChoice.device === 'webgpu' ? 'WebGPU' : t('infer.device_cpu')}
           </span>
-          {warningKey && <span className="infer-device-warning">{t(warningKey)}</span>}
+          {warningKey && <span className="infer-device-warning">{td(warningKey)}</span>}
         </div>
 
         {/* ---- Input ---- */}

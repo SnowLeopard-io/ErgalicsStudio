@@ -6,7 +6,7 @@
 // ==========================================================================
 
 import { Button } from '@ergalics/ui';
-import { useT } from '@/i18n';
+import { td, useT } from '@/i18n';
 import { useBlockStore } from '@/stores/blockStore';
 import type { FlowBuildStats } from '@/stores/blockStore';
 import { useEditorStore } from '@/stores/editorStore';
@@ -179,13 +179,13 @@ export function BlockToolbar() {
             <div key={`c${i}`} className="block-diagnostic">
               {t('blocks.compile_error', {
                 nodeId: d.nodeId ? `（${d.nodeId}）` : '',
-                message: translateBlockError(d.message, t),
+                message: translateBlockError(d.message, td),
               })}
             </div>
           ))}
           {runErrors.map(([nodeId, msg]) => (
             <div key={nodeId} className="block-diagnostic">
-              {t('blocks.run_error', { nodeId, message: translateBlockError(msg, t) })}
+              {t('blocks.run_error', { nodeId, message: translateBlockError(msg, td) })}
             </div>
           ))}
         </div>

@@ -2,7 +2,7 @@
 // registry tool titles and sidebar group headings.
 import type { LocaleDictionary } from '../types';
 
-export const industrialZh: LocaleDictionary = {
+export const industrialZh = {
   'workbench.activity.industrial': '工业',
   'industrial.search': '搜索工业工具…',
   'industrial.empty': '没有匹配的工业工具',
@@ -598,9 +598,9 @@ export const industrialZh: LocaleDictionary = {
   'industrial.streamline_density': '撒种密度',
   'industrial.streamline_clear_seeds': '清除手动种子',
   'industrial.streamline_hint': '点击画布可添加种子点，流线按速度着色',
-};
+} satisfies LocaleDictionary;
 
-export const industrialEn: LocaleDictionary = {
+export const industrialEn = {
   'workbench.activity.industrial': 'Industrial',
   'industrial.search': 'Search industrial tools…',
   'industrial.empty': 'No matching industrial tools',
@@ -1196,4 +1196,4 @@ export const industrialEn: LocaleDictionary = {
   'industrial.streamline_density': 'Seed density',
   'industrial.streamline_clear_seeds': 'Clear manual seeds',
   'industrial.streamline_hint': 'Click the canvas to add seeds; streamlines are coloured by speed',
-};
+} satisfies LocaleDictionary;

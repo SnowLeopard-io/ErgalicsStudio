@@ -8,7 +8,7 @@
 
 import { Button, Input } from '@ergalics/ui';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { useLocale } from '@/i18n';
+import { t, useLocale } from '@/i18n';
 import type { DataValidationIssue } from '@ergalics/plugin-sdk/types';
 import { validatePluginDataText } from '@/core/data-schema/ingestion';
 import { downloadText } from '@ergalics/plugin-sdk/plot';
@@ -25,7 +25,6 @@ import type * as MonacoNS from 'monaco-editor';
 
 export function TextDataEditor({ session }: { session: DataEditorSession }) {
   const { locale } = useLocale();
-  const zh = locale.toLowerCase().startsWith('zh');
   const theme = useSettingsStore((s) => s.theme);
   const resolvedTheme: 'light' | 'dark' =
     theme === 'light' || theme === 'dark'
@@ -207,7 +206,7 @@ export function TextDataEditor({ session }: { session: DataEditorSession }) {
       updateEditorDraftText(pretty);
       editorRef.current?.setValue(pretty);
     } catch {
-      notify('warning', zh ? '当前 JSON 存在语法错误，无法格式化' : 'Cannot format invalid JSON');
+      notify('warning', t('dataEditor.cannot_format_invalid_json'));
     }
   };
 
@@ -253,7 +252,7 @@ export function TextDataEditor({ session }: { session: DataEditorSession }) {
               silent: true,
             });
           }
-          notify('success', zh ? `已覆盖保存 ${session.fileName}` : `Saved ${session.fileName}`);
+          notify('success', t('dataEditor.saved_p0_2', { p0: session.fileName }));
         }
         return;
       }
@@ -279,12 +278,12 @@ export function TextDataEditor({ session }: { session: DataEditorSession }) {
             silent: true,
           });
         }
-        notify('success', zh ? `已保存到项目数据：${finalName}` : `Saved to project: ${finalName}`);
+        notify('success', t('dataEditor.saved_to_project_p0_2', { p0: finalName }));
       }
     } catch (err) {
       notify(
         'error',
-        `${zh ? '保存失败：' : 'Save failed: '}${err instanceof Error ? err.message : String(err)}`,
+        `${t('dataEditor.save_failed_2')}${err instanceof Error ? err.message : String(err)}`,
       );
     } finally {
       setSaving(false);
@@ -300,12 +299,12 @@ export function TextDataEditor({ session }: { session: DataEditorSession }) {
         <div className="pds-editor-toolbar-group">
           {session.schema && (
             <Button size="xs" onClick={handleLoadTemplate}>
-              {zh ? '填充示例' : 'Load Template'}
+              {t('dataEditor.load_template')}
             </Button>
           )}
           {isJson && (
             <Button size="xs" onClick={handleFormatJson}>
-              {zh ? '格式化 JSON' : 'Format JSON'}
+              {t('dataEditor.format_json')}
             </Button>
           )}
         </div>
@@ -316,7 +315,7 @@ export function TextDataEditor({ session }: { session: DataEditorSession }) {
               downloadText(text, session.fileName, isJson ? 'application/json' : 'text/plain')
             }
           >
-            {zh ? '↓ 导出文件' : '↓ Export'}
+            {t('dataEditor.export')}
           </Button>
         </div>
       </div>
@@ -341,7 +340,7 @@ export function TextDataEditor({ session }: { session: DataEditorSession }) {
               {issues.length > 1 ? ` (+${issues.length - 1})` : ''}
             </Button>
           ) : (
-            <span className="pds-status-ok">✓ {zh ? '校验通过' : 'Valid'}</span>
+            <span className="pds-status-ok">✓ {t('dataEditor.valid_2')}</span>
           )}
         </div>
 
@@ -360,13 +359,13 @@ export function TextDataEditor({ session }: { session: DataEditorSession }) {
                 disabled={saving}
                 onClick={() => void handleSaveToProject('save-as')}
               >
-                {zh ? '确认保存' : 'Save'}
+                {t('dataEditor.save_2')}
               </Button>
               <Button
                 size="xs"
                 onClick={() => setSaveAsMode(false)}
               >
-                {zh ? '取消' : 'Cancel'}
+                {t('dataEditor.cancel_3')}
               </Button>
             </span>
           ) : (
@@ -377,7 +376,7 @@ export function TextDataEditor({ session }: { session: DataEditorSession }) {
                   disabled={hasErrors || saving}
                   onClick={() => void handleSaveToProject('overwrite')}
                 >
-                  {zh ? '覆盖原文件' : 'Overwrite File'}
+                  {t('dataEditor.overwrite_file_2')}
                 </Button>
               )}
               <Button
@@ -389,12 +388,8 @@ export function TextDataEditor({ session }: { session: DataEditorSession }) {
                 }}
               >
                 {canOverwrite
-                  ? zh
-                    ? '另存为项目文件'
-                    : 'Save As…'
-                  : zh
-                    ? '保存到项目数据'
-                    : 'Save to Project'}
+                  ? t('dataEditor.save_as_2')
+                  : t('dataEditor.save_to_project_2')}
               </Button>
               {session.pluginId && (
                 <Button
@@ -402,7 +397,7 @@ export function TextDataEditor({ session }: { session: DataEditorSession }) {
                   disabled={hasErrors}
                   onClick={() => void handleApply()}
                 >
-                  {zh ? '应用到插件' : 'Apply to Plugin'}
+                  {t('dataEditor.apply_to_plugin_2')}
                 </Button>
               )}
             </>

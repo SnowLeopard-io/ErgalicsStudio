@@ -2,7 +2,7 @@ import { memo, useRef, useState, type KeyboardEvent } from 'react';
 import { Button, IconButton } from '@ergalics/ui';
 import { ChevronLeftIcon, ChevronRightIcon } from '@/components/icons';
 import { getTemplate, pickLocale } from '@/core/templates';
-import { useLocale, useT } from '@/i18n';
+import { td, useLocale, useT } from '@/i18n';
 import { TerrainFigure, terrainMeta } from './TerrainFigure';
 import { LightCurveFigure, lightCurveMeta } from './LightCurveFigure';
 import { HeatFigure, heatMeta } from './HeatFigure';
@@ -95,7 +95,7 @@ export const WelcomeFigure = memo(function WelcomeFigure() {
               strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" fill="none">
               <path d={figure.icon} />
             </svg>
-            {t(`welcome.figure.${figure.id}`)}
+            {td(`welcome.figure.${figure.id}`)}
           </Button>
         ))}
         <div className="figure-arrows">
@@ -125,10 +125,10 @@ export const WelcomeFigure = memo(function WelcomeFigure() {
       </div>
       <figcaption aria-live="polite" aria-atomic="true">
         <div className="figure-meta">
-          <span>{t(`tpl.subject.${source.subject}`)}</span>
+          <span>{td(`tpl.subject.${source.subject}`)}</span>
           {details(t).map(text => <span key={text}>{text}</span>)}
         </div>
-        <h2>{t(`welcome.${id}.question`)}</h2>
+        <h2>{td(`welcome.${id}.question`)}</h2>
         <p>{t('welcome.figure.source', { title: pickLocale(source.title, locale) })}</p>
       </figcaption>
     </figure>

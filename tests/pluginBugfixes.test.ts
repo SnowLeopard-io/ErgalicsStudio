@@ -403,7 +403,7 @@ describe('structure plugin opens paused', () => {
 
     // The plugin must not fabricate a truss on open — and with nothing staged
     // it must refuse to run instead of "running" an empty bench.
-    expect((plugin as any).joints.length).toBe(0);
+    expect((plugin as unknown as { joints: unknown[] }).joints.length).toBe(0);
     expect(toggleValue(plugin.getParams(), 'run')).toBe(false);
     plugin.updateParams({ run: true });
     expect(toggleValue(plugin.getParams(), 'run')).toBe(false);

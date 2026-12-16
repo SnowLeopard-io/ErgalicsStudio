@@ -3,7 +3,7 @@
 // `publish.` prefix (plus the launcher group label).
 import type { LocaleDictionary } from '../types';
 
-export const publishZh: LocaleDictionary = {
+export const publishZh = {
   'tool.group.publish': '写作与发表',
 
   'tool.latex-editor.title': 'LaTeX 编辑器',
@@ -187,9 +187,9 @@ export const publishZh: LocaleDictionary = {
   'publish.preprint.authors': '作者',
   'publish.preprint.abstract': '摘要',
   'publish.preprint.source_missing': '请先创建或选择一篇稿件。',
-};
+} satisfies LocaleDictionary;
 
-export const publishEn: LocaleDictionary = {
+export const publishEn = {
   'tool.group.publish': 'Write & Publish',
 
   'tool.latex-editor.title': 'LaTeX Editor',
@@ -372,4 +372,4 @@ export const publishEn: LocaleDictionary = {
   'publish.preprint.authors': 'Authors',
   'publish.preprint.abstract': 'Abstract',
   'publish.preprint.source_missing': 'Create or select a manuscript first.',
-};
+} satisfies LocaleDictionary;

@@ -4,7 +4,7 @@
 // by src/i18n/modules.ts.
 import type { LocaleDictionary } from '../types';
 
-export const reproZh: LocaleDictionary = {
+export const reproZh = {
   // --- lock v2 (ReproLockPage) ---
   'repro2.category_dependency': '依赖',
   'repro2.status_unknown': '未知（v1 锁未记录）',
@@ -46,9 +46,9 @@ export const reproZh: LocaleDictionary = {
   'repro2.bundle_exported': '复现包已导出',
   'repro2.bundle_verified': '复现包校验通过：{count} 个文件',
   'repro2.bundle_invalid': '复现包校验失败：{reason}',
-};
+} satisfies LocaleDictionary;
 
-export const reproEn: LocaleDictionary = {
+export const reproEn = {
   // --- lock v2 (ReproLockPage) ---
   'repro2.category_dependency': 'Dependency',
   'repro2.status_unknown': 'unknown (v1 lock)',
@@ -90,4 +90,4 @@ export const reproEn: LocaleDictionary = {
   'repro2.bundle_exported': 'Reproducibility bundle exported',
   'repro2.bundle_verified': 'Bundle verified: {count} files',
   'repro2.bundle_invalid': 'Bundle verification failed: {reason}',
-};
+} satisfies LocaleDictionary;

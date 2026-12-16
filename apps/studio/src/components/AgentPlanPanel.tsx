@@ -4,7 +4,7 @@
 
 import { Button, Input, Textarea } from '@ergalics/ui';
 import { useState } from 'react';
-import { useT } from '@/i18n';
+import { td, useT } from '@/i18n';
 import { usePlanStore } from '@/stores/planStore';
 import type { AgentPlanStep } from '@/core/ai/plan';
 
@@ -44,7 +44,7 @@ function StepCard({ step, index }: { step: AgentPlanStep; index: number }) {
         <strong>{index + 1}. {step.title}</strong>
         <span className="ai-plan-kind">{step.kind}{step.tool ? ` · ${step.tool}` : ''}</span>
       </div>
-      <div className="ai-plan-meta">{t(statusKey(step.status))} · {step.attempts}× · {step.expectedOutput}</div>
+      <div className="ai-plan-meta">{td(statusKey(step.status))} · {step.attempts}× · {step.expectedOutput}</div>
       {step.error && <pre className="ai-plan-error">{step.error}</pre>}
       {step.resultFingerprint && <div className="ai-plan-meta">#{step.resultFingerprint}</div>}
       {step.status === 'pending' && (
@@ -109,7 +109,7 @@ export function AgentPlanPanel() {
         <div>
           <strong>{plan.prompt}</strong>
           <div className="ai-plan-meta">
-            {t(statusKey(plan.status))} · {t('agent.plan.budget', { used: plan.usedToolCalls, max: plan.budget.maxToolCalls })}
+            {td(statusKey(plan.status))} · {t('agent.plan.budget', { used: plan.usedToolCalls, max: plan.budget.maxToolCalls })}
           </div>
         </div>
         <Button size="sm" onClick={clear}>×</Button>

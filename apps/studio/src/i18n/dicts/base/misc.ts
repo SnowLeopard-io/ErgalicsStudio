@@ -4,7 +4,7 @@
 
 import type { LocaleDictionary } from '../../types';
 
-export const miscZh: LocaleDictionary = {
+export const miscZh = {
   'block.data_file.title': '选择数据文件',
   'block.data_file.project': '项目数据',
   'block.data_file.examples': '示例数据',
@@ -13,9 +13,9 @@ export const miscZh: LocaleDictionary = {
   'empty.project.title': '需要先打开项目',
   'empty.project.desc': '该工具依赖项目数据，请新建一个空白项目，或打开已有的 .clproj 项目文件。',
   'empty.project.back': '返回首页',
-};
+} satisfies LocaleDictionary;
 
-export const miscEn: LocaleDictionary = {
+export const miscEn = {
   'block.data_file.title': 'Choose a data file',
   'block.data_file.project': 'Project data',
   'block.data_file.examples': 'Example data',
@@ -24,4 +24,4 @@ export const miscEn: LocaleDictionary = {
   'empty.project.title': 'Open a project first',
   'empty.project.desc': 'This tool works with project data. Create a blank project or open an existing .clproj file.',
   'empty.project.back': 'Back to home',
-};
+} satisfies LocaleDictionary;

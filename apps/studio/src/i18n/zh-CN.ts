@@ -18,7 +18,7 @@ import { labsDataZh } from './dicts/base/labs-data';
 import { labsModelZh } from './dicts/base/labs-model';
 import { miscZh } from './dicts/base/misc';
 
-export const zhCN: LocaleDictionary = {
+export const zhCN = {
   ...shellCommonZh,
   ...welcomeTourZh,
   ...toolsZh,
@@ -29,4 +29,4 @@ export const zhCN: LocaleDictionary = {
   ...labsDataZh,
   ...labsModelZh,
   ...miscZh,
-};
+} satisfies LocaleDictionary;

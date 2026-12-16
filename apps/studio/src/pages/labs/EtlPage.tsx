@@ -11,7 +11,7 @@
 
 import { Button, Input, Select } from '@ergalics/ui';
 import { useRef, useState } from 'react';
-import { useT } from '@/i18n';
+import { td, useT } from '@/i18n';
 import { useAppStore } from '@/stores/appStore';
 import {
   applyStep,
@@ -266,7 +266,7 @@ export default function EtlPage() {
 
   // ---- rendering ---------------------------------------------------------------
 
-  const kindLabel = (kind: EtlStepKind): string => t(`etl.kind_${kind}`);
+  const kindLabel = (kind: EtlStepKind): string => td(`etl.kind_${kind}`);
   const preview = result ?? source;
   const previewRows = preview ? preview.rows.slice(0, PREVIEW_ROW_CAP) : [];
 
@@ -374,7 +374,7 @@ export default function EtlPage() {
                   <StepParams
                     step={step}
                     columns={columnNames(source)}
-                    t={t}
+                    t={td}
                     onPatch={(patch) => updateStep(index, patch)}
                   />
                 </div>

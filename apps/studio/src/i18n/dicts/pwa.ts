@@ -3,7 +3,7 @@
 // (pwaZh / pwaEn) by the main agent.
 import type { LocaleDictionary } from '../types';
 
-export const pwaZh: LocaleDictionary = {
+export const pwaZh = {
   'pwa.section_title': '离线与安装 (PWA)',
   'pwa.intro': 'Ergalics Studio 可安装为应用并在断网时继续使用示例项目与核心科研工具。',
   'pwa.install.title': '安装到桌面',
@@ -32,9 +32,9 @@ export const pwaZh: LocaleDictionary = {
   'pwa.res.model_import_reason': '从用户提供的 URL 下载 ONNX / JSON 模型文件',
   'pwa.res.external': '外部链接与在线文档',
   'pwa.res.external_reason': 'GitHub、在线帮助等页面不在离线缓存范围内',
-};
+} satisfies LocaleDictionary;
 
-export const pwaEn: LocaleDictionary = {
+export const pwaEn = {
   'pwa.section_title': 'Offline & Install (PWA)',
   'pwa.intro': 'Ergalics Studio can be installed as an app and keeps working offline with example projects and the core research tools.',
   'pwa.install.title': 'Install to desktop',
@@ -63,4 +63,4 @@ export const pwaEn: LocaleDictionary = {
   'pwa.res.model_import_reason': 'Downloads ONNX / JSON weights from user-supplied URLs',
   'pwa.res.external': 'External links & online docs',
   'pwa.res.external_reason': 'GitHub, online help and similar pages are outside the offline cache',
-};
+} satisfies LocaleDictionary;

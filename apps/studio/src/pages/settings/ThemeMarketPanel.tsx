@@ -8,7 +8,7 @@
 import { Button } from '@ergalics/ui';
 import { useEffect, useRef, useState } from 'react';
 import { useT } from '@/i18n';
-import { getLocale } from '@/i18n';
+import { td, getLocale } from '@/i18n';
 import { useAppStore } from '@/stores/appStore';
 import { ThemeParseError, parseCsThemeJson, type CsTheme } from '@/core/theme-pack/schema';
 import {
@@ -183,7 +183,7 @@ export function ThemeMarketPanel() {
                 </span>
                 {theme.density && (
                   <span>
-                    {t('theme.density')}: {t(`theme.density_${theme.density}`)}
+                    {t('theme.density')}: {td(`theme.density_${theme.density}`)}
                   </span>
                 )}
                 {theme.chartPalette && <PaletteSwatch colors={theme.chartPalette} />}

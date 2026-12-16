@@ -34,6 +34,8 @@
     "lint": "eslint . && turbo run typecheck",
     "lint:eslint": "eslint .",
     "sync": "node scripts/sync-push.mjs",
+    "bump": "node scripts/bump-version.mjs",
+    "bump:check": "node scripts/bump-version.mjs --check",
     "test": "vitest run",
     "test:unit": "vitest run",
     "test:watch": "vitest",

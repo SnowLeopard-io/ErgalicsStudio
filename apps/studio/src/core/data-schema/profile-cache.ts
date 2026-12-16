@@ -1,3 +1,4 @@
+import { tl } from '@/i18n';
 // ==========================================================================
 // Ergalics Studio — Lightweight Data File Profile Cache & Compatibility Check
 //
@@ -95,7 +96,6 @@ export function assessFileCompatibility(
   schema: PluginDataSchema,
   locale = 'zh-CN',
 ): CompatibilityAssessment {
-  const zh = locale.toLowerCase().startsWith('zh');
   const ext = extensionOf(fileName);
   const profile = profileDataFileText(fileName, text);
 
@@ -106,7 +106,7 @@ export function assessFileCompatibility(
       : {
           level: 'incompatible',
           score: 0,
-          reason: zh ? `需要格式：${schema.extensions.join(', ')}` : `Expected ${schema.extensions.join(', ')}`,
+          reason: tl(locale, 'schemaMsg.expected_p0', { p0: schema.extensions.join(', ') }),
         };
   }
 
@@ -115,14 +115,14 @@ export function assessFileCompatibility(
       return {
         level: 'incompatible',
         score: 0,
-        reason: zh ? '该插件需要 JSON 数据' : 'Plugin expects JSON data',
+        reason: tl(locale, 'schemaMsg.plugin_expects_json_data'),
       };
     }
     if (!profile.jsonRootType) {
       return {
         level: 'incompatible',
         score: 10,
-        reason: zh ? 'JSON 语法无效' : 'Invalid JSON syntax',
+        reason: tl(locale, 'schemaMsg.invalid_json_syntax'),
       };
     }
     const expectedRoot = schema.schema.type;
@@ -130,9 +130,7 @@ export function assessFileCompatibility(
       return {
         level: 'incompatible',
         score: 20,
-        reason: zh
-          ? `期望根类型为 ${expectedRoot}，当前为 ${profile.jsonRootType}`
-          : `Expected JSON ${expectedRoot}, got ${profile.jsonRootType}`,
+        reason: tl(locale, 'schemaMsg.expected_json_p0_got_p1', { p0: expectedRoot, p1: profile.jsonRootType }),
       };
     }
     return { level: 'compatible', score: 90 };
@@ -144,12 +142,12 @@ export function assessFileCompatibility(
       return {
         level: 'incompatible',
         score: 0,
-        reason: zh ? `期望扩展名：${schema.extensions.join(', ')}` : `Expected ${schema.extensions.join(', ')}`,
+        reason: tl(locale, 'schemaMsg.expected_p0_2', { p0: schema.extensions.join(', ') }),
       };
     }
     return text.trim().length > 0
       ? { level: 'compatible', score: 90 }
-      : { level: 'incompatible', score: 0, reason: zh ? '文件内容为空' : 'File is empty' };
+      : { level: 'incompatible', score: 0, reason: tl(locale, 'schemaMsg.file_is_empty') };
   }
 
   // ---- Tabular compatibility ----
@@ -157,7 +155,7 @@ export function assessFileCompatibility(
     return {
       level: 'incompatible',
       score: 0,
-      reason: zh ? '该插件需要表格数据（CSV/TSV/DAT）' : 'Plugin expects tabular data (CSV/TSV/DAT)',
+      reason: tl(locale, 'schemaMsg.plugin_expects_tabular_data_csv_tsv'),
     };
   }
 
@@ -170,7 +168,7 @@ export function assessFileCompatibility(
     return {
       level: 'incompatible',
       score: 0,
-      reason: zh ? '表格没有数据行' : 'Table contains no data rows',
+      reason: tl(locale, 'schemaMsg.table_contains_no_data_rows_2'),
     };
   }
 
@@ -178,9 +176,7 @@ export function assessFileCompatibility(
     return {
       level: 'incompatible',
       score: 15,
-      reason: zh
-        ? `行数不足（当前 ${parsed.rows.length} 行，至少需要 ${schema.minRows} 行）`
-        : `Too few rows (${parsed.rows.length}, need at least ${schema.minRows})`,
+      reason: tl(locale, 'schemaMsg.too_few_rows_p0_need_at', { p0: parsed.rows.length, p1: schema.minRows }),
     };
   }
 
@@ -191,9 +187,7 @@ export function assessFileCompatibility(
       score: 25,
       missingRequired: suggestion.missingRequired,
       suggestedMapping: suggestion.mapping,
-      reason: zh
-        ? `缺少兼容的必填列：${suggestion.missingRequired.join('、')}`
-        : `Missing compatible required column(s): ${suggestion.missingRequired.join(', ')}`,
+      reason: tl(locale, 'schemaMsg.missing_compatible_required_column_s_p0', { p0: suggestion.missingRequired.join('、') }),
     };
   }
 
@@ -216,7 +210,7 @@ export function assessFileCompatibility(
       level: 'needs_mapping',
       score: Math.min(84, avgScore),
       suggestedMapping: suggestion.mapping,
-      reason: zh ? '列名不完全一致，加载时需确认列映射' : 'Headers differ; confirm column mapping on load',
+      reason: tl(locale, 'schemaMsg.headers_differ_confirm_column_mapping_on'),
     };
   }
 

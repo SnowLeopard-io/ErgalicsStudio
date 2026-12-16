@@ -11,7 +11,7 @@ import { Button, Select } from '@ergalics/ui';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { useLocation } from 'react-router-dom';
-import { useT, useLocale } from '@/i18n';
+import { td, useT, useLocale } from '@/i18n';
 import { ToolShell } from '@/components/ToolShell';
 import { EmptyState } from '@/components/EmptyState';
 import { ConfirmDialog } from '@/components/ConfirmDialog';
@@ -173,7 +173,6 @@ export function ExportGroups({ items }: { items: ExportItem[] }) {
 
 /** Page title row: shared registry icon + title + live study summary. */
 export function PageHead({ toolId, title }: { toolId: string; title?: string }) {
-  const t = useT();
   const tool = getTool(toolId);
   return (
     <header className="ind-page-head">
@@ -183,7 +182,7 @@ export function PageHead({ toolId, title }: { toolId: string; title?: string }) 
             <ToolIcon kind={tool.icon} size={16} />
           </span>
         )}
-        {title ?? (tool ? t(tool.titleKey) : toolId)}
+        {title ?? (tool ? td(tool.titleKey) : toolId)}
       </h2>
       <StudyMeta />
     </header>
@@ -191,12 +190,12 @@ export function PageHead({ toolId, title }: { toolId: string; title?: string }) 
 }
 
 export function StudyMeta() {
-  const t = useT();
+  useLocale();
   const study = useEngineeringStore((s) => s.study);
   // Mesh statistics are O(elements): cache the summary per mesh reference so
   // page re-renders do not rescan the whole mesh every time.
   const mesh = study?.mesh ?? null;
-  const meshSummary = useMemo(() => (mesh ? localizedMeshSummary(t, mesh) : ''), [t, mesh]);
+  const meshSummary = useMemo(() => (mesh ? localizedMeshSummary(td, mesh) : ''), [mesh]);
   if (!study) return null;
   const material = primaryMaterial(study);
   return (
@@ -304,7 +303,7 @@ export function FieldPicker({
       <Select nativeArrow className="input-sm" value={value} onChange={(e) => onChange(e.target.value)}>
         {fields.map((field) => (
           <option key={field.name} value={field.name}>
-            {fieldLabel(t, field.name)} {field.unit ? `(${field.unit})` : ''}
+            {fieldLabel(td, field.name)} {field.unit ? `(${field.unit})` : ''}
           </option>
         ))}
       </Select>
@@ -318,10 +317,9 @@ export function FieldPicker({
  * a stale project with no sheet never fails silently.
  */
 export function useSendFigure(): (name: string, spec: PlotSpec, caption?: string) => void {
-  const t = useT();
   const notify = useAppStore((s) => s.notify);
   return (name, spec, caption) => {
     const ok = sendSpecToFigure(name, spec, caption);
-    notify(ok ? 'success' : 'error', t(ok ? 'industrial.figure_sent' : 'industrial.figure_send_failed'));
+    notify(ok ? 'success' : 'error', td(ok ? 'industrial.figure_sent' : 'industrial.figure_send_failed'));
   };
 }

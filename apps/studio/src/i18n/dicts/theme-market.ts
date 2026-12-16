@@ -3,7 +3,7 @@
 // `theme.` prefix.
 import type { LocaleDictionary } from '../types';
 
-export const themeMarketZh: LocaleDictionary = {
+export const themeMarketZh = {
   'theme.section_title': '主题市场',
   'theme.applied_label': '当前主题',
   'theme.applied_deep_link': '已应用主题：{name}',
@@ -39,9 +39,9 @@ export const themeMarketZh: LocaleDictionary = {
   'theme.orthogonal_note': '主题与暗/亮模式正交兼容：切换明暗模式后主题仍然生效。',
   'theme.empty_installed': '暂无自定义导入的主题。',
   'theme.deep_link_not_found': '未找到主题「{id}」——请先在主题市场中安装后重试。',
-};
+} satisfies LocaleDictionary;
 
-export const themeMarketEn: LocaleDictionary = {
+export const themeMarketEn = {
   'theme.section_title': 'Theme Market',
   'theme.applied_label': 'Current theme',
   'theme.applied_deep_link': 'Theme applied: {name}',
@@ -77,4 +77,4 @@ export const themeMarketEn: LocaleDictionary = {
   'theme.orthogonal_note': 'Themes are orthogonal to light/dark mode: switching modes keeps the theme active.',
   'theme.empty_installed': 'No imported custom themes yet.',
   'theme.deep_link_not_found': 'Theme "{id}" not found — install it from the theme market first.',
-};
+} satisfies LocaleDictionary;

@@ -1,3 +1,4 @@
+import { tl } from '@/i18n';
 // ==========================================================================
 // Ergalics Studio — Localized Zod Issue Formatter
 //
@@ -12,10 +13,6 @@ import type {
   DataValidationIssue,
   ErgalicsJsonSchema,
 } from '@ergalics/plugin-sdk/types';
-
-function isZhLocale(locale: string): boolean {
-  return locale.toLowerCase().startsWith('zh');
-}
 
 function formatPath(path: ReadonlyArray<PropertyKey>): string {
   let out = '';
@@ -60,11 +57,6 @@ function formatActual(val: unknown): string {
   return String(val);
 }
 
-function formatActualEn(val: unknown): string {
-  if (val === undefined || val === null || val === '') return 'empty';
-  return String(val);
-}
-
 /**
  * Convert Zod v4 issues into localized `DataValidationIssue[]`.
  *
@@ -82,9 +74,8 @@ export function formatZodIssues(
   },
 ): DataValidationIssue[] {
   const locale = opts.locale ?? 'zh-CN';
-  const zh = isZhLocale(locale);
   const rowPrefix =
-    opts.row !== null ? (zh ? `第 ${opts.row} 行` : `Row ${opts.row} `) : '';
+    opts.row !== null ? (tl(locale, 'schemaMsg.row_p0', { p0: opts.row })) : '';
 
   return issues.map((issue) => {
     const field = formatPath(issue.path);
@@ -102,7 +93,7 @@ export function formatZodIssues(
       rowPrefix,
       fieldLabel,
       actual,
-      zh,
+      locale,
       fieldSchema,
     );
 
@@ -124,10 +115,10 @@ function classifyIssue(
   rowPrefix: string,
   fieldLabel: string,
   actual: unknown,
-  zh: boolean,
+  locale: string,
   fieldSchema: ErgalicsJsonSchema | undefined,
 ): { code: DataValidationCode; message: string; expected?: string } {
-  const label = zh ? `「${fieldLabel}」` : `"${fieldLabel}"`;
+  const label = tl(locale, 'schemaMsg.p0', { p0: fieldLabel });
   const rec = issue as unknown as Record<string, unknown>;
 
   if (issue.code === 'invalid_type') {
@@ -137,44 +128,34 @@ function classifyIssue(
       return {
         code: 'cell.required',
         expected: expectedType,
-        message: zh
-          ? `${rowPrefix}${label}为必填项，不能为空`
-          : `${rowPrefix}${label} is required`,
+        message: tl(locale, 'schemaMsg.p0_p1_is_required', { p0: rowPrefix, p1: label }),
       };
     }
     if (expectedType === 'number') {
       return {
         code: 'cell.type_number',
         expected: 'number',
-        message: zh
-          ? `${rowPrefix}${label}必须为有效数值（当前：${formatActual(actual)}）`
-          : `${rowPrefix}${label} must be a valid number (got ${formatActualEn(actual)})`,
+        message: tl(locale, 'schemaMsg.p0_p1_must_be_a_valid', { p0: rowPrefix, p1: label, p2: formatActual(actual) }),
       };
     }
     if (expectedType === 'int' || expectedType === 'integer') {
       return {
         code: 'cell.type_integer',
         expected: 'integer',
-        message: zh
-          ? `${rowPrefix}${label}必须为整数（当前：${formatActual(actual)}）`
-          : `${rowPrefix}${label} must be an integer (got ${formatActualEn(actual)})`,
+        message: tl(locale, 'schemaMsg.p0_p1_must_be_an_integer', { p0: rowPrefix, p1: label, p2: formatActual(actual) }),
       };
     }
     if (expectedType === 'boolean') {
       return {
         code: 'cell.type_boolean',
         expected: 'boolean',
-        message: zh
-          ? `${rowPrefix}${label}必须为布尔值 true/false（当前：${formatActual(actual)}）`
-          : `${rowPrefix}${label} must be a boolean true/false (got ${formatActualEn(actual)})`,
+        message: tl(locale, 'schemaMsg.p0_p1_must_be_a_boolean', { p0: rowPrefix, p1: label, p2: formatActual(actual) }),
       };
     }
     return {
       code: 'cell.type_string',
       expected: expectedType,
-      message: zh
-        ? `${rowPrefix}${label}类型应为 ${expectedType}（当前：${formatActual(actual)}）`
-        : `${rowPrefix}${label} must be of type ${expectedType} (got ${formatActualEn(actual)})`,
+      message: tl(locale, 'schemaMsg.p0_p1_must_be_of_type', { p0: rowPrefix, p1: label, p2: expectedType, p3: formatActual(actual) }),
     };
   }
 
@@ -187,35 +168,27 @@ function classifyIssue(
         return {
           code: 'cell.required',
           expected: 'non-empty string',
-          message: zh
-            ? `${rowPrefix}${label}不能为空文本`
-            : `${rowPrefix}${label} must not be empty`,
+          message: tl(locale, 'schemaMsg.p0_p1_must_not_be_empty', { p0: rowPrefix, p1: label }),
         };
       }
       return {
         code: 'cell.range_min',
         expected: `length >= ${String(min)}`,
-        message: zh
-          ? `${rowPrefix}${label}长度至少为 ${String(min)} 个字符`
-          : `${rowPrefix}${label} must be at least ${String(min)} characters`,
+        message: tl(locale, 'schemaMsg.p0_p1_must_be_at_least', { p0: rowPrefix, p1: label, p2: String(min) }),
       };
     }
     if (origin === 'array') {
       return {
         code: 'table.min_rows',
         expected: `>= ${String(min)} items`,
-        message: zh
-          ? `${rowPrefix}${label}至少需要 ${String(min)} 项`
-          : `${rowPrefix}${label} must contain at least ${String(min)} items`,
+        message: tl(locale, 'schemaMsg.p0_p1_must_contain_at_least', { p0: rowPrefix, p1: label, p2: String(min) }),
       };
     }
     const op = inclusive ? '≥' : '>';
     return {
       code: 'cell.range_min',
       expected: `${op} ${String(min)}`,
-      message: zh
-        ? `${rowPrefix}${label}必须 ${op} ${String(min)}（当前：${formatActual(actual)}）`
-        : `${rowPrefix}${label} must be ${op} ${String(min)} (got ${formatActualEn(actual)})`,
+      message: tl(locale, 'schemaMsg.p0_p1_must_be_p2_p3', { p0: rowPrefix, p1: label, p2: op, p3: String(min), p4: formatActual(actual) }),
     };
   }
 
@@ -227,18 +200,14 @@ function classifyIssue(
       return {
         code: 'cell.range_max',
         expected: `length <= ${String(max)}`,
-        message: zh
-          ? `${rowPrefix}${label}长度最多为 ${String(max)} 个字符`
-          : `${rowPrefix}${label} must be at most ${String(max)} characters`,
+        message: tl(locale, 'schemaMsg.p0_p1_must_be_at_most', { p0: rowPrefix, p1: label, p2: String(max) }),
       };
     }
     const op = inclusive ? '≤' : '<';
     return {
       code: 'cell.range_max',
       expected: `${op} ${String(max)}`,
-      message: zh
-        ? `${rowPrefix}${label}必须 ${op} ${String(max)}（当前：${formatActual(actual)}）`
-        : `${rowPrefix}${label} must be ${op} ${String(max)} (got ${formatActualEn(actual)})`,
+      message: tl(locale, 'schemaMsg.p0_p1_must_be_p2_p3_2', { p0: rowPrefix, p1: label, p2: op, p3: String(max), p4: formatActual(actual) }),
     };
   }
 
@@ -252,9 +221,7 @@ function classifyIssue(
       return {
         code: 'cell.enum',
         expected: allowed,
-        message: zh
-          ? `${rowPrefix}${label}仅允许取值：${allowed}（当前：${formatActual(actual)}）`
-          : `${rowPrefix}${label} must be one of: ${allowed} (got ${formatActualEn(actual)})`,
+        message: tl(locale, 'schemaMsg.p0_p1_must_be_one_of', { p0: rowPrefix, p1: label, p2: allowed, p3: formatActual(actual) }),
       };
     }
   }
@@ -265,16 +232,12 @@ function classifyIssue(
     return {
       code,
       expected: fmt,
-      message: zh
-        ? `${rowPrefix}${label}格式不符合要求（${fmt}）`
-        : `${rowPrefix}${label} has invalid format (${fmt})`,
+      message: tl(locale, 'schemaMsg.p0_p1_has_invalid_format_p2', { p0: rowPrefix, p1: label, p2: fmt }),
     };
   }
 
   return {
     code: 'json.schema',
-    message: zh
-      ? `${rowPrefix}${label}校验失败：${issue.message}`
-      : `${rowPrefix}${label}: ${issue.message}`,
+    message: tl(locale, 'schemaMsg.p0_p1_p2', { p0: rowPrefix, p1: label, p2: issue.message }),
   };
 }

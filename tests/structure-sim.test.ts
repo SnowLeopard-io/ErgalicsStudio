@@ -120,16 +120,22 @@ beforeEach(() => {
   rafQueue = null;
   rafSeq = 0;
   notifications = [];
-  (globalThis as any).requestAnimationFrame = (cb: (t: number) => void) => {
+  const globals = globalThis as unknown as {
+    requestAnimationFrame: (cb: (t: number) => void) => number;
+    cancelAnimationFrame: () => void;
+    getComputedStyle: () => { backgroundColor: string };
+    performance: { now: () => number };
+  };
+  globals.requestAnimationFrame = (cb) => {
     rafQueue = cb;
     rafSeq += 1;
     return rafSeq;
   };
-  (globalThis as any).cancelAnimationFrame = () => {
+  globals.cancelAnimationFrame = () => {
     rafQueue = null;
   };
-  (globalThis as any).getComputedStyle = () => ({ backgroundColor: '' });
-  (globalThis as any).performance ??= { now: () => Date.now() };
+  globals.getComputedStyle = () => ({ backgroundColor: '' });
+  globals.performance ??= { now: () => Date.now() };
 
   plugin = createStructurePlugin() as AnyPlugin;
   plugin.init(makeApi());

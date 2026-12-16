@@ -3,7 +3,7 @@
 // catalogs by src/i18n/modules.ts (wired centrally by the main agent).
 import type { LocaleDictionary } from '../types';
 
-export const submitZh: LocaleDictionary = {
+export const submitZh = {
   // ---- 入口与面板 ----
   'submit.check': '投稿检查',
   'submit.check_title': '投稿检查清单',
@@ -73,9 +73,9 @@ export const submitZh: LocaleDictionary = {
   'submit.check.template_match.label': '期刊模板匹配',
   'submit.check.template_match.message': '当前期刊模板与 {target_name} 投稿要求不一致。',
   'submit.check.template_match.fix': '在左侧选择 {target_name} 系列期刊模板。',
-};
+} satisfies LocaleDictionary;
 
-export const submitEn: LocaleDictionary = {
+export const submitEn = {
   // ---- entry & panel ----
   'submit.check': 'Submission check',
   'submit.check_title': 'Submission checklist',
@@ -145,4 +145,4 @@ export const submitEn: LocaleDictionary = {
   'submit.check.template_match.label': 'Journal template match',
   'submit.check.template_match.message': 'The current journal template does not match {target_name} submission requirements.',
   'submit.check.template_match.fix': 'Pick a {target_name} journal template on the left.',
-};
+} satisfies LocaleDictionary;

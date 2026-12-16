@@ -2,7 +2,7 @@ import { memo, useMemo } from 'react';
 import { parseDelimited } from '@ergalics/plugin-sdk/tools';
 import { spectrum } from '@ergalics/sci-kernels/signal/fft';
 import { vibrationCsv } from '@/core/templates/data';
-import { useT } from '@/i18n';
+import { td, useT } from '@/i18n';
 import { useTheme } from '@/theme';
 
 const rows = parseDelimited(vibrationCsv()).slice(1);
@@ -36,12 +36,11 @@ function buildTraces() {
 }
 
 function Axes({ frequency = false }: { frequency?: boolean }) {
-  const t = useT();
   const labels = frequency ? ['1', '10', '10', '10', '10'] : ['2', '1', '0', '−1', '−2'];
   return (
     <g>
       <text y="-24" textAnchor="start" fontSize="17" fill="var(--color-text-primary)" fontWeight="600">
-        {t(frequency ? 'welcome.signal.amplitude' : 'welcome.signal.acceleration')}
+        {td(frequency ? 'welcome.signal.amplitude' : 'welcome.signal.acceleration')}
       </text>
       {labels.map((label, i) => {
         const y = frequency ? amplitudeY(10 ** -i) : accelerationY(2 - i);
@@ -61,7 +60,7 @@ function Axes({ frequency = false }: { frequency?: boolean }) {
         </g>
       ))}
       <text x={width / 2} y={height + 48} fontSize="16">
-        {t(frequency ? 'welcome.signal.frequency' : 'welcome.signal.time')}
+        {td(frequency ? 'welcome.signal.frequency' : 'welcome.signal.time')}
       </text>
     </g>
   );

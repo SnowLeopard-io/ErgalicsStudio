@@ -1,7 +1,7 @@
 import { Button } from '@ergalics/ui';
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type AnimationEvent } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { useT, useLocale } from '@/i18n';
+import { td, useT, useLocale } from '@/i18n';
 import { usePluginStore, buildPluginApi } from '@/stores/pluginStore';
 import { useAppStore, toolTabKey } from '@/stores/appStore';
 import { useProjectStore, getProjectRepoPath } from '@/stores/projectStore';
@@ -48,11 +48,11 @@ function SuiteIntro({ toolId }: { toolId: string }) {
           <ToolIcon kind={toolDef.icon} size={18} />
         </span>
         <div className="suite-intro-heading">
-          <div className="suite-intro-name">{t(toolDef.titleKey)}</div>
-          <span className="tag">{t(`tool.group.${toolDef.group}`)}</span>
+          <div className="suite-intro-name">{td(toolDef.titleKey)}</div>
+          <span className="tag">{td(`tool.group.${toolDef.group}`)}</span>
         </div>
       </div>
-      <p className="suite-intro-desc">{t(toolDef.descKey)}</p>
+      <p className="suite-intro-desc">{td(toolDef.descKey)}</p>
       <dl className="suite-intro-facts">
         <div className="suite-intro-fact">
           <dt>{t('suite.info.data_req')}</dt>
@@ -101,8 +101,8 @@ function EngineeringPanel({ toolId }: { toolId: string }) {
           {toolDef ? <ToolIcon kind={toolDef.icon} size={18} /> : null}
         </span>
         <div className="suite-intro-heading">
-          <div className="suite-intro-name">{toolDef ? t(toolDef.titleKey) : toolId}</div>
-          <span className="tag">{t('industrial.group.' + (toolDef?.group ?? 'mesh'))}</span>
+          <div className="suite-intro-name">{toolDef ? td(toolDef.titleKey) : toolId}</div>
+          <span className="tag">{td('industrial.group.' + (toolDef?.group ?? 'mesh'))}</span>
         </div>
       </div>
       <section className="rp-engineering-section">
@@ -127,7 +127,7 @@ function EngineeringPanel({ toolId }: { toolId: string }) {
                   .slice(0, 6)
                   .map(([key, value]) => (
                     <div key={key}>
-                      <span>{metricLabel(t, key)}</span>
+                      <span>{metricLabel(td, key)}</span>
                       <strong>{formatEngineering(value)}</strong>
                     </div>
                   ))}
@@ -179,7 +179,7 @@ function RightPanelWelcome() {
                     manual: BUILTIN_PLUGIN_STATS.manual,
                     disciplines: BUILTIN_PLUGIN_STATS.disciplines,
                   })
-                : t(`workbench.right.whats_new_${i}`)}
+                : td(`workbench.right.whats_new_${i}`)}
             </li>
           ))}
         </ul>

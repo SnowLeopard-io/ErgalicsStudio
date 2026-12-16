@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { useT, useLocale } from '@/i18n';
+import { td, useT, useLocale } from '@/i18n';
 import { useAppStore } from '@/stores/appStore';
 import { usePluginStore } from '@/stores/pluginStore';
 import { getGpuBackend, subscribeGpu, type GpuBackend } from '@/core/gpu';
@@ -154,7 +154,7 @@ export function PerfOverlay() {
           </div>
           <div className="perf-row">
             <span>{t('workbench.perf.mode')}</span>
-            <strong className="perf-value-cap">{t(`workbench.mode.${mode}`)}</strong>
+            <strong className="perf-value-cap">{td(`workbench.mode.${mode}`)}</strong>
           </div>
         </section>
       </div>

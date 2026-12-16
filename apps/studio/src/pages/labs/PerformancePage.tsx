@@ -10,7 +10,7 @@
 
 import { Button } from '@ergalics/ui';
 import { useEffect, useMemo, useState } from 'react';
-import { useT, useLocale } from '@/i18n';
+import { td, useT, useLocale } from '@/i18n';
 import { ToolShell } from '@/components/ToolShell';
 import { ResearchPageHead } from '@/pages/research/ResearchPageHead';
 import { useAppStore } from '@/stores/appStore';
@@ -149,7 +149,7 @@ export default function PerformancePage() {
                     style={{ width: `${Math.max(2, (row.info.durationMs / maxStepMs) * 100)}%` }}
                   />
                   <span className="util-mono perf-timeline-value">{ms(row.info.durationMs)}</span>
-                  <span className="perf-timeline-status">{t(`blocks.build.node_${row.info.status}`)}</span>
+                  <span className="perf-timeline-status">{td(`blocks.build.node_${row.info.status}`)}</span>
                 </div>
               ))}
             </div>

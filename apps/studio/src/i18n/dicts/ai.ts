@@ -3,7 +3,7 @@
 // Merged into the base catalogs by src/i18n/modules.ts.
 import type { LocaleDictionary } from '../types';
 
-export const aiZh: LocaleDictionary = {
+export const aiZh = {
   // ---- FR-07 assistant panel ----
   'agent.title': 'Agent',
   'agent.tab_chat': '对话',
@@ -189,9 +189,9 @@ export const aiZh: LocaleDictionary = {
   'infer.need_project': '请先创建或打开一个项目，以便保存推理结果与血缘记录',
   'tool.model-inference.title': '模型推理',
   'tool.model-inference.desc': '在浏览器内用 WebGPU 运行 ONNX 与预训练模型，结果落入项目数据与血缘',
-};
+} satisfies LocaleDictionary;
 
-export const aiEn: LocaleDictionary = {
+export const aiEn = {
   // ---- FR-07 assistant panel ----
   'agent.title': 'Agent',
   'agent.tab_chat': 'Chat',
@@ -377,4 +377,4 @@ export const aiEn: LocaleDictionary = {
   'infer.need_project': 'Create or open a project first to save inference results and lineage',
   'tool.model-inference.title': 'Model Inference',
   'tool.model-inference.desc': 'Run ONNX and pretrained models in-browser on WebGPU; results flow into project data and lineage',
-};
+} satisfies LocaleDictionary;

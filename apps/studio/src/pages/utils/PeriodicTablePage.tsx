@@ -9,7 +9,7 @@
 import { Button, Input } from '@ergalics/ui';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { useLocale, useT } from '@/i18n';
+import { td, useLocale, useT } from '@/i18n';
 import { ToolShell } from '@/components/ToolShell';
 import { PageHead } from '@/pages/research/ResearchPageHead';
 import { CATEGORY_ORDER, ELEMENTS, F_BLOCK_MARKERS, periodOf, type ElementCategory, type ElementRow } from './periodic-data';
@@ -111,7 +111,7 @@ export default function PeriodicTablePage() {
   }, [query]);
 
   const name = (e: ElementRow) => (locale === 'zh-CN' ? e.zh : e.en);
-  const catLabel = (c: ElementCategory) => t(`pt.cat.${c}`);
+  const catLabel = (c: ElementCategory) => td(`pt.cat.${c}`);
 
   const cell = (e: ElementRow) => {
     const dimmed = matches && !matches.has(e.z);

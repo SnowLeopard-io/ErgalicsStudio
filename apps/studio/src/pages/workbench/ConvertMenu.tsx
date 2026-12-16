@@ -9,7 +9,7 @@
 // sibling file → open pipeline as a mode switch (see stores/useModeConvert.ts).
 // ==========================================================================
 
-import { useT } from '@/i18n';
+import { td, useT } from '@/i18n';
 import { useAppStore } from '@/stores/appStore';
 import { useEditorStore } from '@/stores/editorStore';
 import { useModeConvert } from '@/stores/useModeConvert';
@@ -66,7 +66,7 @@ export function ConvertMenu() {
     },
     ...MODE_TARGETS.map((m) => ({
       key: `mode:${m.id}`,
-      label: t(m.labelKey),
+      label: td(m.labelKey),
       active: mode === m.id,
       disabled: !canConvert || mode === m.id,
       onClick: () => requestTarget({ kind: 'mode', mode: m.id }),
@@ -77,7 +77,7 @@ export function ConvertMenu() {
       const current = mode === 'code' && language === l.id;
       return {
         key: `lang:${l.id}`,
-        label: t(l.labelKey),
+        label: td(l.labelKey),
         description: l.ext,
         active: current,
         disabled: !canConvert || current,

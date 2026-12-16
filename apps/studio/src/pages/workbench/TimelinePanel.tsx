@@ -8,7 +8,7 @@
 
 import { Button } from '@ergalics/ui';
 import { useMemo } from 'react';
-import { useT } from '@/i18n';
+import { td, useT } from '@/i18n';
 import { useResultStore, getCurrentDataHash } from '@/stores/resultStore';
 import { useAppStore } from '@/stores/appStore';
 import { buildTimeline, type FingerprintState } from '@/core/workbench/timeline';
@@ -47,7 +47,7 @@ export function TimelinePanel() {
           </div>
           <div className="timeline-meta">
             <span className={`timeline-state is-${entry.verifyState}`}>
-              {t(STATE_KEY[entry.verifyState])}
+              {td(STATE_KEY[entry.verifyState])}
             </span>
             {entry.params && (
               <span className="timeline-params" title={entry.params}>

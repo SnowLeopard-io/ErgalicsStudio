@@ -9,7 +9,7 @@
 
 import { Button, Checkbox, Input, Select, Textarea } from '@ergalics/ui';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { useT } from '@/i18n';
+import { td, useT } from '@/i18n';
 import { Modal } from '@/components/Modal';
 import { ConfirmDialog } from '@/components/ConfirmDialog';
 import { EmptyState } from '@/components/EmptyState';
@@ -503,7 +503,7 @@ export default function FigureStudioPage() {
             submitTarget,
           )
         : undefined,
-      t: (key, params) => t(key, params),
+      t: (key, params) => td(key, params),
     };
   };
 

@@ -12,7 +12,7 @@
 import { Button } from '@ergalics/ui';
 import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { useT } from '@/i18n';
+import { td, useT } from '@/i18n';
 import { EmptyState } from '@/components/EmptyState';
 import { useAppStore } from '@/stores/appStore';
 import { useProjectStore } from '@/stores/projectStore';
@@ -65,7 +65,7 @@ export default function SweepsPage() {
   const plan = plans.find((p) => p.id === selectedId) ?? null;
   const persistedResult: SweepResult | null = plan ? results[plan.id] ?? null : null;
 
-  const execution = useSweepExecution({ saveResult, notify, t });
+  const execution = useSweepExecution({ saveResult, notify, t: td });
   const { running, progress, liveResult } = execution;
 
   // Validate the draft on every change (cheap, pure) for the live cell count;
@@ -115,7 +115,7 @@ export default function SweepsPage() {
 
   const firstIssueMessage = (list: DraftIssue[]): string => {
     const first = list[0];
-    return first ? t(first.key, first.params) : t('sweep.plan_invalid', { reason: 'invalid' });
+    return first ? td(first.key, first.params) : t('sweep.plan_invalid', { reason: 'invalid' });
   };
 
   const handleSave = () => {
@@ -181,7 +181,7 @@ export default function SweepsPage() {
       {project ? (
         <div className="figures-main">
           <PlanList
-            t={t}
+            t={td}
             plans={plans}
             results={results}
             selectedId={selectedId}
@@ -241,7 +241,7 @@ export default function SweepsPage() {
 
             {editing && (
               <PlanEditor
-                t={t}
+                t={td}
                 draft={draft}
                 issues={issues}
                 previewCount={previewCount}
@@ -257,7 +257,7 @@ export default function SweepsPage() {
             )}
 
             {shownResult && plan && (
-              <SweepResults t={t} plan={plan} result={shownResult} onSendSurface={sendSurface} />
+              <SweepResults t={td} plan={plan} result={shownResult} onSendSurface={sendSurface} />
             )}
           </section>
         </div>

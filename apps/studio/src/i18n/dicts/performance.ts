@@ -1,7 +1,7 @@
 // Performance dashboard tool (zh-CN / en-US). Prefix `perfLab.*`.
 import type { LocaleDictionary } from '../types';
 
-export const performanceZh: LocaleDictionary = {
+export const performanceZh = {
   'tool.performance.title': '性能剖析',
   'tool.performance.desc': '实时帧率、GPU 内核采样与增量构建耗时剖析',
   'perfLab.live': '实时指标',
@@ -35,9 +35,9 @@ export const performanceZh: LocaleDictionary = {
   'perfLab.runs': '运行历史',
   'perfLab.runs_none': '还没有运行记录。',
   'perfLab.seconds': '{n} 秒',
-};
+} satisfies LocaleDictionary;
 
-export const performanceEn: LocaleDictionary = {
+export const performanceEn = {
   'tool.performance.title': 'Performance',
   'tool.performance.desc': 'Live frame metrics, GPU kernel samples and incremental build timings',
   'perfLab.live': 'Live metrics',
@@ -71,4 +71,4 @@ export const performanceEn: LocaleDictionary = {
   'perfLab.runs': 'Run history',
   'perfLab.runs_none': 'No run records yet.',
   'perfLab.seconds': '{n} s',
-};
+} satisfies LocaleDictionary;

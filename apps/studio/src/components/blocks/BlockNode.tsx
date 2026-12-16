@@ -11,7 +11,7 @@ import { memo } from 'react';
 import type { BlockInstance, BlockMeta } from '@/types/block';
 import type { FlowBuildStepInfo, NodeStatus } from '@/stores/blockStore';
 import type { PreviewStepStatus } from '@/core/build/engine';
-import { useLocale, useT } from '@/i18n';
+import { td, useLocale, useT } from '@/i18n';
 import { blockName } from '@/blocks/l10n';
 import { CloseIcon } from '@/components/icons';
 import {
@@ -72,7 +72,7 @@ function BlockNodeImpl(props: BlockNodeProps) {
   const t = useT();
   const paramEntries = Object.entries(instance.params).slice(0, MAX_PARAM_ROWS);
   const paramRows = paramEntries.length;
-  const buildLabel = build ? t(`blocks.build.node_${build.status}`) : '';
+  const buildLabel = build ? td(`blocks.build.node_${build.status}`) : '';
   const buildTitle = build
     ? [
         `${buildLabel} · ${formatBuildDuration(build.durationMs)}`,
@@ -99,7 +99,7 @@ function BlockNodeImpl(props: BlockNodeProps) {
             className={`block-node-build is-preview is-${preview}`}
             title={t('blocks.build.preview_node_hint')}
           >
-            {t(`blocks.build.node_${preview}`)}
+            {td(`blocks.build.node_${preview}`)}
           </span>
         )}
         {build && (

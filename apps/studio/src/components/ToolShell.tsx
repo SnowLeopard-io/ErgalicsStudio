@@ -14,7 +14,7 @@
 import { Button, IconButton } from '@ergalics/ui';
 import { useEffect, type ReactNode } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
-import { useT } from '@/i18n';
+import { td, useT } from '@/i18n';
 import { LanguageSwitcher } from './LanguageSwitcher';
 import { ThemeSwitcher } from './ThemeSwitcher';
 import { StatusBar } from '@/pages/workbench/StatusBar';
@@ -37,7 +37,7 @@ export function ToolShell({ toolId, title, headerExtra, children }: ToolShellPro
   const navigate = useNavigate();
   const location = useLocation();
   const toolDef = getTool(toolId);
-  const resolvedTitle = title ?? (toolDef ? t(toolDef.titleKey) : toolId);
+  const resolvedTitle = title ?? (toolDef ? td(toolDef.titleKey) : toolId);
 
   // Visiting a tool counts as "using" it — feeds the launcher recency list.
   useEffect(() => {
@@ -120,7 +120,7 @@ export function ToolSkeleton({ toolId }: { toolId?: string }) {
         <div className="tool-content">
           <div className="tool-skeleton-row">
             <span className="skeleton skeleton-line skeleton-line-lg" />
-            {toolDef && <span className="tool-skeleton-name">{t(toolDef.titleKey)}</span>}
+            {toolDef && <span className="tool-skeleton-name">{td(toolDef.titleKey)}</span>}
           </div>
           <span className="skeleton skeleton-line" />
           <span className="skeleton skeleton-line" />

@@ -21,7 +21,7 @@
 import { Button } from '@ergalics/ui';
 import { useCallback, useEffect, useState, type CSSProperties } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { useT } from '@/i18n';
+import { td, useT } from '@/i18n';
 import { useTourStore, type TourFlow } from '@/stores/tourStore';
 import { useAppStore } from '@/stores/appStore';
 import { useProjectStore } from '@/stores/projectStore';
@@ -588,7 +588,7 @@ export function TourGuide() {
         style={tipStyle}
       >
         <div className="tour-tip-head">
-          <span className="tour-tip-title">{t(def.titleKey)}</span>
+          <span className="tour-tip-title">{td(def.titleKey)}</span>
           {!hero && (
             <span className="tour-tip-count">
               {stepIndex + 1} / {steps.length}
@@ -596,7 +596,7 @@ export function TourGuide() {
           )}
         </div>
         <p className={`tour-tip-body${def.mode === 'intro' ? ' tour-intro-body' : ''}`}>
-          {t(def.bodyKey)}
+          {td(def.bodyKey)}
         </p>
         {isMenu && (
           <>
@@ -655,7 +655,7 @@ export function TourGuide() {
         )}
         {(def.mode === 'click' || def.mode === 'change') && (
           <div className="tour-tip-hint">
-            {t(def.mode === 'change' ? 'tour.change_hint' : 'tour.click_hint')}
+            {td(def.mode === 'change' ? 'tour.change_hint' : 'tour.click_hint')}
           </div>
         )}
         {!hero && (

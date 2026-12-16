@@ -12,7 +12,7 @@
 
 import { Button, Checkbox, IconButton } from '@ergalics/ui';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { useT, useLocale } from '@/i18n';
+import { t, td, useT, useLocale } from '@/i18n';
 import { FilesManagerModal } from './FilesManagerModal';
 import { ConfirmDialog } from '@/components/ConfirmDialog';
 import { DownloadIcon, TableIcon, TrashIcon } from '@/components/icons';
@@ -93,7 +93,6 @@ export function DataFilePickerBody({ value, onChoose }: PickerBodyProps) {
 
 interface ManagerColumnArgs {
   t: (key: string, params?: Record<string, string | number>) => string;
-  zh: boolean;
   project: string[];
   examples: string[];
   entryOf: (name: string) => FileEntry | undefined;
@@ -108,24 +107,24 @@ interface ManagerColumnArgs {
   downloadExample: (name: string) => void | Promise<void>;
 }
 
-function CompatBadge({ compat, zh }: { compat: CompatibilityAssessment; zh: boolean }) {
+function CompatBadge({ compat }: { compat: CompatibilityAssessment }) {
   if (compat.level === 'compatible') {
     return (
       <span className="pds-compat-badge is-ok" title={compat.reason}>
-        {zh ? '✓ 兼容' : '✓ Compatible'}
+        {t('dataEditor.compatible')}
       </span>
     );
   }
   if (compat.level === 'needs_mapping') {
     return (
       <span className="pds-compat-badge is-map" title={compat.reason}>
-        {zh ? '⇄ 需映射' : '⇄ Map Cols'}
+        {t('dataEditor.map_cols')}
       </span>
     );
   }
   return (
     <span className="pds-compat-badge is-bad" title={compat.reason}>
-      {zh ? '✕ 不匹配' : '✕ Mismatch'}
+      {t('dataEditor.mismatch')}
     </span>
   );
 }
@@ -133,7 +132,6 @@ function CompatBadge({ compat, zh }: { compat: CompatibilityAssessment; zh: bool
 /** Manager rows = picker rows + per-file actions. */
 function managerColumns({
   t,
-  zh,
   project,
   examples,
   entryOf,
@@ -160,11 +158,11 @@ function managerColumns({
           meta: entry ? formatBytes(entry.size) : undefined,
           actions: (
             <>
-              {compat && <CompatBadge compat={compat} zh={zh} />}
+              {compat && <CompatBadge compat={compat} />}
               {entry && (
                 <IconButton
-                  title={zh ? '在线编辑' : 'Edit online'}
-                  aria-label={zh ? '在线编辑' : 'Edit online'}
+                  title={t('dataEditor.edit_online')}
+                  aria-label={t('dataEditor.edit_online_2')}
                   onClick={() => editFile(entry)}
                 >
                   <span aria-hidden="true" style={{ fontSize: 12, lineHeight: 1 }}>✎</span>
@@ -241,7 +239,6 @@ function managerColumns({
 function DataFilesManagerBody({ onClose }: { onClose: () => void }) {
   const t = useT();
   const { locale } = useLocale();
-  const zh = locale.toLowerCase().startsWith('zh');
   const notify = useAppStore((s) => s.notify);
   const project = useProjectStore((s) => s.project);
   const addDataFile = useProjectStore((s) => s.addDataFile);
@@ -431,7 +428,7 @@ function DataFilesManagerBody({ onClose }: { onClose: () => void }) {
             <span className="pds-compat-info">
               <span className="pds-card-dot" aria-hidden="true" />
               <span>
-                {zh ? '当前插件' : 'Active plugin'}: <strong>{activeName}</strong> ·{' '}
+                {t('dataEditor.active_plugin')}: <strong>{activeName}</strong> ·{' '}
                 {primarySchema.titleI18n?.[locale] ?? primarySchema.title}
               </span>
             </span>
@@ -440,7 +437,7 @@ function DataFilesManagerBody({ onClose }: { onClose: () => void }) {
                 checked={onlyCompatible}
                 onChange={(e) => setOnlyCompatible(e.target.checked)}
               />
-              <span>{zh ? '仅显示兼容文件' : 'Compatible only'}</span>
+              <span>{t('dataEditor.compatible_only')}</span>
             </label>
           </div>
         )}
@@ -454,8 +451,7 @@ function DataFilesManagerBody({ onClose }: { onClose: () => void }) {
         {/* Same two-column list as the picker — the manager only adds actions. */}
         <FilePickerPanel
           columns={managerColumns({
-            t,
-            zh,
+            t: td,
             project: visibleProjectFiles,
             examples: groups.examples,
             entryOf,
@@ -636,7 +632,7 @@ export function DataFilePickField({
           onClick={() => setOpen(true)}
         >
           <span className="data-file-picker-icon">{value ? fileIcon(value) : '▾'}</span>
-          <span className="data-file-field-name">{value || t(placeholderKey)}</span>
+          <span className="data-file-field-name">{value || td(placeholderKey)}</span>
         </Button>
         {allowClear && value && !disabled && (
           <Button unstyled

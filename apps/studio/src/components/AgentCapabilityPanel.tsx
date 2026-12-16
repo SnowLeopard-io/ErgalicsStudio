@@ -15,7 +15,7 @@ import { Button, Checkbox } from '@ergalics/ui';
 import { ensureHostToolsRegistered, toolRegistry } from '@/core/ai/tools';
 import { isMutatingTool, isReadOnlyTool } from '@/core/ai/tools/registry';
 import { useAiToolPolicyStore } from '@/stores/aiToolPolicyStore';
-import { useT } from '@/i18n';
+import { td, useT } from '@/i18n';
 
 export function AgentCapabilityPanel() {
   const t = useT();
@@ -35,7 +35,7 @@ export function AgentCapabilityPanel() {
    */
   const localized = (name: string, field: 'name' | 'desc', fallback: string) => {
     const key = `agent.tool.${name}.${field}`;
-    const text = t(key);
+    const text = td(key);
     return text === key ? fallback : text;
   };
 

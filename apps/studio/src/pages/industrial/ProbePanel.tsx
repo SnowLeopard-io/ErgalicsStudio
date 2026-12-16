@@ -8,7 +8,7 @@
 
 import { Button, Input } from '@ergalics/ui';
 import { useEffect, useMemo, useState } from 'react';
-import { useT } from '@/i18n';
+import { td, useT } from '@/i18n';
 import { probePoint, samplePackedHistory, samplePath, type ProbeSample } from '@/core/engineering/fieldProbe';
 import { historyPlotSpec, profilePlotSpec } from '@/core/engineering/probeFigures';
 import { fieldLabel, locationLabel } from './labels';
@@ -223,8 +223,8 @@ export function ProbePanel({
                 <tbody>
                   {sample.values.map((v) => (
                     <tr key={v.name}>
-                      <td>{fieldLabel(t, v.name)}</td>
-                      <td>{locationLabel(t, plainFields.find((f) => f.name === v.name)?.location ?? 'node')}</td>
+                      <td>{fieldLabel(td, v.name)}</td>
+                      <td>{locationLabel(td, plainFields.find((f) => f.name === v.name)?.location ?? 'node')}</td>
                       <td className="mono">
                         {v.components.map((c) => c.toPrecision(6)).join(', ')}
                         {v.unit ? ` ${v.unit}` : ''}

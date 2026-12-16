@@ -12,7 +12,7 @@
 // ==========================================================================
 
 import type { ReactNode } from 'react';
-import { useT } from '@/i18n';
+import { td, useLocale } from '@/i18n';
 import { ToolIcon } from '@/components/icons';
 import { getTool } from './toolRegistry';
 
@@ -26,7 +26,7 @@ interface ResearchPageHeadProps {
 }
 
 export function ResearchPageHead({ toolId, title, children }: ResearchPageHeadProps) {
-  const t = useT();
+  useLocale(); // re-render when the locale changes; td() reads the active locale
   const tool = getTool(toolId);
   return (
     <header className="res-page-head">
@@ -36,7 +36,7 @@ export function ResearchPageHead({ toolId, title, children }: ResearchPageHeadPr
             <ToolIcon kind={tool.icon} size={16} />
           </span>
         )}
-        {title ?? (tool ? t(tool.titleKey) : toolId)}
+        {title ?? (tool ? td(tool.titleKey) : toolId)}
       </h2>
       {children && <div className="res-page-head-meta">{children}</div>}
     </header>

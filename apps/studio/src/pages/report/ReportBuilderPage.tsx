@@ -9,7 +9,7 @@
 
 import { Button, Checkbox, Input, Select, Textarea } from '@ergalics/ui';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { useT } from '@/i18n';
+import { td, useT } from '@/i18n';
 import { ToolShell } from '@/components/ToolShell';
 import { PaperPreview } from '@/components/PaperPreview';
 import { useAppStore } from '@/stores/appStore';
@@ -277,7 +277,7 @@ export default function ReportBuilderPage() {
     if (!removed) return;
     pushUndo(() => setDrafts(prev));
     setDrafts((arr) => arr.filter((_, j) => j !== i));
-    notify('info', t('report.section_removed', { type: t(`report.section_${removed.type}`) }), {
+    notify('info', t('report.section_removed', { type: td(`report.section_${removed.type}`) }), {
       label: t('common.undo'),
       run: () => setDrafts(prev),
     });
@@ -409,7 +409,7 @@ export default function ReportBuilderPage() {
                 <li key={i} className="report-section-item">
                   <div className="report-section-head">
                     <span className="figures-panel-tag">{i + 1}</span>
-                    <strong>{t(`report.section_${d.type}`)}</strong>
+                    <strong>{td(`report.section_${d.type}`)}</strong>
                     <span className="report-section-buttons">
                       <Button
                         size="sm"
@@ -451,7 +451,7 @@ export default function ReportBuilderPage() {
                         </Select>
                       )}
                       <Textarea
-                        aria-label={`${i + 1}. ${t(`report.section_${d.type}`)}`}
+                        aria-label={`${i + 1}. ${td(`report.section_${d.type}`)}`}
                         rows={d.type === 'markdown' ? 4 : 1}
                         value={d.text}
                         onChange={(e) => patchDraft(i, { text: e.target.value })}
@@ -558,7 +558,7 @@ function DropdownAdd({ onAdd }: { onAdd: (type: SectionType) => void }) {
     >
       <option value="">+ {t('report.add_section')}</option>
       {types.map((ty) => (
-        <option key={ty} value={ty}>{t(`report.section_${ty}`)}</option>
+        <option key={ty} value={ty}>{td(`report.section_${ty}`)}</option>
       ))}
     </Select>
   );

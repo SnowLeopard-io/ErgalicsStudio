@@ -3,7 +3,7 @@ import { Suspense, useEffect, useMemo, useRef, useState, type JSX } from 'react'
 import { createPortal } from 'react-dom';
 import { useShallow } from 'zustand/react/shallow';
 import { lazyRetry } from '@/core/lazyRetry';
-import { useT, useLocale } from '@/i18n';
+import { td, useT, useLocale } from '@/i18n';
 import { usePluginStore, setHostContainers, rerenderActivePlugin } from '@/stores/pluginStore';
 import { useProjectStore, getProjectRepoPath } from '@/stores/projectStore';
 import { useAppStore, fileTabKey, type CanvasTab } from '@/stores/appStore';
@@ -707,7 +707,7 @@ export function CentralArea() {
   const tabLabel = (tab: CanvasTab): string => {
     if (tab.kind === 'tool') {
       const def = getTool(tab.id);
-      return def ? t(def.titleKey) : tab.id;
+      return def ? td(def.titleKey) : tab.id;
     }
     if (tab.kind === 'settings') return t('settings.title');
     if (tab.kind === 'editor') return editorTabMeta.get(tab.key)?.name ?? tab.path;
@@ -717,7 +717,7 @@ export function CentralArea() {
         (tab.path?.split('/').pop() ??
           (boundFilePath && tab.mode === mode
             ? boundFilePath.split('/').pop()!
-            : t(`workbench.mode.${tab.mode}`)))
+            : td(`workbench.mode.${tab.mode}`)))
       );
     }
     return filePreviews[tab.key]?.name ?? tab.path;
@@ -895,7 +895,7 @@ export function CentralArea() {
         {(status === 'computing' || status === 'loading') && activePlugin && (computingId === null || computingId === activeId) && (
           <div className="central-progress">
             <span className="spinner" />
-            <span>{t(`status.${status}`)}</span>
+            <span>{td(`status.${status}`)}</span>
           </div>
         )}
         {(vp2d.x !== 0 || vp2d.y !== 0 || vp2d.scale !== 1) && (

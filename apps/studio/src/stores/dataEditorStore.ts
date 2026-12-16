@@ -27,7 +27,7 @@ import { hashTextContent } from '@/core/data-schema/profile-cache';
 import { serializeTabularRows } from '@/core/data-schema/column-mapper';
 import { on } from '@ergalics/plugin-sdk';
 import { logger } from '@ergalics/plugin-sdk';
-import { getLocale } from '@/i18n';
+import { t, getLocale } from '@/i18n';
 import { useAppStore } from './appStore';
 import { capturePluginInput } from '@/core/result/inputCapture';
 import { usePluginStore, runTracked, refreshParamDefs } from './pluginStore';
@@ -328,7 +328,6 @@ export const useDataEditorStore = create<DataEditorStore>((set, get) => ({
     }
 
     const locale = getLocale();
-    const zh = locale.toLowerCase().startsWith('zh');
     const schemas = resolvePluginDataSchemas(plugin.manifest);
     const schema = pickSchemaForFile(schemas, opts.fileName, opts.schemaId);
 
@@ -482,9 +481,7 @@ export const useDataEditorStore = create<DataEditorStore>((set, get) => ({
         if (result.skippedRows > 0) {
           notify(
             'warning',
-            zh
-              ? `已载入 ${opts.fileName}（跳过 ${result.skippedRows} 行无效数据）`
-              : `Loaded ${opts.fileName} (skipped ${result.skippedRows} invalid row(s))`,
+            t('dataEditor.loaded_p0_skipped_p1_invalid_row', { p0: opts.fileName, p1: result.skippedRows }),
           );
         } else if (result.autoMappedNonExact && result.mapping) {
           const pairs = Object.entries(result.mapping)
@@ -494,14 +491,12 @@ export const useDataEditorStore = create<DataEditorStore>((set, get) => ({
             .join(', ');
           notify(
             'success',
-            zh
-              ? `已载入 ${opts.fileName}${pairs ? `（自动映射：${pairs}）` : ''}`
-              : `Loaded ${opts.fileName}${pairs ? ` (auto-mapped: ${pairs})` : ''}`,
+            t('dataEditor.loaded_p0_p1', { p0: opts.fileName, p1: pairs ? `（自动映射：${pairs}）` : '' }),
           );
         } else if (!pluginNotified) {
           notify(
             'success',
-            zh ? `已载入 ${opts.fileName}` : `Loaded ${opts.fileName}`,
+            t('dataEditor.loaded_p0_2', { p0: opts.fileName }),
           );
         }
       }
@@ -513,9 +508,7 @@ export const useDataEditorStore = create<DataEditorStore>((set, get) => ({
         .getState()
         .notify(
           'error',
-          zh
-            ? `加载数据失败：${err instanceof Error ? err.message : String(err)}`
-            : `Failed to load data: ${err instanceof Error ? err.message : String(err)}`,
+          t('dataEditor.failed_to_load_data_p0', { p0: err instanceof Error ? err.message : String(err) }),
         );
       return { ok: false };
     }

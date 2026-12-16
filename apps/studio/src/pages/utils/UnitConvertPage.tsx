@@ -8,7 +8,7 @@
 
 import { IconButton, Input, Select } from '@ergalics/ui';
 import { useMemo, useState } from 'react';
-import { useT } from '@/i18n';
+import { td, useT } from '@/i18n';
 import { ToolShell } from '@/components/ToolShell';
 import { PageHead } from '@/pages/research/ResearchPageHead';
 import { SwapIcon } from '@/components/icons';
@@ -176,7 +176,7 @@ export default function UnitConvertPage() {
               onChange={(e) => pickCategory(e.target.value)}
             >
               {CATEGORIES.map((c) => (
-                <option key={c.id} value={c.id}>{t(`uc.cat.${c.id}`)}</option>
+                <option key={c.id} value={c.id}>{td(`uc.cat.${c.id}`)}</option>
               ))}
             </Select>
           </div>

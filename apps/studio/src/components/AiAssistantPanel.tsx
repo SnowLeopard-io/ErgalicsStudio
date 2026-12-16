@@ -22,7 +22,7 @@
 
 import { Button, Checkbox, IconButton, Input, Textarea } from '@ergalics/ui';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { useT, useLocale } from '@/i18n';
+import { td, useT, useLocale } from '@/i18n';
 import { useEditorStore } from '@/stores/editorStore';
 import { useAppStore } from '@/stores/appStore';
 import { useProjectStore } from '@/stores/projectStore';
@@ -252,7 +252,7 @@ export function AiAssistantPanel({ runCode, onClose }: AiAssistantPanelProps) {
           ...h,
           {
             role: 'assistant',
-            text: t('ai.generated', { kind: t(`ai.intent.${intent?.kind ?? 'correlation'}`) }),
+            text: t('ai.generated', { kind: td(`ai.intent.${intent?.kind ?? 'correlation'}`) }),
             confidence: intent?.confidence,
             code: reply.code ?? undefined,
             note: reply.note ?? undefined,

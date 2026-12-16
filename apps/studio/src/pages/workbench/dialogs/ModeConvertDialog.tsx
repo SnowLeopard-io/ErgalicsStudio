@@ -10,7 +10,7 @@
 // ==========================================================================
 
 import { Button } from '@ergalics/ui';
-import { useT } from '@/i18n';
+import { td, useT } from '@/i18n';
 import { useModeConvert } from '@/stores/useModeConvert';
 
 export function ModeConvertDialog() {
@@ -20,8 +20,8 @@ export function ModeConvertDialog() {
   const cancel = useModeConvert((s) => s.cancel);
   if (!pending) return null;
 
-  const fromLabel = t(pending.fromKey);
-  const toLabel = t(pending.toKey);
+  const fromLabel = td(pending.fromKey);
+  const toLabel = td(pending.toKey);
   const isLanguage = pending.target.kind === 'language';
 
   return (

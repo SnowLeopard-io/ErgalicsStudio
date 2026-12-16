@@ -4,7 +4,7 @@
 
 import type { LocaleDictionary } from '../../types';
 
-export const labsDataZh: LocaleDictionary = {
+export const labsDataZh = {
   'analysis.title': '数据分析',
   'analysis.data_file': '数据文件',
   'analysis.select_file': '选择文件…',
@@ -394,9 +394,9 @@ export const labsDataZh: LocaleDictionary = {
   'qs.histogram': '分布预览',
   'qs.handoff': '移交到不确定度实验室',
   'qs.handoff_hint': '将当前数据交给 Bootstrap / MCMC 深入分析',
-};
+} satisfies LocaleDictionary;
 
-export const labsDataEn: LocaleDictionary = {
+export const labsDataEn = {
   'analysis.title': 'Data Analysis',
   'analysis.data_file': 'Data file',
   'analysis.select_file': 'Select a file…',
@@ -786,4 +786,4 @@ export const labsDataEn: LocaleDictionary = {
   'qs.histogram': 'Distribution preview',
   'qs.handoff': 'Send to Uncertainty Lab',
   'qs.handoff_hint': 'Hand this dataset to Bootstrap / MCMC for deeper analysis',
-};
+} satisfies LocaleDictionary;

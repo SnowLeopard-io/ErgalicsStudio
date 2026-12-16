@@ -11,7 +11,7 @@
 
 import { Button } from '@ergalics/ui';
 import { useEffect, useRef, useState } from 'react';
-import { useT } from '@/i18n';
+import { td, useT } from '@/i18n';
 import { useAppStore } from '@/stores/appStore';
 import { useProjectStore } from '@/stores/projectStore';
 import { useResearchStore } from '@/stores/researchStore';
@@ -283,7 +283,7 @@ export default function ProfilerPage() {
                   {p.issues.map((issue, i) => (
                     <li key={i} className={`profile-issue profile-issue-${issue.severity}`}>
                       <span className={`profile-badge profile-badge-${issue.severity}`}>
-                        {t(`profile.severity_${issue.severity}`)}
+                        {td(`profile.severity_${issue.severity}`)}
                       </span>
                       {issue.column && <code>{issue.column}</code>} {issue.message}
                     </li>

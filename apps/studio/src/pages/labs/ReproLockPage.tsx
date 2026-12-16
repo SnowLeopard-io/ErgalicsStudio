@@ -11,7 +11,7 @@
 
 import { Button, Checkbox } from '@ergalics/ui';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { useT } from '@/i18n';
+import { td, useT } from '@/i18n';
 import { EmptyState } from '@/components/EmptyState';
 import { useAppStore } from '@/stores/appStore';
 import { useProjectStore } from '@/stores/projectStore';
@@ -326,7 +326,7 @@ export default function ReproLockPage() {
         {verify && (
           <div className="repro-verify">
             <h4 className={`repro-status repro-status-${verify.status}`}>
-              {t(`reprolock.status_${verify.status === 'pass' ? 'pass' : verify.status === 'fail' ? 'fail' : 'warn'}`)}
+              {td(`reprolock.status_${verify.status === 'pass' ? 'pass' : verify.status === 'fail' ? 'fail' : 'warn'}`)}
             </h4>
             <div className="repro-cats">
               {verify.categories.map((c) => (
@@ -335,7 +335,7 @@ export default function ReproLockPage() {
                   className={`profile-badge profile-badge-${c.status === 'fail' ? 'high' : c.status === 'pass' ? 'low' : 'medium'}`}
                   title={c.status === 'unknown' ? t('repro2.status_unknown') : undefined}
                 >
-                  {t(`reprolock.category_${c.category}`)}: {c.status === 'unknown' ? t('repro2.status_unknown') : t(`reprolock.status_${c.status === 'pass' ? 'pass' : c.status === 'fail' ? 'fail' : 'warn'}`)}
+                  {td(`reprolock.category_${c.category}`)}: {c.status === 'unknown' ? t('repro2.status_unknown') : td(`reprolock.status_${c.status === 'pass' ? 'pass' : c.status === 'fail' ? 'fail' : 'warn'}`)}
                 </span>
               ))}
             </div>
@@ -391,7 +391,7 @@ export default function ReproLockPage() {
                     <tr key={i} className={`repro-drift-${d.severity}`}>
                       <td>
                         <span className={`profile-badge profile-badge-${d.severity === 'fail' ? 'high' : 'low'}`}>
-                          {t(`reprolock.category_${d.category}`)}
+                          {td(`reprolock.category_${d.category}`)}
                         </span>{' '}
                         {d.kind}
                       </td>
@@ -400,7 +400,7 @@ export default function ReproLockPage() {
                         {d.message}
                         {d.suggestion && <div className="repro-drift-suggestion">{t('repro2.dep_suggestion')}</div>}
                       </td>
-                      <td className={`repro-sev-${d.severity}`}>{t(`reprolock.status_${d.severity === 'fail' ? 'fail' : 'warn'}`)}</td>
+                      <td className={`repro-sev-${d.severity}`}>{td(`reprolock.status_${d.severity === 'fail' ? 'fail' : 'warn'}`)}</td>
                     </tr>
                   ))}
                 </tbody>

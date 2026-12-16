@@ -3,7 +3,7 @@
 // keys use the `narrative.` prefix.
 import type { LocaleDictionary } from '../types';
 
-export const statsNarrativeZh: LocaleDictionary = {
+export const statsNarrativeZh = {
   'narrative.generate': '生成表述',
   'narrative.title': '结果表述',
   'narrative.copy': '复制',
@@ -14,9 +14,9 @@ export const statsNarrativeZh: LocaleDictionary = {
   'narrative.insert_failed': '插入失败：请先打开一个项目。',
   'narrative.default_report': '统计结果段落',
   'narrative.new_report': '新建报告',
-};
+} satisfies LocaleDictionary;
 
-export const statsNarrativeEn: LocaleDictionary = {
+export const statsNarrativeEn = {
   'narrative.generate': 'Generate text',
   'narrative.title': 'Result narrative',
   'narrative.copy': 'Copy',
@@ -27,4 +27,4 @@ export const statsNarrativeEn: LocaleDictionary = {
   'narrative.insert_failed': 'Insert failed: open a project first.',
   'narrative.default_report': 'Statistical results',
   'narrative.new_report': 'New report',
-};
+} satisfies LocaleDictionary;

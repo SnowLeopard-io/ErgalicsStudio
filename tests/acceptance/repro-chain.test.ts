@@ -30,7 +30,7 @@ function recordOf(card: L4Evidence): ResultRecord {
     pluginVersion: 'l4-evidence',
     dataHash: exp.sha256,
     params: card.params ?? card.extremeParams ?? {},
-    environment: { appVersion: '2.4.0', locale: 'en-US', backend: 'cpu' },
+    environment: { appVersion: __APP_VERSION__, locale: 'en-US', backend: 'cpu' },
     metrics: Object.entries(card.defaultMetrics ?? {}).map(([key, value]) => ({
       key,
       label: key,

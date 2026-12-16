@@ -1,6 +1,6 @@
 import { Button } from '@ergalics/ui';
 import { useEffect, useRef, useState } from 'react';
-import { useT } from '@/i18n';
+import { td, useT } from '@/i18n';
 import { useAppStore } from '@/stores/appStore';
 import { usePluginStore } from '@/stores/pluginStore';
 
@@ -94,7 +94,7 @@ export function BannerStack() {
           role="alert"
         >
           <span>
-            {t(b.messageKey, b.params)}
+            {td(b.messageKey, b.params)}
             {b.pluginId ? ` · ${pluginName(b.pluginId)}` : ''}
           </span>
           {b.dismissible && (

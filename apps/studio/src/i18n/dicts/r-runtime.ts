@@ -4,7 +4,7 @@
 // interrupt/restart feedback and the package-install affordances.
 import type { LocaleDictionary } from '../types';
 
-export const rRuntimeZh: LocaleDictionary = {
+export const rRuntimeZh = {
   'r.engine.badge.full': 'webR',
   'r.engine.badge.builtin': '内置 IR',
   'r.engine.tooltip.full': 'R 引擎 · webR 运行时（自由语法 + 第三方包）',
@@ -21,9 +21,9 @@ export const rRuntimeZh: LocaleDictionary = {
   'r.install.success': '包 {pkg} 安装完成',
   'r.install.failed': '安装包 {pkg} 失败：{error}',
   'r.install.unsupported': '内置 IR 引擎无法安装包 — 请加载 R 运行时',
-};
+} satisfies LocaleDictionary;
 
-export const rRuntimeEn: LocaleDictionary = {
+export const rRuntimeEn = {
   'r.engine.badge.full': 'webR',
   'r.engine.badge.builtin': 'Built-in IR',
   'r.engine.tooltip.full': 'R engine · webR runtime (free syntax + third-party packages)',
@@ -40,4 +40,4 @@ export const rRuntimeEn: LocaleDictionary = {
   'r.install.success': 'Package {pkg} installed',
   'r.install.failed': 'Failed to install package {pkg}: {error}',
   'r.install.unsupported': 'The built-in IR engine cannot install packages — load the R runtime',
-};
+} satisfies LocaleDictionary;

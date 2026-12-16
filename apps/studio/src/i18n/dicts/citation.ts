@@ -3,7 +3,7 @@
 // `cite.` prefix.
 import type { LocaleDictionary } from '../types';
 
-export const citationZh: LocaleDictionary = {
+export const citationZh = {
   'cite.section_title': '引用本软件',
   'cite.intro': '在论文或报告中使用本软件时，请引用以下条目。引用信息与当前版本（{version}）一致。',
   'cite.bibtex_label': 'BibTeX',
@@ -13,9 +13,9 @@ export const citationZh: LocaleDictionary = {
   'cite.copied': '引用条目已复制到剪贴板',
   'cite.copy_failed': '复制失败，请手动选择文本复制',
   'cite.doi_note': 'DOI 在发布 tagged release 并由 CI 完成 Zenodo 归档后自动生成。',
-};
+} satisfies LocaleDictionary;
 
-export const citationEn: LocaleDictionary = {
+export const citationEn = {
   'cite.section_title': 'Cite this software',
   'cite.intro': 'When using this software in a paper or report, please cite the entry below. It matches the current version ({version}).',
   'cite.bibtex_label': 'BibTeX',
@@ -25,4 +25,4 @@ export const citationEn: LocaleDictionary = {
   'cite.copied': 'Citation copied to clipboard',
   'cite.copy_failed': 'Copy failed — select the text and copy it manually',
   'cite.doi_note': 'The DOI is minted automatically once a tagged release is archived to Zenodo by CI.',
-};
+} satisfies LocaleDictionary;

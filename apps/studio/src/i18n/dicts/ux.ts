@@ -2,7 +2,7 @@
 // Keys use the `ux.` prefix. Merged into the base catalogs by src/i18n/modules.ts.
 import type { LocaleDictionary } from '../types';
 
-export const uxZh: LocaleDictionary = {
+export const uxZh = {
   // ---- 类型化交接（v2.8 R4.2）----
   'handoff.send_to': '发送到…',
   'handoff.received': '已接收自 {producer} · {name}',
@@ -243,9 +243,9 @@ export const uxZh: LocaleDictionary = {
   // ---- 强制横屏（竖屏守卫遮罩） ----
   'ux.orientation.title': '请旋转至横屏',
   'ux.orientation.hint': 'Ergalics Studio 为横屏布局设计，将设备横向放置即可继续使用',
-};
+} satisfies LocaleDictionary;
 
-export const uxEn: LocaleDictionary = {
+export const uxEn = {
   // ---- Typed handoff (v2.8 R4.2) ----
   'handoff.send_to': 'Send to…',
   'handoff.received': 'Received from {producer} · {name}',
@@ -486,4 +486,4 @@ export const uxEn: LocaleDictionary = {
   // ---- forced landscape (portrait guard overlay) ----
   'ux.orientation.title': 'Rotate to landscape',
   'ux.orientation.hint': 'Ergalics Studio is built for landscape — turn your device sideways to continue',
-};
+} satisfies LocaleDictionary;

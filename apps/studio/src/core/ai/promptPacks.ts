@@ -1,3 +1,4 @@
+import { tl } from '@/i18n';
 // ==========================================================================
 // Ergalics Studio — declarative domain prompt packs (v2.6 R2.1 / R2.2)
 //
@@ -169,9 +170,9 @@ export function promptPackSections(locale: Locale, packs: readonly PromptPack[])
     const line = (texts: LocalizedText[], prefix: string) => texts.map((item) => `${prefix}${zh ? item.zh : item.en}`);
     return [
       `[${label}]`,
-      ...line(p.units, zh ? '单位：' : 'Units: '),
-      ...line(p.workflow, zh ? '流程：' : 'Workflow: '),
-      ...line(p.pitfalls, zh ? '陷阱：' : 'Pitfalls: '),
+      ...line(p.units, tl(locale, 'prompt.units')),
+      ...line(p.workflow, tl(locale, 'prompt.workflow')),
+      ...line(p.pitfalls, tl(locale, 'prompt.pitfalls')),
     ];
   });
 }

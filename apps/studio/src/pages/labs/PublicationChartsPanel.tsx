@@ -6,7 +6,7 @@
 
 import { Button, Select, Textarea } from '@ergalics/ui';
 import { useMemo, useState } from 'react';
-import { useT } from '@/i18n';
+import { td, useT } from '@/i18n';
 import { buildPDF, downloadBytes, renderSVG } from '@ergalics/plugin-sdk/plot';
 import { encodeAnimation, type FramePixels } from '@/core/animation/videoExport';
 import type { PlotSpec } from '@ergalics/plugin-sdk/plot';
@@ -137,7 +137,7 @@ export function PublicationChartsPanel() {
           <span>{t('analysis.pubcharts.chart')}</span>
           <Select nativeArrow className="input-sm" value={type} onChange={(e) => setType(e.target.value as ChartType)}>
             {(['box', 'violin', 'qq', 'error', 'regression', 'density', 'dual'] as const).map((kind) => (
-              <option key={kind} value={kind}>{t(`analysis.pubcharts.${kind}`)}</option>
+              <option key={kind} value={kind}>{td(`analysis.pubcharts.${kind}`)}</option>
             ))}
           </Select>
         </label>

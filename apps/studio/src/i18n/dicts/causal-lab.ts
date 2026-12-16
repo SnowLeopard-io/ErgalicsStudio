@@ -1,7 +1,7 @@
 // Causal Lab tool (zh-CN / en-US). Prefix `causalLab.` / `tool.causal-lab.*`.
 import type { LocaleDictionary } from '../types';
 
-export const causalLabZh: LocaleDictionary = {
+export const causalLabZh = {
   'tool.causal-lab.title': '因果实验室',
   'tool.causal-lab.desc': '因果 DAG、后门调整集、IPW 与双重差分估计',
   'causalLab.graph': '因果图',
@@ -26,9 +26,9 @@ export const causalLabZh: LocaleDictionary = {
   'causalLab.se': '标准误',
   'causalLab.no_did': '数据中缺少 period / group 列，无法计算 DiD。',
   'causalLab.rows': '已解析 {count} 行',
-};
+} satisfies LocaleDictionary;
 
-export const causalLabEn: LocaleDictionary = {
+export const causalLabEn = {
   'tool.causal-lab.title': 'Causal Lab',
   'tool.causal-lab.desc': 'Causal DAGs, back-door adjustment sets, IPW and difference-in-differences',
   'causalLab.graph': 'Causal graph',
@@ -53,4 +53,4 @@ export const causalLabEn: LocaleDictionary = {
   'causalLab.se': 'Standard error',
   'causalLab.no_did': 'Missing period / group columns — DiD cannot be computed.',
   'causalLab.rows': '{count} rows parsed',
-};
+} satisfies LocaleDictionary;

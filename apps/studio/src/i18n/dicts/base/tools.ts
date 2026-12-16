@@ -4,7 +4,7 @@
 
 import type { LocaleDictionary } from '../../types';
 
-export const toolsZh: LocaleDictionary = {
+export const toolsZh = {
   'python.runtime.loading': '正在加载 Python 运行时…',
   'python.runtime.loading_hint': '首次使用需下载约 30 MB，本次加载后会一直保留在本机缓存中。',
   'python.runtime.failed': 'Python 运行时加载失败',
@@ -296,9 +296,9 @@ export const toolsZh: LocaleDictionary = {
   'calc.latex': 'LaTeX',
   'calc.solutions': '解',
   'calc.degraded': '符号计算不可用，已显示数值采样',
-};
+} satisfies LocaleDictionary;
 
-export const toolsEn: LocaleDictionary = {
+export const toolsEn = {
   'python.runtime.loading': 'Loading the Python runtime…',
   'python.runtime.loading_hint': 'About 30 MB on first use; it stays cached on this machine afterwards.',
   'python.runtime.failed': 'Python runtime failed to load',
@@ -590,4 +590,4 @@ export const toolsEn: LocaleDictionary = {
   'calc.latex': 'LaTeX',
   'calc.solutions': 'Solutions',
   'calc.degraded': 'Symbolic engine unavailable; showing numeric samples',
-};
+} satisfies LocaleDictionary;

@@ -22,7 +22,7 @@ import {
   type KeyboardEvent,
   type UIEvent,
 } from 'react';
-import { useLocale } from '@/i18n';
+import { t, useLocale } from '@/i18n';
 import type { DataValidationIssue, TabularDataSchema, TabularRow } from '@ergalics/plugin-sdk/types';
 import {
   columnLabel,
@@ -113,7 +113,6 @@ function serializeGrid(grid: GridState, schema: TabularDataSchema | null): strin
 
 export function TabularDataEditor({ session }: { session: DataEditorSession }) {
   const { locale } = useLocale();
-  const zh = locale.toLowerCase().startsWith('zh');
   const schema = session.schema?.kind === 'tabular' ? session.schema : null;
 
   const updateEditorDraftText = useDataEditorStore((s) => s.updateEditorDraftText);
@@ -197,13 +196,11 @@ export function TabularDataEditor({ session }: { session: DataEditorSession }) {
         fieldLabel: schema.titleI18n?.[locale] ?? schema.title,
         code: 'table.min_rows',
         severity: 'error',
-        message: zh
-          ? `至少需要 ${schema.minRows} 行数据（当前 ${grid.rows.length} 行）`
-          : `Requires at least ${schema.minRows} rows (currently ${grid.rows.length})`,
+        message: t('dataEditor.requires_at_least_p0_rows_currently', { p0: schema.minRows, p1: grid.rows.length }),
       });
     }
     return { issues, cellErrors };
-  }, [grid, schema, rowZod, locale, zh]);
+  }, [grid, schema, rowZod, locale]);
 
   const commitGrid = useCallback(
     (next: GridState, recordUndo = true) => {
@@ -354,9 +351,7 @@ export function TabularDataEditor({ session }: { session: DataEditorSession }) {
     commitGrid({ ...grid, rows: nextRows });
     notify(
       'info',
-      zh
-        ? `已粘贴 ${pasted.length} 行数据（Ctrl+Z 可撤销）`
-        : `Pasted ${pasted.length} row(s) (Ctrl+Z to undo)`,
+      t('dataEditor.pasted_p0_row_s_ctrl_z', { p0: pasted.length }),
     );
   };
 
@@ -429,7 +424,7 @@ export function TabularDataEditor({ session }: { session: DataEditorSession }) {
               silent: true,
             });
           }
-          notify('success', zh ? `已覆盖保存 ${session.fileName}` : `Saved ${session.fileName}`);
+          notify('success', t('dataEditor.saved_p0', { p0: session.fileName }));
         }
         return;
       }
@@ -453,12 +448,12 @@ export function TabularDataEditor({ session }: { session: DataEditorSession }) {
             silent: true,
           });
         }
-        notify('success', zh ? `已保存到项目数据：${finalName}` : `Saved to project: ${finalName}`);
+        notify('success', t('dataEditor.saved_to_project_p0', { p0: finalName }));
       }
     } catch (err) {
       notify(
         'error',
-        `${zh ? '保存失败：' : 'Save failed: '}${err instanceof Error ? err.message : String(err)}`,
+        `${t('dataEditor.save_failed')}${err instanceof Error ? err.message : String(err)}`,
       );
     } finally {
       setSaving(false);
@@ -504,11 +499,11 @@ export function TabularDataEditor({ session }: { session: DataEditorSession }) {
       <div className="pds-editor-toolbar">
         <div className="pds-editor-toolbar-group">
           <Button size="xs" onClick={handleAddRow}>
-            {zh ? '+ 添加行' : '+ Row'}
+            {t('dataEditor.row')}
           </Button>
           {(!schema || schema.allowExtraColumns) && (
             <Button size="xs" onClick={handleAddColumn}>
-              {zh ? '+ 添加列' : '+ Col'}
+              {t('dataEditor.col')}
             </Button>
           )}
           <Button
@@ -517,7 +512,7 @@ export function TabularDataEditor({ session }: { session: DataEditorSession }) {
             title="Ctrl+Z"
             onClick={handleUndo}
           >
-            {zh ? '撤销' : 'Undo'}
+            {t('dataEditor.undo')}
           </Button>
           <Button
             size="xs"
@@ -525,27 +520,27 @@ export function TabularDataEditor({ session }: { session: DataEditorSession }) {
             title="Ctrl+Y"
             onClick={handleRedo}
           >
-            {zh ? '重做' : 'Redo'}
+            {t('dataEditor.redo')}
           </Button>
           {schema && (
             <Button size="xs" onClick={handleFillSample}>
-              {zh ? '填充示例' : 'Sample'}
+              {t('dataEditor.sample_2')}
             </Button>
           )}
           <Button size="xs" onClick={handleClear}>
-            {zh ? '清空' : 'Clear'}
+            {t('dataEditor.clear')}
           </Button>
         </div>
 
         <div className="pds-editor-toolbar-group">
           <span className="pds-paste-hint">
-            {zh ? '支持从 Excel/CSV 直接 Ctrl+V 块粘贴' : 'Supports Excel/CSV Ctrl+V block paste'}
+            {t('dataEditor.supports_excel_csv_ctrl_v_block')}
           </span>
           <Button
             size="xs"
             onClick={() => downloadText(serializeGrid(grid, schema), session.fileName, 'text/csv')}
           >
-            {zh ? '↓ 导出 CSV' : '↓ Export CSV'}
+            {t('dataEditor.export_csv')}
           </Button>
         </div>
       </div>
@@ -579,7 +574,7 @@ export function TabularDataEditor({ session }: { session: DataEditorSession }) {
                   </th>
                 );
               })}
-              <th className="pds-sheet-delhead" aria-label={zh ? '操作' : 'Action'} />
+              <th className="pds-sheet-delhead" aria-label={t('dataEditor.action')} />
             </tr>
           </thead>
           <tbody>
@@ -649,7 +644,7 @@ export function TabularDataEditor({ session }: { session: DataEditorSession }) {
                   })}
                   <td className="pds-sheet-delcell">
                     <IconButton
-                      title={zh ? '删除该行' : 'Delete row'}
+                      title={t('dataEditor.delete_row')}
                       onClick={() => handleDeleteRow(rIdx)}
                     >
                       ×
@@ -671,13 +666,11 @@ export function TabularDataEditor({ session }: { session: DataEditorSession }) {
       <div className="pds-editor-footer">
         <div className="pds-editor-status">
           <span>
-            {zh
-              ? `共 ${grid.rows.length} 行 · ${grid.columns.length} 列`
-              : `${grid.rows.length} rows · ${grid.columns.length} cols`}
+            {t('dataEditor.p0_rows_p1_cols', { p0: grid.rows.length, p1: grid.columns.length })}
           </span>
           {hasErrors ? (
             <span className="pds-status-err">
-              ⚠ {zh ? `${validation.issues.length} 处错误` : `${validation.issues.length} error(s)`}
+              ⚠ {t('dataEditor.p0_error_s', { p0: validation.issues.length })}
               <Button size="xs" onClick={() => jumpToError(-1)}>
                 ↑
               </Button>
@@ -690,7 +683,7 @@ export function TabularDataEditor({ session }: { session: DataEditorSession }) {
             </span>
           ) : (
             <span className="pds-status-ok">
-              ✓ {zh ? '校验通过' : 'Valid'}
+              ✓ {t('dataEditor.valid')}
             </span>
           )}
         </div>
@@ -710,13 +703,13 @@ export function TabularDataEditor({ session }: { session: DataEditorSession }) {
                 disabled={saving}
                 onClick={() => void handleSaveToProject('save-as')}
               >
-                {zh ? '确认保存' : 'Save'}
+                {t('dataEditor.save')}
               </Button>
               <Button
                 size="xs"
                 onClick={() => setSaveAsMode(false)}
               >
-                {zh ? '取消' : 'Cancel'}
+                {t('dataEditor.cancel_2')}
               </Button>
             </span>
           ) : (
@@ -727,7 +720,7 @@ export function TabularDataEditor({ session }: { session: DataEditorSession }) {
                   disabled={hasErrors || saving}
                   onClick={() => void handleSaveToProject('overwrite')}
                 >
-                  {zh ? '覆盖原文件' : 'Overwrite File'}
+                  {t('dataEditor.overwrite_file')}
                 </Button>
               )}
               <Button
@@ -739,12 +732,8 @@ export function TabularDataEditor({ session }: { session: DataEditorSession }) {
                 }}
               >
                 {canOverwrite
-                  ? zh
-                    ? '另存为项目文件'
-                    : 'Save As…'
-                  : zh
-                    ? '保存到项目数据'
-                    : 'Save to Project'}
+                  ? t('dataEditor.save_as')
+                  : t('dataEditor.save_to_project')}
               </Button>
               {session.pluginId && (
                 <Button
@@ -752,7 +741,7 @@ export function TabularDataEditor({ session }: { session: DataEditorSession }) {
                   disabled={hasErrors}
                   onClick={() => void handleApplyToPlugin()}
                 >
-                  {zh ? '应用到插件' : 'Apply to Plugin'}
+                  {t('dataEditor.apply_to_plugin')}
                 </Button>
               )}
             </>

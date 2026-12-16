@@ -1,6 +1,6 @@
 import { Button, Checkbox, Input, Select, Textarea } from '@ergalics/ui';
 import { useEffect, useRef, useState } from 'react';
-import { useT, getLocale } from '@/i18n';
+import { td, useT, getLocale } from '@/i18n';
 import { Modal } from '@/components/Modal';
 import { ExportArtifacts } from '@/components/ExportArtifacts';
 import { useProjectStore } from '@/stores/projectStore';
@@ -169,7 +169,7 @@ export function ShareDialog({ open, onClose }: ShareDialogProps) {
         // (quota is easy to hit: snapshot HTML + ~5 MB localStorage).
         notifyApp(
           'error',
-          t('gallery.share_store_failed', { reason: t(galleryFailureKey(share.reason)) }),
+          t('gallery.share_store_failed', { reason: td(galleryFailureKey(share.reason)) }),
         );
         return;
       }
@@ -276,7 +276,7 @@ export function ShareDialog({ open, onClose }: ShareDialogProps) {
                   const active = STAGE_ORDER.indexOf(stage) <= STAGE_ORDER.indexOf(snapshotStage);
                   return (
                     <span key={stage} className={active ? 'stage active' : 'stage'}>
-                      {t(`repro2.progress_${stage}`)}
+                      {td(`repro2.progress_${stage}`)}
                     </span>
                   );
                 })}
@@ -323,7 +323,7 @@ export function ShareDialog({ open, onClose }: ShareDialogProps) {
                   >
                     {GALLERY_SUBJECTS.map((s) => (
                       <option key={s} value={s}>
-                        {t(`gallery.subject.${s}`)}
+                        {td(`gallery.subject.${s}`)}
                       </option>
                     ))}
                   </Select>
@@ -338,7 +338,7 @@ export function ShareDialog({ open, onClose }: ShareDialogProps) {
                   >
                     {GALLERY_CHART_TYPES.map((c) => (
                       <option key={c} value={c}>
-                        {t(`gallery.chart.${c}`)}
+                        {td(`gallery.chart.${c}`)}
                       </option>
                     ))}
                   </Select>

@@ -11,7 +11,7 @@
 
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
-import { useT } from '@/i18n';
+import { td, useT } from '@/i18n';
 import { RESEARCH_TOOLS, openToolEmbedded } from '@/pages/research/toolRegistry';
 import { useCommandPaletteStore } from '@/stores/commandPaletteStore';
 import { useAppStore } from '@/stores/appStore';
@@ -102,7 +102,7 @@ export function usePaletteEngine() {
       list.push({
         id: `tool:${tool.id}`,
         group: 'tools',
-        label: t(tool.titleKey),
+        label: td(tool.titleKey),
         keywords: tool.id,
         // Suites embed into the workbench central canvas; from other pages
         // the helper first routes to /workbench.
@@ -113,7 +113,7 @@ export function usePaletteEngine() {
       list.push({
         id: `mode:${mode}`,
         group: 'modes',
-        label: t(`workbench.mode.${mode}`),
+        label: td(`workbench.mode.${mode}`),
         keywords: mode,
         hint: 'Mode',
         run: () => useModeConvert.getState().requestMode(mode),
@@ -139,7 +139,7 @@ export function usePaletteEngine() {
         (key) => ({
           id: `display:${key}`,
           group: 'actions' as const,
-          label: t(key === 'editorMinimap' ? 'editor.minimap' : key === 'editorStickyScroll' ? 'editor.sticky_scroll' : 'editor.pair_colorization'),
+          label: td(key === 'editorMinimap' ? 'editor.minimap' : key === 'editorStickyScroll' ? 'editor.sticky_scroll' : 'editor.pair_colorization'),
           keywords: key,
           run: () => {
             const s = useSettingsStore.getState();

@@ -13,7 +13,7 @@
 
 import { Button, Checkbox, IconButton } from '@ergalics/ui';
 import { lazy, Suspense, useRef, type PointerEvent } from 'react';
-import { useLocale } from '@/i18n';
+import { t, useLocale } from '@/i18n';
 import { Modal } from '@/components/Modal';
 import { useDataEditorStore, type DataEditorSession } from '@/stores/dataEditorStore';
 
@@ -36,14 +36,13 @@ function isTabularSession(session: DataEditorSession): boolean {
 }
 
 function EditorBody({ session }: { session: DataEditorSession }) {
-  const { locale } = useLocale();
-  const zh = locale.toLowerCase().startsWith('zh');
+  useLocale();
   return (
     <Suspense
       fallback={
         <div className="pds-editor-loading">
           <span className="spinner" />
-          <span>{zh ? '正在加载在线数据编辑器…' : 'Loading data editor…'}</span>
+          <span>{t('dataEditor.loading_data_editor')}</span>
         </div>
       }
     >
@@ -59,7 +58,6 @@ function EditorBody({ session }: { session: DataEditorSession }) {
 /** Docked bottom drawer mounted in CentralArea right below ScienceOutputStrip. */
 export function DataEditorDock() {
   const { locale } = useLocale();
-  const zh = locale.toLowerCase().startsWith('zh');
   const session = useDataEditorStore((s) => s.editorSession);
   const dockHeight = useDataEditorStore((s) => s.dockHeight);
   const setDockHeight = useDataEditorStore((s) => s.setDockHeight);
@@ -88,13 +86,13 @@ export function DataEditorDock() {
     <section
       className="pds-dock"
       style={{ height: dockHeight }}
-      aria-label={zh ? '在线数据编辑器' : 'Online Data Editor'}
+      aria-label={t('dataEditor.online_data_editor')}
     >
       <div
         className="pds-dock-resize"
         role="separator"
         aria-orientation="horizontal"
-        title={zh ? '拖拽调整高度' : 'Drag to resize'}
+        title={t('dataEditor.drag_to_resize')}
         onPointerDown={onPointerDown}
         onPointerMove={onPointerMove}
         onPointerUp={onPointerUp}
@@ -102,7 +100,7 @@ export function DataEditorDock() {
       <div className="pds-dock-head">
         <div className="pds-dock-title">
           <span className="pds-card-dot" aria-hidden="true" />
-          <strong>{zh ? '在线数据编辑器' : 'Data Editor'}</strong>
+          <strong>{t('dataEditor.data_editor')}</strong>
           <span className="pds-dock-file">{session.fileName}</span>
           {session.schema && (
             <span className="tag tag-muted">
@@ -112,23 +110,23 @@ export function DataEditorDock() {
         </div>
         <div className="pds-dock-controls">
           {session.pluginId && (
-            <label className="pds-livesync-toggle" title={zh ? '修改单元格 300ms 后自动刷新画布' : 'Auto-refresh canvas 300ms after valid edits'}>
+            <label className="pds-livesync-toggle" title={t('dataEditor.auto_refresh_canvas_300ms_after_valid')}>
               <Checkbox
                 checked={session.liveSync}
                 onChange={(e) => setEditorLiveSync(e.target.checked)}
               />
-              <span>{zh ? '实时联动' : 'Live Sync'}</span>
+              <span>{t('dataEditor.live_sync')}</span>
             </label>
           )}
           <Button
             size="xs"
-            title={zh ? '展开为大浮窗' : 'Expand to Modal'}
+            title={t('dataEditor.expand_to_modal')}
             onClick={() => setEditorLayout('modal')}
           >
-            ⤢ {zh ? '展开浮窗' : 'Expand'}
+            ⤢ {t('dataEditor.expand')}
           </Button>
           <IconButton
-            aria-label={zh ? '关闭编辑器' : 'Close editor'}
+            aria-label={t('dataEditor.close_editor')}
             onClick={closeEditor}
           >
             ×
@@ -145,7 +143,6 @@ export function DataEditorDock() {
 /** Floating modal variant mounted in WorkbenchPage. */
 export function DataEditorModalHost() {
   const { locale } = useLocale();
-  const zh = locale.toLowerCase().startsWith('zh');
   const session = useDataEditorStore((s) => s.editorSession);
   const setEditorLayout = useDataEditorStore((s) => s.setEditorLayout);
   const setEditorLiveSync = useDataEditorStore((s) => s.setEditorLiveSync);
@@ -157,7 +154,7 @@ export function DataEditorModalHost() {
     <Modal
       open
       onClose={closeEditor}
-      title={`${zh ? '在线数据编辑器' : 'Online Data Editor'} · ${session.fileName}`}
+      title={`${t('dataEditor.online_data_editor_2')} · ${session.fileName}`}
       width={980}
     >
       <div className="pds-modal-editor-wrap">
@@ -177,14 +174,14 @@ export function DataEditorModalHost() {
                     checked={session.liveSync}
                     onChange={(e) => setEditorLiveSync(e.target.checked)}
                   />
-                  <span>{zh ? '实时联动' : 'Live Sync'}</span>
+                  <span>{t('dataEditor.live_sync_2')}</span>
                 </label>
                 <Button
                   size="xs"
-                  title={zh ? '停靠到画布底部边改边看' : 'Dock below canvas'}
+                  title={t('dataEditor.dock_below_canvas')}
                   onClick={() => setEditorLayout('docked')}
                 >
-                  ⤡ {zh ? '停靠底部' : 'Dock Bottom'}
+                  ⤡ {t('dataEditor.dock_bottom')}
                 </Button>
               </>
             )}

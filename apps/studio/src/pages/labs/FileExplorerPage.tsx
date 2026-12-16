@@ -11,7 +11,7 @@
 
 import { Button } from '@ergalics/ui';
 import { useCallback, useEffect, useState } from 'react';
-import { useT } from '@/i18n';
+import { td, useT } from '@/i18n';
 import { useProjectStore } from '@/stores/projectStore';
 import { getProjectRepoPath } from '@/stores/projectStore';
 import { getVfs } from '@/core/vfs';
@@ -177,7 +177,7 @@ export default function FileExplorerPage() {
                     <code>{selected.path}</code>
                     <span className="explorer-meta">
                       {selected.isDir ? '' : `${t('explorer.size')} ${fmtSize(selected.size)} · `}
-                      {guideRow ? t(guideRow.key) : ''}
+                      {guideRow ? td(guideRow.key) : ''}
                     </span>
                   </div>
                   {content !== null ? (
@@ -204,7 +204,7 @@ export default function FileExplorerPage() {
             <h3 className="sidebar-heading">{t('explorer.guide_title')}</h3>
             <ul className="explorer-guide-list">
               {GUIDE.map((g) => (
-                <li key={g.key}>{t(g.key)}</li>
+                <li key={g.key}>{td(g.key)}</li>
               ))}
             </ul>
           </section>

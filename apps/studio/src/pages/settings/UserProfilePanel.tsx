@@ -3,7 +3,7 @@
 
 import { Button, Input, Select, Textarea } from '@ergalics/ui';
 import { useRef, useState } from 'react';
-import { useT } from '@/i18n';
+import { td, useT } from '@/i18n';
 import { useUserProfileStore, type Gender, type UserProfile } from '@/stores/userProfileStore';
 
 const GENDER_OPTIONS: Gender[] = ['unspecified', 'female', 'male', 'other'];
@@ -314,7 +314,7 @@ export function UserProfilePanel() {
           onChange={(e) => update({ gender: e.target.value as Gender })}
         >
           {GENDER_OPTIONS.map((g) => (
-            <option key={g} value={g}>{t(`profile.gender_${g}`)}</option>
+            <option key={g} value={g}>{td(`profile.gender_${g}`)}</option>
           ))}
         </Select>
       </div>

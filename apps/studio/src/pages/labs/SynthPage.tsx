@@ -11,7 +11,7 @@
 
 import { Button, Input, Select } from '@ergalics/ui';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { useT } from '@/i18n';
+import { td, useT } from '@/i18n';
 import { useAppStore } from '@/stores/appStore';
 import { useProjectStore } from '@/stores/projectStore';
 import {
@@ -374,7 +374,7 @@ export function SynthPage() {
             >
               {MODES.map((m) => (
                 <option key={m} value={m}>
-                  {t(`synth.mode_${m.replace('-', '_')}`)}
+                  {td(`synth.mode_${m.replace('-', '_')}`)}
                 </option>
               ))}
             </Select>
@@ -388,7 +388,7 @@ export function SynthPage() {
             >
               {PRIVACY_MODES.map((p) => (
                 <option key={p} value={p}>
-                  {t(`synth.privacy_${p.replace('-', '_')}`)}
+                  {td(`synth.privacy_${p.replace('-', '_')}`)}
                 </option>
               ))}
             </Select>
@@ -482,7 +482,7 @@ export function SynthPage() {
                   {report.perColumn.map((d) => (
                     <tr key={d.column}>
                       <td className="mono">{d.column}</td>
-                      <td>{t(`synth.kind_${d.kind}`)}</td>
+                      <td>{td(`synth.kind_${d.kind}`)}</td>
                       <td className="mono">{fmt(d.ks)}</td>
                       <td className="mono">{fmt(d.tvd)}</td>
                       <td className="mono">{fmt(d.similarity)}</td>

@@ -1,3 +1,4 @@
+import { tl } from '@/i18n';
 // ==========================================================================
 // Ergalics Studio — self-contained computation audit report (v2.5 R2.3)
 //
@@ -75,10 +76,15 @@ export interface AuditReportOptions {
   signingKey?: AuditSigningKey;
 }
 
-function stepsTable(records: readonly ResultRecord[], zh: boolean): string {
-  const headers = zh
-    ? ['#', '计算步骤', '内核', 'Schema', '参数', '输出 / 指纹']
-    : ['#', 'Step', 'Kernel', 'Schema', 'Parameters', 'Outputs / fingerprint'];
+function stepsTable(records: readonly ResultRecord[], locale: string): string {
+  const headers = [
+    '#',
+    tl(locale, 'audit.table_step'),
+    tl(locale, 'audit.table_kernel'),
+    'Schema',
+    tl(locale, 'audit.table_parameters'),
+    tl(locale, 'audit.table_outputs'),
+  ];
   const rows = records.map((record, index) => {
     const schema = checkResultSchema(record);
     const metrics = record.metrics
@@ -103,31 +109,24 @@ function stepsTable(records: readonly ResultRecord[], zh: boolean): string {
     .join('')}</tbody></table>`;
 }
 
-function reproductionSection(records: readonly ResultRecord[], zh: boolean): string {
-  if (zh) {
-    return [
-      '<h2>复现指引</h2>',
-      '<ol>',
-      '<li>在 Ergalics Studio 中导入同一项目的 <code>project.clproj</code> 与工作区文件。</li>',
-      '<li>按上表参数与 seed 重新执行每一步；未记录 seed 的步骤需在内核侧显式固定随机源。</li>',
-      '<li>导入附带的 <code>repro.lock</code> 与 <code>audit-chain.json</code>，执行一次链校验与签名验证。</li>',
-      '<li>比对新结果的 SHA-256 指纹；任一参数、输出或 seed 被改动都会改变指纹并使链校验失败。</li>',
-      '</ol>',
-      '<table><thead><tr><th>步骤</th><th>Seed</th><th>环境</th></tr></thead><tbody>',
-      ...records.map((r, i) => `<tr><td>${i + 1}</td><td>${esc(r.seed ?? '(none)')}</td><td>${esc(`${r.environment.appVersion} · ${r.environment.locale} · ${r.environment.backend}`)}</td></tr>`),
-      '</tbody></table>',
-    ].join('\n');
-  }
+function reproductionSection(records: readonly ResultRecord[], locale: string): string {
+  const li = (key: 'audit.reproduction_intro_1' | 'audit.reproduction_intro_2' | 'audit.reproduction_intro_3' | 'audit.reproduction_intro_4') =>
+    `<li>${tl(locale, key)}</li>`;
   return [
-    '<h2>Reproduction guide</h2>',
+    `<h2>${tl(locale, 'audit.reproduction_title')}</h2>`,
     '<ol>',
-    '<li>Import the accompanying <code>project.clproj</code> and workspace files into Ergalics Studio.</li>',
-    '<li>Re-run each step with the parameters and seed shown above; pin the random source explicitly wherever no seed was recorded.</li>',
-    '<li>Import <code>repro.lock</code> and <code>audit-chain.json</code>, then run chain and signature verification.</li>',
-    '<li>Compare the new SHA-256 fingerprints. Any parameter, output or seed change alters a fingerprint and breaks chain verification.</li>',
+    li('audit.reproduction_intro_1'),
+    li('audit.reproduction_intro_2'),
+    li('audit.reproduction_intro_3'),
+    li('audit.reproduction_intro_4'),
     '</ol>',
-    '<table><thead><tr><th>Step</th><th>Seed</th><th>Environment</th></tr></thead><tbody>',
-    ...records.map((r, i) => `<tr><td>${i + 1}</td><td>${esc(r.seed ?? '(none)')}</td><td>${esc(`${r.environment.appVersion} · ${r.environment.locale} · ${r.environment.backend}`)}</td></tr>`),
+    `<table><thead><tr><th>${tl(locale, 'audit.reproduction_table_step')}</th><th>Seed</th><th>${tl(locale, 'audit.reproduction_table_environment')}</th></tr></thead><tbody>`,
+    ...records.map(
+      (r, i) =>
+        `<tr><td>${i + 1}</td><td>${esc(r.seed ?? '(none)')}</td><td>${esc(
+          `${r.environment.appVersion} · ${r.environment.locale} · ${r.environment.backend}`,
+        )}</td></tr>`,
+    ),
     '</tbody></table>',
   ].join('\n');
 }
@@ -148,18 +147,18 @@ export function buildAuditReport(
   const signature = envelopeVerification?.signature ?? null;
   const schemaFailures = records.filter((r) => !checkResultSchema(r).ok).length;
   const sigOk = signature ? signature.ok : null;
-  const title = zh ? '计算审计报告' : 'Computation Audit Report';
-  const verdict = chain.ok ? (zh ? '通过' : 'PASS') : (zh ? '失败' : 'FAIL');
+  const title = tl(options.locale ?? 'zh-CN', 'audit.computation_audit_report');
+  const verdict = chain.ok ? (tl(options.locale ?? 'zh-CN', 'audit.pass')) : (tl(options.locale ?? 'zh-CN', 'audit.fail'));
   const verdictClass = chain.ok ? 'ok' : 'bad';
   const signatureText = sigOk === null
-    ? (zh ? '未签名' : 'not signed')
+    ? (tl(options.locale ?? 'zh-CN', 'audit.not_signed'))
     : sigOk
-      ? `${zh ? '已验证' : 'verified'} · ${esc(signature?.signer ?? '')} · <code>${esc(signature?.fingerprint ?? '')}</code>`
-      : `${zh ? '未通过' : 'FAILED'} · ${esc(signature?.reason ?? '')}`;
+      ? `${tl(options.locale ?? 'zh-CN', 'audit.verified')} · ${esc(signature?.signer ?? '')} · <code>${esc(signature?.fingerprint ?? '')}</code>`
+      : `${tl(options.locale ?? 'zh-CN', 'audit.failed')} · ${esc(signature?.reason ?? '')}`;
 
   const issueRows = chain.issues.length
     ? [
-        `<h2>${zh ? '校验问题' : 'Verification issues'}</h2><table><thead><tr><th>${zh ? '步骤' : 'Step'}</th><th>${zh ? '原因' : 'Reason'}</th><th>${zh ? '说明' : 'Detail'}</th></tr></thead><tbody>`,
+        `<h2>${tl(options.locale ?? 'zh-CN', 'audit.verification_issues')}</h2><table><thead><tr><th>${tl(options.locale ?? 'zh-CN', 'audit.step')}</th><th>${tl(options.locale ?? 'zh-CN', 'audit.reason')}</th><th>${tl(options.locale ?? 'zh-CN', 'audit.detail')}</th></tr></thead><tbody>`,
         ...chain.issues.map((i) => `<tr><td><code>${esc(i.resultId)}</code></td><td>${esc(i.reason)}</td><td>${esc(i.message)}</td></tr>`),
         '</tbody></table>',
       ].join('\n')
@@ -172,16 +171,16 @@ export function buildAuditReport(
     `<h1>${esc(title)}</h1>`,
     `<p class="muted">${esc(options.projectName ?? 'Ergalics Studio')} · ${esc(new Date().toISOString())}</p>`,
     '<div class="summary">',
-    `<div class="card"><span class="muted">${zh ? '记录数' : 'Records'}</span><strong>${records.length}</strong></div>`,
-    `<div class="card"><span class="muted">${zh ? '链校验' : 'Chain'}</span><strong class="${verdictClass}">${verdict}</strong></div>`,
-    `<div class="card"><span class="muted">${zh ? '已验证指纹' : 'Verified fingerprints'}</span><strong>${chain.verified}</strong></div>`,
-    `<div class="card"><span class="muted">${zh ? 'Schema 失败' : 'Schema failures'}</span><strong class="${schemaFailures ? 'bad' : 'ok'}">${schemaFailures}</strong></div>`,
+    `<div class="card"><span class="muted">${tl(options.locale ?? 'zh-CN', 'audit.records')}</span><strong>${records.length}</strong></div>`,
+    `<div class="card"><span class="muted">${tl(options.locale ?? 'zh-CN', 'audit.chain')}</span><strong class="${verdictClass}">${verdict}</strong></div>`,
+    `<div class="card"><span class="muted">${tl(options.locale ?? 'zh-CN', 'audit.verified_fingerprints')}</span><strong>${chain.verified}</strong></div>`,
+    `<div class="card"><span class="muted">${tl(options.locale ?? 'zh-CN', 'audit.schema_failures')}</span><strong class="${schemaFailures ? 'bad' : 'ok'}">${schemaFailures}</strong></div>`,
     '</div>',
-    `<p><strong>${zh ? '签名' : 'Signature'}:</strong> ${signatureText}</p>`,
-    `<h2>${zh ? '计算步骤' : 'Computation steps'}</h2>`,
-    stepsTable(records, zh),
+    `<p><strong>${tl(options.locale ?? 'zh-CN', 'audit.signature')}:</strong> ${signatureText}</p>`,
+    `<h2>${tl(options.locale ?? 'zh-CN', 'audit.computation_steps')}</h2>`,
+    stepsTable(records, options.locale ?? 'zh-CN'),
     issueRows,
-    reproductionSection(records, zh),
+    reproductionSection(records, options.locale ?? 'zh-CN'),
     '</body></html>',
   ].join('\n');
 }

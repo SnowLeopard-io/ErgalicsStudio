@@ -4,7 +4,7 @@
 
 import type { LocaleDictionary } from '../../types';
 
-export const reportZh: LocaleDictionary = {
+export const reportZh = {
   'supplement.title': '补充材料打包',
   'supplement.intro': '将文件资源管理器中的项目工作区打包为可随论文提交的补充材料 zip：manifest.json（运行记录 + 数据血缘 + 元数据）+ 真实项目文件树（data/、code/、figures/ 等）。',
   'supplement.author': '作者',
@@ -94,9 +94,9 @@ export const reportZh: LocaleDictionary = {
   'report.saved': '报告已保存',
   'notebook.delete_cell': '删除单元',
   'notebook.delete_cell_confirm': '确定删除该笔记单元？',
-};
+} satisfies LocaleDictionary;
 
-export const reportEn: LocaleDictionary = {
+export const reportEn = {
   'supplement.title': 'Supplementary Materials',
   'supplement.intro': 'Package the file explorer’s project workspace into a paper-ready supplementary zip: manifest.json (run records + data lineage + metadata) plus the real project tree (data/, code/, figures/, …).',
   'supplement.author': 'Author',
@@ -186,4 +186,4 @@ export const reportEn: LocaleDictionary = {
   'report.saved': 'Report saved',
   'notebook.delete_cell': 'Delete cell',
   'notebook.delete_cell_confirm': 'Delete this notebook cell?',
-};
+} satisfies LocaleDictionary;

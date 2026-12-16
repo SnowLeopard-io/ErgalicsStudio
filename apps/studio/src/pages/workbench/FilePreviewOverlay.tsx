@@ -1,6 +1,6 @@
 import { Button, Input, Textarea } from '@ergalics/ui';
 import { useEffect, useRef, useState, type JSX } from 'react';
-import { useT } from '@/i18n';
+import { td, useT } from '@/i18n';
 import { useProjectStore, getProjectRepoPath } from '@/stores/projectStore';
 import { useAppStore, type FilePreviewState } from '@/stores/appStore';
 import { Modal } from '@/components/Modal';
@@ -280,7 +280,7 @@ export function PreviewOverlay({ preview }: { preview: FilePreviewState }) {
                   className={`explorer-pill${view === m ? ' active' : ''}`}
                   onClick={() => setView(m)}
                 >
-                  {t(`workbench.preview.mode_${m}`)}
+                  {td(`workbench.preview.mode_${m}`)}
                 </Button>
               ))}
             </div>

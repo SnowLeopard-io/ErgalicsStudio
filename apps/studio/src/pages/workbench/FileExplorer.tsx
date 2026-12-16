@@ -15,7 +15,7 @@
 
 import { Button, IconButton, Input } from '@ergalics/ui';
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { useT } from '@/i18n';
+import { td, useT } from '@/i18n';
 import { useAppStore, fileTabKey, editorTabKey } from '@/stores/appStore';
 import { useEditorStore } from '@/stores/editorStore';
 import { useProjectStore, getProjectRepoPath } from '@/stores/projectStore';
@@ -313,7 +313,7 @@ export function FileExplorer() {
 
   const guideFor = (path: string): string | undefined => {
     const row = GUIDE.find((g) => g.match(path));
-    return row ? t(row.key) : undefined;
+    return row ? td(row.key) : undefined;
   };
 
   const entryAt = (dir: string, name: string): VfsEntry | undefined =>
@@ -439,7 +439,7 @@ export function FileExplorer() {
   const setClip = (entry: VfsEntry, mode: 'copy' | 'cut') => {
     if (entry.isDir) void loadDir(entry.path); // ensure sub-list exists for conflict checks
     setClipboard({ mode, items: [entry] });
-    notify('info', t(mode === 'copy' ? 'workbench.explorer.copied_hint' : 'workbench.explorer.cut_hint'));
+    notify('info', td(mode === 'copy' ? 'workbench.explorer.copied_hint' : 'workbench.explorer.cut_hint'));
     setMenu(null);
     setSelected(entry);
   };
@@ -998,7 +998,7 @@ export function FileExplorer() {
           <InlineInput
             key="__create"
             initial=""
-            placeholder={t(
+            placeholder={td(
               inlineCreate.type === 'dir'
                 ? 'workbench.explorer.folder_placeholder'
                 : 'workbench.explorer.name_placeholder',

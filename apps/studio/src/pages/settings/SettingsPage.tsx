@@ -1,7 +1,7 @@
 import { Button, Checkbox, Select } from '@ergalics/ui';
 import { useEffect, useRef, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
-import { useT } from '@/i18n';
+import { td, useT } from '@/i18n';
 import { LOCALES, type Locale } from '@/i18n/types';
 import { useSettingsStore } from '@/stores/settingsStore';
 import { useAppStore } from '@/stores/appStore';
@@ -400,14 +400,14 @@ export default function SettingsPage({ embedded = false }: { embedded?: boolean 
               className={`settings-nav-item${active === cat.id ? ' active' : ''}`}
               onClick={() => selectCat(cat.id)}
             >
-              {t(cat.labelKey)}
+              {td(cat.labelKey)}
             </Button>
           ))}
         </nav>
 
         <main className="settings-content">
           <div className="settings-content-inner">
-            <h1 className="settings-title">{t(activeCat.labelKey)}</h1>
+            <h1 className="settings-title">{td(activeCat.labelKey)}</h1>
 
             {active === 'general' && (
               <section className="card settings-section">
@@ -495,7 +495,7 @@ export default function SettingsPage({ embedded = false }: { embedded?: boolean 
                 ] as const).map(([key, labelKey, fallback]) => (
                   <div className="settings-row" key={key}>
                     <label className="settings-label" htmlFor={`setting-${key}`}>
-                      {t(labelKey) || fallback}
+                      {td(labelKey) || fallback}
                     </label>
                     <Checkbox
                       id={`setting-${key}`}
@@ -815,7 +815,7 @@ export default function SettingsPage({ embedded = false }: { embedded?: boolean 
                   {TEAM.map((member) => (
                     <div className="card about-member" key={member.name}>
                       <div className="about-member-header">
-                        <span className="tag tag-muted">{t(member.roleKey)}</span>
+                        <span className="tag tag-muted">{td(member.roleKey)}</span>
                         <span className="about-member-handle">{member.name}</span>
                       </div>
                       <div className="about-member-links">
@@ -828,7 +828,7 @@ export default function SettingsPage({ embedded = false }: { embedded?: boolean 
                           Gitee · {member.giteeName}
                         </a>
                       </div>
-                      <p className="settings-label about-member-intro">{t(member.introKey)}</p>
+                      <p className="settings-label about-member-intro">{td(member.introKey)}</p>
                     </div>
                   ))}
                 </div>

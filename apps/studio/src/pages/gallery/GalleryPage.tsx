@@ -15,7 +15,7 @@
 import { Button, Checkbox, Input, Select } from '@ergalics/ui';
 import { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { useT, useLocale } from '@/i18n';
+import { td, useT, useLocale } from '@/i18n';
 import type { Locale } from '@/i18n/types';
 import { ToolShell } from '@/components/ToolShell';
 import { Modal } from '@/components/Modal';
@@ -243,7 +243,7 @@ export default function GalleryPage() {
       // what the user sees matches what the next session will show.
       notify(
         'error',
-        t('gallery.takedown_failed', { reason: t(galleryFailureKey(result.reason)) }),
+        t('gallery.takedown_failed', { reason: td(galleryFailureKey(result.reason)) }),
       );
     }
   };
@@ -255,7 +255,7 @@ export default function GalleryPage() {
     if (result.ok) {
       notify('success', t('gallery.delete_done'));
     } else {
-      notify('error', t('gallery.delete_failed', { reason: t(galleryFailureKey(result.reason)) }));
+      notify('error', t('gallery.delete_failed', { reason: td(galleryFailureKey(result.reason)) }));
     }
   };
 
@@ -266,7 +266,7 @@ export default function GalleryPage() {
     if (result.ok) {
       notify('success', t('gallery.mine.prune_done', { n }));
     } else {
-      notify('error', t('gallery.mine.prune_failed', { reason: t(galleryFailureKey(result.reason)) }));
+      notify('error', t('gallery.mine.prune_failed', { reason: td(galleryFailureKey(result.reason)) }));
     }
   };
 
@@ -332,7 +332,7 @@ export default function GalleryPage() {
             <option value="all">{t('gallery.filter.all')}</option>
             {GALLERY_SUBJECTS.map((s) => (
               <option key={s} value={s}>
-                {t(`gallery.subject.${s}`)}
+                {td(`gallery.subject.${s}`)}
               </option>
             ))}
           </Select>
@@ -349,7 +349,7 @@ export default function GalleryPage() {
             <option value="all">{t('gallery.filter.all')}</option>
             {GALLERY_CHART_TYPES.map((c) => (
               <option key={c} value={c}>
-                {t(`gallery.chart.${c}`)}
+                {td(`gallery.chart.${c}`)}
               </option>
             ))}
           </Select>
@@ -366,7 +366,7 @@ export default function GalleryPage() {
             <option value="all">{t('gallery.filter.all')}</option>
             {GALLERY_REPRO_STATUSES.map((r) => (
               <option key={r} value={r}>
-                {t(`gallery.repro.${r}`)}
+                {td(`gallery.repro.${r}`)}
               </option>
             ))}
           </Select>
@@ -421,9 +421,9 @@ export default function GalleryPage() {
                 >
                   <GalleryVisual item={item} locale={locale} />
                   <div className="gallery-card-tags">
-                    <span className="tag">{t(`gallery.subject.${item.subject}`)}</span>
+                    <span className="tag">{td(`gallery.subject.${item.subject}`)}</span>
                     <span className={`tag gallery-repro-${item.reproStatus}`}>
-                      {t(`gallery.repro.${item.reproStatus}`)}
+                      {td(`gallery.repro.${item.reproStatus}`)}
                     </span>
                     {item.takedown && <span className="tag tag-error">{t('gallery.card.takedown')}</span>}
                   </div>
@@ -457,15 +457,15 @@ export default function GalleryPage() {
               </div>
               <div>
                 <dt>{t('gallery.filter.subject')}</dt>
-                <dd>{t(`gallery.subject.${detail.subject}`)}</dd>
+                <dd>{td(`gallery.subject.${detail.subject}`)}</dd>
               </div>
               <div>
                 <dt>{t('gallery.filter.chartType')}</dt>
-                <dd>{detail.chartTypes.map((c) => t(`gallery.chart.${c}`)).join(' · ')}</dd>
+                <dd>{detail.chartTypes.map((c) => td(`gallery.chart.${c}`)).join(' · ')}</dd>
               </div>
               <div>
                 <dt>{t('gallery.filter.reproStatus')}</dt>
-                <dd>{t(`gallery.repro.${detail.reproStatus}`)}</dd>
+                <dd>{td(`gallery.repro.${detail.reproStatus}`)}</dd>
               </div>
               <div>
                 <dt>{t('gallery.detail.license')}</dt>

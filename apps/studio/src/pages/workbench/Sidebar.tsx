@@ -1,7 +1,7 @@
 import { Button, Input } from '@ergalics/ui';
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties, type AnimationEvent } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
-import { useT, useLocale } from '@/i18n';
+import { td, useT, useLocale } from '@/i18n';
 import { useProjectStore } from '@/stores/projectStore';
 import { usePluginStore } from '@/stores/pluginStore';
 import { PluginDialog } from '../plugin-dialog/PluginDialog';
@@ -216,7 +216,7 @@ export function Sidebar() {
     const q = researchQuery.trim().toLowerCase();
     const visible = getVisibleTools(RESEARCH_TOOLS, 'research');
     const matches = (tool: (typeof visible)[number]) =>
-      !q || [tool.id, tool.titleKey, tool.descKey, t(tool.titleKey), t(tool.descKey)]
+      !q || [tool.id, tool.titleKey, tool.descKey, td(tool.titleKey), td(tool.descKey)]
         .join(' ')
         .toLowerCase()
         .includes(q);
@@ -231,7 +231,7 @@ export function Sidebar() {
       tools: visible.filter((tool) => tool.group === group && matches(tool)),
     })).filter((entry) => entry.tools.length > 0);
     return recent.length > 0 ? [{ group: 'recent', tools: recent }, ...groups] : groups;
-  }, [researchQuery, t, recentIds]);
+  }, [researchQuery, recentIds]);
 
   /** Industrial groups follow the design doc order regardless of registry
    *  insertion order, so the sidebar always reads geometry → … → post. */
@@ -243,13 +243,13 @@ export function Sidebar() {
       tools: visible.filter((tool) => {
         if (tool.group !== group) return false;
         if (!q) return true;
-        return [tool.id, tool.titleKey, tool.descKey, t(tool.titleKey), t(tool.descKey)]
+        return [tool.id, tool.titleKey, tool.descKey, td(tool.titleKey), td(tool.descKey)]
           .join(' ')
           .toLowerCase()
           .includes(q);
       }),
     })).filter((entry) => entry.tools.length > 0);
-  }, [industrialQuery, t]);
+  }, [industrialQuery]);
 
   const toggleGroup = (id: string) => {
     const next = { ...collapsed, [id]: !collapsed[id] };
@@ -261,7 +261,7 @@ export function Sidebar() {
   // 展开按钮，点击恢复展开。
   const heading = sidebarView === 'plugins' ? t('workbench.sidebar.plugins')
     : sidebarView === 'research' || sidebarView === 'industrial' || sidebarView === 'tools' || sidebarView === 'timeline'
-      ? t(`workbench.activity.${sidebarView}`)
+      ? td(`workbench.activity.${sidebarView}`)
       : null;
 
   if (!sidebarOpen) {
@@ -355,7 +355,7 @@ export function Sidebar() {
             {researchGroups.map(({ group, tools }) => (
               <section key={group} className="plugin-group">
                 <h3 className="sidebar-heading">
-                  {group === 'recent' ? t('launcher.recent_group') : t(`tool.group.${group}`)}
+                  {group === 'recent' ? t('launcher.recent_group') : td(`tool.group.${group}`)}
                 </h3>
                 <ul className="plugin-list">
                   {tools.map((tool) => {
@@ -365,13 +365,13 @@ export function Sidebar() {
                         <Button unstyled
                           data-menu-key={tool.id}
                           className={`plugin-item util-item${active ? ' active' : ''}`}
-                          title={t(tool.descKey)}
+                          title={td(tool.descKey)}
                           onClick={() => openToolEmbedded(navigate, tool.id, location.pathname)}
                         >
                           <span className="plugin-icon"><ToolIcon kind={tool.icon} size={15} /></span>
                           <span className="util-item-text">
-                            <span className="plugin-item-name">{t(tool.titleKey)}</span>
-                            <span className="util-item-desc">{t(tool.descKey)}</span>
+                            <span className="plugin-item-name">{td(tool.titleKey)}</span>
+                            <span className="util-item-desc">{td(tool.descKey)}</span>
                           </span>
                         </Button>
                       </li>
@@ -417,7 +417,7 @@ export function Sidebar() {
             )}
             {industrialGroups.map(({ group, tools }) => (
               <section key={group} className="plugin-group">
-                <h3 className="sidebar-heading">{t(`industrial.group.${group}`)}</h3>
+                <h3 className="sidebar-heading">{td(`industrial.group.${group}`)}</h3>
                 <ul className="plugin-list">
                   {tools.map((tool) => {
                     const active = activeTab === `tool:${tool.id}`;
@@ -427,13 +427,13 @@ export function Sidebar() {
                           className={`plugin-item util-item${active ? ' active' : ''}`}
                           data-tool-id={tool.id}
                           data-tool-kind={tool.kind ?? 'editor'}
-                          title={t(tool.descKey)}
+                          title={td(tool.descKey)}
                           onClick={() => openToolEmbedded(navigate, tool.id, location.pathname)}
                         >
                           <span className="plugin-icon"><ToolIcon kind={tool.icon} size={15} /></span>
                           <span className="util-item-text">
-                            <span className="plugin-item-name">{t(tool.titleKey)}</span>
-                            <span className="util-item-desc">{t(tool.descKey)}</span>
+                            <span className="plugin-item-name">{td(tool.titleKey)}</span>
+                            <span className="util-item-desc">{td(tool.descKey)}</span>
                           </span>
                         </Button>
                       </li>
@@ -455,13 +455,13 @@ export function Sidebar() {
               <li key={tool.id}>
                 <Button unstyled
                   className={`plugin-item util-item${active ? ' active' : ''}`}
-                  title={t(tool.descKey)}
+                  title={td(tool.descKey)}
                   onClick={() => openToolEmbedded(navigate, tool.id, location.pathname)}
                 >
                   <span className="plugin-icon"><ToolIcon kind={tool.icon} size={15} /></span>
                   <span className="util-item-text">
-                    <span className="plugin-item-name">{t(tool.titleKey)}</span>
-                    <span className="util-item-desc">{t(tool.descKey)}</span>
+                    <span className="plugin-item-name">{td(tool.titleKey)}</span>
+                    <span className="util-item-desc">{td(tool.descKey)}</span>
                   </span>
                 </Button>
               </li>

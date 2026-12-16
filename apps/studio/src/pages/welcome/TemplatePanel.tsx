@@ -8,7 +8,7 @@
 import { Button, Input } from '@ergalics/ui';
 import { lazy, Suspense, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { useLocale, useT } from '@/i18n';
+import { td, useLocale, useT } from '@/i18n';
 import { Modal } from '@/components/Modal';
 import { SearchIcon, ClockIcon, ToolIcon } from '@/components/icons';
 import { getTool } from '@/pages/research/toolRegistry';
@@ -96,7 +96,7 @@ export function TemplatePanel({ open, onClose }: { open: boolean; onClose: () =>
               aria-pressed={subject === s}
               onClick={() => setSubject(s)}
             >
-              {t(`tpl.subject.${s}`)}
+              {td(`tpl.subject.${s}`)}
             </Button>
           ))}
         </div>
@@ -117,8 +117,8 @@ export function TemplatePanel({ open, onClose }: { open: boolean; onClose: () =>
         {items.map((tpl) => (
           <article key={tpl.id} className="template-card">
             <div className="template-card-tags">
-              <span>{t(`tpl.subject.${tpl.subject}`)}</span>
-              <span>{t(`tpl.difficulty.${tpl.difficulty}`)}</span>
+              <span>{td(`tpl.subject.${tpl.subject}`)}</span>
+              <span>{td(`tpl.difficulty.${tpl.difficulty}`)}</span>
               <span className="template-card-minutes">
                 <ClockIcon size={12} /> {t('tpl.minutes', { n: tpl.minutes })}
               </span>
@@ -135,7 +135,7 @@ export function TemplatePanel({ open, onClose }: { open: boolean; onClose: () =>
                   <span
                     key={id}
                     className="template-card-tool"
-                    title={toolDef ? t(toolDef.titleKey) : id}
+                    title={toolDef ? td(toolDef.titleKey) : id}
                   >
                     {toolDef ? <ToolIcon kind={toolDef.icon} size={14} /> : <span className="tag tag-muted">{id}</span>}
                   </span>

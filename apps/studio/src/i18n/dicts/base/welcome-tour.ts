@@ -4,7 +4,7 @@
 
 import type { LocaleDictionary } from '../../types';
 
-export const welcomeTourZh: LocaleDictionary = {
+export const welcomeTourZh = {
   'welcome.title': 'Ergalics Studio',
   'welcome.intro': '在浏览器中分析数据、绘制图表、复现实验。',
   'welcome.figure.choose': '切换科研图示',
@@ -169,9 +169,9 @@ export const welcomeTourZh: LocaleDictionary = {
   'welcome.start.debut': '30 秒：做一张论文图',
   'welcome.start.recent': '继续最近项目',
   'welcome.start.samples': '浏览示例数据集',
-};
+} satisfies LocaleDictionary;
 
-export const welcomeTourEn: LocaleDictionary = {
+export const welcomeTourEn = {
   'welcome.title': 'Ergalics Studio',
   'welcome.intro': 'Analyze data, plot results and reproduce experiments in your browser.',
   'welcome.figure.choose': 'Choose a scientific figure',
@@ -336,4 +336,4 @@ export const welcomeTourEn: LocaleDictionary = {
   'welcome.start.debut': '30-second paper figure',
   'welcome.start.recent': 'Continue recent project',
   'welcome.start.samples': 'Browse sample datasets',
-};
+} satisfies LocaleDictionary;

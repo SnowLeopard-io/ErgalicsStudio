@@ -9,7 +9,7 @@
 
 import { Button, Select } from '@ergalics/ui';
 import { useEffect, useMemo, useState } from 'react';
-import { useLocale } from '@/i18n';
+import { t, useLocale } from '@/i18n';
 import { Modal } from '@/components/Modal';
 import { useDataEditorStore } from '@/stores/dataEditorStore';
 import {
@@ -19,7 +19,6 @@ import { columnLabel, extractTabularColumns } from '@/core/data-schema/presets';
 
 export function ColumnMappingModal() {
   const { locale } = useLocale();
-  const zh = locale.toLowerCase().startsWith('zh');
   const request = useDataEditorStore((s) => s.mappingRequest);
   const closeMapping = useDataEditorStore((s) => s.closeMapping);
   const ingestForPlugin = useDataEditorStore((s) => s.ingestForPlugin);
@@ -85,26 +84,24 @@ export function ColumnMappingModal() {
       open
       onClose={closeMapping}
       title={
-        zh
-          ? `列映射确认 · ${request.fileName}`
-          : `Confirm Column Mapping · ${request.fileName}`
+        t('dataEditor.confirm_column_mapping_p0', { p0: request.fileName })
       }
       width={720}
       footer={
         <div className="pds-modal-footer">
           <Button size="sm" onClick={handleOpenEditor}>
-            {zh ? '✎ 改用在线表格录入' : '✎ Use Online Editor'}
+            {t('dataEditor.use_online_editor')}
           </Button>
           <div className="pds-modal-footer-right">
             <Button size="sm" onClick={closeMapping}>
-              {zh ? '取消' : 'Cancel'}
+              {t('dataEditor.cancel')}
             </Button>
             <Button
               size="sm" variant="primary"
               disabled={missingRequired.length > 0 || submitting}
               onClick={() => void handleConfirm()}
             >
-              {zh ? '确认映射并载入' : 'Confirm & Load'}
+              {t('dataEditor.confirm_load')}
             </Button>
           </div>
         </div>
@@ -112,9 +109,7 @@ export function ColumnMappingModal() {
     >
       <div className="pds-mapping-body">
         <p className="pds-desc">
-          {zh
-            ? `文件「${request.fileName}」包含 ${request.parsed.headers.length} 列、${request.parsed.rows.length} 行数据，请将源列对应到插件要求的字段：`
-            : `File "${request.fileName}" has ${request.parsed.headers.length} columns and ${request.parsed.rows.length} rows. Map source columns to the plugin's fields:`}
+          {t('dataEditor.file_p0_has_p1_columns_and', { p0: request.fileName, p1: request.parsed.headers.length, p2: request.parsed.rows.length })}
         </p>
 
         <div className="pds-mapping-grid">
@@ -152,12 +147,8 @@ export function ColumnMappingModal() {
                 >
                   <option value="">
                     {col.required
-                      ? zh
-                        ? '— 请选择源列（必填）—'
-                        : '— Select source column (required) —'
-                      : zh
-                        ? '— 忽略（可选）—'
-                        : '— Ignore (optional) —'}
+                      ? t('dataEditor.select_source_column_required')
+                      : t('dataEditor.ignore_optional')}
                   </option>
                   {request.suggestion.sourceStats.map((src) => (
                     <option key={src.header} value={src.header}>
@@ -173,15 +164,13 @@ export function ColumnMappingModal() {
 
         {missingRequired.length > 0 && (
           <div className="pds-warning-bar">
-            {zh
-              ? `尚未映射必填列：${missingRequired.join('、')}`
-              : `Unmapped required column(s): ${missingRequired.join(', ')}`}
+            {t('dataEditor.unmapped_required_column_s_p0', { p0: missingRequired.join('、') })}
           </div>
         )}
 
         <div className="pds-preview-section">
           <div className="pds-preview-head">
-            {zh ? '映射结果预览（前 5 行）' : 'Mapped Preview (first 5 rows)'}
+            {t('dataEditor.mapped_preview_first_5_rows')}
           </div>
           <div className="pds-preview-wrap">
             <table className="pds-preview-table">

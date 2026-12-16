@@ -1,6 +1,6 @@
 import { Button, Checkbox, Input } from '@ergalics/ui';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { useT, useLocale } from '@/i18n';
+import { td, useT, useLocale } from '@/i18n';
 import { Modal } from '@/components/Modal';
 import { BUILTIN_PLUGINS, findBuiltin } from '@/core/plugin-host/pack-registry';
 import { MARKETPLACE_CATALOG, MARKET_CATEGORIES, type MarketCategory, type MarketItem } from '@/core/plugin-host/pack-registry';
@@ -256,7 +256,7 @@ export function PluginDialog({ open, onClose, focusId }: PluginDialogProps) {
               className={`plugin-tab ${tab === key ? 'active' : ''}`}
               onClick={() => setTab(key)}
             >
-              {t(`plugin.${key}`)}
+              {td(`plugin.${key}`)}
             </Button>
           ))}
         </div>
@@ -324,7 +324,7 @@ export function PluginDialog({ open, onClose, focusId }: PluginDialogProps) {
                   className={`plugin-cat ${category === cat ? 'active' : ''}`}
                   onClick={() => setCategory(cat)}
                 >
-                  {t(`plugin.category.${cat}`)}
+                  {td(`plugin.category.${cat}`)}
                 </Button>
               ))}
             </div>
@@ -346,11 +346,11 @@ export function PluginDialog({ open, onClose, focusId }: PluginDialogProps) {
                         {item.manifest.nameI18n?.[locale] ?? item.manifest.name}
                         {item.manifest.research && (
                           <span className={`plugin-badge tier-${item.manifest.research.tier}`}>
-                            {t(`research.tier.${item.manifest.research.tier}`)}
+                            {td(`research.tier.${item.manifest.research.tier}`)}
                           </span>
                         )}
                         <span className={`plugin-badge cat-${item.category}`}>
-                          {t(`plugin.category.${item.category}`)}
+                          {td(`plugin.category.${item.category}`)}
                         </span>
                         {isDemo && <span className="tag tag-muted">{t('signing.signed_badge')}</span>}
                       </div>
@@ -463,7 +463,7 @@ export function PluginDialog({ open, onClose, focusId }: PluginDialogProps) {
             {selected.research && (
               <div className="plugin-detail-research">
                 <span className={`plugin-badge tier-${selected.research.tier}`}>
-                  {t(`research.tier.${selected.research.tier}`)}
+                  {td(`research.tier.${selected.research.tier}`)}
                 </span>
                 {(selected.research.notesI18n?.[locale] ?? selected.research.notes) && (
                   <p className="plugin-detail-research-notes">

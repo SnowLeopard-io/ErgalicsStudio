@@ -8,7 +8,7 @@
 // ==========================================================================
 
 import { useEffect, useMemo, useState } from 'react';
-import { useT } from '@/i18n';
+import { td, useT } from '@/i18n';
 import type { FilePreviewState } from '@/stores/appStore';
 import { fmtSize } from './format';
 
@@ -74,7 +74,7 @@ export function FileInfoPanel({ preview }: { preview: FilePreviewState }) {
   const ext = preview.name.includes('.')
     ? preview.name.slice(preview.name.lastIndexOf('.') + 1).toUpperCase()
     : '文件';
-  const kindLabel = t(`workbench.fileinfo.kind_${preview.kind}`);
+  const kindLabel = td(`workbench.fileinfo.kind_${preview.kind}`);
   const guideRow = GUIDE.find((g) => g.match(preview.path));
 
   return (
@@ -113,7 +113,7 @@ export function FileInfoPanel({ preview }: { preview: FilePreviewState }) {
 
       {guideRow && (
         <div className="fileinfo-block">
-          <p className="fileinfo-guide">{t(guideRow.key)}</p>
+          <p className="fileinfo-guide">{td(guideRow.key)}</p>
         </div>
       )}
     </div>

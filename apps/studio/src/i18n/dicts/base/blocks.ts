@@ -4,7 +4,7 @@
 
 import type { LocaleDictionary } from '../../types';
 
-export const blocksZh: LocaleDictionary = {
+export const blocksZh = {
   'editor.mode.disabled': '该模式即将开放',
   'editor.placeholder.hint': '此模式正在开发中，敬请期待',
   'editor.console.title': '控制台',
@@ -128,9 +128,9 @@ export const blocksZh: LocaleDictionary = {
   'blocks.params.pick_file': '选择文件…',
   'blocks.table.meta': '{rows} 行 × {cols} 列',
   'blocks.table.note': '仅显示前 {rows} 行，共 {total} 行',
-};
+} satisfies LocaleDictionary;
 
-export const blocksEn: LocaleDictionary = {
+export const blocksEn = {
   'editor.mode.disabled': 'Coming soon',
   'editor.placeholder.hint': 'This mode is under development. Stay tuned.',
   'editor.console.title': 'Console',
@@ -254,4 +254,4 @@ export const blocksEn: LocaleDictionary = {
   'blocks.params.pick_file': 'Select a file…',
   'blocks.table.meta': '{rows} rows × {cols} cols',
   'blocks.table.note': 'Showing first {rows} of {total} rows',
-};
+} satisfies LocaleDictionary;

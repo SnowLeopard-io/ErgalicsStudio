@@ -14,7 +14,7 @@ import { useResultStore } from '@/stores/resultStore';
 import { useEngineeringStore } from '@/stores/engineeringStore';
 import { useAppStore } from '@/stores/appStore';
 import { industrialStripMetrics } from '@/pages/industrial/labels';
-import { useLocale, useT } from '@/i18n';
+import { td, useLocale, useT } from '@/i18n';
 import { appendMetricUnit } from '@/core/result/format';
 import { ProvenanceCard } from './ProvenanceCard';
 import { displayMetricLabel } from './metric-label';
@@ -101,11 +101,11 @@ export function ScienceOutputStrip() {
   const fingerprintStatus = verifyState === 'ok' && !currentHash ? 'recorded' : verifyState;
   const verifyLabels = {
     ok: '✓ ' + t('timeline.verified'),
-    recorded: zh ? '已记录输入指纹' : 'Input fingerprint recorded',
+    recorded: t('science.input_fingerprint_recorded'),
     stale: resultRecord?.benchmarks?.some((b) => !b.passed)
-      ? (zh ? '⚠ 基准检查未通过' : '⚠ Benchmark failed')
+      ? (t('science.benchmark_failed'))
       : '⚠ ' + t('timeline.stale'),
-    unverified: zh ? '输入指纹未记录' : 'Input fingerprint not recorded',
+    unverified: t('science.input_fingerprint_not_recorded'),
   };
   // The strip renders the record's numbers, not a second copy held by the
   // plugin or the bus (FR-2). The bus entry only supplies the resultId.
@@ -125,8 +125,8 @@ export function ScienceOutputStrip() {
   const engResult = useEngineeringStore((s) => s.result);
   const engSolving = useEngineeringStore((s) => s.solving);
   const engMetrics = useMemo(
-    () => industrialStripMetrics(t, industrialToolId, engStudy, engResult, engSolving),
-    [t, industrialToolId, engStudy, engResult, engSolving],
+    () => industrialStripMetrics(td, industrialToolId, engStudy, engResult, engSolving),
+    [industrialToolId, engStudy, engResult, engSolving],
   );
 
   // Metrics row: mouse-wheel scrolls it horizontally (deltaY → scrollLeft) so
@@ -238,7 +238,7 @@ export function ScienceOutputStrip() {
               size="sm"
               onClick={() => void handoff(tool)}
             >
-              {t(titleKey)}
+              {td(titleKey)}
             </Button>
           ))}
         </div>
@@ -263,9 +263,9 @@ export function ScienceOutputStrip() {
         {entry?.resultId && origin && (
           <span
             className={`strip-origin-chip origin-${origin}`}
-            title={t(origin === 'code' ? 'science.source_code' : 'science.source_panel')}
+            title={td(origin === 'code' ? 'science.source_code' : 'science.source_panel')}
           >
-            {t(origin === 'code' ? 'science.source_code' : 'science.source_panel')}
+            {td(origin === 'code' ? 'science.source_code' : 'science.source_panel')}
           </span>
         )}
         {entry?.resultId && resultRecord && fingerprintStatus && (
@@ -288,7 +288,7 @@ export function ScienceOutputStrip() {
           className="science-strip-items"
           ref={itemsRef}
           role="region"
-          aria-label={zh ? '计算结果' : 'Results'}
+          aria-label={t('science.results')}
           tabIndex={0}
         >
           {engMetrics.map((m) => (

@@ -3,7 +3,7 @@
 // src/i18n/modules.ts (done by the integration agent).
 import type { LocaleDictionary } from '../types';
 
-export const viz3dZh: LocaleDictionary = {
+export const viz3dZh = {
   'viz3d.surface.name': '3D 表面图',
   'viz3d.surface.desc': '高度场网格 z=f(x,y) 三维表面渲染，数据来自项目文件或示例数据，自适应视角',
   'viz3d.voxel.name': '3D 体素渲染',
@@ -17,9 +17,9 @@ export const viz3dZh: LocaleDictionary = {
   'viz3d.no_container': '3D 容器不可用，请使用支持 WebGL 的浏览器',
   'viz3d.pointcloud.downsampled': 'WebGPU 不可用：点云已自动降采样至 {shown} / {total} 点以保持交互流畅',
   'viz3d.pointcloud.gpu_ready': 'WebGPU 已启用：全量渲染 {total} 个点（单次提交）',
-};
+} satisfies LocaleDictionary;
 
-export const viz3dEn: LocaleDictionary = {
+export const viz3dEn = {
   'viz3d.surface.name': '3D Surface',
   'viz3d.surface.desc': 'Height-field surface plots z=f(x,y) from project files or sample data, auto-fit view',
   'viz3d.voxel.name': '3D Voxel',
@@ -33,4 +33,4 @@ export const viz3dEn: LocaleDictionary = {
   'viz3d.no_container': '3D container unavailable — use a WebGL-capable browser',
   'viz3d.pointcloud.downsampled': 'WebGPU unavailable: point cloud downsampled to {shown} / {total} points to stay interactive',
   'viz3d.pointcloud.gpu_ready': 'WebGPU enabled: rendering all {total} points in a single submission',
-};
+} satisfies LocaleDictionary;

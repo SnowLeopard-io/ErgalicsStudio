@@ -81,7 +81,7 @@ import { useActivityStore } from './activityStore';
 import { useProjectStore, getProjectRepoPath, getProjectSession } from './projectStore';
 import { useAppStore } from './appStore';
 import { getVfs } from '@/core/vfs';
-import { t, getLocale } from '@/i18n';
+import { td, t, getLocale } from '@/i18n';
 
 /**
  * Localize solve failures at the UI boundary. The FEM / engineering kernel
@@ -116,7 +116,7 @@ const SOLVE_ERROR_RULES: Array<{ pattern: RegExp; key: string }> = [
 function localizedSolveError(message: string): string {
   for (const rule of SOLVE_ERROR_RULES) {
     const match = rule.pattern.exec(message);
-    if (match) return t(rule.key, { name: match[1] ?? '' });
+    if (match) return td(rule.key, { name: match[1] ?? '' });
   }
   return t('industrial.err_detail', { detail: message });
 }

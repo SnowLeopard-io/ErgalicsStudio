@@ -7,7 +7,7 @@
 
 import { Button } from '@ergalics/ui';
 import { memo } from 'react';
-import { useLocale, useT } from '@/i18n';
+import { td, useLocale } from '@/i18n';
 import { useGraphStore } from './graphStore';
 import { BLOCK_CATEGORIES, blockRegistry } from '@/blocks/registry';
 import { blockDescription, blockName } from '@/blocks/l10n';
@@ -27,7 +27,6 @@ const CATEGORY_LABEL_KEYS: Record<BlockCategory, string> = {
 };
 
 function BlockPaletteImpl() {
-  const t = useT();
   const { locale } = useLocale();
   const store = useGraphStore();
   // Subscribe to nothing else: the palette used to select `viewport` and
@@ -55,7 +54,7 @@ function BlockPaletteImpl() {
         if (blocks.length === 0) return null;
         return (
           <div key={cat} className="block-palette-category">
-            <div className="block-palette-cat-title">{t(CATEGORY_LABEL_KEYS[cat])}</div>
+            <div className="block-palette-cat-title">{td(CATEGORY_LABEL_KEYS[cat])}</div>
             {blocks.map((meta) => (
               <Button unstyled
                 key={meta.id}

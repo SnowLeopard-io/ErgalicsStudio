@@ -97,13 +97,11 @@ Release gate: any FAIL blocks publication.
 - Discipline: physics / fluid dynamics
 - Default parameters: | metric | value |
 | --- | --- |
-| gpuMs | 454.3787 |
 | bytes | 1741824 |
 | compute-output | 48384 |
 - Extreme parameters: `{"u0":0.18}`
 - Extreme results: | metric | value |
 | --- | --- |
-| gpuMs | 377.25559999999996 |
 | bytes | 1741824 |
 | compute-output | 48384 |
 
@@ -185,13 +183,11 @@ Release gate: any FAIL blocks publication.
 - Discipline: physics / waves
 - Default parameters: | metric | value |
 | --- | --- |
-| gpuMs | 534.1507999999999 |
 | bytes | 1024000 |
 | compute-output | 256000 |
 - Extreme parameters: `{"speed":0.7}`
 - Extreme results: | metric | value |
 | --- | --- |
-| gpuMs | 502.51720000000023 |
 | bytes | 1024000 |
 | compute-output | 256000 |
 
@@ -1346,15 +1342,11 @@ Release gate: any FAIL blocks publication.
 - Default parameters: | metric | value |
 | --- | --- |
 | bench-rows | 2000 |
-| bench-total | 2015 ms |
-| bench-rate | 992.5 rows/s |
 | bench-best | logistic |
 - Extreme parameters: `{"seed":1234567}`
 - Extreme results: | metric | value |
 | --- | --- |
 | bench-rows | 2000 |
-| bench-total | 1970 ms |
-| bench-rate | 1015 rows/s |
 | bench-best | logistic |
 
 ### Export reconciliation
@@ -1390,16 +1382,12 @@ Release gate: any FAIL blocks publication.
 - Default parameters: | metric | value |
 | --- | --- |
 | bench-docs | 300 |
-| bench-total | 233.8 ms |
-| bench-rate | 1283 docs/s |
 | bench-tfidf | pass |
 | bench-lda | pass |
 - Extreme parameters: `{"seed":1234567}`
 - Extreme results: | metric | value |
 | --- | --- |
 | bench-docs | 300 |
-| bench-total | 215 ms |
-| bench-rate | 1395 docs/s |
 | bench-tfidf | pass |
 | bench-lda | pass |
 

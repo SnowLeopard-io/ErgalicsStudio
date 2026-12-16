@@ -7,7 +7,7 @@
 
 import { Button } from '@ergalics/ui';
 import { useEffect, useRef } from 'react';
-import { useT } from '@/i18n';
+import { td, useT } from '@/i18n';
 import {
   useAmbienceStore,
 } from '@/stores/ambienceStore';
@@ -109,8 +109,8 @@ function BadgeToasts() {
       <img className="badge-toast-img" src={badgeUiImage(current)} alt="" aria-hidden="true" />
       <div className="badge-toast-body">
         <span className="badge-toast-eyebrow">{t('ambience.badge_unlocked')}</span>
-        <span className="badge-toast-name">{t(badge.nameKey)}</span>
-        <span className="badge-toast-desc">{t(badge.descKey)}</span>
+        <span className="badge-toast-name">{td(badge.nameKey)}</span>
+        <span className="badge-toast-desc">{td(badge.descKey)}</span>
       </div>
     </div>
   );
@@ -142,9 +142,9 @@ function LevelUpOverlay() {
       <div className="levelup-card" onClick={(e) => e.stopPropagation()}>
         <span className="levelup-eyebrow">{t('ambience.levelup.title')}</span>
         <span className="levelup-level">Lv.{levelUp.level}</span>
-        <span className="levelup-rank">{t(levelUp.rankKey)}</span>
+        <span className="levelup-rank">{td(levelUp.rankKey)}</span>
         <p className="levelup-body">
-          {t('ambience.levelup.body', { rank: t(levelUp.rankKey), level: levelUp.level })}
+          {t('ambience.levelup.body', { rank: td(levelUp.rankKey), level: levelUp.level })}
         </p>
         <Button variant="primary" className="levelup-btn" onClick={dismiss}>
           {t('ambience.levelup.dismiss')}
@@ -190,7 +190,7 @@ export function XpIndicator({ variant = 'popover' }: { variant?: 'popover' | 'in
   return (
     <div
       className={`xp-indicator${inline ? ' xp-indicator-inline' : ''}`}
-      title={`${t('ambience.level')} ${level} · ${t(rank)}`}
+      title={`${t('ambience.level')} ${level} · ${td(rank)}`}
     >
       {/* Badge + rail live in their own row so the panel variant can stack
           the detail block below instead of squeezing it beside the rail. */}
@@ -211,7 +211,7 @@ export function XpIndicator({ variant = 'popover' }: { variant?: 'popover' | 'in
         className={inline ? 'xp-detail-inline' : 'xp-detail'}
         aria-hidden={inline ? undefined : 'true'}
       >
-        <span className="xp-detail-row">{`${t('ambience.level')} ${level} · ${t(rank)}`}</span>
+        <span className="xp-detail-row">{`${t('ambience.level')} ${level} · ${td(rank)}`}</span>
         <span className="xp-detail-row xp-detail-muted">
           {t('ambience.level_next', { xp: span - into })}
         </span>

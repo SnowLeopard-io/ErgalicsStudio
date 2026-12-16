@@ -9,7 +9,7 @@
 
 import { Button } from '@ergalics/ui';
 import { useMemo, useRef, useState } from 'react';
-import { useLocale } from '@/i18n';
+import { t, useLocale } from '@/i18n';
 import type { Plugin } from '@ergalics/plugin-sdk';
 import type {
   ErgalicsJsonSchema,
@@ -30,26 +30,26 @@ import { useAppStore } from '@/stores/appStore';
 import { DataFilePickerModal } from '@/components/DataFilePickerModal';
 import { ChevronDownIcon, ChevronRightIcon, DatabaseIcon, DownloadIcon, LayersIcon, TableIcon, ToolIcon } from '@/components/icons';
 
-function formatTypeBadge(col: TabularColumnDescriptor, zh: boolean): string {
+function formatTypeBadge(col: TabularColumnDescriptor): string {
   switch (col.displayType) {
     case 'number':
-      return zh ? '数值' : 'num';
+      return t('dataEditor.num');
     case 'integer':
-      return zh ? '整数' : 'int';
+      return t('dataEditor.int');
     case 'boolean':
-      return zh ? '布尔' : 'bool';
+      return t('dataEditor.bool');
     case 'enum':
-      return zh ? '枚举' : 'enum';
+      return t('dataEditor.enum');
     case 'date':
-      return zh ? '日期' : 'date';
+      return t('dataEditor.date');
     case 'string':
-      return zh ? '文本' : 'str';
+      return t('dataEditor.str');
     default:
-      return zh ? '任意' : 'any';
+      return t('dataEditor.any');
   }
 }
 
-function formatConstraints(schema: ErgalicsJsonSchema, zh: boolean): string {
+function formatConstraints(schema: ErgalicsJsonSchema): string {
   const parts: string[] = [];
   if (schema.enum && schema.enum.length > 0) {
     parts.push(schema.enum.map(String).join(' / '));
@@ -59,7 +59,7 @@ function formatConstraints(schema: ErgalicsJsonSchema, zh: boolean): string {
   if (schema.exclusiveMaximum !== undefined) parts.push(`< ${schema.exclusiveMaximum}`);
   else if (schema.maximum !== undefined) parts.push(`≤ ${schema.maximum}`);
   if (schema.minLength !== undefined && schema.minLength > 1) {
-    parts.push(zh ? `长度≥${schema.minLength}` : `len≥${schema.minLength}`);
+    parts.push(t('dataEditor.len_p0', { p0: schema.minLength }));
   }
   return parts.join(', ');
 }
@@ -71,7 +71,6 @@ interface PluginDataSectionProps {
 
 export function PluginDataSection({ pluginId, plugin }: PluginDataSectionProps) {
   const { locale } = useLocale();
-  const zh = locale.toLowerCase().startsWith('zh');
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [collapsed, setCollapsed] = useState(false);
   const [pickerOpen, setPickerOpen] = useState(false);
@@ -120,11 +119,11 @@ export function PluginDataSection({ pluginId, plugin }: PluginDataSectionProps) 
           await plugin.loadData(file);
           useAppStore
             .getState()
-            .notify('success', zh ? `已载入 ${file.name}` : `Loaded ${file.name}`);
+            .notify('success', t('dataEditor.loaded_p0', { p0: file.name }));
         } catch (err) {
           useAppStore
             .getState()
-            .notify('error', `${zh ? '载入失败：' : 'Load failed: '}${String(err)}`);
+            .notify('error', `${t('dataEditor.load_failed')}${String(err)}`);
         }
       }
       return;
@@ -158,7 +157,7 @@ export function PluginDataSection({ pluginId, plugin }: PluginDataSectionProps) 
     if (text === undefined) {
       useAppStore
         .getState()
-        .notify('error', zh ? `无法读取文件 ${name}` : `Cannot read file ${name}`);
+        .notify('error', t('dataEditor.cannot_read_file_p0', { p0: name }));
       return;
     }
     await ingestForPlugin({
@@ -173,21 +172,17 @@ export function PluginDataSection({ pluginId, plugin }: PluginDataSectionProps) 
 
   const titleText = activeSchema
     ? activeSchema.titleI18n?.[locale] ?? activeSchema.title
-    : zh
-      ? '数据输入'
-      : 'Data Input';
+    : t('dataEditor.data_input');
 
   // The shared XY editor validates table shape, not the sample size
   // required by the transit detector. Keep both requirements visible.
   const transit = pluginId === 'example.astro-transit' && activeSchema?.kind === 'tabular';
   const descText = transit
-    ? zh
-      ? '拟合至少需要 20 行有效数据。x 为时间（天），y 为流量，err 为测量误差。'
-      : 'Fitting requires 20 or more valid rows. Use x for time (days), y for flux and err for measurement error.'
+    ? t('dataEditor.fitting_requires_20_or_more_valid')
     : activeSchema?.descriptionI18n?.[locale] ?? activeSchema?.description;
 
   return (
-    <section className="pds-card" aria-label={zh ? '插件数据契约' : 'Plugin data contract'}>
+    <section className="pds-card" aria-label={t('dataEditor.plugin_data_contract')}>
       <Button unstyled
         className="pds-card-head"
         onClick={() => setCollapsed((c) => !c)}
@@ -226,16 +221,10 @@ export function PluginDataSection({ pluginId, plugin }: PluginDataSectionProps) 
               </span>
               <span className="pds-binding-badge">
                 {binding.origin === 'project-file'
-                  ? zh
-                    ? '项目数据'
-                    : 'Project'
+                  ? t('dataEditor.project')
                   : binding.origin === 'draft'
-                    ? zh
-                      ? '草稿'
-                      : 'Draft'
-                    : zh
-                      ? '示例'
-                      : 'Sample'}
+                    ? t('dataEditor.draft')
+                    : t('dataEditor.sample')}
               </span>
             </div>
           )}
@@ -243,22 +232,20 @@ export function PluginDataSection({ pluginId, plugin }: PluginDataSectionProps) 
           {stale && activeSchema && (
             <div className="pds-stale-banner">
               <span>
-                {zh
-                  ? `${stale.fileName} 已在外部更新`
-                  : `${stale.fileName} was updated externally`}
+                {t('dataEditor.p0_was_updated_externally', { p0: stale.fileName })}
               </span>
               <div className="pds-stale-actions">
                 <Button
                   size="xs" variant="primary"
                   onClick={() => void reloadStaleBinding(pluginId, activeSchema.id)}
                 >
-                  {zh ? '刷新' : 'Reload'}
+                  {t('dataEditor.reload')}
                 </Button>
                 <Button
                   size="xs"
                   onClick={() => dismissStale(pluginId, activeSchema.id)}
                 >
-                  {zh ? '忽略' : 'Ignore'}
+                  {t('dataEditor.ignore')}
                 </Button>
               </div>
             </div>
@@ -268,13 +255,13 @@ export function PluginDataSection({ pluginId, plugin }: PluginDataSectionProps) 
 
           {/* Structured schema preview */}
           {activeSchema?.kind === 'tabular' && (
-            <TabularContractList schema={activeSchema} locale={locale} zh={zh} tableOnly={transit} />
+            <TabularContractList schema={activeSchema} locale={locale} tableOnly={transit} />
           )}
 
           {activeSchema?.kind === 'json' && (
             <div className="pds-json-meta">
               <div className="pds-schema-note">
-                {zh ? 'JSON 结构字段：' : 'JSON fields:'}
+                {t('dataEditor.json_fields')}
               </div>
               <ul className="pds-col-list">
                 {Object.entries(activeSchema.schema.properties ?? {}).map(([key, prop]) => {
@@ -334,27 +321,27 @@ export function PluginDataSection({ pluginId, plugin }: PluginDataSectionProps) 
                   })
                 }
               >
-                <ToolIcon kind="notebook" size={14} />{zh ? '在线编辑' : 'Edit Data'}
+                <ToolIcon kind="notebook" size={14} />{t('dataEditor.edit_data')}
               </Button>
             )}
             <Button
               size="sm"
               onClick={() => setPickerOpen(true)}
             >
-              <DatabaseIcon size={14} />{zh ? '项目数据' : 'Project Data'}
+              <DatabaseIcon size={14} />{t('dataEditor.project_data')}
             </Button>
             <Button
               size="sm"
               onClick={() => fileInputRef.current?.click()}
             >
-              <DownloadIcon size={14} style={{ transform: 'rotate(180deg)' }} />{zh ? '上传文件' : 'Upload'}
+              <DownloadIcon size={14} style={{ transform: 'rotate(180deg)' }} />{t('dataEditor.upload')}
             </Button>
             {activeSchema && activeSchema.kind !== 'binary' && (
               <Button
                 size="sm"
                 onClick={() => void loadTemplateForPlugin(pluginId, activeSchema)}
               >
-                <LayersIcon size={14} />{zh ? '载入模板' : 'Template'}
+                <LayersIcon size={14} />{t('dataEditor.template')}
               </Button>
             )}
           </div>
@@ -386,25 +373,23 @@ export function PluginDataSection({ pluginId, plugin }: PluginDataSectionProps) 
 function TabularContractList({
   schema,
   locale,
-  zh,
   tableOnly,
 }: {
   schema: TabularDataSchema;
   locale: string;
-  zh: boolean;
   tableOnly: boolean;
 }) {
   const cols = useMemo(() => extractTabularColumns(schema), [schema]);
   const notes: string[] = [];
   if (schema.minRows !== undefined) {
-    const scope = tableOnly ? (zh ? '表格校验' : 'Table check ') : '';
-    notes.push(scope + (zh ? `至少 ${schema.minRows} 行` : `≥ ${schema.minRows} rows`));
+    const scope = tableOnly ? (t('dataEditor.table_check')) : '';
+    notes.push(scope + (t('dataEditor.p0_rows', { p0: schema.minRows })));
   }
   if (schema.allowExtraColumns) {
-    notes.push(zh ? '允许附加列' : 'extra cols allowed');
+    notes.push(t('dataEditor.extra_cols_allowed'));
   }
   if (schema.allowHeaderless) {
-    notes.push(zh ? '支持无表头数值' : 'headerless ok');
+    notes.push(t('dataEditor.headerless_ok'));
   }
 
   return (
@@ -412,11 +397,11 @@ function TabularContractList({
       <ul className="pds-col-list">
         {cols.map((col) => {
           const label = columnLabel(col, locale);
-          const constraint = formatConstraints(col.schema, zh);
+          const constraint = formatConstraints(col.schema);
           const tip = [
             col.meta.descriptionI18n?.[locale] ?? col.schema.description,
             col.meta.aliases?.length
-              ? `${zh ? '别名：' : 'Aliases: '}${col.meta.aliases.join(', ')}`
+              ? `${t('dataEditor.aliases')}${col.meta.aliases.join(', ')}`
               : '',
           ]
             .filter(Boolean)
@@ -427,17 +412,17 @@ function TabularContractList({
               <span className="pds-col-key">
                 <code>{col.key}</code>
                 {col.required && (
-                  <span className="pds-req" title={zh ? '必填' : 'Required'}>
+                  <span className="pds-req" title={t('dataEditor.required')}>
                     *
                   </span>
                 )}
               </span>
               <span className="pds-col-type">
-                {formatTypeBadge(col, zh)}
+                {formatTypeBadge(col)}
                 {col.meta.unit ? ` (${col.meta.unit})` : ''}
               </span>
               <span className="pds-col-extra">
-                {constraint || (label !== col.key ? label : col.required ? '' : zh ? '可选' : 'opt')}
+                {constraint || (label !== col.key ? label : col.required ? '' : t('dataEditor.opt'))}
               </span>
             </li>
           );

@@ -22,7 +22,7 @@ import { artifactBaseName, buildReportPdf, safeName, useIndustrialArtifacts, use
 import { useProjectStore } from '@/stores/projectStore';
 import { useEngineeringStore } from '@/stores/engineeringStore';
 import { useAppStore } from '@/stores/appStore';
-import { useLocale } from '@/i18n';
+import { td, useLocale } from '@/i18n';
 import { downloadBytes, downloadText, renderSVG } from '@ergalics/plugin-sdk/plot';
 import { logger } from '@ergalics/plugin-sdk';
 import {
@@ -167,7 +167,7 @@ export function GeometryPage() {
             <div className="ind-geometry-list">
               {entities.slice(0, 200).map((entity) => (
                 <div key={entity.id} className="ind-row">
-                  <span className="tag">{t(`industrial.geometry_kind.${entity.kind}`)}</span>
+                  <span className="tag">{td(`industrial.geometry_kind.${entity.kind}`)}</span>
                   <span className="mono">{entity.id}</span>
                   <span>{t('industrial.points', { n: entity.points.length })}</span>
                   <span className="ind-hint">{entity.layer ?? '—'}</span>
@@ -444,7 +444,7 @@ export function CasesPage() {
         <IndustrialActions toolId="load-cases">
           <div className="ind-toolbar analysis-row">
             <Select nativeArrow className="input-sm" value={kind} onChange={(e) => setKind(e.target.value as EngineeringStepKind)}>
-              {STEP_KINDS.map((item) => <option key={item} value={item}>{stepKindLabel(t, item)}</option>)}
+              {STEP_KINDS.map((item) => <option key={item} value={item}>{stepKindLabel(td, item)}</option>)}
             </Select>
             <Button size="sm" variant="primary" disabled={!study} onClick={() => addStep(kind)}>{t('industrial.step_add')}</Button>
           </div>
@@ -458,7 +458,7 @@ export function CasesPage() {
                 <section key={step.id} className={`ind-card${activeStepId === step.id ? ' is-active' : ''}`}>
                   <header className="ind-card-head">
                     <Button unstyled className="ind-link" onClick={() => selectStep(step.id)}>{step.name}</Button>
-                    <span className="tag">{stepKindLabel(t, step.kind)}</span>
+                    <span className="tag">{stepKindLabel(td, step.kind)}</span>
                     <Button size="sm" aria-label={t('common.delete')} onClick={() => removeStep(step.id)}>×</Button>
                   </header>
                   <div className="ind-prop-grid">
@@ -549,7 +549,7 @@ function BoundaryEditor() {
       <header className="ind-card-head"><strong>{t('industrial.boundary')}</strong></header>
       <div className="ind-toolbar analysis-row">
         <Select nativeArrow className="input-sm" value={kind} onChange={(e) => setKind(e.target.value as BoundaryKind)}>
-          {kinds.map((item) => <option key={item} value={item}>{boundaryKindLabel(t, item)}</option>)}
+          {kinds.map((item) => <option key={item} value={item}>{boundaryKindLabel(td, item)}</option>)}
         </Select>
         <Select nativeArrow className="input-sm" value={dimension} onChange={(e) => setDimension(Number(e.target.value))}>
           {[0, 1, 2, 3].map((d) => <option key={d} value={d}>{t('industrial.dim_n', { n: d })}</option>)}
@@ -579,7 +579,7 @@ function BoundaryEditor() {
             {study.boundaryConditions.map((bc, index) => (
               <tr key={index}>
                 <td><Input className="input-sm" aria-label={`${t('industrial.name')} ${index + 1}`} value={bc.name} onChange={(e) => update(index, { name: e.target.value })} /></td>
-                <td>{boundaryKindLabel(t, bc.kind)}</td>
+                <td>{boundaryKindLabel(td, bc.kind)}</td>
                 <td>{bc.target.dimension}:{bc.target.tag}</td>
                 <td>
                   <Input className="input-sm" type="number" step="any" value={bc.components[0] ?? 0}
@@ -799,7 +799,7 @@ export function SolvePage() {
   const [simCheck, setSimCheck] = useState<SimulationCheck | null>(null);
   const steps = study ? ensureCase(study.cases)[0]!.steps : [];
   const activeStep = steps.find((candidate) => candidate.id === activeStepId) ?? steps[0];
-  const checklist = study ? solveChecklist(study, activeStep, t) : [];
+  const checklist = study ? solveChecklist(study, activeStep, td) : [];
   const readyCount = checklist.filter((item) => item.severity !== 'warn').length;
   const base = artifactBaseName(study);
   const exportStudy = (target: 'download' | 'save') => {
@@ -823,7 +823,7 @@ export function SolvePage() {
         <IndustrialActions toolId="fea-solver">
           <div className="ind-toolbar analysis-row">
             <Select nativeArrow className="input-sm" value={activeStepId ?? ''} onChange={(e) => selectStep(e.target.value)}>
-              {steps.map((step) => <option key={step.id} value={step.id}>{step.name} ({stepKindLabel(t, step.kind)})</option>)}
+              {steps.map((step) => <option key={step.id} value={step.id}>{step.name} ({stepKindLabel(td, step.kind)})</option>)}
             </Select>
             <Button
               size="sm" variant="primary"
@@ -923,7 +923,7 @@ export function SolvePage() {
             </div>
             {benchmark && (
               <div className="ind-card">
-                <header className="ind-card-head"><strong>{benchmarkLabel(t, benchmark.name)}</strong></header>
+                <header className="ind-card-head"><strong>{benchmarkLabel(td, benchmark.name)}</strong></header>
                 <div className="ind-metrics">
                   <div><span>{t('industrial.relative_error')}</span><strong>{benchmark.relativeError.toExponential(3)}</strong></div>
                   <div><span>{t('industrial.order')}</span><strong>{benchmark.order === null ? '—' : benchmark.order.toFixed(2)}</strong></div>
@@ -959,10 +959,10 @@ export function SolvePage() {
             )}
             {result && (
               <div className="ind-card">
-                <header className="ind-card-head"><strong>{result.stepName}</strong><span className="tag">{stepKindLabel(t, result.kind)}</span></header>
+                <header className="ind-card-head"><strong>{result.stepName}</strong><span className="tag">{stepKindLabel(td, result.kind)}</span></header>
                 <div className="ind-metrics">
                   {Object.entries(result.metrics).map(([key, value]) => (
-                    <div key={key}><span>{metricLabel(t, key)}</span><strong>{formatEngineering(value)}</strong></div>
+                    <div key={key}><span>{metricLabel(td, key)}</span><strong>{formatEngineering(value)}</strong></div>
                   ))}
                 </div>
                 <div className="ind-hint">
@@ -1007,8 +1007,8 @@ export function PostPage() {
   const field = fields.find((item) => item.name === fieldName) ?? fields[0] ?? null;
   const base = artifactBaseName(study);
   const histogram = useMemo(
-    () => (field ? fieldHistogramSpec(field, { title: fieldLabel(t, field.name) }) : null),
-    [field, t],
+    () => (field ? fieldHistogramSpec(field, { title: fieldLabel(td, field.name) }) : null),
+    [field],
   );
   const stem = `${base}-${safeName(field?.name ?? 'field')}`;
   const is3d = study?.mesh.elements.some((e) => e.type === 'tet4') ?? false;
@@ -1084,7 +1084,7 @@ export function PostPage() {
         <IndustrialActions toolId="post-processing">
           <div className="ind-toolbar analysis-row">
             <FieldPicker fields={fields} value={field?.name ?? ''} onChange={setFieldName} />
-            {field && <span className="ind-hint">{locationLabel(t, field.location)} · {t('industrial.component_count', { n: field.components })} {field.unit ? `· ${field.unit}` : ''}</span>}
+            {field && <span className="ind-hint">{locationLabel(td, field.location)} · {t('industrial.component_count', { n: field.components })} {field.unit ? `· ${field.unit}` : ''}</span>}
             <span className="ind-toolbar-spacer" />
             {/* Sending figures to the figure pipeline is not a file export —
                 it stays an action, outside the download/save groups. */}
@@ -1095,7 +1095,7 @@ export function PostPage() {
                 onClick={() => sendFigure(
                   `${study?.name ?? 'Study'} · ${t('industrial.field_distribution')}`,
                   histogram,
-                  field ? fieldLabel(t, field.name) : undefined,
+                  field ? fieldLabel(td, field.name) : undefined,
                 )}
               >
                 {t('industrial.send_figure')}
@@ -1315,7 +1315,7 @@ export function PostPage() {
                   <thead><tr><th>{t('industrial.metric')}</th><th>{t('industrial.value')}</th></tr></thead>
                   <tbody>
                     {Object.entries(result.metrics).map(([key, value]) => (
-                      <tr key={key}><td>{metricLabel(t, key)}</td><td className="mono">{value.toPrecision(6)}</td></tr>
+                      <tr key={key}><td>{metricLabel(td, key)}</td><td className="mono">{value.toPrecision(6)}</td></tr>
                     ))}
                   </tbody>
                 </table>
@@ -1531,8 +1531,8 @@ export function DesignScanPage() {
   const keys = useMemo(() => scanMetricKeys(scan).slice(0, 8), [scan]);
   const activeMetric = keys.includes(metric) ? metric : keys[0] ?? '';
   const spec = useMemo(
-    () => (activeMetric ? scanMetricSpec(scan, activeMetric, { title: metricLabel(t, activeMetric) }) : null),
-    [activeMetric, scan, t],
+    () => (activeMetric ? scanMetricSpec(scan, activeMetric, { title: metricLabel(td, activeMetric) }) : null),
+    [activeMetric, scan],
   );
   const base = artifactBaseName(study);
   const { outputText, outputFigure } = useIndustrialOutput();
@@ -1556,7 +1556,7 @@ export function DesignScanPage() {
                 <Button
                   size="sm"
                   title={t('industrial.send_figure_hint')}
-                  onClick={() => sendFigure(`${study?.name ?? 'Study'} · ${metricLabel(t, activeMetric)}`, spec, t('industrial.design_scan'))}
+                  onClick={() => sendFigure(`${study?.name ?? 'Study'} · ${metricLabel(td, activeMetric)}`, spec, t('industrial.design_scan'))}
                 >
                   {t('industrial.send_figure')}
                 </Button>
@@ -1568,7 +1568,7 @@ export function DesignScanPage() {
               <label className="ind-field">
                 <span>{t('industrial.metric')}</span>
                 <Select nativeArrow className="input-sm" value={activeMetric} onChange={(e) => setMetric(e.target.value)}>
-                  {keys.map((key) => <option key={key} value={key}>{metricLabel(t, key)}</option>)}
+                  {keys.map((key) => <option key={key} value={key}>{metricLabel(td, key)}</option>)}
                 </Select>
               </label>
             </div>
@@ -1607,7 +1607,7 @@ export function DesignScanPage() {
               <div className="ind-table-wrap">
                 <table className="sweep-table">
                   <thead>
-                    <tr><th>{t('industrial.point')}</th>{keys.map((key) => <th key={key}>{metricLabel(t, key)}</th>)}</tr>
+                    <tr><th>{t('industrial.point')}</th>{keys.map((key) => <th key={key}>{metricLabel(td, key)}</th>)}</tr>
                   </thead>
                   <tbody>
                     {scan.map((row) => (
@@ -1625,7 +1625,7 @@ export function DesignScanPage() {
             )}
             {scanError && (
               <div className="ind-hint ind-scan-error">
-                {t(`industrial.scan_issue_${scanError.reason.replace(/-/g, '_')}`, {
+                {td(`industrial.scan_issue_${scanError.reason.replace(/-/g, '_')}`, {
                   name: scanError.parameter,
                   detail: scanError.detail,
                 })}
@@ -1804,7 +1804,7 @@ export function FluidPage() {
             {result && (
               <div className="ind-metrics">
                 {Object.entries(result.metrics).slice(0, 6).map(([key, value]) => (
-                  <div key={key}><span>{metricLabel(t, key)}</span><strong>{formatEngineering(value)}</strong></div>
+                  <div key={key}><span>{metricLabel(td, key)}</span><strong>{formatEngineering(value)}</strong></div>
                 ))}
                 {inletMean !== null && speedScale !== null && (
                   <div>
@@ -1867,7 +1867,7 @@ export function FingerprintPage() {
                 <div><span>{t('industrial.mesh_hash')}</span><strong className="mono">{fingerprint.meshHash}</strong></div>
                 <div><span>{t('industrial.case_hash')}</span><strong className="mono">{fingerprint.caseHash}</strong></div>
                 <div><span>{t('industrial.solver_identity')}</span><strong>{fingerprint.solver.name} {fingerprint.solver.version}</strong></div>
-                <div><span>{t('industrial.algorithm')}</span><strong>{algorithmLabel(t, fingerprint.solver.algorithm)} · {t('industrial.tolerance')} {formatEngineering(fingerprint.solver.tolerance)}</strong></div>
+                <div><span>{t('industrial.algorithm')}</span><strong>{algorithmLabel(td, fingerprint.solver.algorithm)} · {t('industrial.tolerance')} {formatEngineering(fingerprint.solver.tolerance)}</strong></div>
               </div>
               <pre className="ind-pre">{JSON.stringify(fingerprint, null, 2)}</pre>
             </div>

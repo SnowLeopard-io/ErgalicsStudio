@@ -9,7 +9,7 @@
 
 import { Button, Checkbox } from '@ergalics/ui';
 import { useEffect, useRef, type MouseEvent } from 'react';
-import { useT } from '@/i18n';
+import { td, useT } from '@/i18n';
 import type { EngineeringField, EngineeringMesh } from '@/core/engineering/types';
 import type { Streamline } from '@/core/engineering/streamlines';
 import type { Vec3 } from '@/core/engineering/fieldProbe';
@@ -70,7 +70,7 @@ export function ViewPresetBar({
           size="sm" className={`${preset === p ? ' is-active' : ''}`}
           onClick={() => onPreset(p)}
         >
-          {t(`industrial.cad_view_${p}`)}
+          {td(`industrial.cad_view_${p}`)}
         </Button>
       ))}
       <label className="research-check">

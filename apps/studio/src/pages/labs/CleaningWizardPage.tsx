@@ -13,7 +13,7 @@
 
 import { Button, Input, Select, Textarea } from '@ergalics/ui';
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { useT } from '@/i18n';
+import { td, useT } from '@/i18n';
 import { ToolShell } from '@/components/ToolShell';
 import { ResearchPageHead } from '@/pages/research/ResearchPageHead';
 import { useProjectStore } from '@/stores/projectStore';
@@ -159,7 +159,7 @@ export default function CleaningWizardPage() {
       setScript(generateScript(steps, { fileName }));
       setError('');
     } catch (err) {
-      setError(isCleaningError(err) ? t(`clean.error.${err.code}`) : String(err));
+      setError(isCleaningError(err) ? td(`clean.error.${err.code}`) : String(err));
     }
   };
 
@@ -206,7 +206,7 @@ export default function CleaningWizardPage() {
       const wsPath = await saveTextArtifact(project, 'data', name, csv);
       setNote(t('labs.saved_ws', { path: wsPath }));
     } catch (err) {
-      setError(isCleaningError(err) ? t(`clean.error.${err.code}`) : String(err));
+      setError(isCleaningError(err) ? td(`clean.error.${err.code}`) : String(err));
     }
   };
 
@@ -252,7 +252,7 @@ export default function CleaningWizardPage() {
                         setCurrent(i);
                         setScript(null);
                       }}
-                      title={t(`clean.step.${s.kind}`)}
+                      title={td(`clean.step.${s.kind}`)}
                     >
                       {i + 1}
                     </Button>
@@ -271,13 +271,13 @@ export default function CleaningWizardPage() {
                 {warnings.length > 0 && (
                   <p className="analysis-error">
                     {t('clean.warnings')}: {warnings.map((w) =>
-                      t(`clean.warn.${w.code}`, { n: w.stepIndex + 1, col: w.column }),
+                      td(`clean.warn.${w.code}`, { n: w.stepIndex + 1, col: w.column }),
                     ).join('; ')}
                   </p>
                 )}
                 {stepError && (
                   <p className="analysis-error">
-                    {isCleaningError(stepError) ? t(`clean.error.${stepError.code}`) : String(stepError)}
+                    {isCleaningError(stepError) ? td(`clean.error.${stepError.code}`) : String(stepError)}
                   </p>
                 )}
 
@@ -294,7 +294,7 @@ export default function CleaningWizardPage() {
                   <ul className="clean-step-list">
                     {steps.map((s, i) => (
                       <li key={s.id} className={i === current ? 'is-current' : undefined}>
-                        <span>{t('clean.step_n', { n: i + 1 })} · {t(`clean.step.${s.kind}`)}</span>
+                        <span>{t('clean.step_n', { n: i + 1 })} · {td(`clean.step.${s.kind}`)}</span>
                         <Button size="sm" onClick={() => undoStep(i)}>
                           {t('clean.undo_step')}
                         </Button>

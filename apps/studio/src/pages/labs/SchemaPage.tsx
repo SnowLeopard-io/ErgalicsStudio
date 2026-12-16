@@ -154,8 +154,9 @@ export default function SchemaPage() {
     try {
       localStorage.setItem(contractKey(projectId), serializeContract(doc));
       setContract(doc);
-      setContractSavedAt(new Date().toLocaleString());
-      notify('success', t('schema.contract_saved_msg'));
+      const savedAt = new Date().toLocaleString();
+      setContractSavedAt(savedAt);
+      notify('success', t('schema.contract_saved', { time: savedAt }));
     } catch {
       setError(t('schema.parse_failed', { msg: 'localStorage unavailable' }));
     }

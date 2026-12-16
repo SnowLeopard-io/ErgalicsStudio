@@ -12,7 +12,7 @@
 import { Button, Checkbox, NumField, Select } from '@ergalics/ui';
 import { useEffect, useMemo, useRef } from 'react';
 import { Modal } from '@/components/Modal';
-import { useT } from '@/i18n';
+import { td, useT } from '@/i18n';
 import {
   runSubmissionCheck,
   SUBMISSION_TARGETS,
@@ -104,7 +104,7 @@ export function SubmissionCheckModal({
             onClick={() =>
               void downloadBlob(
                 'checklist.md',
-                checklistToMarkdown(result, (key, params) => t(key, params)),
+                checklistToMarkdown(result, (key, params) => td(key, params)),
                 'text/markdown;charset=utf-8',
               )
             }
@@ -115,7 +115,7 @@ export function SubmissionCheckModal({
             onClick={() =>
               void downloadBlob(
                 'checklist.json',
-                checklistToJson(result, (key, params) => t(key, params)),
+                checklistToJson(result, (key, params) => td(key, params)),
                 'application/json;charset=utf-8',
               )
             }
@@ -214,7 +214,7 @@ export function SubmissionCheckModal({
           const items = result.groups.find((g) => g.group === group)?.items ?? [];
           return (
             <section key={group} className="submit-group">
-              <h3 className="submit-group-title">{t(`submit.group.${group}`)}</h3>
+              <h3 className="submit-group-title">{td(`submit.group.${group}`)}</h3>
               <ul className="submit-list">
                 {items.map((item) => (
                   <li
@@ -225,14 +225,14 @@ export function SubmissionCheckModal({
                       <span className={`tag ${item.passed ? 'tag-success' : 'tag-error'}`}>
                         {item.passed ? t('submit.passed') : t('submit.failed')}
                       </span>
-                      <span className="submit-item-label">{t(item.labelKey)}</span>
+                      <span className="submit-item-label">{td(item.labelKey)}</span>
                     </div>
                     {!item.passed && (
                       <div className="submit-item-body">
                         <p className="submit-item-message">
-                          {t(item.messageKey, item.params)}
+                          {td(item.messageKey, item.params)}
                         </p>
-                        <p className="submit-item-fix">{t(item.fixKey, item.params)}</p>
+                        <p className="submit-item-fix">{td(item.fixKey, item.params)}</p>
                         <Button
                           size="sm"
                           onClick={() => locate(item.focusTarget)}

@@ -5,7 +5,7 @@
 // src/i18n/modules.ts.
 import type { LocaleDictionary } from '../types';
 
-export const templatesZh: LocaleDictionary = {
+export const templatesZh = {
   'tpl.browse_title': '学科模板库',
   'tpl.browse_desc': '每个模板自带示例数据与逐步引导，从真实研究问题出发完成第一次分析',
   'tpl.filter.all': '全部学科',
@@ -37,9 +37,9 @@ export const templatesZh: LocaleDictionary = {
   'tpl.tour.gravity.plot': '点击「生成图表」。下落高度随时间变化的曲线接近抛物线吗？',
   'tpl.tour.gravity.model': '忽略空气阻力',
   'tpl.tour.gravity.caption': '从静止开始自由下落，各点之间的时间间隔相等。',
-};
+} satisfies LocaleDictionary;
 
-export const templatesEn: LocaleDictionary = {
+export const templatesEn = {
   'tpl.browse_title': 'Subject Template Library',
   'tpl.browse_desc': 'Every template ships with example data and a step-by-step tour: finish your first analysis starting from a real research question',
   'tpl.filter.all': 'All subjects',
@@ -71,4 +71,4 @@ export const templatesEn: LocaleDictionary = {
   'tpl.tour.gravity.plot': 'Generate the chart. Does the distance fallen vary with time along a parabola?',
   'tpl.tour.gravity.model': 'No air resistance',
   'tpl.tour.gravity.caption': 'Free fall from rest. Each dot marks an equal time interval.',
-};
+} satisfies LocaleDictionary;

@@ -9,7 +9,7 @@
 
 import { Button, Input, Select } from '@ergalics/ui';
 import { useEffect, useMemo, useState, type ComponentType } from 'react';
-import { useT } from '@/i18n';
+import { td, useT } from '@/i18n';
 import { EmptyState } from '@/components/EmptyState';
 import {
   beamQuick,
@@ -153,7 +153,7 @@ function PipeSection() {
         <ResultRow label={t('industrial.calc.pipe.velocity')} value={result?.velocity ?? null} unit="m/s" />
         <ResultRow label={t('industrial.calc.pipe.reynolds')} value={result?.reynolds ?? null} />
         <ResultRow label={t('industrial.calc.pipe.friction')} value={result?.frictionFactor ?? null} />
-        <ResultRow label={t('industrial.calc.pipe.regime')} value={result ? t(`industrial.calc.pipe.${result.regime}`) : null} />
+        <ResultRow label={t('industrial.calc.pipe.regime')} value={result ? td(`industrial.calc.pipe.${result.regime}`) : null} />
         <ResultRow label={t('industrial.calc.pipe.dp_friction')} value={result ? result.dpFriction / 1000 : null} unit="kPa" />
         <ResultRow label={t('industrial.calc.pipe.dp_fittings')} value={result ? result.dpFittings / 1000 : null} unit="kPa" />
         <ResultRow label={t('industrial.calc.pipe.dp_total')} value={result ? result.dpTotal / 1000 : null} unit="kPa" />
@@ -626,7 +626,6 @@ const CALCULATORS: { id: string; titleKey: string; descKey: string; Section: Com
 
 /** Compact vertical nav used in the sidebar action bar. */
 function CalculatorList({ active, onPick }: { active: string | null; onPick: (id: string) => void }) {
-  const t = useT();
   return (
     <div className="ind-calc-nav">
       {CALCULATORS.map(({ id, titleKey }) => (
@@ -635,7 +634,7 @@ function CalculatorList({ active, onPick }: { active: string | null; onPick: (id
           className={`ind-calc-nav-item${active === id ? ' is-active' : ''}`}
           onClick={() => onPick(id)}
         >
-          {t(titleKey)}
+          {td(titleKey)}
         </Button>
       ))}
     </div>
@@ -644,13 +643,12 @@ function CalculatorList({ active, onPick }: { active: string | null; onPick: (id
 
 /** Card grid shown on the canvas before an algorithm is chosen. */
 function CalculatorGrid({ onPick }: { onPick: (id: string) => void }) {
-  const t = useT();
   return (
     <div className="ind-calc-grid">
       {CALCULATORS.map(({ id, titleKey, descKey }) => (
         <Button unstyled key={id} className="ind-calc-card" onClick={() => onPick(id)}>
-          <span className="ind-calc-card-title">{t(titleKey)}</span>
-          <span className="ind-calc-card-desc">{t(descKey)}</span>
+          <span className="ind-calc-card-title">{td(titleKey)}</span>
+          <span className="ind-calc-card-desc">{td(descKey)}</span>
         </Button>
       ))}
     </div>

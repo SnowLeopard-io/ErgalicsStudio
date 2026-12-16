@@ -9,7 +9,7 @@
 
 import { Button } from '@ergalics/ui';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { useT } from '@/i18n';
+import { td, useT } from '@/i18n';
 
 function pad(n: number): string {
   return String(n).padStart(2, '0');
@@ -76,7 +76,7 @@ export function DatePicker({ value, onChange, placeholder }: DatePickerProps) {
   }, [cursor]);
 
   const todayValue = toValue(today.getFullYear(), today.getMonth(), today.getDate());
-  const weekdays = [0, 1, 2, 3, 4, 5, 6].map((i) => t(`datepicker.dow.${i}`));
+  const weekdays = [0, 1, 2, 3, 4, 5, 6].map((i) => td(`datepicker.dow.${i}`));
   const shiftMonth = (delta: number) => {
     setCursor((prev) => {
       const next = new Date(prev.year, prev.month + delta, 1);

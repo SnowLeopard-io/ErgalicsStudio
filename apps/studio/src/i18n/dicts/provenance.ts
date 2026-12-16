@@ -1,6 +1,6 @@
 import type { LocaleDictionary } from '../types';
 
-export const provenanceZh: LocaleDictionary = {
+export const provenanceZh = {
   'prov.title': '结果来源',
   'prov.resultId': '结果编号',
   'prov.notRecorded': '未记录',
@@ -51,9 +51,9 @@ export const provenanceZh: LocaleDictionary = {
   'l4.independent': '独立复算',
   'l4.limitations': '已知限制',
   'l4.reason': '未通过原因：{reason}',
-};
+} satisfies LocaleDictionary;
 
-export const provenanceEn: LocaleDictionary = {
+export const provenanceEn = {
   'prov.title': 'Result provenance',
   'prov.resultId': 'Result ID',
   'prov.notRecorded': 'Not recorded',
@@ -104,4 +104,4 @@ export const provenanceEn: LocaleDictionary = {
   'l4.independent': 'Independent recomputation',
   'l4.limitations': 'Known limitations',
   'l4.reason': 'FAIL reason: {reason}',
-};
+} satisfies LocaleDictionary;

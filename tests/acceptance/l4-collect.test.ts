@@ -343,7 +343,7 @@ function buildExportEvidence(
     pluginVersion: 'l4-evidence',
     input: { dataHash: sha256, sources: [] },
     params,
-    environment: { appVersion: '2.4.0', locale: 'en-US', backend: 'cpu' },
+    environment: { appVersion: __APP_VERSION__, locale: 'en-US', backend: 'cpu' },
     metrics: Object.entries(values).map(([key, value]) => ({ key, label: key, value })),
     artifacts: [{ kind: 'csv', name: artifactName, hash: sha256 }],
   };
@@ -511,11 +511,14 @@ it('collects Top-30 L4 evidence from real plugin kernels', async () => {
     try {
       const params: Record<string, unknown> = {};
       const first = await runOnce(target.pluginId, {}, params, sample);
-      const defaultMetrics = first.metrics;
-      line.push(`default: ${JSON.stringify(defaultMetrics)}`);
+      // Store only deterministic metrics in the evidence artifact. Runtime
+      // numbers stay visible in the collection log but must not churn the
+      // committed report on every machine.
+      const defaultMetrics = deterministicMetrics(first.metrics);
+      line.push(`default: ${JSON.stringify(first.metrics)}`);
       const extremeParams = extremeOverride(first.defs);
       const second = await runOnce(target.pluginId, extremeParams, params, sample);
-      const extremeMetrics = second.metrics;
+      const extremeMetrics = deterministicMetrics(second.metrics);
       line.push(`extreme ${JSON.stringify(extremeParams)}: ${JSON.stringify(extremeMetrics)}`);
 
       // A third run with the same persisted params is the closest headless

@@ -26,8 +26,9 @@ import { causalLabZh, causalLabEn } from './dicts/causal-lab';
 import { performanceZh, performanceEn } from './dicts/performance';
 import { industrialZh, industrialEn } from './dicts/industrial';
 import { provenanceZh, provenanceEn } from './dicts/provenance';
+import { inlineMigratedZh, inlineMigratedEn } from './dicts/inline-migrated';
 
-export const MODULE_ZH: LocaleDictionary = {
+export const MODULE_ZH = {
   ...pluginSigningZh,
   ...statsNarrativeZh,
   ...reproZh,
@@ -52,8 +53,9 @@ export const MODULE_ZH: LocaleDictionary = {
   ...performanceZh,
   ...industrialZh,
   ...provenanceZh,
-};
-export const MODULE_EN: LocaleDictionary = {
+  ...inlineMigratedZh,
+} satisfies LocaleDictionary;
+export const MODULE_EN = {
   ...pluginSigningEn,
   ...statsNarrativeEn,
   ...reproEn,
@@ -78,4 +80,5 @@ export const MODULE_EN: LocaleDictionary = {
   ...performanceEn,
   ...industrialEn,
   ...provenanceEn,
-};
+  ...inlineMigratedEn,
+} satisfies LocaleDictionary;

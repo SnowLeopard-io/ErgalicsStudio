@@ -3,7 +3,7 @@
 // `signing.` prefix.
 import type { LocaleDictionary } from '../types';
 
-export const pluginSigningZh: LocaleDictionary = {
+export const pluginSigningZh = {
   'signing.install_title': '确认安装插件',
   'signing.publisher': '发布者',
   'signing.author': '作者',
@@ -50,9 +50,9 @@ export const pluginSigningZh: LocaleDictionary = {
   'signing.trusted_user': '用户添加',
   'signing.remove_trusted': '移除',
   'signing.remove_trusted_confirm': '移除受信任来源 {label}？移除后其签名的插件包将无法直接安装。',
-};
+} satisfies LocaleDictionary;
 
-export const pluginSigningEn: LocaleDictionary = {
+export const pluginSigningEn = {
   'signing.install_title': 'Confirm plugin installation',
   'signing.publisher': 'Publisher',
   'signing.author': 'Author',
@@ -99,4 +99,4 @@ export const pluginSigningEn: LocaleDictionary = {
   'signing.trusted_user': 'User-added',
   'signing.remove_trusted': 'Remove',
   'signing.remove_trusted_confirm': 'Remove trusted source {label}? Packages signed by it will no longer install directly.',
-};
+} satisfies LocaleDictionary;

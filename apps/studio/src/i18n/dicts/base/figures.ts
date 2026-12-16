@@ -4,7 +4,7 @@
 
 import type { LocaleDictionary } from '../../types';
 
-export const figuresZh: LocaleDictionary = {
+export const figuresZh = {
   'figure.panel_data_hint': 
     '每行一个点：折线/散点填 "x,y"（仅一个数时 x 取行号）；直方图/条形图填一个数值（自动分箱/计数），或 "x0,x1,y" 指定区间。以 # 开头的行为注释。',
   'figure.panel_data_hint_field': 
@@ -83,9 +83,9 @@ export const figuresZh: LocaleDictionary = {
   'figure.remove_panel_confirm': '该面板将从图表中移除，此操作不可撤销。',
   'figure.empty_hint': '添加一个含图表类型、标签与粘贴数据的面板 —— 将在预览区实时渲染。',
   'figure.no_sheets_hint': '图表随项目保存，可下载为 SVG / PDF / PNG，或保存到工作区。',
-};
+} satisfies LocaleDictionary;
 
-export const figuresEn: LocaleDictionary = {
+export const figuresEn = {
   'figure.panel_data_hint': 
     'One point per line: "x,y" for line/scatter (a lone number uses the row index as x); one value per line for histogram/bar (auto-binned/counted), or "x0,x1,y" for explicit bins. Lines starting with # are comments.',
   'figure.panel_data_hint_field': 
@@ -165,4 +165,4 @@ export const figuresEn: LocaleDictionary = {
   'figure.remove_panel_confirm': 'This panel will be removed from the figure. This cannot be undone.',
   'figure.empty_hint': 'Add a panel with chart type, labels and pasted data — it renders live in the preview.',
   'figure.no_sheets_hint': 'Sheets are saved with the project; download them as SVG / PDF / PNG or save them to the workspace.',
-};
+} satisfies LocaleDictionary;

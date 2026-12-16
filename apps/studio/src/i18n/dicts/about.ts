@@ -3,7 +3,7 @@
 // `about.` prefix.
 import type { LocaleDictionary } from '../types';
 
-export const aboutZh: LocaleDictionary = {
+export const aboutZh = {
   'about.repo_heading': '代码仓库',
   'about.status_heading': '项目状态',
   'about.status_text':
@@ -23,9 +23,9 @@ export const aboutZh: LocaleDictionary = {
   'about.update_available': '发现新版本 {version}，正在后台增量下载…',
   'about.update_downloaded': '新版本 {version} 已就绪，将在下次重启时自动安装。',
   'about.update_failed': '自动更新失败：{message}',
-};
+} satisfies LocaleDictionary;
 
-export const aboutEn: LocaleDictionary = {
+export const aboutEn = {
   'about.repo_heading': 'Repositories',
   'about.status_heading': 'Project status',
   'about.status_text':
@@ -46,4 +46,4 @@ export const aboutEn: LocaleDictionary = {
   'about.update_available': 'Version {version} found — downloading incremental update in the background…',
   'about.update_downloaded': 'Version {version} is ready and will be installed on next restart.',
   'about.update_failed': 'Auto-update failed: {message}',
-};
+} satisfies LocaleDictionary;

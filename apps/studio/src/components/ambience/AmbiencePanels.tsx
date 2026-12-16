@@ -4,7 +4,7 @@
 
 import { Button, Checkbox, Select, Slider } from '@ergalics/ui';
 import { useEffect, useRef } from 'react';
-import { useT } from '@/i18n';
+import { td, useT } from '@/i18n';
 import { downloadBlob } from '@/core/download';
 import { useAppStore } from '@/stores/appStore';
 import { useAmbienceStore } from '@/stores/ambienceStore';
@@ -25,7 +25,7 @@ export function AmbienceSettingsPanel() {
     const reader = new FileReader();
     reader.onload = () => {
       const ok = importProgress(String(reader.result ?? ''));
-      notify(ok ? 'success' : 'error', t(ok ? 'ambience.import_done' : 'ambience.import_failed'));
+      notify(ok ? 'success' : 'error', td(ok ? 'ambience.import_done' : 'ambience.import_failed'));
     };
     reader.readAsText(file);
   };
@@ -72,7 +72,7 @@ export function AmbienceSettingsPanel() {
           onChange={(e) => setAmbientTrack(e.target.value)}
         >
           {AMBIENT_TRACK_IDS.map((id) => (
-            <option key={id} value={id}>{t(`ambience.track.${id}`)}</option>
+            <option key={id} value={id}>{td(`ambience.track.${id}`)}</option>
           ))}
         </Select>
       </div>
@@ -181,11 +181,11 @@ export function AchievementsPanel() {
             <div
               key={badge.id}
               className={`badge-card rarity-${badge.rarity}${unlocked ? ' unlocked' : ''}`}
-              title={unlocked ? t(badge.nameKey) : t('ambience.wall_locked')}
+              title={unlocked ? td(badge.nameKey) : t('ambience.wall_locked')}
             >
               <img className="badge-card-img" src={badgeUiImage(badge.id as BadgeId)} alt="" loading="lazy" />
-              <span className="badge-card-name">{t(badge.nameKey)}</span>
-              <span className="badge-card-desc">{t(badge.descKey)}</span>
+              <span className="badge-card-name">{td(badge.nameKey)}</span>
+              <span className="badge-card-desc">{td(badge.descKey)}</span>
               <span className="badge-card-meta">
                 {unlocked && unlockedAt
                   ? t('ambience.wall_unlocked_at', {
