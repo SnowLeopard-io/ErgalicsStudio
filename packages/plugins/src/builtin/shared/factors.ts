@@ -139,7 +139,7 @@ export function minimumResidualFactors(R: Matrix, maxFactors = 3): FactorSolutio
   }
   const loadings: number[][] = [];
   const eigenvalues: number[] = [];
-  let communalities = new Array<number>(k).fill(0.5);
+  const communalities = new Array<number>(k).fill(0.5);
 
   for (let f = 0; f < maxFactors; f += 1) {
     // Reproduced correlation matrix from the current loadings.
