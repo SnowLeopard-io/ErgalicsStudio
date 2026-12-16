@@ -14,6 +14,9 @@
 
 import { mdToHtml } from '@/core/notebook/notebook';
 import { appendMetricUnit } from '@/core/result/format';
+import { canonicalJSON } from '@/core/result/canonical';
+import { methodDescription } from '@/core/result/methods';
+import type { ResultRecord } from '@/core/result/types';
 import { sanitizeSvg } from '@/core/sanitize/sanitizeSvg';
 import { renderSVG } from '@ergalics/plugin-sdk/plot';
 import type { Project } from '@/types/project';
@@ -83,13 +86,33 @@ export interface FilterSection {
   targetTableIds?: string[];
 }
 
+/**
+ * The method section of a research report.
+ *
+ * A report that shows numbers without the method is not reproducible: this
+ * section carries the plugin, the input fingerprint, the resolved parameter
+ * snapshot, the seed and the metrics of one result record.
+ */
+export interface MethodSection {
+  type: 'method';
+  id?: string;
+  title?: string;
+  /** The result record to describe. */
+  resultId: string;
+  /** Explicit text; when omitted the method is derived from the record. */
+  text?: string;
+  /** Include the full parameter snapshot (default: true). */
+  includeParams?: boolean;
+}
+
 export type ReportSection =
   | HeadingSection
   | MarkdownSection
   | FigureSection
   | TableSection
   | RunsSummarySection
-  | FilterSection;
+  | FilterSection
+  | MethodSection;
 
 export interface ReportSpec {
   id?: string;
@@ -106,6 +129,8 @@ export interface ReportSpec {
 export interface ReportBuildContext {
   /** Runs for `runs-summary` sections (runs live outside the project file). */
   runs?: RunRecord[];
+  /** Result records for `method` sections. */
+  results?: ResultRecord[];
   /** Custom figure renderer (e.g. cached SVG); falls back to the plot core. */
   resolveFigure?: (sheetId: string) => string | null | Promise<string | null>;
   now?: Date;
@@ -229,6 +254,14 @@ const LABELS = {
     missingFile: 'Data file not found in the project.',
     missingFigure: 'Figure not found:',
     rows: 'rows',
+    methodTitle: 'Method',
+    methodPlugin: 'Method / plugin',
+    methodInput: 'Input SHA-256',
+    methodNoInput: 'not recorded',
+    methodSeed: 'Random seed',
+    methodNotSeeded: 'not seeded',
+    methodResultId: 'Result id',
+    missingResult: 'Result record not found:',
   },
   zh: {
     generated: '生成于',
@@ -245,6 +278,14 @@ const LABELS = {
     missingFile: '项目中找不到该数据文件。',
     missingFigure: '找不到图：',
     rows: '行',
+    methodTitle: '方法',
+    methodPlugin: '方法 / 插件',
+    methodInput: '输入 SHA-256',
+    methodNoInput: '未记录',
+    methodSeed: '随机种子',
+    methodNotSeeded: '未设种子',
+    methodResultId: '结果标识',
+    missingResult: '找不到结果记录：',
   },
 } as const;
 
@@ -384,6 +425,39 @@ function renderTableHtml(
     : '';
   const filterAttr = applicableFilterIds.length > 0 ? ` data-filters="${escapeHtml(applicableFilterIds.join(','))}"` : '';
   return `${title}<div class="table-wrap"${filterAttr}><table data-table="${escapeHtml(section.id)}"><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table></div>${note}${caption}${safeJsonScript(columns, `cols-${section.id}`)}${safeJsonScript(embedded, `data-${section.id}`)}`;
+}
+
+/**
+ * Render the method of one result record: what was computed, on which input,
+ * with which parameters and seed, and what came out.
+ */
+function renderMethod(
+  section: MethodSection,
+  record: ResultRecord | undefined,
+  labels: (typeof LABELS)[ReportLang],
+): string {
+  const title = section.title ? `<h3>${escapeHtml(section.title)}</h3>` : '';
+  if (!record) {
+    return `${title}<div class="filter-card"><p class="warn">${escapeHtml(labels.missingResult)} ${escapeHtml(section.resultId)}</p></div>`;
+  }
+  const includeParams = section.includeParams !== false;
+  const text = section.text ?? methodDescription(record, 'en', { includeParams });
+  const rows: Array<[string, string]> = [
+    [labels.methodPlugin, `${record.pluginId} v${record.pluginVersion}`],
+    [labels.methodInput, record.input.dataHash || labels.methodNoInput],
+    [labels.methodSeed, record.seed === undefined ? labels.methodNotSeeded : String(record.seed)],
+    [labels.methodResultId, record.resultId],
+  ];
+  const table = `<div class="table-wrap"><table><tbody>${rows
+    .map(([k, v]) => `<tr><th style="text-align:left">${escapeHtml(k)}</th><td>${escapeHtml(v)}</td></tr>`)
+    .join('')}</tbody></table></div>`;
+  const params = includeParams
+    ? `<p class="caption"><code>${escapeHtml(canonicalJSON(record.params))}</code></p>`
+    : '';
+  const metrics = record.metrics.length
+    ? `<p class="caption">${escapeHtml(record.metrics.map((m) => `${m.label} = ${m.display ?? m.value}`).join('; '))}</p>`
+    : '';
+  return `${title}<div class="method-card"><p>${escapeHtml(text)}</p>${table}${params}${metrics}</div>`;
 }
 
 function renderRunsSummary(
@@ -546,6 +620,8 @@ export async function buildReport(
         )
         .map((s) => s.id);
       body.push(renderTableHtml(section, data.columns, data.rows, data.total, labels, applicable));
+    } else if (section.type === 'method') {
+      body.push(renderMethod(section, context.results?.find((r) => r.resultId === section.resultId), labels));
     } else if (section.type === 'runs-summary') {
       body.push(renderRunsSummary(section, context.runs ?? [], labels));
     } else if (section.type === 'filter') {

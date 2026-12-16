@@ -15,7 +15,12 @@ function metricPhrase(record: ResultRecord): string {
     .join('; ');
 }
 
-export function methodDescription(record: ResultRecord, locale: 'zh' | 'en'): string {
+export function methodDescription(
+  record: ResultRecord,
+  locale: 'zh' | 'en',
+  options: { includeParams?: boolean } = {},
+): string {
+  const includeParams = options.includeParams !== false;
   const created = new Date(record.createdAt).toISOString();
   const seed = record.seed === undefined ? 'not seeded' : String(record.seed);
   const params = canonicalJSON(record.params);
@@ -28,14 +33,16 @@ export function methodDescription(record: ResultRecord, locale: 'zh' | 'en'): st
     return (
       `使用 Ergalics Studio ${record.environment.appVersion}（${record.pluginId} v${record.pluginVersion}，` +
       `计算后端 ${record.environment.backend}）完成计算。输入数据 SHA-256 为 ${hash}；` +
-      `完整参数快照为 ${params}；随机种子为 ${seed}。得到的结果为：${metricPhrase(record)}。` +
+      (includeParams ? `完整参数快照为 ${params}；` : '') +
+      `随机种子为 ${seed}。得到的结果为：${metricPhrase(record)}。` +
       `该结果记录于 ${created}，标识为 ${record.resultId}，可据此进行溯源与复现。`
     );
   }
   return (
     `Computations were performed with Ergalics Studio ${record.environment.appVersion} ` +
     `(${record.pluginId} v${record.pluginVersion}, backend ${record.environment.backend}). ` +
-    `The input data SHA-256 is ${hash}; the complete parameter snapshot was ${params}; ` +
+    `The input data SHA-256 is ${hash}; ` +
+    (includeParams ? `the complete parameter snapshot was ${params}; ` : '') +
     `the random seed was ${seed}. The reported metrics were: ${metricPhrase(record)}. ` +
     `This result was recorded at ${created} under identifier ${record.resultId}.`
   );

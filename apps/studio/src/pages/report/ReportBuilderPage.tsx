@@ -15,6 +15,7 @@ import { PaperPreview } from '@/components/PaperPreview';
 import { useAppStore } from '@/stores/appStore';
 import { useProjectStore } from '@/stores/projectStore';
 import { useExperimentStore } from '@/stores/experimentStore';
+import { useResultStore } from '@/stores/resultStore';
 import { useResearchStore } from '@/stores/researchStore';
 import { useTrackedTask } from '@/stores/taskStore';
 import { buildReportHtml } from '@/core/report/builder';
@@ -40,6 +41,8 @@ interface SectionDraft {
   field: string;
   label: string;
   kind: 'range' | 'categorical';
+  /** Result record referenced by a method section. */
+  resultId: string;
 }
 
 // EG4-35: per-section ids are generated fresh on addSection/fromSection —
@@ -64,6 +67,7 @@ const EMPTY_SECTION: SectionDraft = {
   field: '',
   label: '',
   kind: 'range',
+  resultId: '',
 };
 
 function toSection(d: SectionDraft): ReportSection | null {
@@ -86,6 +90,10 @@ function toSection(d: SectionDraft): ReportSection | null {
       };
     case 'runs-summary':
       return { type: 'runs-summary' };
+    case 'method':
+      return d.resultId.trim()
+        ? { type: 'method', resultId: d.resultId.trim(), title: d.title || undefined }
+        : null;
     case 'filter':
       return d.filterId.trim() && d.field.trim()
         ? {
@@ -129,6 +137,9 @@ export default function ReportBuilderPage() {
   const notify = useAppStore((s) => s.notify);
   const project = useProjectStore((s) => s.project);
   const runs = useExperimentStore((s) => s.runs);
+  // Result records back the method sections: a report that shows numbers
+  // without the method that produced them is not reproducible.
+  const results = useResultStore((s) => s.records);
   const loadRuns = useExperimentStore((s) => s.loadRuns);
   const saveReportStore = useResearchStore((s) => s.saveReport);
   const deleteReportStore = useResearchStore((s) => s.deleteReport);
@@ -198,7 +209,7 @@ export default function ReportBuilderPage() {
       return;
     }
     const timer = setTimeout(() => {
-      void buildReportHtml(project, spec, { runs })
+      void buildReportHtml(project, spec, { runs, results })
         .then((out) => {
           if (!cancelled) {
             setHtml(out);
@@ -211,7 +222,7 @@ export default function ReportBuilderPage() {
       cancelled = true;
       clearTimeout(timer);
     };
-  }, [project, spec, runs]);
+  }, [project, spec, runs, results]);
 
   const beginNew = () => {
     const id = crypto.randomUUID();
@@ -326,7 +337,7 @@ export default function ReportBuilderPage() {
       await trackTask(
         t('report.task_export'),
         async () => {
-          const out = await buildReportHtml(project, spec, { runs });
+          const out = await buildReportHtml(project, spec, { runs, results });
           const safeName = (spec.name || 'report').replace(/[^\w.-]+/g, '_');
           downloadBlob(`${safeName}.html`, new TextEncoder().encode(out), 'text/html');
         },
@@ -506,6 +517,14 @@ export default function ReportBuilderPage() {
                   {d.type === 'runs-summary' && (
                     <span className="figures-panel-meta">{runs.length} runs</span>
                   )}
+                  {d.type === 'method' && (
+                    <div className="report-field-grid">
+                      <Input placeholder={t('report.method_result_id')} value={d.resultId}
+                        onChange={(e) => patchDraft(i, { resultId: e.target.value })} />
+                      <Input placeholder={t('report.method_title')} value={d.title}
+                        onChange={(e) => patchDraft(i, { title: e.target.value })} />
+                    </div>
+                  )}
                 </li>
               ))}
             </ul>
@@ -546,7 +565,7 @@ export default function ReportBuilderPage() {
 
 function DropdownAdd({ onAdd }: { onAdd: (type: SectionType) => void }) {
   const t = useT();
-  const types: SectionType[] = ['heading', 'markdown', 'figure', 'table', 'runs-summary', 'filter'];
+  const types: SectionType[] = ['heading', 'markdown', 'figure', 'table', 'runs-summary', 'filter', 'method'];
   return (
     <Select
       nativeArrow className="btn-sm report-add-select"
