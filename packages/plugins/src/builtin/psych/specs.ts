@@ -56,11 +56,26 @@ const psychometrics = defineSpec({
   ],
   run(input) {
     const items = matrix(input.header, input.rows);
-    const alpha = items.length > 1 ? cronbachAlpha(items) : null;
+    // A degenerate item set (too few subjects, a constant item, a singular
+    // correlation matrix) must be DISCLOSED, not thrown: the plugin still
+    // opens and still shows what it could and could not compute.
+    let alpha: ReturnType<typeof cronbachAlpha> | null = null;
+    let it: ReturnType<typeof itemTotalTests> = [];
+    let kmoRes: ReturnType<typeof kmo> | null = null;
+    const failures: Array<[string, string]> = [];
+    try {
+      alpha = items.length > 1 ? cronbachAlpha(items) : null;
+      it = itemTotalTests(items);
+      kmoRes = kmo(items);
+    } catch (error) {
+      failures.push([
+        `The reliability analysis could not be completed: ${error instanceof Error ? error.message : String(error)}`,
+        `信度分析未能完成：${error instanceof Error ? error.message : String(error)}`,
+      ]);
+    }
     const k = items[0]?.length ?? 0;
-    const it = itemTotalTests(items);
-    const kmoRes = kmo(items);
     const corrected = alpha?.itemTotalCorrelation ?? it.map((r) => r.r);
+    const kmoOverall = kmoRes?.overall ?? NaN;
     const factorMethod = String(input.params.factorMethod ?? 'principal-axis');
     const maxFactors = Math.max(1, Math.floor(Number(input.params.maxFactors ?? 1)));
     const alphaThreshold = Number(input.params.alphaThreshold ?? 0.7);
@@ -78,12 +93,13 @@ const psychometrics = defineSpec({
         `Cronbach α = ${alpha.alpha.toFixed(3)} 低于 ${alphaThreshold} 阈值，该量表内部一致性不足。`,
       ]);
     }
-    if (Number.isFinite(kmoRes.overall) && kmoRes.overall < 0.6) {
+    if (Number.isFinite(kmoOverall) && kmoOverall < 0.6) {
       warnings.push([
-        `The KMO of ${kmoRes.overall.toFixed(2)} is below 0.60 — the items do not support a factor solution.`,
-        `KMO 为 ${kmoRes.overall.toFixed(2)}，低于 0.60，条目不支持因子结构。`,
+        `The KMO of ${kmoOverall.toFixed(2)} is below 0.60 — the items do not support a factor solution.`,
+        `KMO 为 ${kmoOverall.toFixed(2)}，低于 0.60，条目不支持因子结构。`,
       ]);
     }
+    warnings.push(...failures);
     if (items.length < 30) {
       warnings.push([
         `Only ${items.length} respondent(s): reliability estimates are unstable at this sample size.`,
@@ -97,7 +113,7 @@ const psychometrics = defineSpec({
       metrics: [
         { key: 'cronbach_alpha', en: 'Cronbach α', zh: 'Cronbach α', value: alpha?.alpha ?? NaN },
         { key: 'mcdonald_omega', en: 'McDonald ω', zh: 'McDonald ω', value: omega },
-        { key: 'kmo', en: 'KMO', zh: 'KMO', value: kmoRes.overall },
+        { key: 'kmo', en: 'KMO', zh: 'KMO', value: kmoOverall },
         { key: 'items', en: 'Items', zh: '条目数', value: k },
         { key: 'respondents', en: 'Respondents', zh: '被试数', value: items.length },
         { key: 'factors_retained', en: 'Factors retained', zh: '保留因子数', value: solution.factors },

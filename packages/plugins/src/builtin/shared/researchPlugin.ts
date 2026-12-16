@@ -315,6 +315,53 @@ function movingAverage(values: number[], window: number): number[] {
   });
 }
 
+/**
+ * Replace a non-finite result value with the suite's "not computable"
+ * marker and say which one it was.
+ *
+ * A metric of ±Infinity is never a real finding — it is a division by zero
+ * or an overflow that escaped the kernel. Publishing it verbatim makes a
+ * broken computation look like an extreme result. The value becomes NaN
+ * ("not computable from this data") and the metric is named in a warning.
+ */
+export function sanitizeNonFinite(result: ResearchRunOutput): ResearchRunOutput {
+  const broken: string[] = [];
+  const metrics = result.metrics.map((m) => {
+    if (typeof m.value !== 'number') return m;
+    if (Number.isFinite(m.value)) return m;
+    broken.push(m.key);
+    return { ...m, value: NaN };
+  });
+  const cleanTable = result.table
+    ? {
+      ...result.table,
+      rows: result.table.rows.map((row) =>
+        row.map((cell) => (cell === Infinity || cell === -Infinity ? '' : cell))),
+    }
+    : undefined;
+  const cleanCsv = result.csv
+    ? {
+      ...result.csv,
+      rows: result.csv.rows.map((row) =>
+        row.map((cell) => (cell === Infinity || cell === -Infinity ? '' : cell))),
+    }
+    : undefined;
+  const warnings = [...(result.warnings ?? [])];
+  if (broken.length) {
+    warnings.push([
+      `${broken.length} value(s) could not be computed (division by zero or overflow) and are reported as “not available”: ${broken.join(', ')}.`,
+      `${broken.length} 个数值无法计算（除零或溢出），已标记为“不可用”：${broken.join('、')}。`,
+    ]);
+  }
+  return {
+    ...result,
+    metrics,
+    ...(cleanTable ? { table: cleanTable } : {}),
+    ...(cleanCsv ? { csv: cleanCsv } : {}),
+    warnings,
+  };
+}
+
 /** Apply the shared analysis controls to a kernel result (pure, deterministic). */
 export function postprocessResult(
   result: ResearchRunOutput,
@@ -388,6 +435,15 @@ export function postprocessResult(
       warnings.push([
         `Only ${prep.rowsUsed} row(s) remain — statistical conclusions are weak.`,
         `仅剩 ${prep.rowsUsed} 行数据，统计结论较为薄弱。`,
+      ]);
+    }
+    // A column without variation is a table-level fact every kernel cares
+    // about, so the shared layer discloses it once instead of leaving it to
+    // each plugin to notice.
+    if (prep.columnsConstant > 0 && prep.rowsUsed >= 4) {
+      warnings.push([
+        `${prep.columnsConstant} column(s) carry no variation — any statistic that needs spread (correlation, regression, dispersion) is undefined for them.`,
+        `有 ${prep.columnsConstant} 列没有变异，需要离散度的统计量（相关、回归、离散程度）对这些列无定义。`,
       ]);
     }
   }
@@ -704,7 +760,7 @@ export function createResearchPlugin(spec: ResearchSpec): Plugin {
         zh: this.zh,
       };
       try {
-        const raw = spec.run(input);
+        const raw = sanitizeNonFinite(spec.run(input));
         const withBootstrap = this.applyBootstrap(raw, input, prepared.rows);
         this.result = postprocessResult(withBootstrap, this.state, prepared.report);
         this.publish(this.result);

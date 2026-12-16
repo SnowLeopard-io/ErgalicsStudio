@@ -230,7 +230,11 @@ const symbolic = defineSpec({
   run(input) {
     const degree = finite(column(input, 'degree'));
     const coeffIn = finite(column(input, 'coefficient'));
-    const maxDeg = Math.max(0, ...degree.map((d) => Math.floor(Math.abs(d))));
+    // A polynomial of a million terms is not a polynomial, it is a typo:
+    // the degree is clamped so the coefficient array stays allocatable.
+    const MAX_DEGREE = 1024;
+    const rawDeg = degree.length ? Math.max(0, ...degree.map((d) => Math.floor(Math.abs(d)))) : 0;
+    const maxDeg = Math.min(MAX_DEGREE, rawDeg);
     const a = new Array<number>(maxDeg + 1).fill(0);
     degree.forEach((d, i) => {
       const k = Math.floor(Math.abs(d));
@@ -247,6 +251,13 @@ const symbolic = defineSpec({
     const numP = Math.sign(p) * (Math.abs(p) / g);
     const denQ = q / g;
     const xs = Array.from({ length: 60 }, (_, i) => -4 + i / 59 * 8);
+    const warnings: Array<[string, string]> = [];
+    if (rawDeg > MAX_DEGREE) {
+      warnings.push([
+        `The degree ${rawDeg} exceeds the ${MAX_DEGREE} limit; the polynomial was truncated.`,
+        `次数 ${rawDeg} 超过 ${MAX_DEGREE} 上限，多项式已被截断。`,
+      ]);
+    }
     return {
       metrics: [
         { key: 'degree', en: 'Degree', zh: '次数', value: a.length - 1 },
@@ -266,6 +277,7 @@ const symbolic = defineSpec({
         { key: 'ip', en: '∫p(x)dx', zh: '∫p(x)dx', points: xs.map((v) => ({ x: v, y: horner(integral, v) })), kind: 'line', color: '#5ee6d0' },
       ],
       csv: { baseName: 'math-symbolic', header: ['degree', 'coefficient', 'derivative', 'integral'], rows: a.map((v, i) => [i, v, deriv[i - 1] ?? 0, integral[i + 1] ?? 0]) },
+      ...(warnings.length ? { warnings } : {}),
     };
   },
 });

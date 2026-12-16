@@ -150,7 +150,9 @@ const fatigue = defineSpec({
     { stress: 320, cycles: 180000 }, { stress: 260, cycles: 900000 },
   ],
   generate: (seed) => synthetic(seed, 80, ['stress', 'cycles'], (rng, i) => {
-    const s = 520 - i * 16;
+    // The stress must stay positive: a negative stress has no meaning in a
+    // fatigue life and turns the Basquin law into NaN.
+    const s = 520 - i * 6;
     return [s, 1e12 * (s ** -3.2) * (0.9 + rng() * 0.2)];
   }),
   params: [num('targetStress', 'Design stress (MPa)', '设计应力 (MPa)', 300, 100, 600, 10)],
