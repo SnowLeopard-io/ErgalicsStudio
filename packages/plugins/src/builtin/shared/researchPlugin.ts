@@ -19,8 +19,7 @@ import type {
   PluginManifest,
   ValidatedDataPayload,
 } from '@ergalics/plugin-sdk';
-import { hashString, mulberry32 } from '@ergalics/plugin-sdk';
-import {
+import { hashString, mulberry32 } from '@ergalics/plugin-sdk';import {
   actionButton,
   actionFired,
   exportCanvasPng,
@@ -64,7 +63,8 @@ import {
 import { parseTable } from './stats-utils';
 import { readSeed } from './chartResearch';
 import { prepareTable, type DataPrepOptions, type PrepReport } from './dataPrep';
-import { ANALYSIS_PARAMS, PREP_PARAMS } from './researchParams';
+import { ANALYSIS_PARAMS, BOOTSTRAP_PARAMS, PREP_PARAMS } from './researchParams';
+import { quantile } from './numericGuards';
 
 /** Declarative column contract used to build the manifest dataSchema. */
 export interface ResearchColumn {
@@ -149,6 +149,14 @@ export interface ResearchSpec {
   generate?(seed: number): { header: string[]; rows: number[][] };
   /** Parameter definitions; `seed` and action buttons are appended by the shell. */
   params: ParamDefinition[];
+  /**
+   * The metric that represents this plugin's headline result.
+   *
+   * The paramboot puts its interval on this metric; without a declaration
+   * the first numeric metric is used, which is often a row count and carries
+   * no uncertainty at all.
+   */
+  primaryMetric?: string;
   /** Pure kernel — no DOM, no Math.random(), no host calls. */
   run(input: ResearchRunInput): ResearchRunOutput;
 }
@@ -158,8 +166,7 @@ const SERIES_COLORS = [CS.blue, CS.cyan, CS.amber, CS.violet, CS.green, CS.pink,
 /**
  * Effective semantic role of every column: the explicit `roles` map wins,
  * then the per-column `role`, then `value`.
- */
-export function rolesOf(spec: ResearchSpec): Record<string, string> {
+ */export function rolesOf(spec: ResearchSpec): Record<string, string> {
   const roles: Record<string, string> = {};
   for (const c of spec.columns) roles[c.name] = spec.roles?.[c.name] ?? c.role ?? 'value';
   for (const [name, role] of Object.entries(spec.roles ?? {})) roles[name] = role;
@@ -170,8 +177,7 @@ export function rolesOf(spec: ResearchSpec): Record<string, string> {
  * Resolve the shared data-preparation options from the parameter state.
  * Unknown or out-of-range values fall back to the documented defaults, so a
  * hand-edited project file can never push the kernel into a broken state.
- */
-export function prepOptionsFrom(
+ */export function prepOptionsFrom(
   state: Record<string, string | number | boolean>,
   roles?: Record<string, string>,
 ): DataPrepOptions {
@@ -189,6 +195,107 @@ export function prepOptionsFrom(
     normalization: (['none', 'zscore', 'minmax', 'robust'].includes(normalization)
       ? normalization : 'none') as DataPrepOptions['normalization'],
     ...(roles ? { roles } : {}),
+  };
+}
+
+/**
+ * Paramboot: a percentile interval for a kernel's headline statistic.
+ *
+ * The kernel is treated as a black box. Rows are resampled with replacement
+ * and the kernel is re-run on each resample; the distribution of the primary
+ * metric gives the interval. This is the same idea as R's `paramboot`, and it
+ * gives every plugin a defensible uncertainty statement without each kernel
+ * having to implement interval logic.
+ *
+ * The headline metric is the one the spec declares (`primaryMetric`). Without
+ * a declaration the first numeric metric that actually MOVES under resampling
+ * is used — a row count never moves, so it would otherwise be reported with a
+ * meaningless zero-width interval.
+ *
+ * Pure and deterministic: the resampling is driven by the run seed.
+ */
+export function paramboot(
+  spec: ResearchSpec,
+  input: ResearchRunInput,
+  rows: number[][],
+  options: { replicates: number; seed: number; confidenceLevel: number; metricKey?: string },
+): {
+  metricKey: string;
+  estimate: number;
+  ciLower: number;
+  ciUpper: number;
+  stdError: number;
+  validReplicates: number;
+  failedReplicates: number;
+} | null {
+  const replicates = Math.floor(options.replicates);
+  if (replicates < 20 || rows.length < 8) return null;
+  const rng = mulberry32((options.seed ^ 0x9e3779b9) >>> 0);
+  const base = spec.run(input);
+  const baseValues = new Map<string, number>();
+  for (const m of base.metrics) {
+    if (typeof m.value === 'number' && Number.isFinite(m.value)) baseValues.set(m.key, m.value);
+  }
+  if (baseValues.size === 0) return null;
+
+  const draws = new Map<string, number[]>();
+  const failedKeys = new Map<string, number>();
+  let failed = 0;
+  const n = rows.length;
+  for (let r = 0; r < replicates; r += 1) {
+    const sample: number[][] = new Array(n);
+    for (let i = 0; i < n; i += 1) sample[i] = rows[Math.floor(rng() * n)]!;
+    let out: ResearchRunOutput | null = null;
+    try {
+      out = spec.run({ ...input, rows: sample });
+    } catch {
+      failed += 1;
+      continue;
+    }
+    let produced = 0;
+    for (const m of out.metrics) {
+      if (typeof m.value !== 'number' || !Number.isFinite(m.value)) {
+        failedKeys.set(m.key, (failedKeys.get(m.key) ?? 0) + 1);
+        continue;
+      }
+      const list = draws.get(m.key) ?? [];
+      list.push(m.value);
+      draws.set(m.key, list);
+      produced += 1;
+    }
+    if (produced === 0) failed += 1;
+  }
+
+  // Choose the headline metric: the declared one, else the first numeric
+  // metric whose value actually varies under resampling.
+  let metricKey = options.metricKey ?? spec.primaryMetric;
+  if (!metricKey || !baseValues.has(metricKey)) {
+    metricKey = undefined;
+    for (const key of baseValues.keys()) {
+      const list = draws.get(key);
+      if (!list || list.length < 2) continue;
+      const lo = Math.min(...list);
+      const hi = Math.max(...list);
+      if (hi !== lo) { metricKey = key; break; }
+    }
+    metricKey = metricKey ?? baseValues.keys().next().value;
+  }
+  if (!metricKey) return null;
+
+  const list = draws.get(metricKey) ?? [];
+  if (list.length < 2) return null;
+  const estimate = baseValues.get(metricKey) ?? list[0]!;
+  const mean = list.reduce((s, v) => s + v, 0) / list.length;
+  const variance = list.reduce((s, v) => s + (v - mean) ** 2, 0) / (list.length - 1);
+  const alpha = (1 - options.confidenceLevel) / 2;
+  return {
+    metricKey,
+    estimate,
+    ciLower: quantile(list, alpha),
+    ciUpper: quantile(list, 1 - alpha),
+    stdError: Math.sqrt(variance),
+    validReplicates: list.length,
+    failedReplicates: failed + (failedKeys.get(metricKey) ?? 0),
   };
 }
 
@@ -468,7 +575,7 @@ export function createResearchPlugin(spec: ResearchSpec): Plugin {
     private api!: PluginApi;
     private ctx: ContainerCapabilities | null = null;
     private zh = false;
-    private state = initialState([...spec.params, ...PREP_PARAMS, ...ANALYSIS_PARAMS]);
+    private state = initialState([...spec.params, ...PREP_PARAMS, ...BOOTSTRAP_PARAMS, ...ANALYSIS_PARAMS]);
     // Data plugins start empty — never preload the synthetic sample. The
     // sample lives in examples/data and is opt-in via the sample dialog.
     private table: { header: string[]; rows: number[][] } | null = null;
@@ -520,6 +627,7 @@ export function createResearchPlugin(spec: ResearchSpec): Plugin {
       return [
         ...withValues(spec.params, this.state),
         ...withValues(PREP_PARAMS, this.state),
+        ...withValues(BOOTSTRAP_PARAMS, this.state),
         ...withValues(ANALYSIS_PARAMS, this.state),
         {
           key: 'seed',
@@ -548,7 +656,7 @@ export function createResearchPlugin(spec: ResearchSpec): Plugin {
       if (actionFired(params, 'run')) { this.run(); return; }
 
       let dirty = false;
-      for (const p of [...spec.params, ...PREP_PARAMS, ...ANALYSIS_PARAMS]) {
+      for (const p of [...spec.params, ...PREP_PARAMS, ...BOOTSTRAP_PARAMS, ...ANALYSIS_PARAMS]) {
         const raw = params[p.key];
         const current = this.state[p.key];
         if (p.type === 'range' || p.type === 'number') {
@@ -597,7 +705,8 @@ export function createResearchPlugin(spec: ResearchSpec): Plugin {
       };
       try {
         const raw = spec.run(input);
-        this.result = postprocessResult(raw, this.state, prepared.report);
+        const withBootstrap = this.applyBootstrap(raw, input, prepared.rows);
+        this.result = postprocessResult(withBootstrap, this.state, prepared.report);
         this.publish(this.result);
       } catch (error) {
         this.result = null;
@@ -606,6 +715,73 @@ export function createResearchPlugin(spec: ResearchSpec): Plugin {
         notify(this.api, 'error', message, message);
       }
       this.draw();
+    }
+
+    /**
+     * Add a paramboot interval for the kernel's headline statistic.
+     *
+     * The kernel is re-run on resampled rows; the distribution of the primary
+     * metric gives a percentile interval that is reproducible from the seed.
+     */
+    private applyBootstrap(
+      result: ResearchRunOutput,
+      input: ResearchRunInput,
+      rows: number[][],
+    ): ResearchRunOutput {
+      const replicates = Math.floor(Number(this.state.bootReplicates ?? 0));
+      if (replicates < 20 || rows.length < 8) return result;
+      const confidence = Math.min(0.999, Math.max(0.5, Number(this.state.bootConfidence ?? 0.95)));
+      const boot = paramboot(spec, input, rows, {
+        replicates,
+        seed: input.seed,
+        confidenceLevel: confidence,
+      });
+      if (!boot) return result;
+
+      const pct = (confidence * 100).toFixed(0);
+      const metrics: ResearchMetric[] = [
+        ...result.metrics,
+        {
+          key: `${boot.metricKey}_ci_low`,
+          en: `${boot.metricKey} lower ${pct}%`,
+          zh: `${boot.metricKey} ${pct}% 置信下限`,
+          value: boot.ciLower,
+        },
+        {
+          key: `${boot.metricKey}_ci_high`,
+          en: `${boot.metricKey} upper ${pct}%`,
+          zh: `${boot.metricKey} ${pct}% 置信上限`,
+          value: boot.ciUpper,
+        },
+        {
+          key: `${boot.metricKey}_boot_se`,
+          en: `${boot.metricKey} bootstrap SE`,
+          zh: `${boot.metricKey} Bootstrap 标准误`,
+          value: boot.stdError,
+        },
+        {
+          key: 'bootstrap_valid_replicates',
+          en: 'Valid bootstrap replicates',
+          zh: '有效 Bootstrap 次数',
+          value: boot.validReplicates,
+        },
+      ];
+      const warnings = [...(result.warnings ?? [])];
+      if (boot.failedReplicates > 0) {
+        warnings.push([
+          `${boot.failedReplicates} bootstrap replicate(s) produced no finite estimate and were excluded.`,
+          `${boot.failedReplicates} 次 Bootstrap 重抽样未能给出有限估计，已被剔除。`,
+        ]);
+      }
+      const width = Math.abs(boot.ciUpper - boot.ciLower);
+      const scale = Math.max(1e-12, Math.abs(boot.estimate));
+      if (width / scale > 10) {
+        warnings.push([
+          'The bootstrap interval is very wide relative to the estimate — the result is weakly determined by this sample.',
+          'Bootstrap 区间相对估计值非常宽，结果由当前样本的支撑很弱。',
+        ]);
+      }
+      return { ...result, metrics, warnings };
     }
 
     private publish(result: ResearchRunOutput) {

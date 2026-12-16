@@ -72,6 +72,32 @@ export const PREP_PARAMS: ParamDefinition[] = [
 ];
 
 /**
+ * Uncertainty controls.
+ *
+ * The research shell re-runs the kernel on resampled rows (a "paramboot") to
+ * put a percentile interval on the plugin's headline statistic. This is the
+ * same idea as R's `paramboot`: the kernel is treated as a black box, so any
+ * plugin gains an interval without writing interval code.
+ *
+ * The names carry a `boot` prefix so they never collide with a
+ * domain-specific `confidence` parameter declared by a spec.
+ */
+export const BOOTSTRAP_PARAMS: ParamDefinition[] = [
+  {
+    key: 'bootReplicates',
+    label: 'Bootstrap replicates',
+    labelI18n: { 'zh-CN': 'Bootstrap 重抽样次数', 'en-US': 'Bootstrap replicates' },
+    type: 'range', min: 0, max: 1000, step: 50, value: 0,
+  },
+  {
+    key: 'bootConfidence',
+    label: 'Bootstrap confidence',
+    labelI18n: { 'zh-CN': 'Bootstrap 置信水平', 'en-US': 'Bootstrap confidence' },
+    type: 'range', min: 0.5, max: 0.999, step: 0.005, value: 0.95,
+  },
+];
+
+/**
  * Output-side analysis controls. Applied to the kernel result by
  * `postprocessResult` so every plugin exposes the same reproducible knobs.
  */

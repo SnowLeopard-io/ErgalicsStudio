@@ -40,6 +40,7 @@ const cleaning = defineSpec({
   ],
   sample: [{ x: 1 }, { x: 2 }, { x: 3 }, { x: 100 }],
   generate: (seed) => synthetic(seed, 50, ['x'], (rng, i) => [i % 10 === 0 ? 100 : 5 + (rng() - 0.5) * 2]),
+  primaryMetric: 'outliers',
   params: [
     {
       key: 'method', label: 'Imputation', labelI18n: { 'zh-CN': '插补方法', 'en-US': 'Imputation' },
@@ -95,6 +96,7 @@ const regression = defineSpec({
     const a = rng() * 10; const b = rng() * 10;
     return [2 + 1.5 * a + 0.5 * b + (rng() - 0.5) * 2, a, b];
   }),
+  primaryMetric: 'r2',
   params: [
     {
       key: 'confidence', label: 'Confidence level', labelI18n: { 'zh-CN': '置信水平', 'en-US': 'Confidence level' },
@@ -235,6 +237,7 @@ const causal = defineSpec({
     const tr = rng() < 1 / (1 + Math.exp(-(cov - 2.5))) ? 1 : 0;
     return [tr, cov, 3 + 2 * cov + 2 * tr + (rng() - 0.5) * 2];
   }),
+  primaryMetric: 'att',
   params: [
     {
       key: 'trim', label: 'Propensity trimming', labelI18n: { 'zh-CN': '倾向得分截断', 'en-US': 'Propensity trimming' },
@@ -490,6 +493,7 @@ const survey = defineSpec({
     const h = (i % 4) + 1;
     return [h, Math.floor(i / 12) + 1, 1 + h * 0.5, 10 + h * 2 + (rng() - 0.5) * 6];
   }),
+  primaryMetric: 'mean',
   params: [],
   run(input) {
     const h = finite(column(input, 'strata'));
