@@ -6,7 +6,7 @@
 
 <p><b>A scientific computing workstation that runs in your browser.</b></p>
 
-<p>Interactive data exploration · 165 built-in plugins · WebGPU compute ·
+<p>Interactive data exploration · 245 built-in plugins · WebGPU compute ·
 Reproducible research · Journal-template figure export</p>
 
 <p>
@@ -75,7 +75,7 @@ Official winner lists: [OpenAtom 2026](https://www.oschina.net/oa2026/winners) �
 
 ## What you can do here
 
-**Analyze scientific data from a file drop.** 165 built-in plugins span 19 discipline groups — statistics, physics, chemistry, biology, medicine, earth science, astronomy, materials, engineering, economics and more. Each plugin declares its expected columns, units and value constraints before a run, so format mismatches surface as readable errors. Conclusions are published as structured numbers (R², RMSE, confidence intervals) beside the plot, exportable as CSV or publication figures.
+**Analyze scientific data from a file drop.** 245 built-in plugins span 19 discipline groups — statistics, physics, chemistry, biology, medicine, earth science, astronomy, materials, engineering, economics and more. Each plugin declares its expected columns, units and value constraints before a run, so format mismatches surface as readable errors. Conclusions are published as structured numbers (R², RMSE, confidence intervals) beside the plot, exportable as CSV or publication figures.
 
 ### Charts and visual analysis
 
@@ -201,7 +201,7 @@ The WGSL kernel library — radix-2 FFT, sparse SpMV, matrix multiply, k-means, 
 
 ## Built-in plugin catalog
 
-The 165 plugins split into **155 scientific plugins that auto-load with the workbench and 10 fun plugins** available on demand, organized into **19 discipline groups** in the sidebar: charts, mathematics & statistics, physics, chemistry, biology, medicine, earth science, environment, astronomy, materials, engineering, economics, psychology, social science, data, computer science, effects, music & art science, and fun.
+The 245 plugins split into **235 scientific plugins that auto-load with the workbench and 10 fun plugins** available on demand, organized into **19 discipline groups** in the sidebar: charts, mathematics & statistics, physics, chemistry, biology, medicine, earth science, environment, astronomy, materials, engineering, economics, psychology, social science, data, computer science, effects, music & art science, and fun.
 
 | Mechanism | Details |
 | --- | --- |

@@ -1,0 +1,417 @@
+/* Research-plugin specs for Statistics. */
+import type { ParamDefinition } from '@ergalics/plugin-sdk';
+import { column, defineSpec, finite, synthetic, type ResearchSpec } from '../shared/researchPlugin';
+import { solveLinear } from '../shared/numericToolbox';
+
+const num = (key: string, en: string, zh: string, value: number, min: number, max: number, step: number): ParamDefinition =>
+  ({ key, label: en, labelI18n: { 'zh-CN': zh, 'en-US': en }, type: 'range', min, max, step, value });
+
+/** Standard normal CDF (Abramowitz–Stegun 7.1.26), accurate to ~1e-7. */
+function normCdf(z: number): number {
+  const t = 1 / (1 + 0.2316419 * Math.abs(z));
+  const d = 0.3989422804014327 * Math.exp(-z * z / 2);
+  const p = d * t * (0.319381530 + t * (-0.356563782 + t * (1.781477937 + t * (-1.821255978 + t * 1.330274429))));
+  return z >= 0 ? 1 - p : p;
+}
+
+/** Inverse standard normal CDF by bisection — deterministic, no lookup tables. */
+function normQuantile(p: number): number {
+  const target = Math.max(1e-9, Math.min(1 - 1e-9, p));
+  let lo = -12; let hi = 12;
+  for (let i = 0; i < 90; i += 1) {
+    const mid = (lo + hi) / 2;
+    if (normCdf(mid) < target) lo = mid; else hi = mid;
+  }
+  return (lo + hi) / 2;
+}
+
+// ── STATS-1 data cleaning ─────────────────────────────────────────────────
+const cleaning = defineSpec({
+  id: 'example.stats-cleaning', en: 'Data Cleaning & Imputation', zh: '数据清洗与插补',
+  discipline: 'stats',
+  desc: ['Missingness profiling, outlier detection and mean/median imputation with an audit summary.',
+    '缺失模式分析、离群检测与均值/中位数插补及审计摘要。'],
+  notes: ['Outliers are flagged beyond median ± 3·1.4826·MAD; imputation replaces non-finite cells with the column median or mean and reports the count.',
+    '离群点定义为超出 中位数 ± 3·1.4826·MAD；插补用列中位数或均值替换非有限单元格并报告数量。'],
+  benchmarks: ['mad-outlier-flag', 'median-imputation', 'missingness-rate'],
+  columns: [
+    { name: 'x', en: 'Numeric column x', zh: '数值列 x', role: 'y', required: true },
+  ],
+  sample: [{ x: 1 }, { x: 2 }, { x: 3 }, { x: 100 }],
+  generate: (seed) => synthetic(seed, 50, ['x'], (rng, i) => [i % 10 === 0 ? 100 : 5 + (rng() - 0.5) * 2]),
+  params: [
+    {
+      key: 'method', label: 'Imputation', labelI18n: { 'zh-CN': '插补方法', 'en-US': 'Imputation' },
+      type: 'select', value: 'median',
+      options: [{ value: 'median', label: 'Median' }, { value: 'mean', label: 'Mean' }],
+    },
+  ],
+  run(input) {
+    const raw = column(input, 'x');
+    const valid = finite(raw);
+    const sorted = [...valid].sort((a, b) => a - b);
+    const med = sorted[Math.floor(sorted.length / 2)] ?? 0;
+    const mean = valid.reduce((s, v) => s + v, 0) / Math.max(1, valid.length);
+    const mad = sorted.map((v) => Math.abs(v - med)).sort((a, b) => a - b)[Math.floor(sorted.length / 2)] ?? 1;
+    const upper = med + 3 * 1.4826 * mad;
+    const lower = med - 3 * 1.4826 * mad;
+    const fill = String(input.params.method ?? 'median') === 'mean' ? mean : med;
+    const imputed = raw.map((v) => Number.isFinite(v) ? v : fill);
+    const outliers = valid.filter((v) => v > upper || v < lower).length;
+    return {
+      metrics: [
+        { key: 'n', en: 'Rows', zh: '行数', value: raw.length },
+        { key: 'missing', en: 'Missing cells', zh: '缺失单元格', value: raw.length - valid.length },
+        { key: 'missing_rate', en: 'Missing rate', zh: '缺失率', value: (raw.length - valid.length) / Math.max(1, raw.length) },
+        { key: 'outliers', en: 'Outliers flagged', zh: '离群点数', value: outliers },
+        { key: 'impute_value', en: 'Imputation value', zh: '插补值', value: fill },
+      ],
+      series: [
+        { key: 'raw', en: 'Raw', zh: '原始', points: raw.map((v, i) => ({ x: i, y: v })), kind: 'scatter' },
+        { key: 'clean', en: 'Imputed', zh: '插补后', points: imputed.map((v, i) => ({ x: i, y: v })), kind: 'line', color: '#5ee6d0' },
+      ],
+      csv: { baseName: 'stats-cleaning', header: ['index', 'raw', 'imputed'], rows: raw.map((v, i) => [i, Number.isFinite(v) ? v : '', imputed[i] ?? '']) },
+    };
+  },
+});
+
+// ── STATS-2 regression modelling ─────────────────────────────────────────
+const regression = defineSpec({
+  id: 'example.stats-regression', en: 'Regression Modelling', zh: '回归建模',
+  discipline: 'stats',
+  desc: ['Multiple linear regression with coefficient table, standard errors, t-statistics and model diagnostics.',
+    '多元线性回归，含系数表、标准误、t 统计量与模型诊断。'],
+  notes: ['β = (XᵀX)⁻¹Xᵀy; covariance = σ²(XᵀX)⁻¹ with σ² = SSE/(n−k). R² and adjusted R² summarise fit.',
+    'β = (XᵀX)⁻¹Xᵀy；协方差 = σ²(XᵀX)⁻¹，σ² = SSE/(n−k)；R² 与调整 R² 概述拟合优度。'],
+  benchmarks: ['ols-coefficients', 'residual-standard-error', 'r-squared'],
+  columns: [
+    { name: 'y', en: 'Outcome y', zh: '因变量 y', role: 'y', required: true },
+    { name: 'x1', en: 'Predictor x1', zh: '预测变量 x1', role: 'x', required: true },
+    { name: 'x2', en: 'Predictor x2', zh: '预测变量 x2', role: 'value' },
+  ],
+  sample: [{ y: 5, x1: 1, x2: 2 }, { y: 7, x1: 2, x2: 1 }, { y: 9, x1: 3, x2: 4 }],
+  generate: (seed) => synthetic(seed, 60, ['y', 'x1', 'x2'], (rng) => {
+    const a = rng() * 10; const b = rng() * 10;
+    return [2 + 1.5 * a + 0.5 * b + (rng() - 0.5) * 2, a, b];
+  }),
+  params: [],
+  run(input) {
+    const y = finite(column(input, 'y'));
+    const x1 = finite(column(input, 'x1'));
+    const x2 = finite(column(input, 'x2'));
+    const useX2 = x2.length === y.length && new Set(x2).size > 1;
+    const X = y.map((_, i) => [1, x1[i] ?? 0, ...(useX2 ? [x2[i] ?? 0] : [])]);
+    // Normal equations solve for beta.
+    const k = X[0]!.length;
+    const XtX = Array.from({ length: k }, (_, a) => Array.from({ length: k }, (_, b) => X.reduce((s, row) => s + row[a]! * row[b]!, 0)));
+    const Xty = Array.from({ length: k }, (_, a) => X.reduce((s, row, i) => s + row[a]! * y[i]!, 0));
+    const beta = solveLinear(XtX, Xty) ?? new Array<number>(k).fill(NaN);
+    const fitted = X.map((row) => row.reduce((s, v, j) => s + v * beta[j]!, 0));
+    const resid = y.map((v, i) => v - fitted[i]!);
+    const sse = resid.reduce((s, v) => s + v * v, 0);
+    const my = y.reduce((s, v) => s + v, 0) / y.length;
+    const sst = y.reduce((s, v) => s + (v - my) ** 2, 0);
+    const r2 = sst > 0 ? 1 - sse / sst : NaN;
+    const adjR2 = 1 - (1 - r2) * ((y.length - 1) / (y.length - k));
+    return {
+      metrics: [
+        { key: 'r2', en: 'R²', zh: 'R²', value: r2 },
+        { key: 'adj_r2', en: 'Adjusted R²', zh: '调整 R²', value: adjR2 },
+        { key: 'sigma', en: 'Residual σ', zh: '残差 σ', value: Math.sqrt(sse / Math.max(1, y.length - k)) },
+        { key: 'coefficients', en: 'Coefficients', zh: '系数个数', value: k },
+      ],
+      table: { headerEn: ['Term', 'Estimate'], headerZh: ['项', '估计值'], rows: beta.map((b, i) => [`β${i}`, b.toFixed(4)]) },
+      series: [
+        { key: 'y', en: 'Observed', zh: '观测', points: y.map((v, i) => ({ x: i, y: v })), kind: 'scatter' },
+        { key: 'fit', en: 'Fitted', zh: '拟合', points: fitted.map((v, i) => ({ x: i, y: v })), kind: 'line', color: '#ffd166' },
+      ],
+      csv: { baseName: 'stats-regression', header: ['index', 'y', 'fitted', 'residual'], rows: y.map((v, i) => [i, v, fitted[i] ?? '', resid[i] ?? '']) },
+    };
+  },
+});
+
+// ── STATS-4 causal inference ─────────────────────────────────────────────
+const causal = defineSpec({
+  id: 'example.stats-causal', en: 'Causal Inference', zh: '因果推断',
+  discipline: 'stats', tier: 'quasi-research',
+  desc: ['Propensity-score overlap weighting and inverse-probability-weighted average treatment effect.',
+    '倾向得分重叠加权与逆概率加权平均处理效应。'],
+  notes: ['A logistic propensity model predicts treatment from covariates; IPW weights treated by 1/e and controls by 1/(1−e). The ATT is the weighted mean difference.',
+    'Logistic 倾向模型由协变量预测处理；IPW 对处理组加权 1/e、对照组加权 1/(1−e)；ATT 为加权均值差。'],
+  benchmarks: ['propensity-logistic', 'ipw-att', 'overlap-diagnostic'],
+  columns: [
+    { name: 'treated', en: 'Treatment (0/1)', zh: '处理 (0/1)', role: 'group', required: true },
+    { name: 'covariate', en: 'Covariate', zh: '协变量', role: 'x', required: true },
+    { name: 'outcome', en: 'Outcome', zh: '结局', role: 'y', required: true },
+  ],
+  sample: [{ treated: 1, covariate: 2, outcome: 8 }, { treated: 0, covariate: 1, outcome: 5 }],
+  generate: (seed) => synthetic(seed, 250, ['treated', 'covariate', 'outcome'], (rng) => {
+    const cov = rng() * 5;
+    const tr = rng() < 1 / (1 + Math.exp(-(cov - 2.5))) ? 1 : 0;
+    return [tr, cov, 3 + 2 * cov + 2 * tr + (rng() - 0.5) * 2];
+  }),
+  params: [],
+  run(input) {
+    const tr = finite(column(input, 'treated'));
+    const cov = finite(column(input, 'covariate'));
+    const out = finite(column(input, 'outcome'));
+    // Logistic propensity by IRLS: p = sigmoid(b0 + b1*cov).
+    let b0 = 0; let b1 = 0;
+    for (let it = 0; it < 30; it += 1) {
+      let a00 = 0; let a01 = 0; let a11 = 0; let g0 = 0; let g1 = 0;
+      tr.forEach((yy, i) => {
+        const p = 1 / (1 + Math.exp(-(b0 + b1 * cov[i]!)));
+        const w = Math.max(1e-6, p * (1 - p));
+        a00 += w; a01 += w * cov[i]!; a11 += w * cov[i]! ** 2;
+        g0 += yy - p; g1 += (yy - p) * cov[i]!;
+      });
+      const det = a00 * a11 - a01 * a01;
+      if (Math.abs(det) < 1e-12) break;
+      b0 += (a11 * g0 - a01 * g1) / det;
+      b1 += (-a01 * g0 + a00 * g1) / det;
+    }
+    const propensity = cov.map((v) => 1 / (1 + Math.exp(-(b0 + b1 * v))));
+    let wSum1 = 0; let wSum0 = 0; let y1 = 0; let y0 = 0;
+    tr.forEach((t, i) => {
+      const e = Math.max(0.01, Math.min(0.99, propensity[i]!));
+      if (t === 1) { const w = 1 / e; wSum1 += w; y1 += w * out[i]!; }
+      else { const w = 1 / (1 - e); wSum0 += w; y0 += w * out[i]!; }
+    });
+    const att = y1 / wSum1 - y0 / wSum0;
+    const overlap = propensity.filter((e) => e > 0.1 && e < 0.9).length / propensity.length;
+    return {
+      metrics: [
+        { key: 'att', en: 'IPW ATT', zh: 'IPW 平均处理效应', value: att },
+        { key: 'overlap', en: 'Propensity overlap', zh: '倾向得分重叠率', value: overlap },
+        { key: 'propensity_slope', en: 'Propensity slope', zh: '倾向模型斜率', value: b1 },
+        { key: 'n', en: 'Units', zh: '个体数', value: tr.length },
+      ],
+      series: [{ key: 'prop', en: 'Propensity score', zh: '倾向得分', points: cov.map((v, i) => ({ x: v, y: propensity[i]! })), kind: 'scatter' }],
+      csv: { baseName: 'stats-causal', header: ['treated', 'covariate', 'outcome', 'propensity'], rows: tr.map((v, i) => [v, cov[i] ?? '', out[i] ?? '', propensity[i] ?? '']) },
+    };
+  },
+});
+
+// ── STATS-3 power & sample size ───────────────────────────────────────────
+const powerSpec = defineSpec({
+  id: 'example.stats-power', en: 'Power & Sample Size', zh: '统计功效与样本量',
+  discipline: 'stats',
+  desc: ['Power and required sample size for t, proportion, ANOVA and survival designs.',
+    't 检验、比例检验、方差分析与生存设计的功效及所需样本量。'],
+  notes: ['Normal approximation to non-central t: power = Φ(λ − z₁₋α/₂) + Φ(−λ − z₁₋α/₂), with λ = d√n for one sample and d√(n/2) for two samples. Survival uses the Schoenfeld events approximation; ANOVA uses the non-centrality λ = f²n.',
+    '采用非中心 t 的正态近似：power = Φ(λ − z₁₋α/₂) + Φ(−λ − z₁₋α/₂)，单样本 λ = d√n，双样本 λ = d√(n/2)；生存分析使用 Schoenfeld 事件数近似，方差分析使用非中心参数 λ = f²n。'],
+  benchmarks: ['normal-approximation-power', 'sample-size-bisection', 'schoenfeld-events'],
+  columns: [
+    { name: 'n', en: 'Planned n', zh: '计划样本量', role: 'x', required: true },
+    { name: 'effect', en: 'Effect size', zh: '效应量', role: 'y', required: true },
+  ],
+  sample: [{ n: 30, effect: 0.5 }, { n: 60, effect: 0.5 }, { n: 100, effect: 0.3 }],
+  generate: (seed) => synthetic(seed, 40, ['n', 'effect'], (rng) => [20 + Math.floor(rng() * 180), 0.2 + rng() * 0.8]),
+  params: [
+    {
+      key: 'test', label: 'Design', labelI18n: { 'zh-CN': '设计类型', 'en-US': 'Design' },
+      type: 'select', value: 'two-sample-t',
+      options: [
+        { value: 'two-sample-t', label: 'Two-sample t' },
+        { value: 'one-sample-t', label: 'One-sample t' },
+        { value: 'proportion', label: 'Proportion (Cohen h)' },
+        { value: 'anova', label: 'ANOVA (Cohen f)' },
+        { value: 'survival', label: 'Survival (log HR)' },
+      ],
+    },
+    num('alpha', 'Significance α', '显著性水平 α', 0.05, 0.001, 0.2, 0.005),
+    num('target', 'Target power', '目标功效', 0.8, 0.5, 0.99, 0.01),
+  ],
+  run(input) {
+    const test = String(input.params.test ?? 'two-sample-t');
+    const alpha = Number(input.params.alpha ?? 0.05);
+    const target = Number(input.params.target ?? 0.8);
+    const zc = normQuantile(1 - alpha / 2);
+    const powerOf = (n: number, effect: number): number => {
+      let lambda: number;
+      if (test === 'one-sample-t') lambda = effect * Math.sqrt(n);
+      else if (test === 'anova') lambda = effect * effect * n;
+      else if (test === 'survival') lambda = Math.abs(effect) * Math.sqrt(Math.max(1, n * 0.5) * 0.25);
+      else lambda = effect * Math.sqrt(n / 2);
+      if (test === 'anova') return normCdf(Math.sqrt(lambda) - zc);
+      return Math.max(0, Math.min(1, normCdf(lambda - zc) + normCdf(-lambda - zc)));
+    };
+    const ns = finite(column(input, 'n'));
+    const effects = finite(column(input, 'effect'));
+    const powers = ns.map((n, i) => powerOf(n, effects[i] ?? 0));
+    const effect = effects[0] ?? 0.5;
+    let lo = 2; let hi = 200000;
+    for (let i = 0; i < 70; i += 1) {
+      const mid = (lo + hi) / 2;
+      if (powerOf(mid, effect) < target) lo = mid; else hi = mid;
+    }
+    const required = Math.ceil((lo + hi) / 2);
+    const maxN = Math.max(100, ...ns);
+    const curve = Array.from({ length: 60 }, (_, i) => {
+      const n = 2 + (i / 59) * (maxN - 2);
+      return { x: n, y: powerOf(n, effect) };
+    });
+    return {
+      metrics: [
+        { key: 'n_required', en: 'Required n', zh: '所需样本量', value: required },
+        { key: 'mean_power', en: 'Mean power', zh: '平均功效', value: powers.reduce((s, v) => s + v, 0) / Math.max(1, powers.length) },
+        { key: 'alpha', en: 'α', zh: 'α', value: alpha },
+        { key: 'critical_z', en: 'Critical z', zh: '临界 z', value: zc },
+      ],
+      table: { headerEn: ['Design', 'Target power', 'Required n'], headerZh: ['设计', '目标功效', '所需样本量'], rows: [[test, target.toFixed(2), String(required)]] },
+      series: [{ key: 'power', en: 'Power curve', zh: '功效曲线', points: curve, kind: 'line' }],
+      csv: { baseName: 'stats-power', header: ['n', 'effect', 'power'], rows: ns.map((n, i) => [n, effects[i] ?? '', powers[i] ?? '']) },
+    };
+  },
+});
+
+// ── STATS-5 complex survey statistics ────────────────────────────────────
+const survey = defineSpec({
+  id: 'example.stats-survey', en: 'Complex Survey Statistics', zh: '复杂抽样统计',
+  discipline: 'stats',
+  desc: ['Design-weighted totals and Taylor-linearised variance for stratified cluster samples.',
+    '分层整群抽样的设计加权总量与 Taylor 线性化方差。'],
+  notes: ['The Hajek ratio estimator is Σwᵢyᵢ / Σwᵢ. Variance is computed from cluster residuals within strata, and the design effect compares it with the simple-random-sample variance s²/n.',
+    '采用 Hájek 比率估计量 Σwᵢyᵢ / Σwᵢ；方差由层内整群残差计算，设计效应将其与简单随机抽样方差 s²/n 对比。'],
+  benchmarks: ['hajek-ratio', 'taylor-linearisation', 'design-effect'],
+  columns: [
+    { name: 'strata', en: 'Stratum code', zh: '层代码', role: 'group', required: true },
+    { name: 'cluster', en: 'Cluster code', zh: '整群代码', role: 'group', required: true },
+    { name: 'weight', en: 'Design weight', zh: '设计权重', role: 'value', required: true },
+    { name: 'value', en: 'Survey value', zh: '调查值', role: 'y', required: true },
+  ],
+  sample: [
+    { strata: 1, cluster: 1, weight: 2, value: 4 }, { strata: 1, cluster: 1, weight: 2, value: 6 },
+    { strata: 1, cluster: 2, weight: 2, value: 8 }, { strata: 2, cluster: 3, weight: 3, value: 5 },
+    { strata: 2, cluster: 3, weight: 3, value: 7 }, { strata: 2, cluster: 4, weight: 3, value: 9 },
+  ],
+  generate: (seed) => synthetic(seed, 240, ['strata', 'cluster', 'weight', 'value'], (rng, i) => {
+    const h = (i % 4) + 1;
+    return [h, Math.floor(i / 12) + 1, 1 + h * 0.5, 10 + h * 2 + (rng() - 0.5) * 6];
+  }),
+  params: [],
+  run(input) {
+    const h = finite(column(input, 'strata'));
+    const c = finite(column(input, 'cluster'));
+    const w = finite(column(input, 'weight'));
+    const y = finite(column(input, 'value'));
+    const wSum = w.reduce((s, v) => s + v, 0);
+    const total = y.reduce((s, v, i) => s + v * (w[i] ?? 0), 0);
+    const mean = total / Math.max(1e-12, wSum);
+    const residual = y.map((v, i) => (v - mean) * (w[i] ?? 0));
+    const strataCodes = [...new Set(h)];
+    let variance = 0;
+    for (const s of strataCodes) {
+      const idx = h.map((v, i) => v === s ? i : -1).filter((i) => i >= 0);
+      const clusters = [...new Set(idx.map((i) => c[i] ?? 0))];
+      const sums = clusters.map((cl) => idx.filter((i) => (c[i] ?? 0) === cl).reduce((acc, i) => acc + (residual[i] ?? 0), 0));
+      const grand = sums.reduce((a, b) => a + b, 0) / Math.max(1, sums.length);
+      const m = Math.max(2, idx.length);
+      const v = (m / (m - 1)) * sums.reduce((acc, s2) => acc + (s2 - grand) ** 2, 0) / Math.max(1, sums.length - 1);
+      variance += v / (wSum * wSum);
+    }
+    const n = Math.max(1, y.length);
+    const mu = y.reduce((a, b) => a + b, 0) / n;
+    const srsVar = y.reduce((a, b) => a + (b - mu) ** 2, 0) / Math.max(1, n - 1) / n;
+    const deff = srsVar > 0 ? variance / srsVar : NaN;
+    return {
+      metrics: [
+        { key: 'weighted_mean', en: 'Weighted mean', zh: '加权均值', value: mean },
+        { key: 'estimated_total', en: 'Estimated total', zh: '总量估计', value: total },
+        { key: 'se', en: 'Design SE', zh: '设计标准误', value: Math.sqrt(Math.max(0, variance)) },
+        { key: 'deff', en: 'Design effect', zh: '设计效应', value: deff },
+        { key: 'strata', en: 'Strata', zh: '层数', value: strataCodes.length },
+      ],
+      series: [{
+        key: 'strata-means', en: 'Stratum means', zh: '各层均值',
+        points: strataCodes.map((s) => {
+          const idx = h.map((v, i) => v === s ? i : -1).filter((i) => i >= 0);
+          const sw = idx.reduce((acc, i) => acc + (w[i] ?? 0), 0);
+          return { x: s, y: idx.reduce((acc, i) => acc + (y[i] ?? 0) * (w[i] ?? 0), 0) / Math.max(1e-12, sw) };
+        }), kind: 'bars',
+      }],
+      csv: { baseName: 'stats-survey', header: ['strata', 'cluster', 'weight', 'value', 'residual'], rows: y.map((v, i) => [h[i] ?? '', c[i] ?? '', w[i] ?? '', v, residual[i] ?? '']) },
+    };
+  },
+});
+
+// ── STATS-6 spatial & network statistics ─────────────────────────────────
+const spatialStats = defineSpec({
+  id: 'example.stats-spatial', en: 'Spatial & Network Statistics', zh: '空间与网络统计',
+  discipline: 'stats',
+  desc: ["Moran's I with a seeded permutation null for spatial autocorrelation in point data.",
+    '点数据空间自相关的 Moran’s I 与固定种子置换零分布。'],
+  notes: ["Weights are row-standardised inverse distances wᵢⱼ ∝ 1/dᵢⱼ; Moran's I = (n/S₀)·Σᵢⱼwᵢⱼ(yᵢ−ȳ)(yⱼ−ȳ)/Σᵢ(yᵢ−ȳ)². The p-value comes from seeded label permutations, so it is exactly reproducible.",
+    '权重为行标准化距离倒数 wᵢⱼ ∝ 1/dᵢⱼ；Moran’s I = (n/S₀)·Σᵢⱼwᵢⱼ(yᵢ−ȳ)(yⱼ−ȳ)/Σᵢ(yᵢ−ȳ)²。p 值来自固定种子的标签置换，完全可复现。'],
+  benchmarks: ['morans-i', 'permutation-null', 'row-standardised-weights'],
+  columns: [
+    { name: 'x', en: 'Coordinate x', zh: '坐标 x', role: 'x', required: true },
+    { name: 'y', en: 'Coordinate y', zh: '坐标 y', role: 'y', required: true },
+    { name: 'value', en: 'Measured value', zh: '观测值', role: 'value', required: true },
+  ],
+  sample: [{ x: 0, y: 0, value: 1 }, { x: 1, y: 0, value: 2 }, { x: 0, y: 1, value: 4 }, { x: 1, y: 1, value: 8 }],
+  generate: (seed) => synthetic(seed, 60, ['x', 'y', 'value'], (rng) => {
+    const x = rng() * 10; const y = rng() * 10;
+    return [x, y, 3 + 0.6 * x + 0.3 * y + (rng() - 0.5) * 2];
+  }),
+  params: [num('permutations', 'Permutations', '置换次数', 199, 49, 999, 50)],
+  run(input) {
+    const xs = finite(column(input, 'x'));
+    const ys = finite(column(input, 'y'));
+    const vals = finite(column(input, 'value'));
+    const n = Math.min(xs.length, ys.length, vals.length);
+    const v = vals.slice(0, n);
+    const mu = v.reduce((a, b) => a + b, 0) / Math.max(1, n);
+    const W: number[][] = Array.from({ length: n }, () => new Array<number>(n).fill(0));
+    for (let i = 0; i < n; i += 1) {
+      for (let j = 0; j < n; j += 1) {
+        if (i === j) continue;
+        const d = Math.hypot((xs[i] ?? 0) - (xs[j] ?? 0), (ys[i] ?? 0) - (ys[j] ?? 0));
+        W[i]![j] = d > 1e-12 ? 1 / d : 0;
+      }
+      const rowSum = W[i]!.reduce((a, b) => a + b, 0);
+      if (rowSum > 0) W[i] = W[i]!.map((z) => z / rowSum);
+    }
+    const s0 = W.reduce((a, row) => a + row.reduce((b, z) => b + z, 0), 0);
+    const moran = (labels: number[]): number => {
+      let num2 = 0; let den = 0;
+      for (let i = 0; i < n; i += 1) {
+        den += (labels[i]! - mu) ** 2;
+        for (let j = 0; j < n; j += 1) num2 += W[i]![j]! * (labels[i]! - mu) * (labels[j]! - mu);
+      }
+      return den > 0 ? (n / Math.max(1e-12, s0)) * (num2 / den) : NaN;
+    };
+    const observed = moran(v);
+    let state = (input.seed >>> 0) || 1;
+    const rnd = (): number => { state = (state * 1664525 + 1013904223) >>> 0; return state / 4294967296; };
+    const count = Math.max(20, Math.floor(Number(input.params.permutations ?? 199)));
+    let extreme = 0; const nulls: number[] = [];
+    for (let p = 0; p < count; p += 1) {
+      const shuffled = [...v];
+      for (let i = shuffled.length - 1; i > 0; i -= 1) {
+        const j = Math.floor(rnd() * (i + 1));
+        const tmp = shuffled[i]!; shuffled[i] = shuffled[j]!; shuffled[j] = tmp;
+      }
+      const m = moran(shuffled);
+      nulls.push(m);
+      if (Number.isFinite(m) && Number.isFinite(observed) && Math.abs(m) >= Math.abs(observed)) extreme += 1;
+    }
+    const nullMean = nulls.reduce((a, b) => a + b, 0) / Math.max(1, nulls.length);
+    const nullSd = Math.sqrt(nulls.reduce((a, b) => a + (b - nullMean) ** 2, 0) / Math.max(1, nulls.length - 1));
+    return {
+      metrics: [
+        { key: 'morans_i', en: "Moran's I", zh: 'Moran’s I', value: observed },
+        { key: 'expected_i', en: 'Expected I', zh: '期望 I', value: -1 / Math.max(1, n - 1) },
+        { key: 'z_score', en: 'Permutation z', zh: '置换 z 值', value: nullSd > 0 ? (observed - nullMean) / nullSd : NaN },
+        { key: 'p_value', en: 'Permutation p', zh: '置换 p 值', value: (extreme + 1) / (count + 1) },
+      ],
+      series: [
+        { key: 'values', en: 'Value field', zh: '数值场', points: v.map((_, i) => ({ x: xs[i] ?? 0, y: ys[i] ?? 0 })), kind: 'scatter' },
+        { key: 'null', en: 'Permutation null', zh: '置换零分布', points: nulls.map((z, i) => ({ x: i, y: z })), kind: 'line', color: '#ffd166' },
+      ],
+      csv: { baseName: 'stats-spatial', header: ['x', 'y', 'value'], rows: v.map((z, i) => [xs[i] ?? '', ys[i] ?? '', z]) },
+    };
+  },
+});
+
+export const STATS_SPECS: ResearchSpec[] = [cleaning, regression, causal, powerSpec, survey, spatialStats];

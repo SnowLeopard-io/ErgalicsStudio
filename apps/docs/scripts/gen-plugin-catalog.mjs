@@ -91,6 +91,51 @@ const plugins = entries.map((entry) => {
   };
 });
 
+// ---- 2b. declarative research plugins (one specs.ts per discipline) ------
+// These are registered as a spread in index.ts, so they have no individual
+// manifest.ts to parse. Read the specs directly instead.
+function quotedStrings(source, field) {
+  const start = source.search(new RegExp(`\\b${field}:\\s*\\[`));
+  if (start < 0) return [];
+  const open = source.indexOf('[', start);
+  let depth = 0;
+  let end = open;
+  for (; end < source.length; end += 1) {
+    if (source[end] === '[') depth += 1;
+    else if (source[end] === ']') { depth -= 1; if (depth === 0) break; }
+  }
+  const out = [];
+  for (const m of source.slice(open + 1, end).matchAll(/(['"])((?:\\.|(?!\1).)*)\1/g)) {
+    out.push(m[2].replace(/\\(['"])/g, '$1'));
+  }
+  return out;
+}
+
+const knownIds = new Set(plugins.map((p) => p.id));
+for (const dir of readdirSync(BUILTIN_DIR, { withFileTypes: true })) {
+  if (!dir.isDirectory()) continue;
+  const file = path.join(BUILTIN_DIR, dir.name, 'specs.ts');
+  if (!existsSync(file)) continue;
+  const source = read(file);
+  const blocks = source.split(/\n(?=\s*const \w+(?:\s*=\s*defineSpec|:\s*ResearchSpec\s*=\s*\{))/).slice(1);
+  for (const block of blocks) {
+    const id = /id:\s*'([^']+)'/.exec(block)?.[1];
+    if (!id || knownIds.has(id)) continue;
+    knownIds.add(id);
+    const en = /en:\s*'([^']*)'/.exec(block)?.[1] ?? id;
+    const zh = /zh:\s*'([^']*)'/.exec(block)?.[1] ?? en;
+    const desc = quotedStrings(block, 'desc');
+    plugins.push({
+      id,
+      autoload: true,
+      zh,
+      en,
+      zhDesc: /descZh:\s*'([^']*)'/.exec(block)?.[1] ?? desc[1] ?? '',
+      enDesc: /descEn:\s*'([^']*)'/.exec(block)?.[1] ?? desc[0] ?? '',
+    });
+  }
+}
+
 // ---- 3. 学科分组 ----------------------------------------------------------
 
 const categoriesSource = read(CATEGORIES_FILE);

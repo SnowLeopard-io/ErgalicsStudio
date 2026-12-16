@@ -4,7 +4,7 @@ Ergalics Studio is a scientific computing workstation that runs entirely in the 
 
 > This document is assembled from the chapter files by `scripts/build-tech-summary.mjs`; do not edit it by hand. Edit the chapter and rerun the script.
 >
-> It is the complete technical summary of Ergalics Studio, covering system architecture, the plugin system, the four working modes, the research toolset, GPU computing and quality assurance, plus a usage guide and document index. Baseline: 165 built-in plugins, 63 flow blocks, 33 research tools, 54 core subsystems, 263 test files / 4,078 unit tests (4,076 passing + 2 skipped), 14 end-to-end suites (1 smoke + 13 verify) and 5 CI workflows.
+> It is the complete technical summary of Ergalics Studio, covering system architecture, the plugin system, the four working modes, the research toolset, GPU computing and quality assurance, plus a usage guide and document index. Baseline: 245 built-in plugins, 63 flow blocks, 33 research tools, 54 core subsystems, 263 test files / 4,078 unit tests (4,076 passing + 2 skipped), 14 end-to-end suites (1 smoke + 13 verify) and 5 CI workflows.
 
 ## Chapter 1 Project Overview
 
@@ -16,7 +16,7 @@ Ergalics Studio is a scientific computing workstation that runs entirely in the 
 
 | Area | Current state |
 | --- | --- |
-| Built-in plugins | 165 (155 scientific and analysis plugins automatically loaded at startup, 10 fun tools loaded on demand), grouped into 19 disciplines |
+| Built-in plugins | 245 (235 scientific and analysis plugins automatically loaded at startup, 10 fun tools loaded on demand), grouped into 19 disciplines |
 | Research tools | 33, organized into seven groups: measurement and evaluation, modeling and inference, data and lineage, signals and records, reporting and reproduction, writing and publication, and toolbox |
 | Flow blocks | 63, covering data sources, transforms, filters, math, statistics, units, visualization and plotting |
 | Working modes | Four modes: Standard / Flow / Block / Code; the three scripted modes share one intermediate representation (IR) |
@@ -34,7 +34,7 @@ Ergalics Studio is a scientific computing workstation that runs entirely in the 
 
 ### 1.2 Functional overview {#三、功能全景}
 
-The 165 built-in plugins are divided into 19 discipline groups (155 loaded at startup and 10 fun tools on demand); the complete per-plugin table is the generated [12 Plugin Catalog](./12-plugin-catalog):
+The 245 built-in plugins are divided into 19 discipline groups (235 loaded at startup and 10 fun tools on demand); the complete per-plugin table is the generated [12 Plugin Catalog](./12-plugin-catalog):
 
 | Discipline | Count | Representative plugins |
 | --- | --- | --- |
@@ -101,7 +101,7 @@ flowchart TB
         E5["git · vfs · research · markdown · plugin-tools · geo 等 54 个"]
     end
     subgraph L4["运行时层"]
-        D1["插件运行时（src/plugins）：165 个内置插件 · 市场目录 · cspkg · Worker 沙箱"]
+        D1["插件运行时（src/plugins）：245 个内置插件 · 市场目录 · cspkg · Worker 沙箱"]
         D2["原生核心（native/ergalics-core，Rust 源码交付；浏览器构建产物为占位桩）"]
         D3["语言运行时 Worker：Pyodide（Python）· vendored webR 0.6.0（R，资源缺失时回退 IR 引擎）· 内置 IR 引擎（JavaScript）"]
     end
@@ -181,8 +181,8 @@ sequenceDiagram
     participant S as 项目存储
     U->>W: 打开应用
     W->>W: 硬件自检（WebGPU · WASM · IndexedDB）
-    W->>P: 进入工作台，自动加载 155 个核心插件
-    P-->>W: 注册表就绪，市场目录呈现全部 165 个
+    W->>P: 进入工作台，自动加载 235 个核心插件
+    P-->>W: 注册表就绪，市场目录呈现全部 245 个
     W->>S: 恢复上次项目或自动保存
     S-->>U: 工作台外壳就位，等待拖入数据
 ```
@@ -251,7 +251,7 @@ Top-level directories under `src/` are blocks, components, core, editor, hooks, 
 | src/editor | Block and Code modes: ir (types, validate, hash, serialize), Flow and Block conversions, block (Blockly engine, definitions, toolbox, theme, samples), code (parsing and samples), codegen (Python, R, JS generators), runtime (interpreter and Studio API) |
 | src/components | Workbench shell components (TopBar / ActivityBar / Sidebar / CentralArea / RightPanel / StatusBar / GitPanel), file-dispatched editors (editor/fileEditors), Flow canvas components, Block and Code editor panels, ScienceOutputStrip, feedback and error boundaries, icon set |
 | src/pages | welcome, workbench, studio, research (toolRegistry), labs (16 research-tool page components), figures, gallery, notebook, signal, sql, report, sweeps, utils, publish, settings, share, plugin, plugin-dialog |
-| src/plugins | Built-in plugins (builtin, 165: 155 autoloaded at startup + 10 fun tools), marketplace catalog (marketplace.ts), sample packages (marketplace-demo-packages.ts), category table (categories.ts) |
+| src/plugins | Built-in plugins (builtin, 245: 235 autoloaded at startup + 10 fun tools), marketplace catalog (marketplace.ts), sample packages (marketplace-demo-packages.ts), category table (categories.ts) |
 | src/stores | Zustand stores (19 files) |
 | src/hooks / src/i18n / src/styles / src/theme | Cross-component hooks (CPU information, mode synchronization, panel width), Chinese/English dictionaries and types, global stylesheets, theme foundation |
 | src/types | Contract types for plugins, projects, blocks, editors, and DataTable |
@@ -355,9 +355,9 @@ On destruction the host reclaims buffers and event listeners held by the plugin.
 
 Export has two levels: **canvas-level** export is provided by the central area's unified “Export” menu, downloading the active plugin's 2D canvas or 3D scene as PNG (3D adds a transparent-background option), or saving it under workspace `figures/` through `src/core/vfs/`. **Data-level** export is declared by plugins as parameter-panel button actions (`exportCsv`), exporting their tabular data as RFC-4180 CSV (UTF-8 BOM; simulation plugins have row limits and sampling).
 
-### 3.2 165 built-in plugins across 19 disciplines {#二、165-个内置插件-19-个学科分组}
+### 3.2 245 built-in plugins across 19 disciplines {#二、245-个内置插件-19-个学科分组}
 
-`BUILTIN_PLUGINS` currently registers 165 plugins: 155 scientific and analysis plugins load automatically at startup, while 10 fun tools declare `autoload: false` and are loaded on demand. The sidebar groups the registry into 19 disciplines through `DISCIPLINE_BY_PLUGIN`; unmapped third-party plugin ids fall back to chart visualization.
+`BUILTIN_PLUGINS` currently registers 245 plugins: 235 scientific and analysis plugins load automatically at startup, while 10 fun tools declare `autoload: false` and are loaded on demand. The sidebar groups the registry into 19 disciplines through `DISCIPLINE_BY_PLUGIN`; unmapped third-party plugin ids fall back to chart visualization.
 
 The complete per-plugin table — id, Chinese and English names, a one-line description and the autoload flag — is generated from the manifests by `docs/scripts/gen-plugin-catalog.mjs` and published as [12 Plugin Catalog](./12-plugin-catalog). This section keeps only the registry overview and the runtime screenshots.
 
@@ -366,25 +366,25 @@ The complete per-plugin table — id, Chinese and English names, a one-line desc
 | Discipline | Group ID | Plugins | Autoload | Manual |
 | --- | --- | ---: | ---: | ---: |
 | Charts | `charts` | 22 | 22 | 0 |
-| Mathematics & Statistics | `math` | 21 | 21 | 0 |
-| Physics | `physics` | 18 | 18 | 0 |
-| Chemistry | `chem` | 5 | 5 | 0 |
-| Biology | `bio` | 6 | 6 | 0 |
-| Medicine & Public Health | `med` | 6 | 6 | 0 |
-| Geography | `geo` | 16 | 16 | 0 |
-| Environmental | `env` | 8 | 8 | 0 |
-| Astronomy | `astro` | 3 | 3 | 0 |
-| Materials | `materials` | 3 | 3 | 0 |
-| Engineering | `engineering` | 11 | 11 | 0 |
-| Economics | `econ` | 2 | 2 | 0 |
-| Psychology | `psych` | 2 | 2 | 0 |
-| Social Science | `socio` | 5 | 5 | 0 |
+| Mathematics & Statistics | `math` | 31 | 31 | 0 |
+| Physics | `physics` | 23 | 23 | 0 |
+| Chemistry | `chem` | 11 | 11 | 0 |
+| Biology | `bio` | 13 | 13 | 0 |
+| Medicine & Public Health | `med` | 12 | 12 | 0 |
+| Geography | `geo` | 22 | 22 | 0 |
+| Environmental | `env` | 13 | 13 | 0 |
+| Astronomy | `astro` | 8 | 8 | 0 |
+| Materials | `materials` | 8 | 8 | 0 |
+| Engineering | `engineering` | 18 | 18 | 0 |
+| Economics | `econ` | 7 | 7 | 0 |
+| Psychology | `psych` | 6 | 6 | 0 |
+| Social Science | `socio` | 10 | 10 | 0 |
 | Music & Art Science | `artsci` | 5 | 5 | 0 |
 | Computer Science | `cs` | 7 | 7 | 0 |
-| Data & AI | `data` | 8 | 8 | 0 |
+| Data & AI | `data` | 12 | 12 | 0 |
 | Visual FX | `fx` | 7 | 7 | 0 |
-| Fun & Utility | `fun` | 10 | 0 | 10 |
-| **Total** | 19 groups | **165** | **155** | **10** |
+| Fun & Utility | `fun` | 10 | 10 | 10 |
+| **Total** | 19 groups | **245** | **235** | **10** |
 
 #### 3.2.2 Runtime screenshot gallery
 
@@ -799,7 +799,7 @@ The marketplace catalog (`src/plugins/marketplace.ts`) presents each built-in wi
 
 ```mermaid
 flowchart LR
-    A["应用启动"] --> B["自动加载 155 个插件"]
+    A["应用启动"] --> B["自动加载 235 个插件"]
     A --> C["10 个趣味工具插件保持未加载"]
     C --> D["用户从插件面板或市场标签页手动加载"]
     B --> E["注册表就绪<br/>首屏保持轻量"]
@@ -1995,7 +1995,7 @@ MIT. Citation and archival metadata live in `CITATION.cff` (generated from packa
 | --- | --- |
 | 01 Product Introduction | Review-oriented overview: positioning, innovation, feature map, application scenarios, open-source governance and long-term plan |
 | 02 System Architecture | Layered architecture, routing and page organisation, startup sequence, state management, rendering pipeline, directory and dependency rules |
-| 03 Plugin System | Plugin contract, the 165 built-in plugins (including 32 research-grade suite plugins), marketplace and two-level loading, cspkg sandbox and Ed25519 signing, file routing |
+| 03 Plugin System | Plugin contract, the 245 built-in plugins (including 32 research-grade suite plugins), marketplace and two-level loading, cspkg sandbox and Ed25519 signing, file routing |
 | 04 Four Working Modes | Standard, Flow, Block and Code, and lossless round trips through one shared IR |
 | 05 Research Toolset | One registry for 33 tools in seven groups, per-tool responsibilities, entry points and inter-tool flow |
 | 06 GPU Computing and Native Core | Native-core delivery and WebGPU / CPU fallback, the compute pipeline, 14 reusable WGSL kernels |
@@ -2005,7 +2005,7 @@ MIT. Citation and archival metadata live in `CITATION.cff` (generated from packa
 | Fluid Bidirectional Coupling Solver | 1D pipe network ↔ 3D field coupling: multirate stepping, coarse–fine subcycling, forward and reverse boundary coupling, millisecond valve control |
 | Container Deployment Manual | One-command Docker orchestration and CLI reproduction of 26 verification assertions and benchmarks |
 | Application Scenario Library | 81 scenarios (79 detailed entries plus two screenshot indexes), each mapped to a real plugin or research tool |
-| 12 Plugin Catalog | Generated per-plugin table: id, Chinese and English names, description, discipline and autoload flag for all 165 plugins |
+| 12 Plugin Catalog | Generated per-plugin table: id, Chinese and English names, description, discipline and autoload flag for all 245 plugins |
 | Ergalics Studio (this document) | Complete technical summary assembled from the chapters above |
 | docs/guide (VitePress site) | User-facing documentation: introduction, architecture, mode guides, testing, roadmap, plugin development |
 

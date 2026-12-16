@@ -266,6 +266,88 @@ const DISCIPLINE_BY_PLUGIN: Record<string, PluginDiscipline> = {
   'fun.barnsley': 'fun',
   'fun.fireworks': 'fun',
   'fun.truchet': 'fun',
+
+  // Declarative research plugins (one specs.ts per discipline)
+  'example.econ-econometrics': 'econ',
+  'example.econ-timeseries': 'econ',
+  'example.econ-finance': 'econ',
+  'example.econ-micro': 'econ',
+  'example.econ-io': 'econ',
+  'example.astro-photometry': 'astro', // 天文测光
+  'example.astro-spectroscopy': 'astro', // 天文光谱
+  'example.astro-coordinates': 'astro', // 坐标与观测规划
+  'example.astro-stellar': 'astro', // 恒星与星系
+  'example.astro-cosmology': 'astro', // 宇宙学
+  'example.bio-phylogeny': 'bio', // 系统发生分析
+  'example.bio-seq-function': 'bio', // 序列功能分析
+  'example.bio-microscopy': 'bio', // 显微图像定量
+  'example.bio-systems': 'bio', // 系统生物学
+  'example.bio-exp-stats': 'bio', // 生物学实验统计
+  'example.chem-spectroscopy': 'chem', // 光谱解析
+  'example.chem-electrochem': 'chem', // 电化学分析
+  'example.chem-thermo': 'chem', // 化学热力学与平衡
+  'example.chem-reaction-network': 'chem', // 反应网络与产率
+  'example.chem-huckel': 'chem', // Hückel 分子轨道
+  'example.chem-analytical': 'chem', // 分析化学
+  'example.data-tabular': 'data', // 表格数据科学
+  'example.data-graph-ml': 'data', // 图机器学习
+  'example.eng-materials': 'engineering', // 工程材料库与本构
+  'example.eng-signal': 'engineering', // 系统与信号辨识
+  'example.eng-reliability': 'engineering', // 可靠性分析
+  'example.env-remotesensing': 'env', // 遥感与光谱指数
+  'example.env-emissions': 'env', // 排放清单
+  'example.env-lca': 'env', // 生命周期评价
+  'example.env-water-ts': 'env', // 水质时间序列
+  'example.geo-imaging': 'geo', // 遥感影像分析
+  'example.geo-inversion': 'geo', // 地球物理反演
+  'example.geo-structural': 'geo', // 地层与构造
+  'example.geo-hydro-ts': 'geo', // 水文时间序列
+  'example.geo-gnss': 'geo', // GNSS 形变
+  'example.mats-microstructure': 'materials', // 显微组织定量
+  'example.mats-diffraction': 'materials', // 衍射进阶分析
+  'example.mats-fatigue': 'materials', // 本构与疲劳
+  'example.mats-phase-diagram': 'materials', // 相图与热处理
+  'example.mats-functional': 'materials', // 电化学与功能材料
+  'example.math-optimisation': 'math', // 数值优化
+  'example.math-quadrature': 'math', // 数值积分与边值问题
+  'example.math-combinatorics': 'math', // 代数与组合
+  'example.med-diagnostic': 'med', // 诊断试验评价
+  'example.med-trials': 'med', // 临床试验设计与分析
+  'example.med-imaging-quant': 'med', // 医学影像定量
+  'example.med-omics': 'med', // 组学富集分析
+  'example.med-epi': 'med', // 流行病学扩展
+  'example.physics-statistical': 'physics', // 热力学与统计物理
+  'example.physics-qinfo': 'physics', // 量子信息
+  'example.physics-particle': 'physics', // 粒子与核物理
+  'example.physics-relativity': 'physics', // 相对论与宇宙学
+  'example.psych-psychometrics': 'psych', // 心理测量工作台
+  'example.psych-cognitive': 'psych', // 认知实验范式
+  'example.psych-phys': 'psych', // 心理物理阈值
+  'example.psych-neuro': 'psych', // 生理与神经信号
+  'example.sim-sensitivity': 'engineering', // 全局敏感性分析
+  'example.sim-calibration': 'engineering', // 模型校准与验证
+  'example.sim-optimisation': 'engineering', // 仿真优化
+  'example.socio-survey': 'socio', // 调查与抽样
+  'example.socio-multilevel': 'socio', // 多层与回归模型
+  'example.socio-text-analysis': 'socio', // 内容与文本分析
+  'example.socio-experiment': 'socio', // 社会实验
+  'example.stats-cleaning': 'math', // 数据清洗与插补
+  'example.stats-regression': 'math', // 回归建模
+  'example.stats-causal': 'math', // 因果推断
+  'example.bio-rnaseq': 'bio', // RNA-seq 差异表达
+  'example.bio-flow': 'bio', // 流式细胞术门控
+  'example.data-experiments': 'data', // 训练实验管理
+  'example.data-causal-ml': 'data', // 因果机器学习与增益
+  'example.eng-geotech': 'engineering', // 岩土与市政水力
+  'example.env-air-dispersion': 'env', // 大气扩散与暴露评估
+  'example.geo-spatial-stats': 'geo', // 空间统计与克里金
+  'example.math-symbolic': 'math', // 符号与精确计算
+  'example.med-pkpd': 'med', // 药动药效与治疗药物监测
+  'example.physics-atomic': 'physics', // 原子与分子光谱
+  'example.socio-demography': 'socio', // 人口与生命表分析
+  'example.stats-power': 'math', // 统计功效与样本量
+  'example.stats-survey': 'math', // 复杂抽样统计
+  'example.stats-spatial': 'math', // 空间与网络统计
 };
 
 /** Discipline for a plugin id (unknown / third-party ids land in 'charts'). */

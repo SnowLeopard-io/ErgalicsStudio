@@ -15,7 +15,7 @@ This section is the engineering reference for Ergalics Studio. Each chapter is m
 | [09 · Electromagnetic Resonance Eigensolver](./09-electromagnetic-resonance-eigensolver) | Sparse Hermitian eigensolvers, shift-invert MINRES and 3D mode fields |
 | [10 · Fluid Bidirectional Coupling Solver](./10-fluid-bidirectional-coupling-solver) | 1D network ↔ 3D field coupling with multirate stepping |
 | [11 · Application Scenario Library](./11-application-scenario-library) | 81 scenarios mapped to real plugins and tools |
-| [12 · Plugin Catalog](./12-plugin-catalog) | Generated per-plugin table for all 165 built-in plugins |
+| [12 · Plugin Catalog](./12-plugin-catalog) | Generated per-plugin table for all 245 built-in plugins |
 | [Ergalics Studio](./ergalics-studio) | Collected compendium assembled from chapters 01–11 |
 
 Supporting material:

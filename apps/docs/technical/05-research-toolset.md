@@ -8,7 +8,7 @@ The toolset and workbench share the same foundation: the same `.clproj` project,
 | --- | --- | --- |
 | Entry | `/workbench` | `/studio/<toolId>` or an embedded workbench tab |
 | Form | Modular shell + parameter panel, with freely switchable plugins | Task-oriented pages, each with a clear research goal |
-| Organization | By plugin (165; see article 03) | By discipline (7 groups, 33 tools) |
+| Organization | By plugin (245; see article 03) | By discipline (7 groups, 33 tools) |
 | Data | Project data files + drag-to-route | Reuses the same project data files |
 | Modes | Standard / Flow / Block / Code (see article 04) | No mode switching; pages have their own interactions |
 | Suitable for | Exploration, “which plugin should I use?” | Delivery, “which step must I complete?” |

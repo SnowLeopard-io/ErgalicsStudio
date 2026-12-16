@@ -28,7 +28,7 @@ features:
     details: "第三种模式——Scratch 风格的积木编辑器，包含一个“运行”帽子积木、40 个内置积木、共享 IR、解释器、JS/Python 代码生成以及 5 个示例程序。"
   - icon: { svg: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 3h14a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-3l-4 4v-4H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2Z"/><path d="M9 9h6M9 12h4"/></svg>' }
     title: 沙箱化插件
-    details: "19 个学科共 165 个内置插件，以及提供清单校验与真正隔离的 .cspkg 包格式——第三方代码通过 RPC 桥接在 Web Worker 中运行。"
+    details: "19 个学科共 245 个内置插件，以及提供清单校验与真正隔离的 .cspkg 包格式——第三方代码通过 RPC 桥接在 Web Worker 中运行。"
   - icon: { svg: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 5 6v6c0 4.5 3 7.5 7 9 4-1.5 7-4.5 7-9V6l-7-3Z"/><path d="M9.5 12l1.8 1.8 3.4-3.6"/></svg>' }
     title: 稳定版插件 SDK v1
     details: "已冻结并形成文档的 API 契约，配有兼容性策略、ed25519 包签名和零依赖入门模板。"

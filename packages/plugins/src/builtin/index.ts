@@ -146,6 +146,7 @@ import { statsBayesManifest } from './stats/bayes/manifest';
 import { statsConformalManifest } from './stats/conformal/manifest';
 import { blackscholesManifest } from './econ/blackscholes/manifest';
 import { evogameManifest } from './econ/evogame/manifest';
+import { econEconometricsManifest } from './econ/econometrics/manifest';
 import { sdtManifest } from './psych/sdt/manifest';
 import { rtManifest } from './psych/rt/manifest';
 import { popForecastManifest } from './socio/popforecast/manifest';
@@ -172,6 +173,7 @@ import { simMontecarloManifest } from './sim/montecarlo/manifest';
 import { simAbmManifest } from './sim/abm/manifest';
 import { simSdManifest } from './sim/sysdyn/manifest';
 import { simDesManifest } from './sim/des/manifest';
+import { SPEC_PLUGIN_ENTRIES } from './registrySpecs';
 
 export interface BuiltinPluginInfo {
   manifest: PluginManifest;
@@ -996,6 +998,13 @@ export const BUILTIN_PLUGINS: BuiltinPluginInfo[] = [
     },
   },
   {
+    manifest: econEconometricsManifest,
+    load: async () => {
+      const mod = await import('./econ/econometrics');
+      return mod.default();
+    },
+  },
+  {
     manifest: sdtManifest,
     load: async () => {
       const mod = await import('./psych/sdt');
@@ -1392,6 +1401,8 @@ export const BUILTIN_PLUGINS: BuiltinPluginInfo[] = [
       return mod.default();
     },
   },
+  // ---- Declarative research plugins (one specs.ts per discipline) --------
+  ...SPEC_PLUGIN_ENTRIES,
 ];
 
 export function findBuiltin(id: string): BuiltinPluginInfo | undefined {

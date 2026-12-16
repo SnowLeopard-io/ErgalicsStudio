@@ -2,8 +2,8 @@
 // Re-run `node apps/docs/scripts/gen-plugin-catalog.mjs` after adding or
 // removing plugins so the UI and the catalog stay in sync.
 export const BUILTIN_PLUGIN_STATS = {
-  total: 165,
-  autoload: 155,
+  total: 245,
+  autoload: 235,
   manual: 10,
   disciplines: 19,
 } as const;
