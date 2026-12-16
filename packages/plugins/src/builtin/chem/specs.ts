@@ -180,6 +180,11 @@ const thermo = defineSpec({
     { temperature: 298, delta_h: -92, delta_s: -199 }, { temperature: 350, delta_h: -92, delta_s: -199 },
     { temperature: 400, delta_h: -92, delta_s: -199 }, { temperature: 500, delta_h: -92, delta_s: -199 },
   ],
+  generate: (seed) => synthetic(seed, 80, ['temperature', 'delta_h', 'delta_s'], (rng, i) => [
+    280 + i * 3 + (rng() - 0.5) * 6,
+    -92 - (rng() - 0.5) * 12,
+    -199 + (rng() - 0.5) * 18,
+  ]),
   params: [num('pka', 'Buffer pKa', '缓冲 pKa', 4.76, 0, 14, 0.01)],
   run(input) {
     const t = finite(column(input, 'temperature'));
@@ -318,6 +323,7 @@ const huckel = defineSpec({
   benchmarks: ['ethylene-levels', 'butadiene-homo-lumo', 'benzene-delocalisation'],
   columns: [{ name: 'atom', en: 'Atom index', zh: '原子序号', role: 'x', required: true }],
   sample: [{ atom: 0 }, { atom: 1 }, { atom: 2 }, { atom: 3 }],
+  generate: (seed) => synthetic(seed, 24, ['atom'], (_, i) => [i]),
   params: [
     {
       key: 'molecule', label: 'Molecule', labelI18n: { 'zh-CN': '分子', 'en-US': 'Molecule' },
@@ -397,7 +403,7 @@ const analytical = defineSpec({
     { conc: 0, signal: 0.01 }, { conc: 1, signal: 0.52 }, { conc: 2, intensity: 0 },
     { conc: 4, signal: 1.98 }, { conc: 8, signal: 4.02 },
   ].map((r) => ({ conc: r.conc, signal: 'signal' in r ? (r as { signal: number }).signal : 0 })),
-  generate: (seed) => synthetic(seed, 12, ['conc', 'signal'], (rng, i) => {
+  generate: (seed) => synthetic(seed, 80, ['conc', 'signal'], (rng, i) => {
     const c = i * 0.5;
     return [c, 0.02 + 0.5 * c + (rng() - 0.5) * 0.03];
   }),

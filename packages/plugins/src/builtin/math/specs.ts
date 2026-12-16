@@ -112,7 +112,7 @@ const combinatorics = defineSpec({
   benchmarks: ['binomial-symmetry', 'permutation-count', 'modular-table'],
   columns: [{ name: 'k', en: 'k', zh: 'k', role: 'x', required: true }],
   sample: [{ k: 0 }, { k: 1 }, { k: 2 }, { k: 3 }],
-  generate: (seed) => synthetic(seed, 10, ['k'], (_, i) => [i]),
+  generate: (seed) => synthetic(seed, 60, ['k'], (_, i) => [i]),
   params: [
     num('n', 'Set size n', '集合大小 n', 8, 2, 30, 1),
     num('modulus', 'Modulus m', '模数 m', 7, 2, 50, 1),
@@ -170,7 +170,7 @@ const symbolic = defineSpec({
     { degree: 0, coefficient: 2 }, { degree: 1, coefficient: -3 },
     { degree: 2, coefficient: 1 }, { degree: 3, coefficient: 0 },
   ],
-  generate: (seed) => synthetic(seed, 8, ['degree', 'coefficient'], (rng, i) => [i, Math.round((rng() - 0.5) * 20)]),
+  generate: (seed) => synthetic(seed, 48, ['degree', 'coefficient'], (rng, i) => [i % 12, Math.round((rng() - 0.5) * 20)]),
   params: [num('x', 'Evaluation x', '求值点 x', 1.5, -10, 10, 0.1)],
   run(input) {
     const degree = finite(column(input, 'degree'));

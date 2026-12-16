@@ -64,6 +64,10 @@ export const econEconometricsManifest: PluginManifest = {
       { wage: 9.6, education: 14, experience: 7 },
       { wage: 11.4, education: 16, experience: 10 },
       { wage: 12.8, education: 18, experience: 12 },
+      { wage: 10.1, education: 13, experience: 6 },
+      { wage: 13.6, education: 17, experience: 14 },
+      { wage: 9.1, education: 11, experience: 5 },
+      { wage: 15.2, education: 20, experience: 16 },
     ],
   },
 };

@@ -61,14 +61,16 @@ const photometry = defineSpec({
   columns: [
     { name: 'time', en: 'Time (d)', zh: '时间 (d)', role: 'x', required: true },
     { name: 'flux', en: 'Flux', zh: '流量', role: 'y', required: true },
+    { name: 'background', en: 'Annulus background', zh: '环背景', role: 'value' },
   ],
   sample: [
-    { time: 0, flux: 100 }, { time: 0.25, flux: 130 }, { time: 0.5, flux: 100 },
-    { time: 0.75, flux: 70 }, { time: 1, flux: 100 },
+    { time: 0, flux: 100, background: 0.4 }, { time: 0.25, flux: 130, background: 0.42 },
+    { time: 0.5, flux: 100, background: 0.38 }, { time: 0.75, flux: 70, background: 0.41 },
+    { time: 1, flux: 100, background: 0.39 },
   ],
-  generate: (seed) => synthetic(seed, 120, ['time', 'flux'], (rng, i) => {
+  generate: (seed) => synthetic(seed, 120, ['time', 'flux', 'background'], (rng, i) => {
     const t = i * 0.1;
-    return [t, 100 + 25 * Math.sin(2 * Math.PI * 1.3 * t) + (rng() - 0.5) * 4];
+    return [t, 100 + 25 * Math.sin(2 * Math.PI * 1.3 * t) + (rng() - 0.5) * 4, 0.35 + rng() * 0.12];
   }),
   params: [num('aperture', 'Aperture radius (px)', '孔径半径 (px)', 3, 1, 20, 1)],
   run(input) {

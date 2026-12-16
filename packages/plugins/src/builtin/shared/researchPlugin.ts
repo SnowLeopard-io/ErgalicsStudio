@@ -30,6 +30,7 @@ import {
 import {
   clearScienceOutputs,
   fmtMetric,
+  panelTag,
   pushPanelsToFigure,
   setScienceOutputs,
   type FigurePanelSpec,
@@ -269,6 +270,33 @@ export function synthetic(
   return { header, rows };
 }
 
+/**
+ * Build a schema template that always satisfies the declared `minRows`:
+ * prefer a short deterministic slice of the spec's generator, fall back to
+ * cycling the hand-written sample rows. This keeps "insert template" usable.
+ */
+function templateRows(spec: ResearchSpec, minRows: number): Array<Record<string, number>> {
+  const target = Math.max(16, minRows);
+  if (spec.generate) {
+    const generated = spec.generate(42);
+    const rows: Array<Record<string, number>> = [];
+    for (let i = 0; i < Math.min(target, generated.rows.length); i += 1) {
+      const row: Record<string, number> = {};
+      generated.header.forEach((name, j) => { row[name] = generated.rows[i]?.[j] ?? NaN; });
+      for (const c of spec.columns) {
+        if (row[c.name] === undefined) row[c.name] = spec.sample[0]?.[c.name] ?? NaN;
+      }
+      if (Object.values(row).every(Number.isFinite)) rows.push(row);
+    }
+    if (rows.length >= minRows) return rows;
+  }
+  const rows = spec.sample.map((r) => ({ ...r }));
+  while (rows.length < minRows) {
+    rows.push({ ...(spec.sample[rows.length % Math.max(1, spec.sample.length)] ?? {}) });
+  }
+  return rows.slice(0, target);
+}
+
 /** Build a manifest with research metadata, handoff contracts and a data schema. */
 export function manifestFor(spec: ResearchSpec): PluginManifest {
   const properties: Record<string, ErgalicsJsonSchema> = {};
@@ -325,7 +353,7 @@ export function manifestFor(spec: ResearchSpec): PluginManifest {
         required: spec.columns.filter((c) => c.required).map((c) => c.name),
         additionalProperties: true,
       },
-      sampleRows: spec.sample.slice(0, 6),
+      sampleRows: templateRows(spec, 4),
     },
   };
 }
@@ -458,9 +486,12 @@ export function createResearchPlugin(spec: ResearchSpec): Plugin {
     }
 
     updateParams(params: Record<string, unknown>) {
-      if (actionFired(params, 'exportCsv')) { this.exportCsv(); return; }
-      if (actionFired(params, 'exportPng')) { exportCanvasPng(this.api, this.ctx?.canvas2d, spec.id.replace(/^example\./, '')); return; }
-      if (actionFired(params, 'sendToFigure')) { void this.sendToFigure(); return; }
+      // Commands never change the analysis; if the host invalidated the
+      // science strip before forwarding the click, restore the live metrics.
+      const republish = () => { if (this.result) this.publish(this.result); };
+      if (actionFired(params, 'exportCsv')) { this.exportCsv(); republish(); return; }
+      if (actionFired(params, 'exportPng')) { exportCanvasPng(this.api, this.ctx?.canvas2d, spec.id.replace(/^example\./, '')); republish(); return; }
+      if (actionFired(params, 'sendToFigure')) { void this.sendToFigure().finally(republish); return; }
       if (actionFired(params, 'run')) { this.run(); return; }
 
       let dirty = false;
@@ -551,12 +582,28 @@ export function createResearchPlugin(spec: ResearchSpec): Plugin {
         return;
       }
       const palette = SERIES_COLORS;
-      const plotSeries: PlotSeries[] = result.series.map((s, i) => ({
-        name: this.zh ? s.zh : s.en,
-        kind: (s.kind === 'bars' ? 'bar' : s.kind === 'scatter' ? 'scatter' : 'line') as PlotSeries['kind'],
-        color: s.color ?? palette[i % palette.length]!,
-        points: s.points.filter((p) => Number.isFinite(p.x) && Number.isFinite(p.y)),
-      }));
+      const plotSeries: PlotSeries[] = result.series.map((s, i) => {
+        const base = {
+          name: this.zh ? s.zh : s.en,
+          color: s.color ?? palette[i % palette.length]!,
+        };
+        const pts = s.points.filter((p) => Number.isFinite(p.x) && Number.isFinite(p.y));
+        if (s.kind === 'bars') {
+          // Figure Studio's bar renderer consumes `bars`, not `points`.
+          const sorted = [...pts].sort((a, b) => a.x - b.x);
+          const width = sorted.length > 1 ? Math.abs(sorted[1]!.x - sorted[0]!.x) * 0.72 : 1;
+          return {
+            ...base,
+            kind: 'bar' as const,
+            bars: pts.map((p) => ({ x0: p.x - width / 2, x1: p.x + width / 2, y: p.y, y0: 0 })),
+          };
+        }
+        return {
+          ...base,
+          kind: (s.kind === 'scatter' ? 'scatter' : 'line') as PlotSeries['kind'],
+          points: pts,
+        };
+      });
       const specPlot: PlotSpec = {
         width: 760,
         height: 460,
@@ -566,11 +613,12 @@ export function createResearchPlugin(spec: ResearchSpec): Plugin {
         legend: plotSeries.length > 1,
         series: plotSeries,
       };
-      const panel: FigurePanelSpec = { spec: specPlot, row: 0, col: 0, tag: spec.id.replace(/^example\./, '') };
+      // Short single-letter tag: long ids collide with the centred panel title.
+      const panel: FigurePanelSpec = { spec: specPlot, row: 0, col: 0, tag: panelTag(0) };
       await pushPanelsToFigure(
         this.api,
         { zh: spec.zh, en: spec.en },
-        { zh: result.footnote?.[1] ?? spec.notesZh, en: result.footnote?.[0] ?? spec.notesEn },
+        { zh: result.subtitle?.[1] ?? spec.descZh, en: result.subtitle?.[0] ?? spec.descEn },
         [panel],
       );
     }

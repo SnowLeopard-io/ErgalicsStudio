@@ -27,7 +27,7 @@ const phylogeny = defineSpec({
     { a: 0.1, b: 0.9, c: 0.1, d: 0.9 },
     { a: 0.4, b: 0.6, c: 0.3, d: 0.7 },
   ],
-  generate: (seed) => synthetic(seed, 12, ['a', 'b', 'c', 'd'], (rng) => [0, 1, 2, 3].map((i) => i % 2 === 0 ? rng() : rng() * 0.3)),
+  generate: (seed) => synthetic(seed, 32, ['a', 'b', 'c', 'd'], (rng) => [0, 1, 2, 3].map((i) => i % 2 === 0 ? rng() : rng() * 0.3)),
   params: [],
   run(input) {
     const a = finite(column(input, 'a'));
@@ -74,7 +74,23 @@ const sequenceFunction = defineSpec({
   benchmarks: ['orf-detection', 'gc-content', 'wallace-tm'],
   columns: [{ name: 'base', en: 'Nucleotide (A/C/G/T)', zh: '碱基 (A/C/G/T)', role: 'value', required: true }],
   sample: [{ base: 1 }, { base: 2 }, { base: 3 }, { base: 4 }],
-  generate: (seed) => synthetic(seed, 60, ['base'], (rng) => [1 + Math.floor(rng() * 4)]),
+  generate: (seed) => {
+    // Embed ORFs of increasing length so the minimum-ORF threshold is a
+    // genuine, observable filter rather than a no-op on random bases.
+    const codons = ['GCT', 'TAC', 'GAA', 'CAG', 'ATC', 'GGT'];
+    const sequence: string[] = [];
+    const add = (codon: string) => sequence.push(...codon.split(''));
+    for (let k = 0; k < 10; k += 1) {
+      add(k % 2 === 0 ? 'TAA' : 'TAG');
+      add('ATG');
+      for (let j = 0; j < 2 + k * 2; j += 1) add(codons[(k + j) % codons.length]!);
+      add(k % 3 === 0 ? 'TGA' : 'TAA');
+      add('CCA');
+    }
+    return synthetic(seed, sequence.length, ['base'], (_, i) => [
+      ['A', 'C', 'G', 'T'].indexOf(sequence[i] ?? 'A') + 1,
+    ]);
+  },
   params: [num('minOrf', 'Minimum ORF length', '最小 ORF 长度', 9, 3, 60, 3)],
   run(input) {
     const seq = finite(column(input, 'base')).map((v) => 'ACGT'[Math.min(3, Math.max(0, Math.floor(v) - 1))] ?? 'A');
@@ -169,15 +185,17 @@ const systemsBio = defineSpec({
   sample: [{ time: 0, count: 5 }, { time: 1, count: 12 }, { time: 2, count: 30 }, { time: 3, count: 55 }],
   generate: (seed) => synthetic(seed, 24, ['time', 'count'], (rng, i) => [i * 0.5, 100 / (1 + 19 * Math.exp(-0.7 * i * 0.5)) * (0.95 + rng() * 0.1)]),
   params: [
-    num('r0', 'Growth rate r initial', '生长率 r 初值', 0.7, 0.05, 2, 0.05),
-    num('k0', 'Capacity K initial', '环境容量 K 初值', 100, 10, 500, 10),
+    num('r0', 'Growth rate grid minimum', '生长率 r 网格下限', 0.7, 0.05, 2, 0.05),
+    num('k0', 'Capacity grid minimum', '环境容量 K 网格下限', 100, 10, 300, 10),
   ],
   run(input) {
     const t = finite(column(input, 'time'));
     const obs = finite(column(input, 'count'));
     const simulate = (r: number, k: number) => rk4((_, y) => [r * y[0]! * (1 - y[0]! / k)], 0, [obs[0] ?? 5], 0.5, t.length).map((p) => p.y[0]!);
-    let best = { r: Number(input.params.r0 ?? 0.7), k: Number(input.params.k0 ?? 100), sse: Infinity };
-    for (let r = 0.1; r <= 2; r += 0.05) for (let k = 20; k <= 300; k += 10) {
+    const rMin = Math.min(1.95, Math.max(0.05, Number(input.params.r0 ?? 0.7)));
+    const kMin = Math.min(290, Math.max(10, Number(input.params.k0 ?? 100)));
+    let best = { r: rMin, k: kMin, sse: Infinity };
+    for (let r = rMin; r <= 2; r += 0.05) for (let k = kMin; k <= 300; k += 10) {
       const pred = simulate(r, k);
       const sse = pred.reduce((s, v, i) => s + (v - (obs[i] ?? 0)) ** 2, 0);
       if (sse < best.sse) best = { r, k, sse };

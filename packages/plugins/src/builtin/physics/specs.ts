@@ -16,7 +16,7 @@ const statistical = defineSpec({
   benchmarks: ['ising-critical-temperature', 'metropolis-detailed-balance'],
   columns: [{ name: 'temperature', en: 'Temperature T', zh: '温度 T', role: 'x', required: true }],
   sample: [{ temperature: 1 }, { temperature: 2 }, { temperature: 3 }, { temperature: 4 }],
-  generate: (seed) => synthetic(seed, 12, ['temperature'], (rng) => [0.5 + rng() * 4]),
+  generate: (seed) => synthetic(seed, 80, ['temperature'], (rng) => [0.5 + rng() * 4]),
   params: [num('grid', 'Lattice size L', '格子尺寸 L', 8, 4, 16, 2)],
   run(input) {
     const temps = finite(column(input, 'temperature'));
@@ -197,7 +197,7 @@ const atomic = defineSpec({
   sample: [
     { n: 1, energy: -13.6 }, { n: 2, energy: -3.4 }, { n: 3, energy: -1.51 }, { n: 4, energy: -0.85 },
   ],
-  generate: (seed) => synthetic(seed, 12, ['n', 'energy'], (rng, i) => {
+  generate: (seed) => synthetic(seed, 60, ['n', 'energy'], (rng, i) => {
     const n = i + 1;
     return [n, -13.6057 / (n * n) * (0.98 + rng() * 0.04)];
   }),

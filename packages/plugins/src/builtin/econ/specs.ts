@@ -2,6 +2,7 @@
 // All kernels are pure TypeScript; see shared/researchPlugin.ts for the shell.
 
 import type { ParamDefinition } from '@ergalics/plugin-sdk';
+import { normalInv } from '@ergalics/sci-kernels/stats/special';
 import { meanOf, sdOf, ols } from '../shared/chartStats';
 import {
   column,
@@ -164,7 +165,10 @@ const econFinance: ResearchSpec = {
   ],
   generate: (seed) => synthetic(seed, 180, ['asset_a', 'asset_b', 'market'], (rng) => {
     const m = (rng() - 0.5) * 0.04;
-    return [0.0008 + 1.2 * m + (rng() - 0.5) * 0.008, 0.0005 + 0.4 * m + (rng() - 0.5) * 0.004, m];
+    // Asset A: high expected return with high volatility; B: defensive asset.
+    // A genuine risk/return trade-off makes the risk-aversion λ select a
+    // different point on the frontier instead of always picking one corner.
+    return [0.0022 + 1.2 * m + (rng() - 0.5) * 0.012, 0.0001 + 0.25 * m + (rng() - 0.5) * 0.003, m];
   }),
   params: [
     num('riskAversion', 'Risk aversion λ', '风险厌恶 λ', 3, 0.1, 12, 0.1),
@@ -179,9 +183,10 @@ const econFinance: ResearchSpec = {
     const mu = [meanOf(a) * 252, meanOf(b) * 252];
     const sigma = [sdOf(a) * Math.sqrt(252), sdOf(b) * Math.sqrt(252)];
     const frontier = portfolioFrontier(mu, sigma, 0.3, 40);
-    const best = frontier.reduce((p, c) => (c.ret - lambda * c.risk > p.ret - lambda * p.risk ? c : p), frontier[0]!);
+    const utility = (p: { ret: number; risk: number }) => p.ret - lambda * p.risk;
+    const best = frontier.reduce((p, c) => (utility(c) > utility(p) ? c : p), frontier[0]!);
     const capm = market.length === a.length ? ols(market, a) : null;
-    const z = 1.64485 + (0.05 - alpha) * 3.5;
+    const z = normalInv(1 - Math.min(0.49, Math.max(0.01, alpha)));
     const var95 = -(meanOf(a) - z * sdOf(a));
     let peak = -Infinity; let maxDd = 0; let equity = 1;
     a.forEach((r) => { equity *= 1 + r; peak = Math.max(peak, equity); maxDd = Math.min(maxDd, equity / peak - 1); });
@@ -196,8 +201,9 @@ const econFinance: ResearchSpec = {
         { key: 'mu_a', en: 'Annual return A', zh: 'A 年化收益', value: mu[0]! },
         { key: 'sigma_a', en: 'Annual vol A', zh: 'A 年化波动', value: sigma[0]! },
         { key: 'opt_weight_a', en: 'Optimal weight A', zh: 'A 最优权重', value: best.w[0]! },
+        { key: 'utility', en: 'Utility at optimum', zh: '最优点效用', value: utility(best) },
         { key: 'capm_beta', en: 'CAPM beta', zh: 'CAPM Beta', value: capm?.slope ?? NaN },
-        { key: 'var', en: '1-day VaR', zh: '单日 VaR', value: var95 },
+        { key: 'var', en: `VaR ${((1 - alpha) * 100).toFixed(0)}%`, zh: `VaR ${((1 - alpha) * 100).toFixed(0)}%`, value: var95 },
         { key: 'max_drawdown', en: 'Max drawdown', zh: '最大回撤', value: maxDd },
         { key: 'duration', en: 'Macaulay duration', zh: 'Macaulay 久期', value: duration },
         { key: 'convexity', en: 'Convexity', zh: '凸性', value: convexity },
@@ -229,6 +235,10 @@ const econMicro: ResearchSpec = {
     { price: 2, demand: 18, supply: 2 }, { price: 4, demand: 14, supply: 6 },
     { price: 6, demand: 10, supply: 10 }, { price: 8, demand: 6, supply: 14 },
   ],
+  generate: (seed) => synthetic(seed, 60, ['price', 'demand', 'supply'], (rng, i) => {
+    const p = 1 + i * 0.15;
+    return [p, 20 - 2 * p + (rng() - 0.5) * 1.6, 2 * p + (rng() - 0.5) * 1.2];
+  }),
   params: [
     num('bidders', 'Auction bidders n', '竞拍人数 n', 4, 2, 12, 1),
     num('deltaA', 'Bidder A patience δ', 'A 耐心度 δ', 0.9, 0.1, 0.99, 0.01),

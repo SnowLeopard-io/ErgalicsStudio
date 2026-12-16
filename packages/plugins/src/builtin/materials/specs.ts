@@ -77,6 +77,20 @@ const diffraction = defineSpec({
     { two_theta: 43.3, fwhm: 0.004, h2_sum: 3 }, { two_theta: 50.4, fwhm: 0.005, h2_sum: 4 },
     { two_theta: 74.7, fwhm: 0.007, h2_sum: 8 },
   ],
+  generate: (seed) => {
+    const allowed = [3, 4, 8, 11, 12, 16, 19, 20, 24, 27, 32, 35, 40, 43];
+    return synthetic(seed, 48, ['two_theta', 'fwhm', 'h2_sum'], (rng, i) => {
+      const h2 = allowed[i % allowed.length]!;
+      const a = 4.05 + (rng() - 0.5) * 0.02;
+      const lambdaR = 1.5406;
+      const theta = Math.asin(Math.min(0.999, lambdaR * Math.sqrt(h2) / (2 * a)));
+      return [
+        theta * 360 / Math.PI,
+        0.002 + 0.004 * 2 * theta + (rng() - 0.5) * 0.0008,
+        h2,
+      ];
+    });
+  },
   params: [num('wavelength', 'Wavelength λ (Å)', '波长 λ (Å)', 1.5406, 0.5, 2.5, 0.0001)],
   run(input) {
     const tt = finite(column(input, 'two_theta'));
@@ -135,7 +149,7 @@ const fatigue = defineSpec({
     { stress: 500, cycles: 10000 }, { stress: 400, cycles: 45000 },
     { stress: 320, cycles: 180000 }, { stress: 260, cycles: 900000 },
   ],
-  generate: (seed) => synthetic(seed, 16, ['stress', 'cycles'], (rng, i) => {
+  generate: (seed) => synthetic(seed, 80, ['stress', 'cycles'], (rng, i) => {
     const s = 520 - i * 16;
     return [s, 1e12 * (s ** -3.2) * (0.9 + rng() * 0.2)];
   }),
@@ -204,6 +218,11 @@ const phaseDiagram = defineSpec({
     { composition: 20, c_alpha: 5, c_beta: 60 }, { composition: 35, c_alpha: 5, c_beta: 60 },
     { composition: 50, c_alpha: 5, c_beta: 60 },
   ],
+  generate: (seed) => synthetic(seed, 60, ['composition', 'c_alpha', 'c_beta'], (rng, i) => [
+    5 + i * 1.5,
+    2 + 6 * (1 - i / 60) + (rng() - 0.5) * 1.2,
+    55 + 10 * (i / 60) + (rng() - 0.5) * 1.5,
+  ]),
   params: [num('temperature', 'Temperature (K)', '温度 (K)', 900, 300, 1500, 10)],
   run(input) {
     const c0 = finite(column(input, 'composition'));
