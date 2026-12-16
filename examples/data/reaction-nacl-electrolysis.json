@@ -1,5 +1,99 @@
 {
+  "schema": "ergalics.chem-reaction/1",
   "reaction": "nacl-electrolysis",
+  "nameZh": "熔融氯化钠电解",
+  "nameEn": "Molten NaCl electrolysis",
   "titleZh": "熔融氯化钠电解",
-  "titleEn": "Molten NaCl electrolysis"
+  "titleEn": "Molten NaCl electrolysis",
+  "classification": "electrolysis",
+  "reactants": [
+    {
+      "id": "nacl",
+      "formula": "NaCl",
+      "stoich": 2,
+      "thermoKey": "NaCl(s)",
+      "molecule": {
+        "name": "NaCl",
+        "atoms": [
+          {
+            "symbol": "Na",
+            "x": 0,
+            "y": 0,
+            "z": 0
+          },
+          {
+            "symbol": "Cl",
+            "x": 2.4,
+            "y": 0,
+            "z": 0
+          }
+        ],
+        "bonds": [
+          {
+            "a": 0,
+            "b": 1,
+            "order": 1
+          }
+        ]
+      }
+    }
+  ],
+  "products": [
+    {
+      "id": "na",
+      "formula": "Na",
+      "stoich": 2,
+      "thermoKey": "Na(s)",
+      "molecule": {
+        "name": "Na",
+        "atoms": [
+          {
+            "symbol": "Na",
+            "x": 0,
+            "y": 0,
+            "z": 0
+          }
+        ],
+        "bonds": []
+      }
+    },
+    {
+      "id": "cl2",
+      "formula": "Cl2",
+      "stoich": 1,
+      "thermoKey": "Cl2(g)",
+      "molecule": {
+        "name": "Cl2",
+        "atoms": [
+          {
+            "symbol": "Cl",
+            "x": 0,
+            "y": 0,
+            "z": 0
+          },
+          {
+            "symbol": "Cl",
+            "x": 1.99,
+            "y": 0,
+            "z": 0
+          }
+        ],
+        "bonds": [
+          {
+            "a": 0,
+            "b": 1,
+            "order": 1
+          }
+        ]
+      }
+    }
+  ],
+  "meta": {
+    "source": "ErgalicsStudio verified reaction catalog (textbook balanced equations)",
+    "units": {
+      "length": "angstrom",
+      "energy": "kJ/mol"
+    },
+    "note": "Atom coordinates are textbook bond lengths/angles (Å); bond order 1/2/3 = single/double/triple. thermoKey references the JANAF/NIST-style species table used by the engine."
+  }
 }

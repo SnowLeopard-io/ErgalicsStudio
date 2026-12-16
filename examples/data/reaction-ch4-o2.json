@@ -1,5 +1,196 @@
 {
+  "schema": "ergalics.chem-reaction/1",
   "reaction": "ch4-o2",
+  "nameZh": "甲烷燃烧",
+  "nameEn": "Methane combustion",
   "titleZh": "甲烷燃烧",
-  "titleEn": "Methane combustion"
+  "titleEn": "Methane combustion",
+  "classification": "combustion",
+  "reactants": [
+    {
+      "id": "ch4",
+      "formula": "CH4",
+      "stoich": 1,
+      "thermoKey": "CH4(g)",
+      "molecule": {
+        "name": "CH4",
+        "atoms": [
+          {
+            "symbol": "C",
+            "x": 0,
+            "y": 0,
+            "z": 0
+          },
+          {
+            "symbol": "H",
+            "x": 0.629,
+            "y": 0.629,
+            "z": 0.629
+          },
+          {
+            "symbol": "H",
+            "x": -0.629,
+            "y": -0.629,
+            "z": 0.629
+          },
+          {
+            "symbol": "H",
+            "x": -0.629,
+            "y": 0.629,
+            "z": -0.629
+          },
+          {
+            "symbol": "H",
+            "x": 0.629,
+            "y": -0.629,
+            "z": -0.629
+          }
+        ],
+        "bonds": [
+          {
+            "a": 0,
+            "b": 1,
+            "order": 1
+          },
+          {
+            "a": 0,
+            "b": 2,
+            "order": 1
+          },
+          {
+            "a": 0,
+            "b": 3,
+            "order": 1
+          },
+          {
+            "a": 0,
+            "b": 4,
+            "order": 1
+          }
+        ]
+      }
+    },
+    {
+      "id": "o2",
+      "formula": "O2",
+      "stoich": 2,
+      "thermoKey": "O2(g)",
+      "molecule": {
+        "name": "O2",
+        "atoms": [
+          {
+            "symbol": "O",
+            "x": 0,
+            "y": 0,
+            "z": 0
+          },
+          {
+            "symbol": "O",
+            "x": 1.21,
+            "y": 0,
+            "z": 0
+          }
+        ],
+        "bonds": [
+          {
+            "a": 0,
+            "b": 1,
+            "order": 2
+          }
+        ]
+      }
+    }
+  ],
+  "products": [
+    {
+      "id": "co2",
+      "formula": "CO2",
+      "stoich": 1,
+      "thermoKey": "CO2(g)",
+      "molecule": {
+        "name": "CO2",
+        "atoms": [
+          {
+            "symbol": "C",
+            "x": 0,
+            "y": 0,
+            "z": 0
+          },
+          {
+            "symbol": "O",
+            "x": 1.16,
+            "y": 0,
+            "z": 0
+          },
+          {
+            "symbol": "O",
+            "x": -1.16,
+            "y": 0,
+            "z": 0
+          }
+        ],
+        "bonds": [
+          {
+            "a": 0,
+            "b": 1,
+            "order": 2
+          },
+          {
+            "a": 0,
+            "b": 2,
+            "order": 2
+          }
+        ]
+      }
+    },
+    {
+      "id": "h2o",
+      "formula": "H2O",
+      "stoich": 2,
+      "thermoKey": "H2O(g)",
+      "molecule": {
+        "name": "H2O",
+        "atoms": [
+          {
+            "symbol": "O",
+            "x": 0,
+            "y": 0,
+            "z": 0
+          },
+          {
+            "symbol": "H",
+            "x": 0.96,
+            "y": 0,
+            "z": 0
+          },
+          {
+            "symbol": "H",
+            "x": -0.24,
+            "y": 0.93,
+            "z": 0
+          }
+        ],
+        "bonds": [
+          {
+            "a": 0,
+            "b": 1,
+            "order": 1
+          },
+          {
+            "a": 0,
+            "b": 2,
+            "order": 1
+          }
+        ]
+      }
+    }
+  ],
+  "meta": {
+    "source": "ErgalicsStudio verified reaction catalog (textbook balanced equations)",
+    "units": {
+      "length": "angstrom",
+      "energy": "kJ/mol"
+    },
+    "note": "Atom coordinates are textbook bond lengths/angles (Å); bond order 1/2/3 = single/double/triple. thermoKey references the JANAF/NIST-style species table used by the engine."
+  }
 }

@@ -1,5 +1,140 @@
 {
+  "schema": "ergalics.chem-reaction/1",
   "reaction": "cuo-h2",
+  "nameZh": "氢气还原氧化铜",
+  "nameEn": "Hydrogen reduces copper(II) oxide",
   "titleZh": "氢气还原氧化铜",
-  "titleEn": "Hydrogen reduces copper(II) oxide"
+  "titleEn": "Hydrogen reduces copper(II) oxide",
+  "classification": "redox",
+  "reactants": [
+    {
+      "id": "cuo",
+      "formula": "CuO",
+      "stoich": 1,
+      "thermoKey": "CuO(s)",
+      "molecule": {
+        "name": "CuO",
+        "atoms": [
+          {
+            "symbol": "Cu",
+            "x": 0,
+            "y": 0,
+            "z": 0
+          },
+          {
+            "symbol": "O",
+            "x": 1.85,
+            "y": 0,
+            "z": 0
+          }
+        ],
+        "bonds": [
+          {
+            "a": 0,
+            "b": 1,
+            "order": 1
+          }
+        ]
+      }
+    },
+    {
+      "id": "h2",
+      "formula": "H2",
+      "stoich": 1,
+      "thermoKey": "H2(g)",
+      "molecule": {
+        "name": "H2",
+        "atoms": [
+          {
+            "symbol": "H",
+            "x": 0,
+            "y": 0,
+            "z": 0
+          },
+          {
+            "symbol": "H",
+            "x": 0.74,
+            "y": 0,
+            "z": 0
+          }
+        ],
+        "bonds": [
+          {
+            "a": 0,
+            "b": 1,
+            "order": 1
+          }
+        ]
+      }
+    }
+  ],
+  "products": [
+    {
+      "id": "cu",
+      "formula": "Cu",
+      "stoich": 1,
+      "thermoKey": "Cu(s)",
+      "molecule": {
+        "name": "Cu",
+        "atoms": [
+          {
+            "symbol": "Cu",
+            "x": 0,
+            "y": 0,
+            "z": 0
+          }
+        ],
+        "bonds": []
+      }
+    },
+    {
+      "id": "h2o",
+      "formula": "H2O",
+      "stoich": 1,
+      "thermoKey": "H2O(g)",
+      "molecule": {
+        "name": "H2O",
+        "atoms": [
+          {
+            "symbol": "O",
+            "x": 0,
+            "y": 0,
+            "z": 0
+          },
+          {
+            "symbol": "H",
+            "x": 0.96,
+            "y": 0,
+            "z": 0
+          },
+          {
+            "symbol": "H",
+            "x": -0.24,
+            "y": 0.93,
+            "z": 0
+          }
+        ],
+        "bonds": [
+          {
+            "a": 0,
+            "b": 1,
+            "order": 1
+          },
+          {
+            "a": 0,
+            "b": 2,
+            "order": 1
+          }
+        ]
+      }
+    }
+  ],
+  "meta": {
+    "source": "ErgalicsStudio verified reaction catalog (textbook balanced equations)",
+    "units": {
+      "length": "angstrom",
+      "energy": "kJ/mol"
+    },
+    "note": "Atom coordinates are textbook bond lengths/angles (Å); bond order 1/2/3 = single/double/triple. thermoKey references the JANAF/NIST-style species table used by the engine."
+  }
 }

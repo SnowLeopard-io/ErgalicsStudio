@@ -1,5 +1,138 @@
 {
+  "schema": "ergalics.chem-reaction/1",
   "reaction": "zn-hcl",
+  "nameZh": "锌与稀盐酸（置换）",
+  "nameEn": "Zinc displaces hydrogen from HCl",
   "titleZh": "锌与稀盐酸（置换）",
-  "titleEn": "Zinc displaces hydrogen from HCl"
+  "titleEn": "Zinc displaces hydrogen from HCl",
+  "classification": "single-replacement",
+  "reactants": [
+    {
+      "id": "zn",
+      "formula": "Zn",
+      "stoich": 1,
+      "molecule": {
+        "name": "Zn",
+        "atoms": [
+          {
+            "symbol": "Zn",
+            "x": 0,
+            "y": 0,
+            "z": 0
+          }
+        ],
+        "bonds": []
+      }
+    },
+    {
+      "id": "hcl",
+      "formula": "HCl",
+      "stoich": 2,
+      "thermoKey": "HCl(g)",
+      "molecule": {
+        "name": "HCl",
+        "atoms": [
+          {
+            "symbol": "H",
+            "x": 0,
+            "y": 0,
+            "z": 0
+          },
+          {
+            "symbol": "Cl",
+            "x": 1.27,
+            "y": 0,
+            "z": 0
+          }
+        ],
+        "bonds": [
+          {
+            "a": 0,
+            "b": 1,
+            "order": 1
+          }
+        ]
+      }
+    }
+  ],
+  "products": [
+    {
+      "id": "zncl2",
+      "formula": "ZnCl2",
+      "stoich": 1,
+      "molecule": {
+        "name": "ZnCl2",
+        "atoms": [
+          {
+            "symbol": "Zn",
+            "x": 0,
+            "y": 0,
+            "z": 0
+          },
+          {
+            "symbol": "Cl",
+            "x": 1.95,
+            "y": 0,
+            "z": 0
+          },
+          {
+            "symbol": "Cl",
+            "x": -1.95,
+            "y": 0,
+            "z": 0
+          }
+        ],
+        "bonds": [
+          {
+            "a": 0,
+            "b": 1,
+            "order": 1
+          },
+          {
+            "a": 0,
+            "b": 2,
+            "order": 1
+          }
+        ]
+      }
+    },
+    {
+      "id": "h2",
+      "formula": "H2",
+      "stoich": 1,
+      "thermoKey": "H2(g)",
+      "molecule": {
+        "name": "H2",
+        "atoms": [
+          {
+            "symbol": "H",
+            "x": 0,
+            "y": 0,
+            "z": 0
+          },
+          {
+            "symbol": "H",
+            "x": 0.74,
+            "y": 0,
+            "z": 0
+          }
+        ],
+        "bonds": [
+          {
+            "a": 0,
+            "b": 1,
+            "order": 1
+          }
+        ]
+      }
+    }
+  ],
+  "meta": {
+    "source": "ErgalicsStudio verified reaction catalog (textbook balanced equations)",
+    "units": {
+      "length": "angstrom",
+      "energy": "kJ/mol"
+    },
+    "note": "Atom coordinates are textbook bond lengths/angles (Å); bond order 1/2/3 = single/double/triple. thermoKey references the JANAF/NIST-style species table used by the engine."
+  }
 }

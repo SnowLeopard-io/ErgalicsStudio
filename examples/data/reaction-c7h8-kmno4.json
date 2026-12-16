@@ -1,5 +1,571 @@
 {
+  "schema": "ergalics.chem-reaction/1",
   "reaction": "c7h8-kmno4",
+  "nameZh": "甲苯被高锰酸钾氧化（成苯甲酸）",
+  "nameEn": "Toluene oxidation by KMnO₄ → benzoate",
   "titleZh": "甲苯被高锰酸钾氧化（成苯甲酸）",
-  "titleEn": "Toluene oxidation by KMnO₄ → benzoate"
+  "titleEn": "Toluene oxidation by KMnO₄ → benzoate",
+  "classification": "oxidation",
+  "reactants": [
+    {
+      "id": "c7h8",
+      "formula": "C7H8",
+      "stoich": 1,
+      "thermoKey": "C7H8(l)",
+      "molecule": {
+        "name": "C7H8",
+        "atoms": [
+          {
+            "symbol": "C",
+            "x": 0,
+            "y": -1.39,
+            "z": 0
+          },
+          {
+            "symbol": "C",
+            "x": 1.204,
+            "y": -0.695,
+            "z": 0
+          },
+          {
+            "symbol": "C",
+            "x": 1.204,
+            "y": 0.695,
+            "z": 0
+          },
+          {
+            "symbol": "C",
+            "x": 0,
+            "y": 1.39,
+            "z": 0
+          },
+          {
+            "symbol": "C",
+            "x": -1.204,
+            "y": 0.695,
+            "z": 0
+          },
+          {
+            "symbol": "C",
+            "x": -1.204,
+            "y": -0.695,
+            "z": 0
+          },
+          {
+            "symbol": "C",
+            "x": 0,
+            "y": -2.9,
+            "z": 0
+          },
+          {
+            "symbol": "H",
+            "x": 0,
+            "y": -2.48,
+            "z": 0
+          },
+          {
+            "symbol": "H",
+            "x": 2.148,
+            "y": -1.24,
+            "z": 0
+          },
+          {
+            "symbol": "H",
+            "x": 2.148,
+            "y": 1.24,
+            "z": 0
+          },
+          {
+            "symbol": "H",
+            "x": 0,
+            "y": 2.48,
+            "z": 0
+          },
+          {
+            "symbol": "H",
+            "x": -2.148,
+            "y": 1.24,
+            "z": 0
+          },
+          {
+            "symbol": "H",
+            "x": -2.148,
+            "y": -1.24,
+            "z": 0
+          },
+          {
+            "symbol": "H",
+            "x": 0,
+            "y": -3.7,
+            "z": 0.77
+          },
+          {
+            "symbol": "H",
+            "x": 0.77,
+            "y": -3.36,
+            "z": -0.44
+          },
+          {
+            "symbol": "H",
+            "x": -0.77,
+            "y": -3.36,
+            "z": -0.44
+          }
+        ],
+        "bonds": [
+          {
+            "a": 0,
+            "b": 1,
+            "order": 1
+          },
+          {
+            "a": 1,
+            "b": 2,
+            "order": 2
+          },
+          {
+            "a": 2,
+            "b": 3,
+            "order": 1
+          },
+          {
+            "a": 3,
+            "b": 4,
+            "order": 2
+          },
+          {
+            "a": 4,
+            "b": 5,
+            "order": 1
+          },
+          {
+            "a": 5,
+            "b": 0,
+            "order": 2
+          },
+          {
+            "a": 0,
+            "b": 6,
+            "order": 1
+          },
+          {
+            "a": 1,
+            "b": 7,
+            "order": 1
+          },
+          {
+            "a": 2,
+            "b": 8,
+            "order": 1
+          },
+          {
+            "a": 3,
+            "b": 9,
+            "order": 1
+          },
+          {
+            "a": 4,
+            "b": 10,
+            "order": 1
+          },
+          {
+            "a": 5,
+            "b": 11,
+            "order": 1
+          },
+          {
+            "a": 6,
+            "b": 12,
+            "order": 1
+          },
+          {
+            "a": 6,
+            "b": 13,
+            "order": 1
+          },
+          {
+            "a": 6,
+            "b": 14,
+            "order": 1
+          }
+        ]
+      }
+    },
+    {
+      "id": "kmno4",
+      "formula": "KMnO4",
+      "stoich": 2,
+      "molecule": {
+        "name": "KMnO4",
+        "atoms": [
+          {
+            "symbol": "K",
+            "x": 2.8,
+            "y": 0,
+            "z": 0
+          },
+          {
+            "symbol": "Mn",
+            "x": 0,
+            "y": 0,
+            "z": 0
+          },
+          {
+            "symbol": "O",
+            "x": 1.62,
+            "y": 0,
+            "z": 0
+          },
+          {
+            "symbol": "O",
+            "x": -0.53,
+            "y": 1.53,
+            "z": 0
+          },
+          {
+            "symbol": "O",
+            "x": -0.53,
+            "y": -0.76,
+            "z": 1.32
+          },
+          {
+            "symbol": "O",
+            "x": -0.53,
+            "y": -0.76,
+            "z": -1.32
+          }
+        ],
+        "bonds": [
+          {
+            "a": 1,
+            "b": 2,
+            "order": 2
+          },
+          {
+            "a": 1,
+            "b": 3,
+            "order": 2
+          },
+          {
+            "a": 1,
+            "b": 4,
+            "order": 2
+          },
+          {
+            "a": 1,
+            "b": 5,
+            "order": 2
+          }
+        ]
+      }
+    }
+  ],
+  "products": [
+    {
+      "id": "c6h5cook",
+      "formula": "C6H5COOK",
+      "stoich": 1,
+      "molecule": {
+        "name": "C6H5COOK",
+        "atoms": [
+          {
+            "symbol": "C",
+            "x": 0,
+            "y": -1.39,
+            "z": 0
+          },
+          {
+            "symbol": "C",
+            "x": 1.204,
+            "y": -0.695,
+            "z": 0
+          },
+          {
+            "symbol": "C",
+            "x": 1.204,
+            "y": 0.695,
+            "z": 0
+          },
+          {
+            "symbol": "C",
+            "x": 0,
+            "y": 1.39,
+            "z": 0
+          },
+          {
+            "symbol": "C",
+            "x": -1.204,
+            "y": 0.695,
+            "z": 0
+          },
+          {
+            "symbol": "C",
+            "x": -1.204,
+            "y": -0.695,
+            "z": 0
+          },
+          {
+            "symbol": "C",
+            "x": 0,
+            "y": -2.9,
+            "z": 0
+          },
+          {
+            "symbol": "O",
+            "x": 1.23,
+            "y": -2.6,
+            "z": 0
+          },
+          {
+            "symbol": "O",
+            "x": -1.43,
+            "y": -2.6,
+            "z": 0
+          },
+          {
+            "symbol": "K",
+            "x": -1.43,
+            "y": -5.4,
+            "z": 0
+          },
+          {
+            "symbol": "H",
+            "x": 2.148,
+            "y": -1.24,
+            "z": 0
+          },
+          {
+            "symbol": "H",
+            "x": 2.148,
+            "y": 1.24,
+            "z": 0
+          },
+          {
+            "symbol": "H",
+            "x": 0,
+            "y": 2.48,
+            "z": 0
+          },
+          {
+            "symbol": "H",
+            "x": -2.148,
+            "y": 1.24,
+            "z": 0
+          },
+          {
+            "symbol": "H",
+            "x": -2.148,
+            "y": -1.24,
+            "z": 0
+          }
+        ],
+        "bonds": [
+          {
+            "a": 0,
+            "b": 1,
+            "order": 1
+          },
+          {
+            "a": 1,
+            "b": 2,
+            "order": 2
+          },
+          {
+            "a": 2,
+            "b": 3,
+            "order": 1
+          },
+          {
+            "a": 3,
+            "b": 4,
+            "order": 2
+          },
+          {
+            "a": 4,
+            "b": 5,
+            "order": 1
+          },
+          {
+            "a": 5,
+            "b": 0,
+            "order": 2
+          },
+          {
+            "a": 0,
+            "b": 6,
+            "order": 1
+          },
+          {
+            "a": 6,
+            "b": 7,
+            "order": 2
+          },
+          {
+            "a": 6,
+            "b": 8,
+            "order": 1
+          },
+          {
+            "a": 8,
+            "b": 9,
+            "order": 1
+          },
+          {
+            "a": 1,
+            "b": 10,
+            "order": 1
+          },
+          {
+            "a": 2,
+            "b": 11,
+            "order": 1
+          },
+          {
+            "a": 3,
+            "b": 12,
+            "order": 1
+          },
+          {
+            "a": 4,
+            "b": 13,
+            "order": 1
+          },
+          {
+            "a": 5,
+            "b": 14,
+            "order": 1
+          }
+        ]
+      }
+    },
+    {
+      "id": "mno2",
+      "formula": "MnO2",
+      "stoich": 2,
+      "molecule": {
+        "name": "MnO2",
+        "atoms": [
+          {
+            "symbol": "Mn",
+            "x": 0,
+            "y": 0,
+            "z": 0
+          },
+          {
+            "symbol": "O",
+            "x": 1.6,
+            "y": 0.5,
+            "z": 0
+          },
+          {
+            "symbol": "O",
+            "x": 1.6,
+            "y": -0.5,
+            "z": 0
+          }
+        ],
+        "bonds": [
+          {
+            "a": 0,
+            "b": 1,
+            "order": 2
+          },
+          {
+            "a": 0,
+            "b": 2,
+            "order": 2
+          }
+        ]
+      }
+    },
+    {
+      "id": "koh",
+      "formula": "KOH",
+      "stoich": 1,
+      "molecule": {
+        "name": "KOH",
+        "atoms": [
+          {
+            "symbol": "K",
+            "x": 0,
+            "y": 0,
+            "z": 0
+          },
+          {
+            "symbol": "O",
+            "x": 2.5,
+            "y": 0,
+            "z": 0
+          },
+          {
+            "symbol": "H",
+            "x": 3.4,
+            "y": 0.7,
+            "z": 0
+          }
+        ],
+        "bonds": [
+          {
+            "a": 0,
+            "b": 1,
+            "order": 1
+          },
+          {
+            "a": 1,
+            "b": 2,
+            "order": 1
+          }
+        ]
+      }
+    },
+    {
+      "id": "h2o",
+      "formula": "H2O",
+      "stoich": 1,
+      "thermoKey": "H2O(l)",
+      "molecule": {
+        "name": "H2O",
+        "atoms": [
+          {
+            "symbol": "O",
+            "x": 0,
+            "y": 0,
+            "z": 0
+          },
+          {
+            "symbol": "H",
+            "x": 0.96,
+            "y": 0,
+            "z": 0
+          },
+          {
+            "symbol": "H",
+            "x": -0.24,
+            "y": 0.93,
+            "z": 0
+          }
+        ],
+        "bonds": [
+          {
+            "a": 0,
+            "b": 1,
+            "order": 1
+          },
+          {
+            "a": 0,
+            "b": 2,
+            "order": 1
+          }
+        ]
+      }
+    }
+  ],
+  "meta": {
+    "source": "ErgalicsStudio verified reaction catalog (textbook balanced equations)",
+    "units": {
+      "length": "angstrom",
+      "energy": "kJ/mol"
+    },
+    "note": "Atom coordinates are textbook bond lengths/angles (Å); bond order 1/2/3 = single/double/triple. thermoKey references the JANAF/NIST-style species table used by the engine."
+  }
 }

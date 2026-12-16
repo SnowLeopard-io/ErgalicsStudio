@@ -9,7 +9,7 @@
 // mechanism itself is still recomputed by the engine on demand.
 // ==========================================================================
 
-import type { Molecule } from '@ergalics/sci-kernels/chem/structure';
+import type { Molecule, Atom, BondRecord } from '@ergalics/sci-kernels/chem/structure';
 import type { EngSpecies } from '@ergalics/sci-kernels/chem/engine/reaction';
 import { H2, O2, CH4, CO2, H2O, HCl, CuO, Cu, CaCO3, CaO, Zn, ZnCl2, NaOH, NaCl, AgNO3, AgCl, NaNO3, Na, Cl2, Br2, C2H4, C2H4Br2, C2H5OH, CH3COOH, CH3COOC2H5, C2H4O, CH3Cl, C6H6, C6H12, C7H8, KMnO4, C6H5COOK, MnO2, KOH } from './mols';
 
@@ -159,4 +159,148 @@ export function findReaction(id: string): ReactionDef | undefined {
 
 export function totalUsedSpecies(): number {
   return new Set(REACTIONS.flatMap((r) => [...r.reactants, ...r.products].map((s) => s.formula))).size;
+}
+
+// ==========================================================================
+// Self-contained example-data format (`ergalics.chem-reaction/1`).
+//
+// A reaction example file used to be a 3-key placeholder ({reaction,titleZh,
+// titleEn}) that only selected a built-in catalog entry. It now carries the
+// complete reaction definition — species, stoichiometry, molecular geometry
+// and thermochemical keys — so the JSON file is genuine, inspectable data
+// rather than a pointer into plugin source. `reaction`/`titleZh`/`titleEn`
+// are retained for backward compatibility with older scene files.
+// ==========================================================================
+
+export const REACTION_DATA_SCHEMA = 'ergalics.chem-reaction/1' as const;
+
+export interface ReactionDataSpecies {
+  id: string;
+  formula: string;
+  stoich: number;
+  thermoKey?: string;
+  molecule: Molecule;
+}
+
+export interface ReactionData {
+  schema: typeof REACTION_DATA_SCHEMA;
+  /** Stable reaction id; also acts as the legacy selector key. */
+  reaction: string;
+  nameZh: string;
+  nameEn: string;
+  /** Legacy display aliases, kept so old tooling still finds a title. */
+  titleZh: string;
+  titleEn: string;
+  classification: string;
+  reactants: ReactionDataSpecies[];
+  products: ReactionDataSpecies[];
+  meta: {
+    source: string;
+    units: { length: string; energy: string };
+    note: string;
+  };
+}
+
+/** Serialise a built-in ReactionDef into the self-contained example format. */
+export function reactionToData(def: ReactionDef): ReactionData {
+  const species = (s: ReactionSpecies): ReactionDataSpecies => ({
+    id: s.id,
+    formula: s.formula,
+    stoich: s.stoich,
+    ...(s.thermoKey ? { thermoKey: s.thermoKey } : {}),
+    molecule: s.molecule,
+  });
+  return {
+    schema: REACTION_DATA_SCHEMA,
+    reaction: def.id,
+    nameZh: def.nameZh,
+    nameEn: def.nameEn,
+    titleZh: def.nameZh,
+    titleEn: def.nameEn,
+    classification: def.classification,
+    reactants: def.reactants.map(species),
+    products: def.products.map(species),
+    meta: {
+      source: 'ErgalicsStudio verified reaction catalog (textbook balanced equations)',
+      units: { length: 'angstrom', energy: 'kJ/mol' },
+      note:
+        'Atom coordinates are textbook bond lengths/angles (Å); bond order 1/2/3 = single/double/triple. thermoKey references the JANAF/NIST-style species table used by the engine.',
+    },
+  };
+}
+
+function isRecord(v: unknown): v is Record<string, unknown> {
+  return typeof v === 'object' && v !== null && !Array.isArray(v);
+}
+
+function parseSpecies(v: unknown): ReactionDataSpecies | null {
+  if (!isRecord(v)) return null;
+  const { id, formula, stoich, thermoKey, molecule } = v;
+  if (typeof id !== 'string' || typeof formula !== 'string') return null;
+  if (typeof stoich !== 'number' || !Number.isFinite(stoich) || stoich <= 0) return null;
+  if (thermoKey !== undefined && typeof thermoKey !== 'string') return null;
+  if (!isRecord(molecule) || typeof molecule.name !== 'string') return null;
+  if (!Array.isArray(molecule.atoms) || !Array.isArray(molecule.bonds)) return null;
+  for (const a of molecule.atoms) {
+    if (!isRecord(a) || typeof a.symbol !== 'string') return null;
+    for (const k of ['x', 'y', 'z'] as const) {
+      if (typeof a[k] !== 'number' || !Number.isFinite(a[k])) return null;
+    }
+  }
+  for (const b of molecule.bonds) {
+    if (!isRecord(b)) return null;
+    if (typeof b.a !== 'number' || typeof b.b !== 'number' || typeof b.order !== 'number') return null;
+  }
+  const atoms = (molecule.atoms as Atom[]).map((a) => ({
+    symbol: a.symbol,
+    x: a.x,
+    y: a.y,
+    z: a.z,
+    ...(a.label ? { label: a.label } : {}),
+  }));
+  const bonds = (molecule.bonds as BondRecord[]).map((b) => ({
+    a: b.a,
+    b: b.b,
+    order: b.order,
+    ...(b.image ? { image: b.image } : {}),
+  }));
+  return {
+    id,
+    formula,
+    stoich,
+    ...(thermoKey ? { thermoKey } : {}),
+    molecule: { name: molecule.name, atoms, bonds },
+  };
+}
+
+/**
+ * Parse an example file into a ReactionDef. Accepts both the full
+ * self-contained format and the legacy `{reactant: id}` selector; returns
+ * null for malformed data so callers can surface a clear error.
+ */
+export function reactionFromData(json: unknown): ReactionDef | null {
+  if (!isRecord(json)) return null;
+  const id = json.reaction;
+  if (typeof id !== 'string') return null;
+
+  // Full self-contained definition.
+  if (Array.isArray(json.reactants) && Array.isArray(json.products)) {
+    if (typeof json.nameZh !== 'string' || typeof json.nameEn !== 'string') return null;
+    if (typeof json.classification !== 'string') return null;
+    if (json.reactants.length === 0 || json.products.length === 0) return null;
+    const reactants = json.reactants.map(parseSpecies);
+    const products = json.products.map(parseSpecies);
+    if (reactants.some((s) => s === null) || products.some((s) => s === null)) return null;
+    return {
+      id,
+      nameZh: json.nameZh,
+      nameEn: json.nameEn,
+      classification: json.classification,
+      reactants: reactants as ReactionDataSpecies[],
+      products: products as ReactionDataSpecies[],
+    };
+  }
+
+  // Legacy selector: only a reaction id was stored.
+  return findReaction(id) ?? null;
 }

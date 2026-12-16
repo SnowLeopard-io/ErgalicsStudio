@@ -1,5 +1,284 @@
 {
+  "schema": "ergalics.chem-reaction/1",
   "reaction": "c2h5oh-o2",
+  "nameZh": "乙醇的催化氧化（生成乙醛）",
+  "nameEn": "Ethanol oxidation to acetaldehyde",
   "titleZh": "乙醇的催化氧化（生成乙醛）",
-  "titleEn": "Ethanol oxidation to acetaldehyde"
+  "titleEn": "Ethanol oxidation to acetaldehyde",
+  "classification": "oxidation",
+  "reactants": [
+    {
+      "id": "c2h5oh",
+      "formula": "C2H5OH",
+      "stoich": 2,
+      "thermoKey": "C2H5OH(l)",
+      "molecule": {
+        "name": "C2H5OH",
+        "atoms": [
+          {
+            "symbol": "C",
+            "x": 0,
+            "y": 0,
+            "z": 0
+          },
+          {
+            "symbol": "C",
+            "x": 1.54,
+            "y": 0,
+            "z": 0
+          },
+          {
+            "symbol": "O",
+            "x": 2.97,
+            "y": 0,
+            "z": 0
+          },
+          {
+            "symbol": "H",
+            "x": -0.8,
+            "y": 0.8,
+            "z": 0
+          },
+          {
+            "symbol": "H",
+            "x": -0.8,
+            "y": -0.8,
+            "z": 0
+          },
+          {
+            "symbol": "H",
+            "x": 0.5,
+            "y": 0,
+            "z": 0.9
+          },
+          {
+            "symbol": "H",
+            "x": 2.3,
+            "y": 0.85,
+            "z": 0
+          },
+          {
+            "symbol": "H",
+            "x": 2.3,
+            "y": -0.85,
+            "z": 0
+          },
+          {
+            "symbol": "H",
+            "x": 2.97,
+            "y": 0,
+            "z": 0.96
+          }
+        ],
+        "bonds": [
+          {
+            "a": 0,
+            "b": 1,
+            "order": 1
+          },
+          {
+            "a": 1,
+            "b": 2,
+            "order": 1
+          },
+          {
+            "a": 2,
+            "b": 8,
+            "order": 1
+          },
+          {
+            "a": 0,
+            "b": 3,
+            "order": 1
+          },
+          {
+            "a": 0,
+            "b": 4,
+            "order": 1
+          },
+          {
+            "a": 0,
+            "b": 5,
+            "order": 1
+          },
+          {
+            "a": 1,
+            "b": 6,
+            "order": 1
+          },
+          {
+            "a": 1,
+            "b": 7,
+            "order": 1
+          }
+        ]
+      }
+    },
+    {
+      "id": "o2",
+      "formula": "O2",
+      "stoich": 1,
+      "thermoKey": "O2(g)",
+      "molecule": {
+        "name": "O2",
+        "atoms": [
+          {
+            "symbol": "O",
+            "x": 0,
+            "y": 0,
+            "z": 0
+          },
+          {
+            "symbol": "O",
+            "x": 1.21,
+            "y": 0,
+            "z": 0
+          }
+        ],
+        "bonds": [
+          {
+            "a": 0,
+            "b": 1,
+            "order": 2
+          }
+        ]
+      }
+    }
+  ],
+  "products": [
+    {
+      "id": "c2h4o",
+      "formula": "C2H4O",
+      "stoich": 2,
+      "thermoKey": "CH3CHO(l)",
+      "molecule": {
+        "name": "CH3CHO",
+        "atoms": [
+          {
+            "symbol": "C",
+            "x": 0,
+            "y": 0,
+            "z": 0
+          },
+          {
+            "symbol": "C",
+            "x": 1.54,
+            "y": 0,
+            "z": 0.1
+          },
+          {
+            "symbol": "O",
+            "x": 2.66,
+            "y": 0.65,
+            "z": 0.1
+          },
+          {
+            "symbol": "H",
+            "x": 2,
+            "y": -0.8,
+            "z": 0.1
+          },
+          {
+            "symbol": "H",
+            "x": -0.77,
+            "y": 0.77,
+            "z": 0
+          },
+          {
+            "symbol": "H",
+            "x": -0.77,
+            "y": -0.77,
+            "z": 0
+          },
+          {
+            "symbol": "H",
+            "x": 0.7,
+            "y": 0,
+            "z": 0.9
+          }
+        ],
+        "bonds": [
+          {
+            "a": 0,
+            "b": 1,
+            "order": 1
+          },
+          {
+            "a": 1,
+            "b": 2,
+            "order": 2
+          },
+          {
+            "a": 1,
+            "b": 3,
+            "order": 1
+          },
+          {
+            "a": 0,
+            "b": 4,
+            "order": 1
+          },
+          {
+            "a": 0,
+            "b": 5,
+            "order": 1
+          },
+          {
+            "a": 0,
+            "b": 6,
+            "order": 1
+          }
+        ]
+      }
+    },
+    {
+      "id": "h2o",
+      "formula": "H2O",
+      "stoich": 2,
+      "thermoKey": "H2O(l)",
+      "molecule": {
+        "name": "H2O",
+        "atoms": [
+          {
+            "symbol": "O",
+            "x": 0,
+            "y": 0,
+            "z": 0
+          },
+          {
+            "symbol": "H",
+            "x": 0.96,
+            "y": 0,
+            "z": 0
+          },
+          {
+            "symbol": "H",
+            "x": -0.24,
+            "y": 0.93,
+            "z": 0
+          }
+        ],
+        "bonds": [
+          {
+            "a": 0,
+            "b": 1,
+            "order": 1
+          },
+          {
+            "a": 0,
+            "b": 2,
+            "order": 1
+          }
+        ]
+      }
+    }
+  ],
+  "meta": {
+    "source": "ErgalicsStudio verified reaction catalog (textbook balanced equations)",
+    "units": {
+      "length": "angstrom",
+      "energy": "kJ/mol"
+    },
+    "note": "Atom coordinates are textbook bond lengths/angles (Å); bond order 1/2/3 = single/double/triple. thermoKey references the JANAF/NIST-style species table used by the engine."
+  }
 }

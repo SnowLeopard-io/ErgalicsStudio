@@ -1,5 +1,407 @@
 {
+  "schema": "ergalics.chem-reaction/1",
   "reaction": "c6h6-h2",
+  "nameZh": "苯与氢气的加成（制环己烷）",
+  "nameEn": "Benzene hydrogenation to cyclohexane",
   "titleZh": "苯与氢气的加成（制环己烷）",
-  "titleEn": "Benzene hydrogenation to cyclohexane"
+  "titleEn": "Benzene hydrogenation to cyclohexane",
+  "classification": "addition",
+  "reactants": [
+    {
+      "id": "c6h6",
+      "formula": "C6H6",
+      "stoich": 1,
+      "thermoKey": "C6H6(l)",
+      "molecule": {
+        "name": "C6H6",
+        "atoms": [
+          {
+            "symbol": "C",
+            "x": 0,
+            "y": -1.39,
+            "z": 0
+          },
+          {
+            "symbol": "C",
+            "x": 1.204,
+            "y": -0.695,
+            "z": 0
+          },
+          {
+            "symbol": "C",
+            "x": 1.204,
+            "y": 0.695,
+            "z": 0
+          },
+          {
+            "symbol": "C",
+            "x": 0,
+            "y": 1.39,
+            "z": 0
+          },
+          {
+            "symbol": "C",
+            "x": -1.204,
+            "y": 0.695,
+            "z": 0
+          },
+          {
+            "symbol": "C",
+            "x": -1.204,
+            "y": -0.695,
+            "z": 0
+          },
+          {
+            "symbol": "H",
+            "x": 0,
+            "y": -2.48,
+            "z": 0
+          },
+          {
+            "symbol": "H",
+            "x": 2.148,
+            "y": -1.24,
+            "z": 0
+          },
+          {
+            "symbol": "H",
+            "x": 2.148,
+            "y": 1.24,
+            "z": 0
+          },
+          {
+            "symbol": "H",
+            "x": 0,
+            "y": 2.48,
+            "z": 0
+          },
+          {
+            "symbol": "H",
+            "x": -2.148,
+            "y": 1.24,
+            "z": 0
+          },
+          {
+            "symbol": "H",
+            "x": -2.148,
+            "y": -1.24,
+            "z": 0
+          }
+        ],
+        "bonds": [
+          {
+            "a": 0,
+            "b": 1,
+            "order": 1
+          },
+          {
+            "a": 1,
+            "b": 2,
+            "order": 2
+          },
+          {
+            "a": 2,
+            "b": 3,
+            "order": 1
+          },
+          {
+            "a": 3,
+            "b": 4,
+            "order": 2
+          },
+          {
+            "a": 4,
+            "b": 5,
+            "order": 1
+          },
+          {
+            "a": 5,
+            "b": 0,
+            "order": 2
+          },
+          {
+            "a": 0,
+            "b": 6,
+            "order": 1
+          },
+          {
+            "a": 1,
+            "b": 7,
+            "order": 1
+          },
+          {
+            "a": 2,
+            "b": 8,
+            "order": 1
+          },
+          {
+            "a": 3,
+            "b": 9,
+            "order": 1
+          },
+          {
+            "a": 4,
+            "b": 10,
+            "order": 1
+          },
+          {
+            "a": 5,
+            "b": 11,
+            "order": 1
+          }
+        ]
+      }
+    },
+    {
+      "id": "h2",
+      "formula": "H2",
+      "stoich": 3,
+      "thermoKey": "H2(g)",
+      "molecule": {
+        "name": "H2",
+        "atoms": [
+          {
+            "symbol": "H",
+            "x": 0,
+            "y": 0,
+            "z": 0
+          },
+          {
+            "symbol": "H",
+            "x": 0.74,
+            "y": 0,
+            "z": 0
+          }
+        ],
+        "bonds": [
+          {
+            "a": 0,
+            "b": 1,
+            "order": 1
+          }
+        ]
+      }
+    }
+  ],
+  "products": [
+    {
+      "id": "c6h12",
+      "formula": "C6H12",
+      "stoich": 1,
+      "thermoKey": "C6H12(l)",
+      "molecule": {
+        "name": "C6H12",
+        "atoms": [
+          {
+            "symbol": "C",
+            "x": 0,
+            "y": -1.54,
+            "z": 0
+          },
+          {
+            "symbol": "C",
+            "x": 1.334,
+            "y": -0.77,
+            "z": 0
+          },
+          {
+            "symbol": "C",
+            "x": 1.334,
+            "y": 0.77,
+            "z": 0
+          },
+          {
+            "symbol": "C",
+            "x": 0,
+            "y": 1.54,
+            "z": 0
+          },
+          {
+            "symbol": "C",
+            "x": -1.334,
+            "y": 0.77,
+            "z": 0
+          },
+          {
+            "symbol": "C",
+            "x": -1.334,
+            "y": -0.77,
+            "z": 0
+          },
+          {
+            "symbol": "H",
+            "x": 0,
+            "y": -1.54,
+            "z": 1
+          },
+          {
+            "symbol": "H",
+            "x": 0,
+            "y": -1.54,
+            "z": -1
+          },
+          {
+            "symbol": "H",
+            "x": 1.334,
+            "y": -0.77,
+            "z": 1
+          },
+          {
+            "symbol": "H",
+            "x": 1.334,
+            "y": -0.77,
+            "z": -1
+          },
+          {
+            "symbol": "H",
+            "x": 1.334,
+            "y": 0.77,
+            "z": 1
+          },
+          {
+            "symbol": "H",
+            "x": 1.334,
+            "y": 0.77,
+            "z": -1
+          },
+          {
+            "symbol": "H",
+            "x": 0,
+            "y": 1.54,
+            "z": 1
+          },
+          {
+            "symbol": "H",
+            "x": 0,
+            "y": 1.54,
+            "z": -1
+          },
+          {
+            "symbol": "H",
+            "x": -1.334,
+            "y": 0.77,
+            "z": 1
+          },
+          {
+            "symbol": "H",
+            "x": -1.334,
+            "y": 0.77,
+            "z": -1
+          },
+          {
+            "symbol": "H",
+            "x": -1.334,
+            "y": -0.77,
+            "z": 1
+          },
+          {
+            "symbol": "H",
+            "x": -1.334,
+            "y": -0.77,
+            "z": -1
+          }
+        ],
+        "bonds": [
+          {
+            "a": 0,
+            "b": 1,
+            "order": 1
+          },
+          {
+            "a": 1,
+            "b": 2,
+            "order": 1
+          },
+          {
+            "a": 2,
+            "b": 3,
+            "order": 1
+          },
+          {
+            "a": 3,
+            "b": 4,
+            "order": 1
+          },
+          {
+            "a": 4,
+            "b": 5,
+            "order": 1
+          },
+          {
+            "a": 5,
+            "b": 0,
+            "order": 1
+          },
+          {
+            "a": 0,
+            "b": 6,
+            "order": 1
+          },
+          {
+            "a": 0,
+            "b": 7,
+            "order": 1
+          },
+          {
+            "a": 1,
+            "b": 8,
+            "order": 1
+          },
+          {
+            "a": 1,
+            "b": 9,
+            "order": 1
+          },
+          {
+            "a": 2,
+            "b": 10,
+            "order": 1
+          },
+          {
+            "a": 2,
+            "b": 11,
+            "order": 1
+          },
+          {
+            "a": 3,
+            "b": 12,
+            "order": 1
+          },
+          {
+            "a": 3,
+            "b": 13,
+            "order": 1
+          },
+          {
+            "a": 4,
+            "b": 14,
+            "order": 1
+          },
+          {
+            "a": 4,
+            "b": 15,
+            "order": 1
+          },
+          {
+            "a": 5,
+            "b": 16,
+            "order": 1
+          },
+          {
+            "a": 5,
+            "b": 17,
+            "order": 1
+          }
+        ]
+      }
+    }
+  ],
+  "meta": {
+    "source": "ErgalicsStudio verified reaction catalog (textbook balanced equations)",
+    "units": {
+      "length": "angstrom",
+      "energy": "kJ/mol"
+    },
+    "note": "Atom coordinates are textbook bond lengths/angles (Å); bond order 1/2/3 = single/double/triple. thermoKey references the JANAF/NIST-style species table used by the engine."
+  }
 }

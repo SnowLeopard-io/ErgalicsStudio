@@ -22,7 +22,7 @@ import {
   actionButton,
   actionFired,
 } from '@ergalics/plugin-sdk/tools';
-import { REACTIONS, findReaction, type ReactionDef } from './catalog';
+import { REACTIONS, findReaction, reactionFromData, type ReactionDef } from './catalog';
 import { pushAllFigures } from './figures';
 import {
   FREE_REAGENTS,
@@ -69,6 +69,8 @@ interface FreeSlot {
 interface State {
   mode: 'catalog' | 'free';
   reaction: string;
+  /** Definition loaded from a self-contained example file, if any. */
+  externalDef: ReactionDef | null;
   temperature: number;
   catalyst: boolean;
   slots: [FreeSlot, FreeSlot, FreeSlot];
@@ -82,6 +84,7 @@ export class ChemReactionPlugin implements Plugin {
   private state: State = {
     mode: 'catalog',
     reaction: 'cuo-h2',
+    externalDef: null,
     temperature: TEMP_DEFAULT,
     catalyst: false,
     slots: [
@@ -93,6 +96,8 @@ export class ChemReactionPlugin implements Plugin {
 
   private client = new ReactMDClient();
   private built: BuiltPayload | null = null;
+  /** The exact def object the cached payload was built from (cache identity). */
+  private builtFromDef: ReactionDef | null = null;
 
   private group: ThreeGroup | null = null; // current static OR dynamics scene
   private dyn: DynamicsScene | null = null;
@@ -161,12 +166,23 @@ export class ChemReactionPlugin implements Plugin {
     }
     try {
       const text = await this.api.readText(file);
-      const json = JSON.parse(text) as { reaction?: string };
-      if (typeof json.reaction === 'string' && findReaction(json.reaction)) {
-        this.state.reaction = json.reaction;
-        this.api.notify('info', this.zh ? `已加载反应：${this.state.reaction}` : `Loaded reaction: ${this.state.reaction}`);
+      const json = JSON.parse(text) as unknown;
+      const def = reactionFromData(json);
+      if (!def) {
+        this.api.notify('warning', this.zh ? '场景中的反应定义无效或 reaction id 未知。' : 'Scene has an invalid reaction definition or unknown reaction id.');
       } else {
-        this.api.notify('warning', this.zh ? '场景中的 reaction id 未知。' : 'Scene references an unknown reaction id.');
+        // An external definition carries real species/geometry; a legacy
+        // ID-only file resolves to a built-in catalog entry instead.
+        const isExternal = typeof json === 'object' && json !== null && Array.isArray((json as { reactants?: unknown }).reactants);
+        this.state.mode = 'catalog';
+        this.state.reaction = def.id;
+        this.state.externalDef = isExternal ? def : null;
+        this.api.notify(
+          'info',
+          isExternal
+            ? (this.zh ? `已从数据文件加载反应：${def.nameZh}（含完整分子几何）` : `Loaded reaction from data file: ${def.nameEn} (with full molecular geometry)`)
+            : (this.zh ? `已加载内置反应：${def.nameZh}` : `Loaded built-in reaction: ${def.nameEn}`),
+        );
       }
     } catch (err) {
       this.api.notify('error', this.zh ? '无法解析反应场景文件。' : 'Failed to parse reaction scene file.');
@@ -235,7 +251,7 @@ export class ChemReactionPlugin implements Plugin {
         label: 'Reaction',
         labelI18n: { 'zh-CN': '选择反应', 'en-US': 'Reaction' },
         type: 'select',
-        options: REACTIONS.map((r) => ({ value: r.id, label: zh ? r.nameZh : r.nameEn })),
+        options: this.reactionOptions(),
         value: this.state.reaction,
       });
     }
@@ -311,6 +327,8 @@ export class ChemReactionPlugin implements Plugin {
     if (typeof params.reaction === 'string' && findReaction(params.reaction)) {
       if (params.reaction !== this.state.reaction) {
         this.state.reaction = params.reaction;
+        // Switching to a catalog reaction drops any previously loaded external def.
+        this.state.externalDef = null;
         changes = true;
       }
     }
@@ -363,15 +381,36 @@ export class ChemReactionPlugin implements Plugin {
 
   // ---- static / replay scene management -----------------------------------
 
+  /** Dropdown choices: built-in catalog plus a loaded external reaction if
+   *  its id is not already present. */
+  private reactionOptions(): Array<{ value: string; label: string }> {
+    const zh = this.zh;
+    const opts = REACTIONS.map((r) => ({ value: r.id, label: zh ? r.nameZh : r.nameEn }));
+    const ext = this.state.externalDef;
+    if (ext && !REACTIONS.some((r) => r.id === ext.id)) {
+      opts.push({ value: ext.id, label: zh ? ext.nameZh : ext.nameEn });
+    }
+    return opts;
+  }
+
+  /** Resolve the active definition: external data file first, then catalog. */
+  private currentDef(): ReactionDef | undefined {
+    if (this.state.mode === 'catalog' && this.state.externalDef && this.state.externalDef.id === this.state.reaction) {
+      return this.state.externalDef;
+    }
+    return findReaction(this.state.reaction);
+  }
+
   private builtPayload(): BuiltPayload {
     if (this.state.mode === 'free') {
       return this.rebuildFreePayload();
     }
-    if (this.built && this.built.payload && this.state.reaction === this.built.reaction) return this.built;
-    const def = findReaction(this.state.reaction);
+    const def = this.currentDef();
     if (!def) throw new Error(`unknown reaction: ${this.state.reaction}`);
+    if (this.built && this.built.payload && this.builtFromDef === def) return this.built;
     this.built = buildPhysicsPayload(def);
     this.built.reaction = def.id;
+    this.builtFromDef = def;
     return this.built;
   }
 
@@ -600,7 +639,7 @@ export class ChemReactionPlugin implements Plugin {
       this.sendFreeToFigure();
       return;
     }
-    const def = findReaction(this.state.reaction);
+    const def = this.currentDef();
     if (!def) {
       this.api.notify('warning', this.zh ? '没有可分析的反应。' : 'No reaction to analyse.');
       return;
@@ -661,6 +700,8 @@ export class ChemReactionPlugin implements Plugin {
     this.computing = false;
     this.state.mode = 'catalog';
     this.state.reaction = 'cuo-h2';
+    this.state.externalDef = null;
+    this.builtFromDef = null;
     this.state.temperature = TEMP_DEFAULT;
     this.state.catalyst = false;
     this.state.slots = [
@@ -695,7 +736,7 @@ export class ChemReactionPlugin implements Plugin {
   private draw2dInfo(result?: SimulationResult) {
     const canvas = this.ctx?.canvas2d;
     if (!canvas) return;
-    const def = findReaction(this.state.reaction);
+    const def = this.currentDef();
     const g = canvas.getContext('2d');
     if (!g) return;
     canvas.width = Math.min(canvas.width || 520, 520);
