@@ -10,6 +10,7 @@ import { lazyRetry } from '@/core/lazyRetry';
 import type { ComponentType } from 'react';
 import type { ToolIconKind } from '@/components/icons';
 import type { Domain } from '@ergalics/plugin-sdk/types';
+import type { ArtifactKind } from '@ergalics/plugin-sdk/types';
 import { capabilityRegistry } from './registry';
 import type {
   CapabilityDescriptor,
@@ -28,13 +29,60 @@ interface SuiteOptions {
   requireProject?: boolean;
   legacyPath?: string;
   descKey?: string;
+  /** Artifact kinds this suite can receive / produce. */
+  accepts?: ArtifactKind[];
+  emits?: ArtifactKind[];
 }
+
+/**
+ * Artifact kinds each research suite can receive and produce.
+ *
+ * Declaring them here (instead of inline in every `suite()` call) keeps the
+ * descriptor table readable and makes the handoff contract reviewable in one
+ * place: it is the answer to "which tool can consume what I just computed".
+ */
+const SUITE_HANDOFF: Record<string, { accepts: ArtifactKind[]; emits: ArtifactKind[] }> = {
+  // ---- measurement & modelling -------------------------------------------
+  uncertainty: { accepts: ['table', 'csv', 'measurement', 'series'], emits: ['table', 'csv', 'result'] },
+  profiler: { accepts: ['table', 'csv'], emits: ['table', 'csv', 'result'] },
+  performance: { accepts: ['table', 'csv'], emits: ['table', 'result'] },
+  'model-lab': { accepts: ['table', 'csv'], emits: ['model', 'diagnostics', 'series', 'table', 'csv'] },
+  inference: { accepts: ['table', 'csv'], emits: ['model', 'diagnostics', 'series', 'table'] },
+  'model-inference': { accepts: ['table', 'csv'], emits: ['result', 'table'] },
+  'causal-lab': { accepts: ['table', 'csv'], emits: ['model', 'diagnostics', 'table'] },
+  sweeps: { accepts: ['table', 'csv'], emits: ['table', 'series', 'result'] },
+  // ---- data & lineage ------------------------------------------------------
+  sql: { accepts: ['table', 'csv'], emits: ['table', 'csv', 'result'] },
+  lineage: { accepts: [], emits: ['result'] },
+  etl: { accepts: ['table', 'csv'], emits: ['table', 'csv', 'workflow'] },
+  schema: { accepts: ['table', 'csv'], emits: ['table', 'result'] },
+  synth: { accepts: [], emits: ['table', 'csv'] },
+  figures: { accepts: ['series', 'figure', 'table', 'csv'], emits: ['figure'] },
+  analysis: { accepts: ['table', 'csv', 'measurement'], emits: ['table', 'result', 'series'] },
+  signal: { accepts: ['table', 'csv', 'series'], emits: ['table', 'csv', 'series'] },
+  cleaning: { accepts: ['table', 'csv'], emits: ['table', 'csv'] },
+  // ---- records & delivery --------------------------------------------------
+  notebook: { accepts: ['table', 'csv', 'result'], emits: ['result', 'workflow'] },
+  runs: { accepts: ['result'], emits: ['result'] },
+  report: { accepts: ['figure', 'table', 'series', 'result', 'csv'], emits: ['result'] },
+  reprolock: { accepts: ['result', 'table'], emits: ['result'] },
+  supplement: { accepts: ['result', 'figure'], emits: ['result'] },
+  course: { accepts: [], emits: ['result'] },
+  gallery: { accepts: [], emits: ['result'] },
+};
 
 function suite(
   id: string,
   loader: () => Promise<{ default: ComponentType }>,
   opts: SuiteOptions,
 ): CapabilityDescriptor {
+  const declared = SUITE_HANDOFF[id];
+  const accepts = opts.accepts ?? declared?.accepts ?? [];
+  const emits = opts.emits ?? declared?.emits ?? [];
+  const handoff = {
+    ...(accepts.length ? { accepts: [...accepts] } : {}),
+    ...(emits.length ? { emits: [...emits] } : {}),
+  };
   return {
     id,
     name: opts.titleKey,
@@ -44,6 +92,7 @@ function suite(
     icon: opts.icon,
     source: 'suite',
     domains: opts.domains ?? ['research'],
+    ...(Object.keys(handoff).length ? { handoff } : {}),
     ui: {
       loader: lazyRetry(loader),
       path: `/studio/${id}`,

@@ -71,6 +71,7 @@ export interface PluginResearchMeta {
 
 import type { Domain } from './domains';
 import type { PluginDataSchemaSpec, ValidatedDataPayload } from './dataSchema';
+import type { ArtifactKind } from './artifact';
 
 export type {
   PluginDataSchema,
@@ -108,8 +109,8 @@ export interface PluginManifest {
    * kinds its result cards can send. Undeclared plugins only participate in
    * completion, never in handoff.
    */
-  accepts?: Array<'csv' | 'mesh' | 'field' | 'figure' | 'result'>;
-  emits?: Array<'csv' | 'mesh' | 'field' | 'figure' | 'result'>;
+  accepts?: ArtifactKind[];
+  emits?: ArtifactKind[];
   /** Package signature (FR-05). Absent = unsigned. */
   signature?: PluginSignature;
   /**

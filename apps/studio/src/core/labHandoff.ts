@@ -10,6 +10,7 @@
 
 import { useProjectStore } from '@/stores/projectStore';
 import type { ArtifactKind } from '@/core/capabilities/types';
+import type { ResearchArtifact } from '@ergalics/plugin-sdk/types';
 
 export interface LabHandoff {
   /** Display name used as the DataTable label (legacy consumers). */
@@ -35,6 +36,15 @@ export interface HandoffPayload {
   createdAt: string;
   projectId: string;
   archived?: boolean;
+  /**
+   * The full research artifact, when the producer published one.
+   *
+   * `ref` stays the transport for the *data* (inline CSV, VFS path or result
+   * id); this field carries the *semantics* — column roles, units, model
+   * coefficients, parameters, seed and provenance — so a receiving tool can
+   * act on the result instead of re-deriving what the columns mean.
+   */
+  artifact?: ResearchArtifact;
 }
 
 const STORAGE_KEY = 'ergalics:handoff-queue';
@@ -116,6 +126,28 @@ export function stageLabHandoff(payload: LabHandoff): void {
   });
 }
 
+/**
+ * Stage a research artifact for a target tool.
+ *
+ * The artifact keeps its semantics (column roles, units, parameters, seed
+ * and provenance); the CSV transport is derived from it so legacy consumers
+ * that only understand inline CSV still work unchanged.
+ */
+export function stageArtifactHandoff(
+  artifact: ResearchArtifact,
+  target: string,
+  csv?: string,
+): HandoffPayload {
+  return stageHandoff({
+    kind: artifact.kind,
+    name: artifact.title?.en ?? artifact.provenance.producerId,
+    producer: artifact.provenance.producerId,
+    target,
+    ref: { kind: 'inline', value: csv ?? '' },
+    artifact,
+  });
+}
+
 /** Consume the first payload addressed to `target` (or any untargeted one). */
 export function takeHandoff(target?: string): HandoffPayload | null {
   const queue = readAll();
@@ -141,6 +173,45 @@ export function takeLabHandoff(): LabHandoff | null {
   };
 }
 
+/**
+ * A handoff ready to be consumed, with the semantic column roles resolved.
+ *
+ * `csv` is the transport; `roles` is the meaning. A tool that knows the
+ * roles can pick the right response and predictor columns without guessing
+ * from column order.
+ */
+export interface ReceivedHandoff {
+  name: string;
+  csv: string;
+  target?: string;
+  producer: string;
+  artifact?: ResearchArtifact;
+  /** Column name → semantic role, from the artifact when present. */
+  roles: Record<string, string>;
+}
+
+/**
+ * Consume a handoff addressed to `target` (or any untargeted one) and expose
+ * its semantic roles. Returns null when nothing is queued or the payload has
+ * no inline CSV transport.
+ */
+export function takeArtifactHandoff(target?: string): ReceivedHandoff | null {
+  const payload = takeHandoff(target);  if (!payload) return null;
+  const table = payload.artifact?.payload.kind === 'table'
+    ? payload.artifact.payload.data
+    : undefined;
+  const roles: Record<string, string> = {};
+  for (const column of table?.columns ?? []) roles[column.name] = column.role;
+  return {
+    name: payload.name,
+    csv: payload.ref.kind === 'inline' ? payload.ref.value : '',
+    ...(payload.target ? { target: payload.target } : {}),
+    producer: payload.producer,
+    ...(payload.artifact ? { artifact: payload.artifact } : {}),
+    roles,
+  };
+}
+
 /** Deliver a payload to a specific capability. */
 export function sendTo(payload: HandoffPayload, target: string): HandoffPayload {
   return stageHandoff({
@@ -149,6 +220,7 @@ export function sendTo(payload: HandoffPayload, target: string): HandoffPayload 
     name: payload.name,
     producer: payload.producer,
     target,
+    ...(payload.artifact ? { artifact: payload.artifact } : {}),
   });
 }
 

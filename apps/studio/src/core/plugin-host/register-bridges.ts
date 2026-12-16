@@ -15,6 +15,7 @@ import {
 } from '@ergalics/plugin-sdk/bridges';
 import { getLocale } from '@/i18n';
 import { useFigureStore } from '@/stores/figureStore';
+import { registerResearchArtifactHost } from '@/core/researchArtifacts';
 import { setHostAudioActive, setHostAudioPluginOpen } from '@/core/ambience/audio';
 import { assertPythonRuntimeAssets } from '@/core/pyodide/preflight';
 import {
@@ -55,4 +56,9 @@ export function registerPluginBridges(): void {
   });
 
   setChartPaletteProvider(chartColorAt);
+
+  // Research artifacts (tables, series, models, diagnostics) published by
+  // plugins land in the session artifact store, which feeds the "send to…"
+  // menu for every compatible tool.
+  registerResearchArtifactHost();
 }

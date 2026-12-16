@@ -37,7 +37,7 @@ import {
 import { DataFilePickField } from '@/components/DataFilePickerModal';
 import { parseDataText } from '@/blocks/fileData';
 import { isNumericType } from '@/blocks/ops';
-import { takeLabHandoff } from '@/core/labHandoff';
+import { takeArtifactHandoff } from '@/core/labHandoff';
 import { ToolShell } from '@/components/ToolShell';
 import { ResearchPageHead } from '@/pages/research/ResearchPageHead';
 import { ExportArtifacts } from '@/components/ExportArtifacts';
@@ -149,24 +149,27 @@ export default function ModelLabPage() {
 
   const cols = useFileCols(file).numericCols;
 
-  // One-shot data handoff from the science output strip: preselect the staged
-  // file, the last numeric column as the target and the first remaining one
-  // as the initial predictor (conventional x,y CSV layout).
+  // One-shot data handoff from the science output strip. When the producer
+  // published a research artifact, its column ROLES decide which column is
+  // the response and which are the predictors; without roles we fall back to
+  // the conventional x,y CSV layout (last numeric column = target).
   useEffect(() => {
-    const staged = takeLabHandoff();
+    const staged = takeArtifactHandoff('model-lab');
     if (!staged) return;
-    // Ignore payloads addressed to another suite (e.g. staged for a page the
-    // user navigated away from before it could mount).
-    if (staged.target && staged.target !== 'model-lab') return;
     try {
       const tbl = parseDataText(staged.csv, staged.name);
       const nums = tbl.columns.filter((c) => isNumericType(c.type)).map((c) => c.name);
       if (nums.length === 0) return;
       setFile(staged.name);
-      setTarget(nums[nums.length - 1]!);
-      if (nums.length > 1) setPredictors([nums[0]!]);
+      const byRole = (names: string[], roles: string[]) =>
+        names.find((n) => roles.includes(staged.roles[n] ?? ''));
+      const response = byRole(nums, ['y', 'response', 'value']);
+      const predictor = byRole(nums, ['x', 'predictor', 'time']);
+      setTarget(response ?? nums[nums.length - 1]!);
+      const chosen = predictor ?? nums.find((n) => n !== (response ?? nums[nums.length - 1]!));
+      if (chosen) setPredictors([chosen]);
     } catch {
-      /* stale or malformed handoff — fall back to the empty picker */
+      /* stale or malformed handoff - fall back to the empty picker */
     }
   }, []);
 

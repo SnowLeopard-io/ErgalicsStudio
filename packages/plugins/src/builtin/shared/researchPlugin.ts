@@ -30,12 +30,17 @@ import {
 import {
   clearScienceOutputs,
   fmtMetric,
+  inferColumns,
   panelTag,
+  publishArtifact,
   pushPanelsToFigure,
+  seriesArtifact,
   setScienceOutputs,
+  tableArtifact,
   type FigurePanelSpec,
   type ScienceMetric,
 } from '@ergalics/plugin-sdk/bridges';
+import type { ArtifactColumnRole } from '@ergalics/plugin-sdk/types';
 import type { PlotSeries, PlotSpec } from '@ergalics/plugin-sdk/plot';
 import {
   CS,
@@ -374,8 +379,10 @@ export function manifestFor(spec: ResearchSpec): PluginManifest {
       notes: spec.notesEn,
       notesI18n: { 'zh-CN': spec.notesZh, 'en-US': spec.notesEn },
     },
-    accepts: ['csv', 'result'],
-    emits: ['csv', 'result', 'figure'],
+    // Handoff contract: a research plugin consumes a table (or a result
+    // reference) and produces a table, a plotted series and a result record.
+    accepts: ['csv', 'result', 'table'],
+    emits: ['csv', 'result', 'figure', 'table', 'series'],
     formats: [
       { extension: '.csv', mimeTypes: ['text/csv'], description: 'numeric table with a header row' },
       { extension: '.tsv', mimeTypes: ['text/tab-separated-values'], description: 'tab-separated numeric table' },
@@ -609,6 +616,54 @@ export function createResearchPlugin(spec: ResearchSpec): Plugin {
         hint: this.zh ? m.hintZh : m.hintEn,
       }));
       setScienceOutputs(spec.id, metrics);
+      this.publishArtifacts(result);
+    }
+
+    /**
+     * Publish the result as a research artifact so any compatible tool can
+     * consume it — Figure Studio is one consumer among several, not the only
+     * destination. The table artifact carries the semantic column roles; the
+     * series artifact carries the plotted result.
+     */
+    private publishArtifacts(result: ResearchRunOutput) {
+      if (!this.table) return;
+      const seed = Number(this.state.seed ?? 42) >>> 0;
+      const roles = rolesOf(spec);
+      const columns = inferColumns(this.table.header, roles as Record<string, ArtifactColumnRole>, spec.units ?? {}, this.table.rows);
+      const warnings = (result.warnings ?? []).map((pair) => ({ en: pair[0], zh: pair[1] }));
+      publishArtifact(
+        tableArtifact({
+          producerId: spec.id,
+          producerLabel: { en: spec.en, zh: spec.zh },
+          header: this.table.header,
+          rows: this.table.rows,
+          columns,
+          dataHash: this.fingerprint,
+          seed,
+          params: { ...this.state },
+          title: { en: spec.en, zh: spec.zh },
+          ...(warnings.length ? { warnings } : {}),
+        }),
+      );
+      if (result.series?.some((s) => s.points.length)) {
+        publishArtifact(
+          seriesArtifact({
+            producerId: spec.id,
+            producerLabel: { en: spec.en, zh: spec.zh },
+            series: result.series.map((s) => ({
+              key: s.key,
+              label: { en: s.en, zh: s.zh },
+              points: s.points,
+              ...(s.kind ? { kind: s.kind } : {}),
+              ...(s.color ? { color: s.color } : {}),
+            })),
+            dataHash: this.fingerprint,
+            seed,
+            params: { ...this.state },
+            title: { en: spec.en, zh: spec.zh },
+          }),
+        );
+      }
     }
 
     async compute() {
