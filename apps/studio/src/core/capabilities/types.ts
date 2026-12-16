@@ -46,16 +46,17 @@ export const INDUSTRIAL_GROUPS: readonly IndustrialGroupId[] = [
   'geometry', 'mesh', 'materials', 'cases', 'solve', 'post',
 ];
 
-/** Typed product of a computation, used by the handoff protocol (R4.1). */
-export type ArtifactKind = 'csv' | 'mesh' | 'field' | 'figure' | 'result';
+/**
+ * Typed product of a computation, used by the handoff protocol (R4.1).
+ *
+ * The list lives in the plugin SDK so plugins, the capability registry and
+ * the handoff bus always agree on the vocabulary. Re-exported here for the
+ * convenience of every capability consumer.
+ */
+export type { ArtifactKind, ArtifactColumnRole } from '@ergalics/plugin-sdk/types';
+export { ARTIFACT_KINDS, isArtifactKind } from '@ergalics/plugin-sdk/types';
 
-export const ARTIFACT_KINDS: readonly ArtifactKind[] = [
-  'csv', 'mesh', 'field', 'figure', 'result',
-];
-
-export function isArtifactKind(value: unknown): value is ArtifactKind {
-  return typeof value === 'string' && (ARTIFACT_KINDS as readonly string[]).includes(value);
-}
+import type { ArtifactKind } from '@ergalics/plugin-sdk/types';
 
 /** How a capability came into existence. */
 export type CapabilitySource = 'builtin' | 'plugin' | 'suite';
