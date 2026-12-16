@@ -58,6 +58,8 @@ import {
 } from './stats-utils';
 import { parseTable } from './stats-utils';
 import { readSeed } from './chartResearch';
+import { prepareTable, type DataPrepOptions, type PrepReport } from './dataPrep';
+import { ANALYSIS_PARAMS, PREP_PARAMS } from './researchParams';
 
 /** Declarative column contract used to build the manifest dataSchema. */
 export interface ResearchColumn {
@@ -149,42 +151,41 @@ export interface ResearchSpec {
 const SERIES_COLORS = [CS.blue, CS.cyan, CS.amber, CS.violet, CS.green, CS.pink, CS.red];
 
 /**
- * Analysis controls shared by every research plugin. They are applied to the
- * kernel output in a post-processing stage, so all 79 plugins expose the same
- * reproducible analysis knobs while each keeps its own domain parameters.
- * Every control has a visible effect on the plotted series and/or metrics.
+ * Effective semantic role of every column: the explicit `roles` map wins,
+ * then the per-column `role`, then `value`.
  */
-const ANALYSIS_PARAMS: ParamDefinition[] = [
-  {
-    key: 'smoothing',
-    label: 'Smoothing window',
-    labelI18n: { 'zh-CN': '平滑窗口', 'en-US': 'Smoothing window' },
-    type: 'range', min: 0, max: 12, step: 1, value: 0,
-  },
-  {
-    key: 'sampleStep',
-    label: 'Plot sampling step',
-    labelI18n: { 'zh-CN': '绘图采样步长', 'en-US': 'Plot sampling step' },
-    type: 'range', min: 1, max: 8, step: 1, value: 1,
-  },
-  {
-    key: 'yTransform',
-    label: 'Y-axis transform',
-    labelI18n: { 'zh-CN': 'Y 轴变换', 'en-US': 'Y-axis transform' },
-    type: 'select', value: 'linear',
-    options: [
-      { value: 'linear', label: 'Linear', labelI18n: { 'zh-CN': '线性', 'en-US': 'Linear' } },
-      { value: 'symlog', label: 'SymLog', labelI18n: { 'zh-CN': '对称对数', 'en-US': 'SymLog' } },
-      { value: 'zscore', label: 'Z-score', labelI18n: { 'zh-CN': '标准化', 'en-US': 'Z-score' } },
-    ],
-  },
-  {
-    key: 'precision',
-    label: 'Metric precision',
-    labelI18n: { 'zh-CN': '指标精度', 'en-US': 'Metric precision' },
-    type: 'range', min: 2, max: 8, step: 1, value: 4,
-  },
-];
+export function rolesOf(spec: ResearchSpec): Record<string, string> {
+  const roles: Record<string, string> = {};
+  for (const c of spec.columns) roles[c.name] = spec.roles?.[c.name] ?? c.role ?? 'value';
+  for (const [name, role] of Object.entries(spec.roles ?? {})) roles[name] = role;
+  return roles;
+}
+
+/**
+ * Resolve the shared data-preparation options from the parameter state.
+ * Unknown or out-of-range values fall back to the documented defaults, so a
+ * hand-edited project file can never push the kernel into a broken state.
+ */
+export function prepOptionsFrom(
+  state: Record<string, string | number | boolean>,
+  roles?: Record<string, string>,
+): DataPrepOptions {
+  const missing = String(state.missingPolicy ?? 'keep');
+  const outlier = String(state.outlierPolicy ?? 'none');
+  const normalization = String(state.normalization ?? 'none');
+  const kRaw = Number(state.outlierK ?? 3);
+  const k = Number.isFinite(kRaw) ? Math.min(6, Math.max(0.5, kRaw)) : 3;
+  return {
+    missing: (['keep', 'drop-row', 'zero', 'mean', 'median', 'interpolate'].includes(missing)
+      ? missing : 'keep') as DataPrepOptions['missing'],
+    outlier: (['none', 'winsorize', 'clip-sigma'].includes(outlier)
+      ? outlier : 'none') as DataPrepOptions['outlier'],
+    outlierK: k,
+    normalization: (['none', 'zscore', 'minmax', 'robust'].includes(normalization)
+      ? normalization : 'none') as DataPrepOptions['normalization'],
+    ...(roles ? { roles } : {}),
+  };
+}
 
 function movingAverage(values: number[], window: number): number[] {
   if (window < 2 || values.length === 0) return values;
@@ -203,7 +204,11 @@ function movingAverage(values: number[], window: number): number[] {
 }
 
 /** Apply the shared analysis controls to a kernel result (pure, deterministic). */
-export function postprocessResult(result: ResearchRunOutput, params: Record<string, string | number | boolean>): ResearchRunOutput {
+export function postprocessResult(
+  result: ResearchRunOutput,
+  params: Record<string, string | number | boolean>,
+  prep?: PrepReport | null,
+): ResearchRunOutput {
   const smoothing = Math.max(0, Math.floor(Number(params.smoothing) || 0));
   const step = Math.max(1, Math.floor(Number(params.sampleStep) || 1));
   const transform = String(params.yTransform ?? 'linear');
@@ -237,7 +242,45 @@ export function postprocessResult(result: ResearchRunOutput, params: Record<stri
     { key: 'plot_points', en: 'Plotted points', zh: '绘图点数', value: series ? series.reduce((n, s) => n + s.points.length, 0) : 0 },
     { key: 'analysis_window', en: 'Smoothing window', zh: '平滑窗口', value: smoothing },
   );
-  return { ...result, series, metrics };
+
+  // The preparation stage is part of the scientific record: how many rows
+  // survived, how many cells were filled, how many values were clipped.
+  const warnings = [...(result.warnings ?? [])];
+  if (prep) {
+    metrics.push(
+      { key: 'prep_rows_used', en: 'Rows analysed', zh: '参与分析行数', value: prep.rowsUsed },
+      { key: 'prep_rows_dropped', en: 'Rows dropped', zh: '丢弃行数', value: prep.rowsDropped },
+      { key: 'prep_cells_imputed', en: 'Cells imputed', zh: '插补单元格', value: prep.cellsImputed },
+      { key: 'prep_cells_clipped', en: 'Values clipped', zh: '截断数值', value: prep.cellsClipped },
+      { key: 'prep_columns_normalized', en: 'Columns normalised', zh: '标准化列数', value: prep.columnsNormalized },
+    );
+    if (prep.rowsDropped > 0) {
+      warnings.push([
+        `${prep.rowsDropped} row(s) removed by the missing-value policy.`,
+        `缺失值策略丢弃了 ${prep.rowsDropped} 行。`,
+      ]);
+    }
+    if (prep.cellsImputed > 0) {
+      warnings.push([
+        `${prep.cellsImputed} missing cell(s) were imputed before the analysis.`,
+        `分析前插补了 ${prep.cellsImputed} 个缺失单元格。`,
+      ]);
+    }
+    if (prep.cellsClipped > 0) {
+      warnings.push([
+        `${prep.cellsClipped} value(s) were clipped by the outlier policy.`,
+        `离群值策略截断了 ${prep.cellsClipped} 个数值。`,
+      ]);
+    }
+    if (prep.rowsUsed < 8) {
+      warnings.push([
+        `Only ${prep.rowsUsed} row(s) remain — statistical conclusions are weak.`,
+        `仅剩 ${prep.rowsUsed} 行数据，统计结论较为薄弱。`,
+      ]);
+    }
+  }
+
+  return { ...result, series, metrics, warnings };
 }
 
 /** Read a numeric column from a kernel input by name or alias, with NaN for missing cells. */
@@ -418,13 +461,15 @@ export function createResearchPlugin(spec: ResearchSpec): Plugin {
     private api!: PluginApi;
     private ctx: ContainerCapabilities | null = null;
     private zh = false;
-    private state = initialState([...spec.params, ...ANALYSIS_PARAMS]);
+    private state = initialState([...spec.params, ...PREP_PARAMS, ...ANALYSIS_PARAMS]);
     // Data plugins start empty — never preload the synthetic sample. The
     // sample lives in examples/data and is opt-in via the sample dialog.
     private table: { header: string[]; rows: number[][] } | null = null;
     private source = '';
     private fingerprint = '';
     private result: ResearchRunOutput | null = null;
+    /** What the shared preparation stage changed before the kernel ran. */
+    private prepReport: PrepReport | null = null;
 
     async init(api: PluginApi) {
       this.api = api;
@@ -467,6 +512,7 @@ export function createResearchPlugin(spec: ResearchSpec): Plugin {
     getParams(): ParamDefinition[] {
       return [
         ...withValues(spec.params, this.state),
+        ...withValues(PREP_PARAMS, this.state),
         ...withValues(ANALYSIS_PARAMS, this.state),
         {
           key: 'seed',
@@ -495,7 +541,7 @@ export function createResearchPlugin(spec: ResearchSpec): Plugin {
       if (actionFired(params, 'run')) { this.run(); return; }
 
       let dirty = false;
-      for (const p of [...spec.params, ...ANALYSIS_PARAMS]) {
+      for (const p of [...spec.params, ...PREP_PARAMS, ...ANALYSIS_PARAMS]) {
         const raw = params[p.key];
         const current = this.state[p.key];
         if (p.type === 'range' || p.type === 'number') {
@@ -526,16 +572,25 @@ export function createResearchPlugin(spec: ResearchSpec): Plugin {
         return;
       }
       const seed = Number(this.state.seed ?? 42) >>> 0;
+      // The shared preparation stage runs BEFORE the kernel: missing-value
+      // policy, outlier policy and normalisation change what the scientist
+      // actually measures, not just how the result is drawn.
+      const prepared = prepareTable(
+        this.table.header,
+        this.table.rows,
+        prepOptionsFrom(this.state, rolesOf(spec)),
+      );
+      this.prepReport = prepared.report;
       const input: ResearchRunInput = {
         params: { ...this.state, seed },
-        header: this.table.header,
-        rows: this.table.rows,
+        header: prepared.header,
+        rows: prepared.rows,
         seed,
         zh: this.zh,
       };
       try {
         const raw = spec.run(input);
-        this.result = postprocessResult(raw, this.state);
+        this.result = postprocessResult(raw, this.state, prepared.report);
         this.publish(this.result);
       } catch (error) {
         this.result = null;
@@ -569,6 +624,8 @@ export function createResearchPlugin(spec: ResearchSpec): Plugin {
               fingerprint: this.fingerprint,
               source: this.source,
               warnings: result.warnings,
+              prep: this.prepReport,
+              params: { ...this.state },
             },
             metrics: { bytes: this.table ? this.table.rows.length * this.table.header.length * 8 : 0 },
           }
