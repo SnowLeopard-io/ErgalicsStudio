@@ -88,8 +88,8 @@
 | `example.math-combinatorics` | 代数与组合 | Algebra &amp; Combinatorics | Binomial coefficients, permutation counts and modular arithmetic tables. | yes |
 | `example.math-symbolic` | 符号与精确计算 | Symbolic &amp; Exact Arithmetic | Exact rational reduction and polynomial differentiation/integration from coefficient tables. | yes |
 | `example.stats-cleaning` | 数据清洗与插补 | Data Cleaning &amp; Imputation | Missingness profiling, outlier detection and mean/median imputation with an audit summary. | yes |
-| `example.stats-regression` | 回归建模 | Regression Modelling | Multiple linear regression with coefficient table, standard errors, t-statistics and model diagnostics. | yes |
-| `example.stats-causal` | 因果推断 | Causal Inference | Propensity-score overlap weighting and inverse-probability-weighted average treatment effect. | yes |
+| `example.stats-regression` | 回归建模 | Regression Modelling | Multiple linear regression with coefficient table, standard errors, t-statistics, p-values, confidence intervals and model diagnostics. | yes |
+| `example.stats-causal` | 因果推断 | Causal Inference | Propensity-score overlap weighting and inverse-probability-weighted average treatment effect with a bootstrap interval. | yes |
 | `example.stats-power` | 统计功效与样本量 | Power &amp; Sample Size | Power and required sample size for t, proportion, ANOVA and survival designs. | yes |
 | `example.stats-survey` | 复杂抽样统计 | Complex Survey Statistics | Design-weighted totals and Taylor-linearised variance for stratified cluster samples. | yes |
 | `example.stats-spatial` | 空间与网络统计 | Spatial &amp; Network Statistics | Moran's I with a seeded permutation null for spatial autocorrelation in point data. | yes |
