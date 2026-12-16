@@ -11,14 +11,11 @@ import * as THREE from 'three';
 import { buildTerrainMesh } from '@ergalics/sci-kernels/geo/terrainMesh';
 import type { AscGrid } from '@ergalics/sci-kernels/geo/terrainMesh';
 
-/** Build the displaced terrain surface (plus its lights) as one group.
- * NoData cells collapse to the base plane so holes read as valleys. */
+/** Build the displaced terrain surface as one group. Lighting comes from the
+ * host scene (Scene3DHandle); NoData cells collapse to the base plane so
+ * holes read as valleys. */
 export function buildTerrainGroup(grid: AscGrid, verticalExaggeration = 1): THREE.Group {
   const group = new THREE.Group();
-  group.add(new THREE.AmbientLight(0x9fb4cc, 1.0));
-  const sun = new THREE.DirectionalLight(0xffffff, 1.5);
-  sun.position.set(2.2, 2.8, 1.4);
-  group.add(sun);
   group.add(buildTerrainMesh(grid, verticalExaggeration));
   return group;
 }

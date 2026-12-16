@@ -235,10 +235,7 @@ export class Earth3DPlugin implements Plugin {
     if (!three) return;
     this.clearGroup();
     const group = new THREE.Group();
-    group.add(new THREE.AmbientLight(0x8899aa, 1.15));
-    const sun = new THREE.DirectionalLight(0xffffff, 1.3);
-    sun.position.set(2.5, 1.6, 2.2);
-    group.add(sun);
+    // Lighting comes from the host scene (Scene3DHandle).
 
     const R = 1;
 

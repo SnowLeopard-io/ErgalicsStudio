@@ -155,11 +155,7 @@ export function buildGlobeGroup(rings: GlobeRing[], opts: GlobeOpts): THREE.Grou
   const root = new THREE.Group();
   const R = 1;
 
-  // Lights (part of the group, so they leave with it).
-  root.add(new THREE.AmbientLight(0x8899aa, 1.1));
-  const sun = new THREE.DirectionalLight(0xffffff, 1.6);
-  sun.position.set(2.5, 1.6, 2.2);
-  root.add(sun);
+  // Lighting comes from the host scene (Scene3DHandle).
 
   // Ocean sphere.
   const ocean = new THREE.Mesh(
