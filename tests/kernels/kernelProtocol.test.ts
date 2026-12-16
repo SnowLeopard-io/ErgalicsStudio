@@ -15,7 +15,7 @@ import {
   type KernelListener,
   type KernelValue,
 } from '@/core/kernels';
-import { JuliaAdapter } from '@/core/kernels/adapters';
+import { JuliaAdapter, PythonAdapter } from '@/core/kernels/adapters';
 
 function mockAdapter(id: KernelAdapter['id']): KernelAdapter {
   const listeners = new Set<KernelListener>();
@@ -88,6 +88,51 @@ describe('KernelAdapter protocol', () => {
     const rCode = kernelValuesToRCode(kernelValueBus.list());
     expect(rCode).toContain('df <- data.frame(x = c(1, 2), y = c("a", "b"))');
     expect(rCode).toContain('g <- 9.81 # unit: m/s^2');
+  });
+});
+
+describe('PythonAdapter stream capture', () => {
+  /** Mock runtime that pushes print() output through the host callbacks while
+   *  runPython is in flight — exactly how the Pyodide worker behaves. */
+  function makeAdapter() {
+    let host: { onStdout?: (t: string) => void; onStderr?: (t: string) => void } = {};
+    let lines: string[] = ['hello', 'world'];
+    const adapter = new PythonAdapter({
+      runtimeFactory: (h) => {
+        host = h;
+        return {
+          async runPython(code) {
+            for (const line of lines) host.onStdout?.(line + '\n');
+            host.onStderr?.('warn\n');
+            return { ok: true, outputs: { n: { kind: 'number', value: 1 } } };
+          },
+          async repl() { return { ok: true, text: '' }; },
+          interrupt() {},
+          dispose() {},
+        };
+      },
+    });
+    return { adapter, setLines: (next: string[]) => { lines = next; } };
+  }
+
+  it('collects interpreter stdout/stderr into a single execute result', async () => {
+    const { adapter } = makeAdapter();
+    const result = await adapter.execute({ code: 'print("hello"); print("world")' });
+    expect(result.ok).toBe(true);
+    expect(result.stdout).toBe('hello\nworld\n');
+    expect(result.stderr).toBe('warn\n');
+    const streams = result.messages.filter((m) => m.header.msg_type === 'stream');
+    expect(streams).toHaveLength(3);
+  });
+
+  it('does not leak streams across sequential executions', async () => {
+    const { adapter, setLines } = makeAdapter();
+    const first = await adapter.execute({ code: 'a' });
+    setLines(['second']);
+    const second = await adapter.execute({ code: 'b' });
+    expect(first.stdout).toBe('hello\nworld\n');
+    expect(second.stdout).toBe('second\n');
+    expect(second.stdout).not.toContain('hello');
   });
 });
 

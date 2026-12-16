@@ -620,6 +620,14 @@ export function CodeEditor() {
       if (language === 'python') {
         const staged = await collectFiles();
         const result = await executeOnKernel('python', { code, files: staged, inputs: kernelValueBus.list() });
+        // The kernel adapter collects print()/stderr into result.stdout/stderr
+        // while the interpreter runs. Forward them here: the terminal drawer
+        // renders editorStore.console, and nothing else bridges this adapter's
+        // message stream to it — without this, a successful script produced
+        // variables and result files but an empty terminal.
+        if (result.stdout) {
+          useEditorStore.getState().appendConsole({ stream: 'stdout', text: result.stdout });
+        }
         if (result.ok) {
           ok = true;
           outputs = kernelValuesToDataValues(result.values);
@@ -627,8 +635,8 @@ export function CodeEditor() {
           useEditorStore.getState().setVariables(outputs);
           saveRunOutputs(result.files, result.binaryFiles, staged, runProjectId);
         } else {
-          const msg = result.error ?? 'run failed';
-          useEditorStore.getState().setError(msg);
+          const msg = result.stderr || result.error || 'run failed';
+          useEditorStore.getState().setError(result.error ?? msg);
           useEditorStore.getState().appendConsole({ stream: 'stderr', text: msg });
         }
       } else if (language === 'r') {

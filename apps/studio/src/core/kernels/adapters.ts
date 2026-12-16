@@ -191,6 +191,29 @@ export interface PythonAdapterOptions {
   getParams?: () => Record<string, unknown>;
   onPlot?: (payload: unknown) => void;
   onNotify?: (kind: 'info' | 'success' | 'warning' | 'error', message: string) => void;
+  /** Injectable runtime constructor for tests; production uses the Pyodide factory. */
+  runtimeFactory?: (host: {
+    onStdout?: (text: string) => void;
+    onStderr?: (text: string) => void;
+  }) => PythonRuntimeLike;
+}
+
+/** The narrow slice of CodeRuntime that PythonAdapter actually consumes. */
+interface PythonRuntimeLike {
+  runPython(
+    code: string,
+    files: Record<string, string>,
+    params: Record<string, unknown>,
+  ): Promise<{
+    ok: boolean;
+    outputs?: Record<string, DataValue>;
+    files?: Record<string, string>;
+    binaryFiles?: Record<string, string>;
+    error?: string;
+  }>;
+  repl(code: string): Promise<{ ok: boolean; text: string; error?: string }>;
+  interrupt(): void;
+  dispose(): void;
 }
 
 export class PythonAdapter extends BaseKernelAdapter {
@@ -199,7 +222,16 @@ export class PythonAdapter extends BaseKernelAdapter {
   readonly capabilities: KernelCapabilities = {
     streaming: true, interrupt: true, tools: true, plots: true, tables: true,
   };
-  private runtime: Awaited<ReturnType<typeof import('@/core/pyodide/runtime')['createCodeRuntime']>> | null = null;
+  private runtime: PythonRuntimeLike | null = null;
+  /**
+   * The interpreter pushes print() output through onStdout/onStderr as it
+   * runs. Route those callbacks into the ACTIVE execute() so its own `emit`
+   * can collect them into result.stdout/stderr — the same contract RAdapter
+   * fulfils by emitting directly. The long-lived adapter broadcast alone is
+   * not enough: the code workbench renders result.stdout into its console,
+   * so without this a successful script showed variables but no print output.
+   */
+  private activeEmit: ((message: KernelMessage) => void) | null = null;
 
   constructor(private readonly options: PythonAdapterOptions = {}) {
     super();
@@ -208,16 +240,29 @@ export class PythonAdapter extends BaseKernelAdapter {
   async start(): Promise<void> {
     if (this.runtime) return;
     this.setState('starting');
-    const { createCodeRuntime } = await import('@/core/pyodide/runtime');
-    this.runtime = createCodeRuntime({
-      ...(this.options.indexURL ? { indexURL: this.options.indexURL } : {}),
-      ...(this.options.loadPackages ? { loadPackages: this.options.loadPackages } : {}),
-      activatePlugin: async () => null,
-      onStdout: (text) => this.emit(makeStreamMessage('stdout', text)),
-      onStderr: (text) => this.emit(makeStreamMessage('stderr', text)),
-      ...(this.options.onPlot ? { onPlot: this.options.onPlot } : {}),
-      ...(this.options.onNotify ? { onNotify: this.options.onNotify } : {}),
-    });
+    const streamHost = {
+      onStdout: (text: string) => {
+        if (this.activeEmit) this.activeEmit(makeStreamMessage('stdout', text));
+        else this.emit(makeStreamMessage('stdout', text));
+      },
+      onStderr: (text: string) => {
+        if (this.activeEmit) this.activeEmit(makeStreamMessage('stderr', text));
+        else this.emit(makeStreamMessage('stderr', text));
+      },
+    };
+    if (this.options.runtimeFactory) {
+      this.runtime = this.options.runtimeFactory(streamHost);
+    } else {
+      const { createCodeRuntime } = await import('@/core/pyodide/runtime');
+      this.runtime = createCodeRuntime({
+        ...(this.options.indexURL ? { indexURL: this.options.indexURL } : {}),
+        ...(this.options.loadPackages ? { loadPackages: this.options.loadPackages } : {}),
+        activatePlugin: async () => null,
+        ...streamHost,
+        ...(this.options.onPlot ? { onPlot: this.options.onPlot } : {}),
+        ...(this.options.onNotify ? { onNotify: this.options.onNotify } : {}),
+      });
+    }
     this.setState('idle');
   }
 
@@ -236,20 +281,27 @@ export class PythonAdapter extends BaseKernelAdapter {
     this.setState('stopped');
   }
 
-  protected async run(request: KernelExecuteRequest): ReturnType<Runner> {
+  protected async run(request: KernelExecuteRequest, emit: (message: KernelMessage) => void): ReturnType<Runner> {
     if (!this.runtime) await this.start();
     if (request.tool) return invokeCapability(request);
     if (!request.code) return { ok: false, values: [], error: 'no code was supplied' };
     const files = request.files ?? await (this.options.getFiles?.() ?? {});
     const params = request.params ?? this.options.getParams?.() ?? {};
-    const result = await this.runtime!.runPython(request.code, files, params);
-    return {
-      ok: result.ok,
-      values: toKernelValues(result.outputs ?? {}),
-      ...(result.files ? { files: result.files } : {}),
-      ...(result.binaryFiles ? { binaryFiles: result.binaryFiles } : {}),
-      ...(result.error ? { error: result.error } : {}),
-    };
+    // Route the interpreter's stream callbacks into this execute's emit so
+    // print()/stderr land in result.stdout/stderr (and the workbench console).
+    this.activeEmit = emit;
+    try {
+      const result = await this.runtime!.runPython(request.code, files, params);
+      return {
+        ok: result.ok,
+        values: toKernelValues(result.outputs ?? {}),
+        ...(result.files ? { files: result.files } : {}),
+        ...(result.binaryFiles ? { binaryFiles: result.binaryFiles } : {}),
+        ...(result.error ? { error: result.error } : {}),
+      };
+    } finally {
+      this.activeEmit = null;
+    }
   }
 }
 
