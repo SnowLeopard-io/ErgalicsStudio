@@ -273,41 +273,110 @@ const omics = defineSpec({
   benchmarks: ['hypergeometric-enrichment', 'bh-fdr', 'log2-fold-change'],
   columns: [
     { name: 'gene', en: 'Gene', zh: '基因', role: 'label', required: true },
+    { name: 'pathway', en: 'Pathway id', zh: '通路编号', role: 'group', required: true },
     { name: 'log2fc', en: 'log₂ fold change', zh: 'log₂ 倍数变化', role: 'y', required: true },
   ],
   sample: [
-    { gene: 1, log2fc: 1.2 }, { gene: 2, log2fc: -0.8 },
-    { gene: 3, log2fc: 2.1 }, { gene: 4, log2fc: 0.3 },
+    { gene: 1, pathway: 1, log2fc: 1.2 }, { gene: 2, pathway: 1, log2fc: -0.8 },
+    { gene: 3, pathway: 2, log2fc: 2.1 }, { gene: 4, pathway: 3, log2fc: 0.3 },
   ],
-  generate: (seed) => synthetic(seed, 60, ['gene', 'log2fc'], (rng) => [rng() * 100, (rng() - 0.5) * 6]),
-  params: [num('fcCut', 'log₂FC cutoff', 'log₂FC 阈值', 1, 0, 4, 0.1)],
+  generate: (seed) => synthetic(seed, 60, ['gene', 'pathway', 'log2fc'], (rng, i) => {
+    // Genes are spread over six pathways. One carries a strong signal and one
+    // a moderate one, so the enrichment analysis has a graded result to rank
+    // rather than a single all-or-nothing pathway.
+    const pathway = (i % 6) + 1;
+    const signal = pathway === 1 ? 1.7 : pathway === 3 ? 1.0 : 0;
+    return [i + 1, pathway, signal + (rng() - 0.5) * 1.6];
+  }),
+  params: [
+    num('fcCut', 'log₂FC cutoff', 'log₂FC 阈值', 1, 0, 4, 0.1),
+    num('fdrAlpha', 'FDR level', 'FDR 水平', 0.05, 0.01, 0.2, 0.01),
+  ],
   run(input) {
     const fc = finite(column(input, 'log2fc'));
+    const pathwayRaw = column(input, 'pathway');
     const cut = Number(input.params.fcCut ?? 1);
-    const hits = fc.filter((v) => Math.abs(v) >= cut);
-    // Hypergeometric tail via log-binomial summation.
-    const N = fc.length; const K = Math.max(1, Math.round(N * 0.2)); const n = hits.length;
-    const k = hits.filter((v) => Math.abs(v) >= cut).length;
+    const fdrAlpha = Number(input.params.fdrAlpha ?? 0.05);
+    const hitFlags = fc.map((v) => Math.abs(v) >= cut);
+    const N = fc.length;
+    const n = hitFlags.filter(Boolean).length;
+
+    // Hypergeometric tail P(X ≥ k) via log-binomial summation.
     const logChoose = (a: number, b: number) => {
       let s = 0;
       for (let i = 1; i <= b; i += 1) s += Math.log((a - b + i) / i);
       return s;
     };
-    let tail = 0;
-    for (let x = k; x <= Math.min(K, n); x += 1) tail += Math.exp(logChoose(K, x) + logChoose(N - K, n - x) - logChoose(N, n));
-    tail = Math.max(0, Math.min(1, tail));
-    const pvals = [tail, tail * 1.7, tail * 0.4].map((p) => Math.min(1, p));
-    const bh = benjaminiHochberg(pvals, 0.05);
+    const hypergeometricTail = (K: number, nHit: number, k: number): number => {
+      if (K <= 0 || nHit <= 0 || k <= 0) return 1;
+      let tail = 0;
+      for (let x = k; x <= Math.min(K, nHit); x += 1) {
+        tail += Math.exp(logChoose(K, x) + logChoose(N - K, nHit - x) - logChoose(N, nHit));
+      }
+      return Math.max(0, Math.min(1, tail));
+    };
+
+    // One real enrichment test per pathway. (The previous version invented
+    // two of the three p-values by scaling a single tail.)
+    const pathwayIds = [...new Set(pathwayRaw.map((v) => (Number.isFinite(v) ? Math.round(v) : 0)))].sort((a, b) => a - b);
+    const perPathway = pathwayIds.map((id) => {
+      const indices = pathwayRaw
+        .map((v, i) => (Number.isFinite(v) && Math.round(v) === id ? i : -1))
+        .filter((i) => i >= 0);
+      const K = indices.length;
+      const inPathwayHits = indices.filter((i) => hitFlags[i]).length;
+      const p = hypergeometricTail(K, n, inPathwayHits);
+      return { id, K, k: inPathwayHits, p };
+    });
+    const pvals = perPathway.map((r) => r.p);
+    const bh = benjaminiHochberg(pvals, fdrAlpha);
+    const adjusted = (bh as { adjusted?: number[] }).adjusted ?? pvals;
+    const best = perPathway
+      .map((r, i) => ({ ...r, q: adjusted[i] ?? r.p }))
+      .sort((a, b) => a.p - b.p)[0];
+    const warnings: Array<[string, string]> = [];
+    if (pathwayIds.length < 2) {
+      warnings.push([
+        'Only one pathway in the data: the Benjamini–Hochberg correction has nothing to correct.',
+        '数据中只有一个通路，Benjamini–Hochberg 校正无从进行。',
+      ]);
+    }
+    if (n === 0) {
+      warnings.push([
+        'No gene passes the fold-change cutoff, so no enrichment can be detected.',
+        '没有基因通过倍数变化阈值，无法检出富集。',
+      ]);
+    }
     return {
       metrics: [
         { key: 'n_genes', en: 'Genes', zh: '基因数', value: N },
         { key: 'n_hits', en: 'DE hits', zh: '差异基因数', value: n },
-        { key: 'overlap', en: 'Pathway overlap k', zh: '通路交集 k', value: k },
-        { key: 'enrich_p', en: 'Enrichment p', zh: '富集 p 值', value: tail },
-        { key: 'fdr', en: 'BH adjusted p', zh: 'BH 校正 p', value: (bh as { adjusted?: number[] })?.adjusted?.[0] ?? tail },
+        { key: 'pathways', en: 'Pathways', zh: '通路数', value: pathwayIds.length },
+        { key: 'overlap', en: 'Pathway overlap k', zh: '通路交集 k', value: best?.k ?? 0 },
+        { key: 'enrich_p', en: 'Enrichment p', zh: '富集 p 值', value: best?.p ?? NaN },
+        { key: 'fdr', en: 'BH adjusted p', zh: 'BH 校正 p', value: best?.q ?? NaN },
+        { key: 'significant_pathways', en: 'Significant pathways', zh: '显著通路数', value: perPathway.filter((r, i) => (adjusted[i] ?? r.p) <= fdrAlpha).length },
+        { key: 'best_pathway', en: 'Top pathway', zh: '最佳通路', value: best?.id ?? NaN },
       ],
       series: [{ key: 'fc', en: 'log₂ fold change', zh: 'log₂ 倍数变化', points: fc.map((v, i) => ({ x: i, y: v })), kind: 'scatter' }],
-      csv: { baseName: 'med-omics', header: ['index', 'log2fc', 'is_hit'], rows: fc.map((v, i) => [i, v, Math.abs(v) >= cut ? 1 : 0]) },
+      table: {
+        headerEn: ['Pathway', 'Size K', 'Overlap k', 'p', 'BH q', 'Significant'],
+        headerZh: ['通路', '大小 K', '交集 k', 'p 值', 'BH q 值', '显著'],
+        rows: perPathway.map((r, i) => [
+          String(r.id),
+          String(r.K),
+          String(r.k),
+          r.p.toFixed(6),
+          (adjusted[i] ?? r.p).toFixed(6),
+          (adjusted[i] ?? r.p) <= fdrAlpha ? 'yes' : 'no',
+        ]),
+      },
+      csv: {
+        baseName: 'med-omics',
+        header: ['index', 'pathway', 'log2fc', 'is_hit'],
+        rows: fc.map((v, i) => [i, pathwayRaw[i] ?? '', v, hitFlags[i] ? 1 : 0]),
+      },
+      ...(warnings.length ? { warnings } : {}),
     };
   },
 });
