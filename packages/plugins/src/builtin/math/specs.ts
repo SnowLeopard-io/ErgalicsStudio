@@ -1,7 +1,8 @@
 /* Research-plugin specs for Mathematics. */
 import type { ParamDefinition } from '@ergalics/plugin-sdk';
 import { column, defineSpec, finite, synthetic, type ResearchSpec } from '../shared/researchPlugin';
-import { bisect, gradientDescent, simpson } from '../shared/numericToolbox';
+import { simpson } from '../shared/numericToolbox';
+import { bracketAndBisect, gradientDescentTracked, newtonTracked } from '../shared/solvers';
 
 const num = (key: string, en: string, zh: string, value: number, min: number, max: number, step: number): ParamDefinition =>
   ({ key, label: en, labelI18n: { 'zh-CN': zh, 'en-US': en }, type: 'range', min, max, step, value });
@@ -18,31 +19,85 @@ const optimisation = defineSpec({
   columns: [{ name: 'x', en: 'Probe x', zh: '探测点 x', role: 'x', required: true }],
   sample: [{ x: -2 }, { x: -1 }, { x: 1 }, { x: 2 }],
   generate: (seed) => synthetic(seed, 24, ['x'], (rng) => [(rng() - 0.5) * 8]),
+  primaryMetric: 'minimum_w',
   params: [
     num('a', 'Quadratic coefficient a', '二次系数 a', 2, 0.1, 10, 0.1),
     num('b', 'Linear coefficient b', '一次系数 b', -4, -10, 10, 0.1),
-    num('learningRate', 'Learning rate η', '学习率 η', 0.5, 0.01, 2, 0.01),
+    num('c', 'Constant term c', '常数项 c', 1.5, -10, 10, 0.1),
+    num('learningRate', 'Learning rate η', '学习率 η', 0.1, 0.001, 2, 0.001),
+    num('maxIterations', 'Max iterations', '最大迭代次数', 200, 10, 5000, 10),
+    num('tolerance', 'Tolerance', '收敛容差', 1e-8, 1e-14, 1e-3, 1e-12),
+    {
+      key: 'stepMode', label: 'Step rule', labelI18n: { 'zh-CN': '步长规则', 'en-US': 'Step rule' },
+      type: 'select', value: 'plain',
+      options: [
+        { value: 'plain', label: 'Plain gradient', labelI18n: { 'zh-CN': '普通梯度', 'en-US': 'Plain gradient' } },
+        { value: 'normalized', label: 'Normalised gradient', labelI18n: { 'zh-CN': '归一化梯度', 'en-US': 'Normalised gradient' } },
+      ],
+    },
+    {
+      key: 'method', label: 'Root method', labelI18n: { 'zh-CN': '求根方法', 'en-US': 'Root method' },
+      type: 'select', value: 'bisection',
+      options: [
+        { value: 'bisection', label: 'Bisection', labelI18n: { 'zh-CN': '二分法', 'en-US': 'Bisection' } },
+        { value: 'newton', label: 'Newton (safeguarded)', labelI18n: { 'zh-CN': '牛顿法（带保护）', 'en-US': 'Newton (safeguarded)' } },
+      ],
+    },
   ],
   run(input) {
     const a = Number(input.params.a ?? 2);
     const b = Number(input.params.b ?? -4);
-    const eta = Number(input.params.learningRate ?? 0.5);
-    const c = 3;
+    const c = Number(input.params.c ?? 1.5);
+    const eta = Number(input.params.learningRate ?? 0.1);
+    const maxIterations = Math.floor(Number(input.params.maxIterations ?? 200));
+    const tolerance = Number(input.params.tolerance ?? 1e-8);
+    const method = String(input.params.method ?? 'bisection');
+    const stepMode = String(input.params.stepMode ?? 'plain') === 'normalized' ? 'normalized' : 'plain';
     // f(w) = a w² + b w + c, minimum at w* = -b/(2a).
+    const f = (x: number) => a * x * x + b * x + c;
     const grad = (w: number[]) => [2 * a * w[0]! + b];
-    const w = gradientDescent(grad, [0], eta, 400);
-    const root = bisect((x) => a * x * x + b * x + c, -10, 10);
+    const descent = gradientDescentTracked(grad, [0], eta, { maxIterations, tolerance, stepMode });
+    const rootOutcome = method === 'newton'
+      ? newtonTracked(f, (x) => 2 * a * x + b, 0, { maxIterations, tolerance, bracket: [-10, 10] })
+      : bracketAndBisect(f, -10, 10, { maxIterations, tolerance });
     const analytic = -b / (2 * a);
     const xs = finite(column(input, 'x'));
+    const warnings: Array<[string, string]> = [];
+    if (!descent.converged) {
+      warnings.push([
+        `Gradient descent stopped after ${descent.iterations} iterations without meeting the tolerance (‖∇f‖ = ${descent.finalNorm.toExponential(2)}).`,
+        `梯度下降在 ${descent.iterations} 次迭代后仍未满足容差（‖∇f‖ = ${descent.finalNorm.toExponential(2)}）。`,
+      ]);
+    }
+    if (!rootOutcome.converged) {
+      warnings.push([
+        `The root finder stopped after ${rootOutcome.iterations} iterations without meeting the tolerance.`,
+        `求根迭代在 ${rootOutcome.iterations} 次后仍未满足容差。`,
+      ]);
+    }
+    if (rootOutcome.reason === 'no-bracket') {
+      warnings.push([
+        'The interval [-10, 10] does not bracket a root for these coefficients.',
+        '在当前系数下，区间 [-10, 10] 内没有根的变号。',
+      ]);
+    }
     return {
       metrics: [
-        { key: 'minimum_w', en: 'Minimum w', zh: '极小点 w', value: w[0]! },
+        { key: 'minimum_w', en: 'Minimum w', zh: '极小点 w', value: descent.value[0]! },
         { key: 'analytic_min', en: 'Analytic w*', zh: '解析极小点', value: analytic },
-        { key: 'f_min', en: 'f(w*)', zh: 'f(w*)', value: a * w[0]! ** 2 + b * w[0]! + c },
-        { key: 'root', en: 'Bracketed root', zh: '区间根', value: root ?? NaN },
+        { key: 'min_error', en: 'Error vs analytic', zh: '与解析解误差', value: Math.abs(descent.value[0]! - analytic) },
+        { key: 'f_min', en: 'f(w*)', zh: 'f(w*)', value: a * descent.value[0]! ** 2 + b * descent.value[0]! + c },
+        { key: 'root', en: 'Bracketed root', zh: '区间根', value: rootOutcome.value },
+        { key: 'root_residual', en: 'Root residual', zh: '根残差', value: Math.abs(f(rootOutcome.value)) },
+        { key: 'descent_iterations', en: 'Descent iterations', zh: '下降迭代次数', value: descent.iterations },
+        { key: 'descent_gradient_norm', en: 'Final ‖∇f‖', zh: '最终梯度范数', value: descent.finalNorm },
+        { key: 'root_iterations', en: 'Root iterations', zh: '求根迭代次数', value: rootOutcome.iterations },
+        { key: 'discriminant', en: 'Discriminant b²−4ac', zh: '判别式 b²−4ac', value: b * b - 4 * a * c },
+        { key: 'converged', en: 'Converged', zh: '是否收敛', value: descent.converged && rootOutcome.converged ? 1 : 0 },
       ],
-      series: [{ key: 'curve', en: 'f(x)', zh: 'f(x)', points: xs.map((x) => ({ x, y: a * x * x + b * x + c })), kind: 'line' }],
-      csv: { baseName: 'math-optimisation', header: ['x', 'f'], rows: xs.map((x) => [x, a * x * x + b * x + c]) },
+      series: [{ key: 'curve', en: 'f(x)', zh: 'f(x)', points: xs.map((x) => ({ x, y: f(x) })), kind: 'line' }],
+      csv: { baseName: 'math-optimisation', header: ['x', 'f'], rows: xs.map((x) => [x, f(x)]) },
+      ...(warnings.length ? { warnings } : {}),
     };
   },
 });
