@@ -13,6 +13,9 @@ function signature(out: ReturnType<typeof run>) {
     series: out.series?.map((s) => [s.key, s.points.length, s.points[0], s.points[s.points.length - 1]]),
     table: out.table?.rows?.slice(0, 3),
     csv: out.csv?.rows?.slice(0, 3),
+    // A warning is a user-visible effect too: a parameter that only changes
+    // the disclosure still does something.
+    warnings: out.warnings,
   });
 }
 

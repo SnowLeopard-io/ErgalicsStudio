@@ -2,6 +2,12 @@
 import type { ParamDefinition } from '@ergalics/plugin-sdk';
 import { cronbachAlpha, itemTotalTests, kmo } from '@ergalics/sci-kernels/stats/psychometrics';
 import { column, defineSpec, finite, synthetic, type ResearchSpec } from '../shared/researchPlugin';
+import {
+  correlationMatrix,
+  mcdonaldOmega,
+  minimumResidualFactors,
+  principalAxisFactors,
+} from '../shared/factors';
 
 const num = (key: string, en: string, zh: string, value: number, min: number, max: number, step: number): ParamDefinition =>
   ({ key, label: en, labelI18n: { 'zh-CN': zh, 'en-US': en }, type: 'range', min, max, step, value });
@@ -35,7 +41,19 @@ const psychometrics = defineSpec({
     const trait = rng() * 4 + 1;
     return [0, 1, 2, 3, 4].map(() => Math.max(1, Math.min(5, Math.round(trait + (rng() - 0.5) * 2))));
   }),
-  params: [],
+  primaryMetric: 'cronbach_alpha',
+  params: [
+    {
+      key: 'factorMethod', label: 'Factor extraction', labelI18n: { 'zh-CN': '因子提取法', 'en-US': 'Factor extraction' },
+      type: 'select', value: 'principal-axis',
+      options: [
+        { value: 'principal-axis', label: 'Principal axis', labelI18n: { 'zh-CN': '主轴因子', 'en-US': 'Principal axis' } },
+        { value: 'min-residual', label: 'Minimum residual', labelI18n: { 'zh-CN': '最小残差', 'en-US': 'Minimum residual' } },
+      ],
+    },
+    num('maxFactors', 'Retained factors', '保留因子数', 1, 1, 5, 1),
+    num('alphaThreshold', 'Acceptable α', '可接受 α 阈值', 0.7, 0.5, 0.95, 0.01),
+  ],
   run(input) {
     const items = matrix(input.header, input.rows);
     const alpha = items.length > 1 ? cronbachAlpha(items) : null;
@@ -43,31 +61,38 @@ const psychometrics = defineSpec({
     const it = itemTotalTests(items);
     const kmoRes = kmo(items);
     const corrected = alpha?.itemTotalCorrelation ?? it.map((r) => r.r);
-    // Single-factor ω from the inter-item correlation matrix's leading eigenvalue.
+    const factorMethod = String(input.params.factorMethod ?? 'principal-axis');
+    const maxFactors = Math.max(1, Math.floor(Number(input.params.maxFactors ?? 1)));
+    const alphaThreshold = Number(input.params.alphaThreshold ?? 0.7);
+    // The item correlation matrix drives the factor solution and ω.
     const cols = Array.from({ length: k }, (_, j) => items.map((r) => r[j]!));
-    const corr = (a: number[], b: number[]) => {
-      const ma = a.reduce((s, v) => s + v, 0) / a.length;
-      const mb = b.reduce((s, v) => s + v, 0) / b.length;
-      let sxy = 0; let sxx = 0; let syy = 0;
-      for (let i = 0; i < a.length; i += 1) { sxy += (a[i]! - ma) * (b[i]! - mb); sxx += (a[i]! - ma) ** 2; syy += (b[i]! - mb) ** 2; }
-      return sxx > 0 && syy > 0 ? sxy / Math.sqrt(sxx * syy) : 0;
-    };
-    const R = cols.map((a) => cols.map((b) => corr(a, b)));
-    // Power iteration for λ₁ of R.
-    let v = new Array<number>(k).fill(1 / Math.sqrt(k));
-    let lambda1 = 0;
-    for (let it2 = 0; it2 < 200; it2 += 1) {
-      const w = R.map((row) => row.reduce((s, r, j) => s + r * v[j]!, 0));
-      const norm = Math.hypot(...w) || 1;
-      v = w.map((z) => z / norm);
-      lambda1 = v.reduce((s, z, i2) => s + z * R[i2]!.reduce((a, r, j) => a + r * v[j]!, 0), 0);
+    const R = correlationMatrix(cols);
+    const solution = factorMethod === 'min-residual'
+      ? minimumResidualFactors(R, maxFactors)
+      : principalAxisFactors(R, maxFactors);
+    const omega = k > 1 ? mcdonaldOmega(solution) : NaN;
+    const warnings: Array<[string, string]> = [];
+    if (alpha && alpha.alpha < alphaThreshold) {
+      warnings.push([
+        `Cronbach α = ${alpha.alpha.toFixed(3)} is below the ${alphaThreshold} threshold — the scale is not internally consistent enough.`,
+        `Cronbach α = ${alpha.alpha.toFixed(3)} 低于 ${alphaThreshold} 阈值，该量表内部一致性不足。`,
+      ]);
     }
-    const sumVar = cols.reduce((s, c) => {
-      const m = c.reduce((a, b) => a + b, 0) / c.length;
-      return s + c.reduce((a, b) => a + (b - m) ** 2, 0) / (c.length - 1);
-    }, 0);
-    const omega = k > 1 ? (lambda1 / (k - 1)) * (k / (k - 1)) : NaN;
-    void sumVar;
+    if (Number.isFinite(kmoRes.overall) && kmoRes.overall < 0.6) {
+      warnings.push([
+        `The KMO of ${kmoRes.overall.toFixed(2)} is below 0.60 — the items do not support a factor solution.`,
+        `KMO 为 ${kmoRes.overall.toFixed(2)}，低于 0.60，条目不支持因子结构。`,
+      ]);
+    }
+    if (items.length < 30) {
+      warnings.push([
+        `Only ${items.length} respondent(s): reliability estimates are unstable at this sample size.`,
+        `仅 ${items.length} 名被试，该样本量下信度估计不稳定。`,
+      ]);
+    }
+    if (k < 3) {
+      warnings.push(['At least three items are needed for a factor analysis.', '因子分析至少需要三个条目。']);
+    }
     return {
       metrics: [
         { key: 'cronbach_alpha', en: 'Cronbach α', zh: 'Cronbach α', value: alpha?.alpha ?? NaN },
@@ -75,6 +100,11 @@ const psychometrics = defineSpec({
         { key: 'kmo', en: 'KMO', zh: 'KMO', value: kmoRes.overall },
         { key: 'items', en: 'Items', zh: '条目数', value: k },
         { key: 'respondents', en: 'Respondents', zh: '被试数', value: items.length },
+        { key: 'factors_retained', en: 'Factors retained', zh: '保留因子数', value: solution.factors },
+        { key: 'first_eigenvalue', en: 'First eigenvalue', zh: '第一特征值', value: solution.eigenvalues[0] ?? NaN },
+        { key: 'variance_explained', en: 'Variance explained', zh: '解释方差比例', value: solution.varianceExplained },
+        { key: 'mean_communality', en: 'Mean communality', zh: '平均共同度', value: solution.communalities.length ? solution.communalities.reduce((a, b) => a + b, 0) / solution.communalities.length : NaN },
+        { key: 'alpha_meets_threshold', en: 'α meets threshold', zh: 'α 达到阈值', value: alpha && alpha.alpha >= alphaThreshold ? 1 : 0 },
       ],
       series: [{ key: 'item_total', en: 'Corrected item–total r', zh: '校正项总相关', points: corrected.map((r, i) => ({ x: i + 1, y: r })), kind: 'bars' }],
       table: {
@@ -83,6 +113,7 @@ const psychometrics = defineSpec({
       },
       csv: { baseName: 'psych-psychometrics', header: ['item', 'corrected_r', 't', 'alpha_if_deleted'], rows: it.map((r, i) => [i + 1, r.r ?? '', r.t ?? '', alpha?.alphaIfDeleted[i] ?? '']) },
       footnote: ['α and ω ≥ 0.70 indicate acceptable internal consistency; KMO ≥ 0.60 supports factor analysis.', 'α 与 ω ≥ 0.70 表示内部一致性可接受；KMO ≥ 0.60 支持做因子分析。'],
+      ...(warnings.length ? { warnings } : {}),
     };
   },
 });
