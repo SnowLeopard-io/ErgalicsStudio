@@ -262,7 +262,7 @@ Recent use is maintained by `src/core/recentTools.ts` in localStorage (key `erga
 
 ## IV. Flow between tools {#四、工具之间的流转}
 
-Tools are separate pages, but **not islands**. They collaborate through three shared channels, which is the practical reason for placing all 33 capabilities under one registry:
+Tools are separate pages, but **not islands**. They collaborate through four shared channels, which is the practical reason for placing all 33 capabilities under one registry:
 
 ```mermaid
 flowchart LR
@@ -285,6 +285,37 @@ flowchart LR
 | Shared data-file registry | `src/core/dataFiles.ts` gives project-owned files, built-in examples and Code mode `_FILES` the same resolution logic. `src/pages/research/researchUi.ts` is thin glue above this layer (no React dependency), responsible for “load a table and identify numeric columns,” “send a PlotSpec to the figure workbench,” and “assemble derived output as CSV and save it back to the project.” Thus cleaning results can be read directly in the signal lab, and filtered columns can then be fitted in the model workbench. |
 | PlotSpec handoff | Every tool's plot uses the same `PlotSpec` structure and can be received by the figure workbench as one panel, reusing journal templates, panel labels and vector export. Research-grade workbench plugins likewise use “Send to Figure Studio” to push multi-panel figures into the figure workbench (see article 03). |
 | Experiment records as backbone | Every execution enters the `experiment` ledger; lineage uses it to connect files and runs into a DAG; the report builder then takes run summaries from it. Reproducibility in the toolset is therefore not a few isolated features, but a data flow spanning every tool. |
+| Research-artifact handoff | Plugins and tools produce **semantic research objects**, not just a picture or a CSV. `ResearchArtifact` (`packages/plugin-sdk/src/types/artifact.ts`) is a self-describing envelope: a typed payload (table / series / matrix / model / diagnostics / measurement / workflow), the column roles (x / y / group / weight / error …), units, and the full provenance (producing tool, result record id, data fingerprint, random seed, every parameter, upstream chain). The host matches targets by object rather than by a coarse kind: `checkArtifactCompatibility` explains **why** a tool is offered or skipped (kind mismatch, missing column role, too few rows), and an incompatible target is hidden instead of offered as an action that cannot work. The figure workbench is one destination among many. |
+
+### 4.1 The shape of a research-artifact handoff {#_4-1-研究对象交接的形状}
+
+```mermaid
+flowchart LR
+    P["Research plugin<br/>(table + series + metrics)"] --> A["ResearchArtifact<br/>payload / roles / provenance"]
+    A --> FS["Figure workbench"]
+    A --> ML["Model lab"]
+    A --> AN["Analysis"]
+    A --> SIG["Signal lab"]
+    A --> UNC["Uncertainty suite"]
+    A --> CLN["Data cleaning"]
+    A --> RPT["Report builder"]
+```
+
+The object travels next to the CSV transport: the receiver gets the data **and** the column roles and provenance, so the model lab can pick the response and the predictors by role instead of guessing from column order.
+
+## IV.5 Research capability in the plugins {#四点五、插件侧的科研能力}
+
+The research plugins (`packages/plugins/src/builtin/*/specs.ts`) are no longer “compute and plot”; they share a research-capability layer:
+
+- **Shared data preparation** (`dataPrep.ts`): missing-value policy (keep / drop rows / zero / mean / median / interpolate), outlier policy (MAD winsorise / σ-band clip) and normalisation (none / z-score / min–max / robust MAD z). These run **before the kernel**, so they change what is measured rather than how it is drawn; time axes, groups and categories are never rescaled. Every change is counted and published as scientific output: rows analysed, rows dropped, cells imputed, values clipped, columns normalised.
+- **Numeric guards** (`numericGuards.ts`): safe division, clamping, quantiles, MAD, a robust σ that falls back from MAD to IQR to the standard deviation (otherwise an outlier check silently disables itself), winsorising, imputation and complete-row filtering.
+- **Inference kernel** (`inference.ts`): least squares with standard errors, t-statistics, p-values and confidence intervals, with classical / HC1 / HC3 / HAC (Newey–West, Bartlett kernel) covariance; leverage, condition number, Durbin–Watson, AIC and BIC. A singular normal matrix falls back to a minimum-norm pseudo-inverse **and says so**, because the coefficients of a collinear design are not individually identifiable.
+- **Bootstrap** (`bootstrap.ts`): percentile intervals over resampled rows; failed replicates are counted, not silently dropped.
+- **Paramboot**: the research shell treats the kernel as a black box and re-runs it on resampled rows to put a percentile interval on the headline statistic — the same idea as R's `paramboot`, so **every** plugin has a defensible uncertainty statement instead of only two.
+- **Solver convergence** (`solvers.ts`): gradient descent, bisection, safeguarded Newton and RK4 all return the iteration count, the final residual, the tolerance and **why they stopped**. Running out of iterations no longer looks like success.
+- **Proportion and diagnostic intervals** (`proportions.ts`): the Wilson score interval, the Hanley–McNeil AUC standard error and the predictive values.
+
+Every one of these parameters is held to the same dead-parameter audit: a control that cannot move any output fails the test suite.
 
 ## V. Supporting kernels {#五、配套内核}
 
@@ -294,6 +325,8 @@ Under the tool pages is a set of domain kernels (`src/core/`) decoupled from spe
 - **Chunked reading (`chunked`)**: row-window reading and content fingerprints for large files, providing a memory-conscious ingestion path for profiling, cleaning and file routing.
 - **Figure engine (`figure`)**: a `FigureSpec` multi-panel container on journal-template grids (`JOURNAL_TEMPLATES`: IEEE / Elsevier single- and double-column sizes, Okabe-Ito colorblind-friendly palette, millimeter column-width conversion); `composeFigure` outputs one standalone SVG (nested per-panel viewports + a/b/c labels), and `exportFigure` handles SVG / PDF / 600dpi PNG downloads. The figure workbench also supplies pre-submission checks, bilingual caption drafting and 3D field panels. Composition only resizes and never modifies the original `PlotSpec`.
 - **Run → lineage → attachment chain**: the `experiment` ledger records parameters, metrics and duration for every execution; `lineage` connects sources and transformations into a DAG by file id; `supplement` packages manifest, run records, lineage, data and code into a paper-attachment ZIP; `repro.lock` drift checking and one-click reproduction run throughout.
+- **Records carry the full parameters**: the scientific-output bus passes the **parameters actually in force** and the random seed next to the metrics — including the defaults the user never touched — so a record can state the conditions the numbers were produced under.
+- **The method section of a report**: the report builder gained a “Method & parameters” section with the plugin and version, the input SHA-256, the seed, the result id, the canonical parameter snapshot and the reported metrics. A report without its method cannot be reproduced, so this section matters as much as its figures and tables.
 
 ## VI. Summary {#六、小结}
 
