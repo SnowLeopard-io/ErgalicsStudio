@@ -1,6 +1,7 @@
 /* Research-plugin specs for Geoscience. */
 import type { ParamDefinition } from '@ergalics/plugin-sdk';
 import { column, defineSpec, finite, synthetic, type ResearchSpec } from '../shared/researchPlugin';
+import { autocorrelation, linearTrend, ljungBox, mannKendall, seasonalDecomposition } from '../shared/timeseries';
 import { solveLinear } from '../shared/numericToolbox';
 
 const num = (key: string, en: string, zh: string, value: number, min: number, max: number, step: number): ParamDefinition =>
@@ -133,31 +134,87 @@ const hydro = defineSpec({
   columns: [{ name: 'flow', en: 'Discharge', zh: '流量', role: 'y', required: true }],
   sample: [{ flow: 2 }, { flow: 5 }, { flow: 3 }, { flow: 8 }],
   generate: (seed) => synthetic(seed, 90, ['flow'], (rng, i) => [2 + Math.sin(i / 6) + rng() * 3]),
-  params: [num('window', 'Baseflow window', '基流窗口', 9, 3, 31, 2)],
+  primaryMetric: 'trend_slope',
+  params: [
+    num('window', 'Baseflow window', '基流窗口', 9, 3, 31, 2),
+    num('seasonLength', 'Season length', '季节长度', 12, 2, 90, 1),
+    num('maxLag', 'Max autocorrelation lag', '最大自相关滞后', 12, 1, 60, 1),
+    num('confidence', 'Confidence level', '置信水平', 0.95, 0.5, 0.999, 0.005),
+  ],
   run(input) {
     const flow = finite(column(input, 'flow'));
     const sorted = [...flow].sort((a, b) => b - a);
     const fdc = sorted.map((v, i) => ({ x: (i + 1) / sorted.length, y: v }));
     const w = Math.round(Number(input.params.window ?? 9));
+    const season = Math.max(2, Math.floor(Number(input.params.seasonLength ?? 12)));
+    const maxLag = Math.max(1, Math.floor(Number(input.params.maxLag ?? 12)));
+    const confidence = Math.min(0.999, Math.max(0.5, Number(input.params.confidence ?? 0.95)));
     const baseflow = flow.map((_, i) => {
       let lo = Infinity;
       for (let j = Math.max(0, i - w); j <= Math.min(flow.length - 1, i + w); j += 1) lo = Math.min(lo, flow[j]!);
       return lo;
     });
+    // Trend, seasonality and autocorrelation of the discharge series.
+    const trend = linearTrend(flow, confidence);
+    const mk = mannKendall(flow);
+    const decomposition = seasonalDecomposition(flow, season);
+    const acf = autocorrelation(flow, maxLag);
+    const ljung = ljungBox(flow, maxLag);
+    const warnings: Array<[string, string]> = [];
+    if (mk.trend !== 'none') {
+      warnings.push([
+        `The Mann–Kendall test detects a ${mk.trend} trend (p = ${mk.pValue.toFixed(4)}).`,
+        `Mann–Kendall 检验显示存在${mk.trend === 'increasing' ? '上升' : '下降'}趋势（p = ${mk.pValue.toFixed(4)}）。`,
+      ]);
+    }
+    if (Number.isFinite(ljung.pValue) && ljung.pValue < 0.05) {
+      warnings.push([
+        `The Ljung–Box test rejects white noise (Q = ${ljung.q.toFixed(2)}, p = ${ljung.pValue.toFixed(4)}) — the series is autocorrelated.`,
+        `Ljung–Box 检验拒绝白噪声假设（Q = ${ljung.q.toFixed(2)}，p = ${ljung.pValue.toFixed(4)}），序列存在自相关。`,
+      ]);
+    }
+    if (flow.length < 2 * season) {
+      warnings.push([
+        `The series is shorter than two seasons (${flow.length} < ${2 * season}); the seasonal component is unreliable.`,
+        `序列长度不足两个季节（${flow.length} < ${2 * season}），季节分量不可靠。`,
+      ]);
+    }
+    const pct = (confidence * 100).toFixed(0);
     return {
       metrics: [
         { key: 'mean_flow', en: 'Mean flow', zh: '平均流量', value: flow.reduce((s, v) => s + v, 0) / flow.length },
         { key: 'q90', en: 'Q90 exceedance', zh: 'Q90 流量', value: sorted[Math.floor(sorted.length * 0.1)] ?? NaN },
         { key: 'baseflow_index', en: 'Baseflow index', zh: '基流指数', value: baseflow.reduce((s, v) => s + v, 0) / flow.reduce((s, v) => s + v, 0) },
+        { key: 'trend_slope', en: 'Trend slope / step', zh: '趋势斜率 / 步', value: trend.slope },
+        { key: 'trend_slope_ci_low', en: `Slope lower ${pct}%`, zh: `斜率下限 ${pct}%`, value: trend.slopeCiLower },
+        { key: 'trend_slope_ci_high', en: `Slope upper ${pct}%`, zh: `斜率上限 ${pct}%`, value: trend.slopeCiUpper },
+        { key: 'trend_p', en: 'Trend p-value', zh: '趋势 p 值', value: trend.pValue },
+        { key: 'trend_r2', en: 'Trend R²', zh: '趋势 R²', value: trend.r2 },
+        { key: 'mann_kendall_p', en: 'Mann–Kendall p', zh: 'Mann–Kendall p 值', value: mk.pValue },
+        { key: 'mann_kendall_z', en: 'Mann–Kendall z', zh: 'Mann–Kendall z 值', value: mk.z },
+        { key: 'ljung_box_q', en: 'Ljung–Box Q', zh: 'Ljung–Box Q', value: ljung.q },
+        { key: 'ljung_box_p', en: 'Ljung–Box p', zh: 'Ljung–Box p 值', value: ljung.pValue },
+        { key: 'acf_lag1', en: 'ACF lag 1', zh: '1 阶自相关', value: acf[1] ?? NaN },
+        { key: 'seasonal_amplitude', en: 'Seasonal amplitude', zh: '季节振幅', value: seasonalAmplitude(decomposition.seasonal) },
       ],
       series: [
         { key: 'fdc', en: 'Flow-duration curve', zh: '流量历时曲线', points: fdc, kind: 'line' },
         { key: 'base', en: 'Baseflow', zh: '基流', points: baseflow.map((v, i) => ({ x: i, y: v })), kind: 'line', color: '#5ee6d0' },
+        { key: 'trend', en: 'Trend', zh: '趋势', points: decomposition.trend.map((v, i) => ({ x: i, y: v })), kind: 'line', color: '#ffd166' },
+        { key: 'residual', en: 'Residual', zh: '残差', points: decomposition.residual.map((v, i) => ({ x: i, y: v })), kind: 'scatter', color: '#ef6f6c' },
       ],
-      csv: { baseName: 'geo-hydro-ts', header: ['flow', 'baseflow'], rows: flow.map((v, i) => [v, baseflow[i] ?? '']) },
+      csv: { baseName: 'geo-hydro-ts', header: ['flow', 'baseflow', 'trend', 'seasonal', 'residual'], rows: flow.map((v, i) => [v, baseflow[i] ?? '', decomposition.trend[i] ?? '', decomposition.seasonal[i] ?? '', decomposition.residual[i] ?? '']) },
+      ...(warnings.length ? { warnings } : {}),
     };
   },
 });
+
+/** Peak-to-peak amplitude of a seasonal component. */
+function seasonalAmplitude(seasonal: number[]): number {
+  const vals = seasonal.filter(Number.isFinite);
+  if (vals.length === 0) return NaN;
+  return Math.max(...vals) - Math.min(...vals);
+}
 
 // ── GEO-5 GNSS deformation ────────────────────────────────────────────────
 const gnss = defineSpec({

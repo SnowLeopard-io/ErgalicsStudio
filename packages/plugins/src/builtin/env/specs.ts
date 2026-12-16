@@ -1,6 +1,7 @@
 /* Research-plugin specs for Environmental Science. */
 import type { ParamDefinition } from '@ergalics/plugin-sdk';
 import { column, defineSpec, finite, synthetic, type ResearchSpec } from '../shared/researchPlugin';
+import { autocorrelation, linearTrend, ljungBox, mannKendall, seasonalDecomposition } from '../shared/timeseries';
 
 const num = (key: string, en: string, zh: string, value: number, min: number, max: number, step: number): ParamDefinition =>
   ({ key, label: en, labelI18n: { 'zh-CN': zh, 'en-US': en }, type: 'range', min, max, step, value });
@@ -148,30 +149,77 @@ const waterQuality = defineSpec({
   ],
   sample: [{ time: 1, value: 2 }, { time: 2, value: 2.4 }, { time: 3, value: 2.1 }, { time: 4, value: 3.0 }],
   generate: (seed) => synthetic(seed, 60, ['time', 'value'], (rng, i) => [i, 2 + i * 0.02 + (rng() - 0.5) * 0.5]),
-  params: [],
+  primaryMetric: 'sen_slope',
+  params: [
+    num('seasonLength', 'Season length', '季节长度', 12, 2, 90, 1),
+    num('maxLag', 'Max autocorrelation lag', '最大自相关滞后', 12, 1, 60, 1),
+    num('confidence', 'Confidence level', '置信水平', 0.95, 0.5, 0.999, 0.005),
+  ],
   run(input) {
     const t = finite(column(input, 'time'));
     const v = finite(column(input, 'value'));
-    let S = 0;
+    const season = Math.max(2, Math.floor(Number(input.params.seasonLength ?? 12)));
+    const maxLag = Math.max(1, Math.floor(Number(input.params.maxLag ?? 12)));
+    const confidence = Math.min(0.999, Math.max(0.5, Number(input.params.confidence ?? 0.95)));
+    // Mann–Kendall on the values, Sen slope on the (possibly irregular) time axis.
+    const mk = mannKendall(v);
     const slopes: number[] = [];
-    for (let i = 0; i < v.length; i += 1) for (let j = i + 1; j < v.length; j += 1) {
-      S += Math.sign(v[j]! - v[i]!);
-      slopes.push((v[j]! - v[i]!) / ((t[j] ?? j) - (t[i] ?? i) || 1));
+    for (let i = 0; i < v.length; i += 1) {
+      for (let j = i + 1; j < v.length; j += 1) {
+        const dt = (t[j] ?? j) - (t[i] ?? i);
+        slopes.push((v[j]! - v[i]!) / (dt || 1));
+      }
     }
     slopes.sort((a, b) => a - b);
     const sen = slopes[Math.floor(slopes.length / 2)] ?? NaN;
-    const n = v.length;
-    const varS = n * (n - 1) * (2 * n + 5) / 18;
-    const z = varS > 0 ? (S - Math.sign(S)) / Math.sqrt(varS) : 0;
+    // The Sen slope interval comes from the pairwise slopes themselves; the
+    // quantiles follow the requested confidence level.
+    const alpha = (1 - confidence) / 2;
+    const senLow = slopes[Math.floor(slopes.length * alpha)] ?? NaN;
+    const senHigh = slopes[Math.floor(slopes.length * (1 - alpha))] ?? NaN;
+    const trend = linearTrend(v, confidence);
+    const acf = autocorrelation(v, maxLag);
+    const ljung = ljungBox(v, maxLag);
+    const decomposition = seasonalDecomposition(v, season);
+    const warnings: Array<[string, string]> = [];
+    if (mk.trend !== 'none') {
+      warnings.push([
+        `A ${mk.trend} trend is detected (Mann–Kendall p = ${mk.pValue.toFixed(4)}).`,
+        `检测到${mk.trend === 'increasing' ? '上升' : '下降'}趋势（Mann–Kendall p = ${mk.pValue.toFixed(4)}）。`,
+      ]);
+    }
+    if (Number.isFinite(ljung.pValue) && ljung.pValue < 0.05) {
+      warnings.push([
+        'The series is autocorrelated (Ljung–Box p < 0.05); the effective sample size is smaller than n.',
+        '序列存在自相关（Ljung–Box p < 0.05），有效样本量小于 n。',
+      ]);
+    }
+    if (v.length < 4) {
+      warnings.push(['At least four observations are needed for a trend test.', '趋势检验至少需要四个观测值。']);
+    }
+    const pct = (confidence * 100).toFixed(0);
     return {
       metrics: [
-        { key: 'mann_kendall_s', en: 'Mann–Kendall S', zh: 'Mann–Kendall S', value: S },
-        { key: 'z', en: 'Standardised Z', zh: '标准化 Z', value: z },
+        { key: 'mann_kendall_s', en: 'Mann–Kendall S', zh: 'Mann–Kendall S', value: mk.statistic },
+        { key: 'z', en: 'Standardised Z', zh: '标准化 Z', value: mk.z },
+        { key: 'mann_kendall_p', en: 'Mann–Kendall p', zh: 'Mann–Kendall p 值', value: mk.pValue },
         { key: 'sen_slope', en: 'Sen slope', zh: 'Sen 斜率', value: sen },
-        { key: 'trend', en: 'Trend direction', zh: '趋势方向', value: z > 1.96 ? 1 : z < -1.96 ? -1 : 0 },
+        { key: 'sen_slope_low', en: `Sen slope lower ${pct}%`, zh: `Sen 斜率下限 ${pct}%`, value: senLow },
+        { key: 'sen_slope_high', en: `Sen slope upper ${pct}%`, zh: `Sen 斜率上限 ${pct}%`, value: senHigh },
+        { key: 'trend', en: 'Trend direction', zh: '趋势方向', value: mk.trend === 'increasing' ? 1 : mk.trend === 'decreasing' ? -1 : 0 },
+        { key: 'ols_slope', en: 'OLS slope', zh: 'OLS 斜率', value: trend.slope },
+        { key: 'ols_slope_ci_low', en: `OLS slope lower ${pct}%`, zh: `OLS 斜率下限 ${pct}%`, value: trend.slopeCiLower },
+        { key: 'ols_slope_ci_high', en: `OLS slope upper ${pct}%`, zh: `OLS 斜率上限 ${pct}%`, value: trend.slopeCiUpper },
+        { key: 'ols_p', en: 'OLS trend p', zh: 'OLS 趋势 p 值', value: trend.pValue },
+        { key: 'ljung_box_p', en: 'Ljung–Box p', zh: 'Ljung–Box p 值', value: ljung.pValue },
+        { key: 'acf_lag1', en: 'ACF lag 1', zh: '1 阶自相关', value: acf[1] ?? NaN },
       ],
-      series: [{ key: 'series', en: 'Measurement', zh: '测量值', points: t.map((x, i) => ({ x, y: v[i]! })), kind: 'line' }],
-      csv: { baseName: 'env-water-ts', header: ['time', 'value'], rows: t.map((x, i) => [x, v[i] ?? '']) },
+      series: [
+        { key: 'series', en: 'Measurement', zh: '测量值', points: t.map((x, i) => ({ x, y: v[i]! })), kind: 'line' },
+        { key: 'trend', en: 'Trend', zh: '趋势', points: decomposition.trend.map((val, i) => ({ x: t[i] ?? i, y: val })), kind: 'line', color: '#ffd166' },
+      ],
+      csv: { baseName: 'env-water-ts', header: ['time', 'value', 'trend'], rows: t.map((x, i) => [x, v[i] ?? '', decomposition.trend[i] ?? '']) },
+      ...(warnings.length ? { warnings } : {}),
     };
   },
 });

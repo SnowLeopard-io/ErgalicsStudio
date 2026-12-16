@@ -516,8 +516,20 @@ export function fitLinearModel(
   const coefficients: Coefficient[] = beta.map((estimate, i) => {
     const variance = covariance ? covariance[i]![i]! : NaN;
     const stdError = variance >= 0 ? Math.sqrt(variance) : NaN;
-    const tStatistic = stdError > 0 ? estimate / stdError : NaN;
-    const pValue = Number.isFinite(tStatistic) ? studentTTwoSidedP(tStatistic, df) : NaN;
+    // A zero standard error is not "unknown": it means the fit is exact.
+    // Reporting NaN there would make a perfect fit look like an untested
+    // one, so the t-statistic becomes infinite and the p-value zero.
+    let tStatistic: number;
+    if (!Number.isFinite(stdError)) {
+      tStatistic = NaN;
+    } else if (stdError === 0) {
+      tStatistic = estimate === 0 ? 0 : estimate > 0 ? Infinity : -Infinity;
+    } else {
+      tStatistic = estimate / stdError;
+    }
+    const pValue = Number.isFinite(tStatistic)
+      ? studentTTwoSidedP(tStatistic, df)
+      : (tStatistic === Infinity || tStatistic === -Infinity ? 0 : NaN);
     const halfWidth = Number.isFinite(stdError) && Number.isFinite(critical) ? critical * stdError : NaN;
     return {
       name: names[i] ?? `b${i}`,
