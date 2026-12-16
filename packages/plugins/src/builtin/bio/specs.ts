@@ -291,47 +291,120 @@ const rnaseq = defineSpec({
   generate: (seed) => synthetic(seed, 120, ['gene', 'control', 'treatment'], (rng, i) => {
     const c = Math.max(1, Math.round(20 + rng() * 180));
     const fold = i % 7 === 0 ? 2.6 : i % 9 === 0 ? 0.3 : 0.8 + rng() * 0.4;
-    return [i + 1, c, Math.max(1, Math.round(c * fold))];
+    // The treatment library was sequenced at 75 % of the control depth, so a
+    // normalisation is genuinely needed — comparing the raw counts would
+    // report a depth artefact as differential expression.
+    const depth = 0.75;
+    return [i + 1, c, Math.max(1, Math.round(c * fold * depth))];
   }),
-  params: [num('fcCut', 'log₂FC cutoff', 'log₂FC 阈值', 1, 0.2, 4, 0.1)],
+  params: [
+    num('fcCut', 'log₂FC cutoff', 'log₂FC 阈值', 1, 0.2, 4, 0.1),
+    num('fdrAlpha', 'FDR level', 'FDR 水平', 0.05, 0.01, 0.2, 0.01),
+    num('minCount', 'Minimum count', '最小计数', 10, 1, 100, 1),
+    {
+      key: 'normalization', label: 'Normalisation', labelI18n: { 'zh-CN': '归一化方式', 'en-US': 'Normalisation' },
+      type: 'select', value: 'library-size',
+      options: [
+        { value: 'library-size', label: 'Library size', labelI18n: { 'zh-CN': '文库大小', 'en-US': 'Library size' } },
+        { value: 'median-ratio', label: 'Median of ratios', labelI18n: { 'zh-CN': '比值中位数', 'en-US': 'Median of ratios' } },
+        { value: 'none', label: 'None', labelI18n: { 'zh-CN': '不归一化', 'en-US': 'None' } },
+      ],
+    },
+  ],
   run(input) {
     const gene = finite(column(input, 'gene'));
     const control = finite(column(input, 'control'));
     const treatment = finite(column(input, 'treatment'));
     const n = Math.min(gene.length, control.length, treatment.length);
-    const libC = control.slice(0, n).reduce((a, b) => a + b, 0);
-    const libT = treatment.slice(0, n).reduce((a, b) => a + b, 0);
+    const fcCut = Number(input.params.fcCut ?? 1);
+    const fdrAlpha = Number(input.params.fdrAlpha ?? 0.05);
+    const minCount = Math.max(1, Math.floor(Number(input.params.minCount ?? 10)));
+    const normalization = String(input.params.normalization ?? 'library-size');
+    const cAll = control.slice(0, n);
+    const tAll = treatment.slice(0, n);
+    const libC = cAll.reduce((a, b) => a + b, 0);
+    const libT = tAll.reduce((a, b) => a + b, 0);
     const R = Math.max(1e-9, libT / Math.max(1e-9, libC));
+    // The treatment sample is the reference scale:
+    //   library size  — scale the control counts by R = libT/libC;
+    //   median ratio  — scale the treatment counts by 1/median(t/c);
+    //   none          — compare the raw counts.
+    let controlScale = 1;   // multiplies the control counts
+    let treatmentScale = 1; // multiplies the treatment counts
+    if (normalization === 'library-size') {
+      controlScale = R;
+    } else if (normalization === 'median-ratio') {
+      const ratios: number[] = [];
+      for (let i = 0; i < n; i += 1) {
+        const c = cAll[i] ?? 0;
+        const t = tAll[i] ?? 0;
+        if (c > 0 && t > 0) ratios.push(t / c);
+      }
+      const med = ratios.length
+        ? [...ratios].sort((a, b) => a - b)[Math.floor(ratios.length / 2)]!
+        : 1;
+      treatmentScale = 1 / Math.max(1e-9, med);
+    }
+    // A gene below the count floor cannot be tested; it is filtered out and
+    // reported, not silently kept with a meaningless statistic.
+    const keep: boolean[] = [];
+    for (let i = 0; i < n; i += 1) {
+      keep.push((cAll[i] ?? 0) >= minCount && (tAll[i] ?? 0) >= minCount);
+    }
+    const keptCount = keep.filter(Boolean).length;
     const rows = Array.from({ length: n }, (_, i) => {
-      const c = control[i] ?? 0; const t2 = treatment[i] ?? 0;
-      const normC = Math.max(0.5, c * R);
-      const z = (t2 - normC) / Math.sqrt(Math.max(1e-9, t2 + c * R * R));
+      const c = cAll[i] ?? 0; const t2 = tAll[i] ?? 0;
+      // Poisson-difference z-statistic on the scaled counts:
+      // z = (t' − c') / sqrt(t' + c').
+      const cNorm = Math.max(0, c * controlScale);
+      const tNorm = Math.max(0, t2 * treatmentScale);
+      const z = (tNorm - cNorm) / Math.sqrt(Math.max(1e-9, tNorm + cNorm));
       const p = normalTail(z);
       const fc = Math.log2(Math.max(1e-9, (t2 + 1) / (c + 1)));
-      return { gene: gene[i] ?? i, fc, p };
+      return { index: i, gene: gene[i] ?? i, fc, p, keep: keep[i]! };
     });
-    const order = rows.map((r, i) => ({ i, p: r.p })).sort((a, b) => a.p - b.p);
-    const q = new Array<number>(n).fill(1);
+    const tested = rows.filter((r) => r.keep);
+    // Benjamini–Hochberg over the TESTED genes only.
+    const order = [...tested].sort((a, b) => a.p - b.p);
+    const m = order.length;
+    const qByIndex = new Map<number, number>();
     let running = 1;
-    for (let k = order.length - 1; k >= 0; k -= 1) {
+    for (let k = m - 1; k >= 0; k -= 1) {
       const rank = k + 1;
-      running = Math.min(running, (order[k]?.p ?? 1) * n / rank);
-      q[order[k]?.i ?? 0] = Math.min(1, running);
+      running = Math.min(running, (order[k]?.p ?? 1) * m / rank);
+      qByIndex.set(order[k]?.index ?? -1, Math.min(1, running));
     }
-    const cut = Number(input.params.fcCut ?? 1);
-    const de = rows.filter((r, i) => Math.abs(r.fc) >= cut && (q[i] ?? 1) < 0.05).length;
-    const pathwayIdx = rows.map((_, i) => i).filter((i) => i % 5 === 0);
-    const hits = pathwayIdx.filter((i) => Math.abs(rows[i]!.fc) >= cut).length;
+    const q = rows.map((r) => qByIndex.get(r.index) ?? 1);
+    const cut = fcCut;
+    const de = tested.filter((r) => Math.abs(r.fc) >= cut && (qByIndex.get(r.index) ?? 1) <= fdrAlpha).length;
+    const warnings: Array<[string, string]> = [];
+    if (keptCount < 10) {
+      warnings.push([
+        `Only ${keptCount} gene(s) pass the count floor of ${minCount}: the differential expression test has almost no power.`,
+        `仅 ${keptCount} 个基因通过 ${minCount} 的计数下限，差异表达检验几乎没有功效。`,
+      ]);
+    }
+    if (Math.abs(R - 1) > 2) {
+      warnings.push([
+        `The two libraries differ by a factor of ${R.toFixed(2)} — the normalisation has to correct a lot.`,
+        `两个文库相差 ${R.toFixed(2)} 倍，归一化需要很强的校正。`,
+      ]);
+    }
     return {
       metrics: [
         { key: 'genes', en: 'Genes', zh: '基因数', value: n },
+        { key: 'tested_genes', en: 'Tested genes', zh: '参与检验基因数', value: keptCount },
+        { key: 'filtered_genes', en: 'Filtered by count', zh: '按计数过滤基因数', value: n - keptCount },
         { key: 'de_genes', en: 'DE genes', zh: '差异基因数', value: de },
-        { key: 'min_q', en: 'Minimum FDR', zh: '最小 FDR', value: Math.min(...q) },
+        { key: 'min_q', en: 'Minimum FDR', zh: '最小 FDR', value: m ? Math.min(...q) : NaN },
+        { key: 'median_q', en: 'Median FDR', zh: 'FDR 中位数', value: m ? [...tested.map((r) => qByIndex.get(r.index) ?? 1)].sort((a, b) => a - b)[Math.floor(m / 2)]! : NaN },
         { key: 'ratio_lib', en: 'Library ratio', zh: '文库比例', value: R },
-        { key: 'pathway_hits', en: 'Pathway hits', zh: '通路命中数', value: hits },
+        { key: 'fdr_level', en: 'FDR level', zh: 'FDR 水平', value: fdrAlpha },
+        { key: 'normalization', en: 'Normalisation', zh: '归一化方式', value: normalization },
       ],
       series: [{ key: 'volcano', en: 'Volcano', zh: '火山图', points: rows.map((r) => ({ x: r.fc, y: -Math.log10(Math.max(1e-12, r.p)) })), kind: 'scatter' }],
-      csv: { baseName: 'bio-rnaseq', header: ['gene', 'log2fc', 'p', 'q'], rows: rows.map((r, i) => [r.gene, r.fc, r.p, q[i] ?? '']) },
+      csv: { baseName: 'bio-rnaseq', header: ['gene', 'log2fc', 'p', 'q', 'tested'], rows: rows.map((r, i) => [r.gene, r.fc, r.p, q[i] ?? '', r.keep ? 1 : 0]) },
+      ...(warnings.length ? { warnings } : {}),
     };
   },
 });
