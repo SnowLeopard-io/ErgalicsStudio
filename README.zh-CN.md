@@ -44,7 +44,7 @@
 
 | 模式 | 适合 | 你做什么 |
 | --- | --- | --- |
-| **标准** | "我有数据 → 我要看结果" | 把 CSV / HDF5 / NetCDF / FITS / Zarr / Parquet 文件拖到插件上，结果即刻渲染。 |
+| **标准** | "我有数据 → 我要看结果" | 把 CSV / HDF5 / h5ad（AnnData）/ NetCDF / FITS / Zarr / Parquet 文件拖到插件上，结果即刻渲染。 |
 | **流程** | 可重复的管线 | 把 74 个内置区块连成 DAG；内容寻址的构建引擎只重跑你改过的分支。 |
 | **积木** | 学习与教学 | Scratch 式 Blockly 编辑器，一个绿色"运行"帽启动程序——底层调用同一套 `studio.*` API。 |
 | **代码** | 真正写脚本 | Monaco 中的 Python / R / JavaScript；切换语言时通过共享 IR 翻译整个缓冲区。 |

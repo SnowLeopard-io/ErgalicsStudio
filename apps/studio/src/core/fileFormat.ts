@@ -281,7 +281,7 @@ export function allSupportedExtensions(
 // once their WASM dependencies (h5wasm, parquet-wasm, fitsjs, netcdfjs,
 // zarrita) are installed — detection here has no such dependency.
 
-export type ScientificFormat = 'hdf5' | 'parquet' | 'fits' | 'netcdf' | 'zarr';
+export type ScientificFormat = 'hdf5' | 'h5ad' | 'parquet' | 'fits' | 'netcdf' | 'zarr';
 
 const SCIENTIFIC_MAGIC: { bytes: number[]; format: ScientificFormat }[] = [
   // HDF5 family: HDF5, h5ad (single-cell), MAT v7.3 — all HDF5 containers.
@@ -299,6 +299,7 @@ const SCIENTIFIC_EXTENSIONS: Record<string, ScientificFormat> = {
   '.h5': 'hdf5',
   '.hdf5': 'hdf5',
   '.hdf': 'hdf5',
+  '.h5ad': 'h5ad',
   '.mat': 'hdf5', // MAT v7.3 (HDF5-based); legacy MAT v7 is unsupported.
   '.parquet': 'parquet',
   '.fits': 'fits',

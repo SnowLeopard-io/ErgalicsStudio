@@ -2114,6 +2114,71 @@
   text-transform: capitalize;
 }
 
+/* Per-kernel telemetry — spans the full grid so recent runs have room. */
+.perf-section-wide {
+  grid-column: 1 / -1;
+}
+
+.perf-kernel-empty {
+  color: var(--color-text-tertiary);
+  font-size: var(--font-size-xs);
+  line-height: 1.6;
+}
+
+.perf-kernel-list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  max-height: 168px;
+  overflow-y: auto;
+}
+
+.perf-kernel-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: var(--space-2);
+  padding: 3px 0;
+  color: var(--color-text-tertiary);
+  font-family: var(--font-mono);
+  font-size: var(--font-size-xs);
+  border-bottom: 1px solid var(--color-border);
+}
+
+.perf-kernel-row:last-child {
+  border-bottom: none;
+}
+
+.perf-kernel-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.perf-kernel-engine {
+  padding: 0 6px;
+  border-radius: var(--radius-sm);
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+}
+
+.perf-kernel-engine-gpu {
+  color: var(--color-accent);
+  background: color-mix(in srgb, var(--color-accent) 14%, transparent);
+}
+
+.perf-kernel-engine-cpu {
+  color: var(--color-text-secondary);
+  background: var(--color-bg-tertiary);
+}
+
+.perf-kernel-ms {
+  color: var(--color-text-primary);
+  min-width: 64px;
+  text-align: right;
+}
+
 .perf-warnings {
   margin-top: 0;
   border-top: 1px solid var(--color-border);

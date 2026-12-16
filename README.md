@@ -45,7 +45,7 @@ Workbench computation and storage run on your device — WebGPU, a Rust/WASM cor
 
 | Mode | Best for | What you do |
 | --- | --- | --- |
-| **Standard** | "I have data → I want to see it" | Drop a CSV / HDF5 / NetCDF / FITS / Zarr / Parquet file onto a plugin; results render immediately. |
+| **Standard** | "I have data → I want to see it" | Drop a CSV / HDF5 / h5ad (AnnData) / NetCDF / FITS / Zarr / Parquet file onto a plugin; results render immediately. |
 | **Flow** | Repeatable pipelines | Connect 74 built-in blocks into a DAG. The content-addressed build engine re-runs only the branch you changed. |
 | **Block** | Learning and teaching | A Scratch-style Blockly editor with a single green "Run" hat; the same `studio.*` API underneath. |
 | **Code** | Real scripting | Python / R / JavaScript in Monaco. Switching language translates the whole buffer through the shared IR. |

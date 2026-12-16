@@ -72,7 +72,7 @@ workbench UI:
 | Subsystem         | Path               | Surface                                                            |
 | ----------------- | ------------------ | ------------------------------------------------------------------ |
 | Statistics kernel | `src/core/stats/`  | descriptive stats, special functions, hypothesis tests, effect sizes, multiple-comparison corrections, power analysis |
-| Scientific I/O    | `src/core/io/`     | one dispatcher (`loadScientificData`) routing to HDF5 / NetCDF / FITS / Zarr / Parquet loaders, returning `RawVariable[]` |
+| Scientific I/O    | `src/core/io/`     | one dispatcher (`loadScientificData`) routing to HDF5 / h5ad (AnnData, incl. sparse X) / NetCDF / FITS / Zarr / Parquet loaders, returning `RawVariable[]` |
 | Plot engine       | `src/core/plot/`   | pure-TS SVG rendering with linear/log/temporal scales, plus SVG/PDF export |
 | Reproducibility   | `src/core/repro/`  | seeded RNG (mulberry32), stable hashing, run manifests, DAG-to-Python export |
 

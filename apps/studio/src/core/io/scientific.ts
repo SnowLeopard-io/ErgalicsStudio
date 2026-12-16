@@ -13,6 +13,7 @@ import {
   type ScientificFormat,
 } from '@/core/fileFormat';
 import { loadHdf5 } from './hdf5';
+import { loadAnndata } from './anndata';
 import { loadParquet } from './parquet';
 import { loadFits } from './fits';
 import { loadNetcdf } from './netcdf';
@@ -34,13 +35,20 @@ async function readHead(file: File, n = 512): Promise<Uint8Array | null> {
 /** Parse a scientific-format file into its constituent numeric variables. */
 export async function loadScientificData(file: File): Promise<RawVariable[]> {
   const head = await readHead(file);
+  const byName = scientificFormatFromName(file.name);
+  // `.h5ad` is an HDF5 container, so magic detection alone cannot tell it
+  // apart from a plain `.h5`. Let the extension win for AnnData files.
   const fmt: ScientificFormat | null =
-    (head && detectScientificFormat(head)) ?? scientificFormatFromName(file.name);
+    byName === 'h5ad' ? 'h5ad' : (head && detectScientificFormat(head)) ?? byName;
   if (!fmt) throw new Error(`unsupported scientific format: ${file.name}`);
 
   const buf = await file.arrayBuffer();
   let variables: RawVariable[];
   switch (fmt) {
+    case 'h5ad':
+      variables = await loadAnndata(buf);
+      if (variables.length === 0) variables = await loadHdf5(buf);
+      break;
     case 'hdf5':
       variables = await loadHdf5(buf);
       break;

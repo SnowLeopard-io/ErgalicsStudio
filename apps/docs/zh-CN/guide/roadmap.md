@@ -24,7 +24,7 @@
 | 性能监控 | FPS / 帧 / GPU / 内存 / 数据规模及警告 | 已完成 |
 | 分享 | 链接生成、项目导出 | 已完成 |
 | 原生核心 | 设备管理、`GpuBuffer`、计算内核（编译/绑定组/调度/运行/诊断） | 核心已完成 |
-| GPU 计算 | `api.gpu` 计算接口、WGSL 模板、粒子 / 三维 N 体 / LBM 流体 / 波动方程 / 直方图 / 热力图 / 点云内核加速（CPU 回退）、真实设备端到端验证 | 已完成 |
+| GPU 计算 | `api.gpu` 计算接口、WGSL 模板、粒子 / 三维 N 体 / LBM 流体 / 波动方程 / 直方图 / 热力图 / 点云内核加速（CPU 回退）、真实设备端到端验证；`gpu.*` 积木族（矩阵乘 / FFT / K 均值 / 分箱 / SpMV）与性能面板逐内核遥测 | 已完成 |
 | 统计 | 描述统计、特殊函数、t 检验 / ANOVA / Mann–Whitney / 卡方、效应量、Bonferroni 和 BH 校正、功效分析；以 14 个流程模式 `stats.*` 区块提供 | 已完成 |
 | 实验跟踪 | 每个项目的运行记录（IndexedDB `runs` store）、带 A/B 参数差异的运行历史对话框（`src/stores/experimentStore.ts`、`src/core/experiment/record.ts`） | 已完成 |
 | 不确定度套件 | bootstrap CI、Monte-Carlo 采样、支持取消的 MCMC（正态似然、无信息先验）——`src/core/uncertainty/` + `/studio/uncertainty` 页面（CPU 或 WGSL GPU 引擎） | 已完成 |
@@ -35,7 +35,7 @@
 | Figure Studio | 基于期刊模板（IEEE/Elsevier）的多面板出版图，SVG/PDF/PNG-600dpi 导出，`/studio/figures` 路由（`src/core/figure/`） | 已完成 |
 | 补充材料打包 | 面向论文的 zip，包含 manifest.json（运行记录 + 谱系 + 内容：数据/代码/文件 + 可选的 repro.lock）（`src/core/package/supplement.ts`） | 已完成 |
 | 笔记本 | 项目中的混合 Markdown/代码单元、专用 Pyodide 运行时、运行结果进入实验历史——`/studio/notebook` 路由（`src/core/notebook/`） | 已完成 |
-| 科学 I/O | 通过单一分发器导入 HDF5 / NetCDF / FITS / Zarr / Parquet（`src/core/io/`） | 已完成 |
+| 科学 I/O | 通过单一分发器导入 HDF5 / h5ad（AnnData，含稀疏 X）/ NetCDF / FITS / Zarr / Parquet（`src/core/io/`） | 已完成 |
 | 绘图引擎 | 带比例尺/刻度的纯 TS SVG 渲染器，SVG + PDF 导出（`src/core/plot/`） | 已完成 |
 | 可复现性 | 带种子的 RNG、运行清单、DAG 到 Python 导出（`src/core/repro/`） | 已完成 |
 | 物理实验室 | 电磁学、光学（含色散的光线追踪）、结构力学（含坍塌的桁架）——交互式、数据驱动 | 已完成 |
@@ -51,7 +51,7 @@
 | 里程碑 | 状态 | 已交付 / 剩余工作 |
 | --- | --- | --- |
 | **M1 — 巩固基础** | 已完成 | 插件生命周期、沙箱和签名门禁、测试套件以及文档站均已落地。 |
-| **M2 — 真实 GPU 计算** | 已完成 | 原生核心暴露 `GpuBuffer` + `ComputeKernel::run`，插件 API 提供 `api.gpu` 计算接口，可复用的 WGSL 模板位于 `src/core/wgsl.ts`。GPU 加速现已覆盖 Particles（单缓冲区积分）、N-Body Gravity（三维全对全，使用乒乓缓冲区）、D2Q9 LBM 流体（碰撞 + 迁移）、波动方程蛙跳、直方图 / 热力图 / 点云内核、matmul / FFT / k-means / binning 计算内核，以及稀疏矩阵–向量乘法（SpMV）内核——每个都有相应 CPU 回退。`npm run test:e2e` 在无头 Edge（SwiftShader）中驱动真实 WebGPU 路径：数值测试程序将 GPU 结果与 CPU 积分器比较（误差约在 2e-6 以内），应用集成步骤点击操作 Particles 插件并断言出现 `wasm` 引擎 GPU 提示。剩余后续工作：逐内核 GPU 性能遥测。 |
+| **M2 — 真实 GPU 计算** | 已完成 | 原生核心暴露 `GpuBuffer` + `ComputeKernel::run`，插件 API 提供 `api.gpu` 计算接口，可复用的 WGSL 模板位于 `src/core/wgsl.ts`。GPU 加速现已覆盖 Particles（单缓冲区积分）、N-Body Gravity（三维全对全，使用乒乓缓冲区）、D2Q9 LBM 流体（碰撞 + 迁移）、波动方程蛙跳、直方图 / 热力图 / 点云内核、matmul / FFT / k-means / binning 计算内核，以及稀疏矩阵–向量乘法（SpMV）内核——每个都有相应 CPU 回退。`gpu.*` 积木族在积木模式提供矩阵乘 / FFT / K 均值 / 分箱 / SpMV，带引擎选择器（自动 / GPU / CPU）与 CPU 回退，性能面板记录逐内核的引擎、耗时与内存。`npm run test:e2e` 在无头 Edge（SwiftShader）中驱动真实 WebGPU 路径：数值测试程序将 GPU 结果与 CPU 积分器比较（误差约在 2e-6 以内），应用集成步骤点击操作 Particles 插件并断言出现 `wasm` 引擎 GPU 提示。 |
 | **M3 — 代码模式** | 已完成 | Python（Pyodide）已完成——Monaco 编辑器、具有可导入 `studio` 模块的 CPython Worker 运行时、REPL + 变量快照、Worker 中断，以及 `examples/code/` 下的 9 个示例程序。R 也已完成——完整的 webR 运行时已放入 `public/webr/`（由 `scripts/copy-webr.mjs` 自动复制，并由 `verify-r-runtime.mjs` 验证），缺少该包时回退到 IR 引擎。三模式转换（积木 ↔ 流程 ↔ 代码通过共享 IR 往返）已完成，并由 `sync-threeway` 单元测试保证。 |
 | **M4 — 插件市场** | 签名门禁已完成 · 注册表/安装为下一步 | 包注册表、版本管理和应用内安装/更新流程。`.cspkg` 包签名门禁（ed25519，FR-05）已随安全工作交付——见 `SECURITY.md`。 |
 | **M5 — CI + 发布** | 全部完成 | GitHub Actions 流水线、产物发布，以及部署到 Pages 的文档站（见 `.github/workflows/`）。 |
@@ -64,4 +64,4 @@
 | `new Function` 回退 | 旧版回退路径（Worker 不可用时）不是安全边界；使用时 UI 会警告。 |
 | WebGPU 可用性 | WebGPU 计算路径需要支持 WebGPU 的浏览器；不支持时应用以 CPU 回退模式运行。 |
 | `studio.load` 解析 | 积木 / 代码模式通过项目文件注册表（`setProjectFiles` + `resolveDataFile`）解析 `studio.load(...)`，使项目文件、内置示例和代码模式 `_FILES` 共享同一个加载器。 |
-| GPU 区块执行 | 积木模式和 IR 的设计允许日后接入 `gpu.*` 节点族；Worker 侧运行器及从区块调用 `ComputeKernel` 调度尚未接通。 |
+| 同源存储 | Worker 仍共享源站的 IndexedDB；将应用数据隔离于第三方插件 Worker 需要独立源（随插件市场一并规划）。 |

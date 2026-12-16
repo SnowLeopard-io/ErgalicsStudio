@@ -21,6 +21,7 @@ const CATEGORY_LABEL_KEYS: Record<BlockCategory, string> = {
   math: 'blocks.category.math',
   statistics: 'blocks.category.statistics',
   signal: 'blocks.category.signal',
+  compute: 'blocks.category.compute',
   visualize: 'blocks.category.visualize',
   output: 'blocks.category.output',
   utility: 'blocks.category.utility',

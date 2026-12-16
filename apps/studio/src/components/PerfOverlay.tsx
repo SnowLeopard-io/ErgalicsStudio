@@ -3,6 +3,7 @@ import { td, useT, useLocale } from '@/i18n';
 import { useAppStore } from '@/stores/appStore';
 import { usePluginStore } from '@/stores/pluginStore';
 import { getGpuBackend, subscribeGpu, type GpuBackend } from '@/core/gpu';
+import { kernelExecutions, type KernelExecutionSample } from '@/core/perf';
 import { formatCpuLabel } from '@/core/cpu-info';
 import { useCpuInfo } from '@/hooks/useCpuInfo';
 
@@ -30,9 +31,17 @@ export function PerfOverlay() {
   const activeId = usePluginStore((s) => s.activeId);
   const registry = usePluginStore((s) => s.registry);
   const [gpu, setGpu] = useState<GpuBackend>(() => getGpuBackend());
+  const [kernels, setKernels] = useState<KernelExecutionSample[]>(() => kernelExecutions());
 
   // Reflect late GPU init (device request resolves after the dialog opens).
   useEffect(() => subscribeGpu(() => setGpu(getGpuBackend())), []);
+
+  // Kernel samples live in a non-reactive ring buffer; poll while the panel
+  // is open so the "recent kernels" list tracks new compute runs.
+  useEffect(() => {
+    const timer = setInterval(() => setKernels(kernelExecutions()), 1000);
+    return () => clearInterval(timer);
+  }, []);
 
   // CPU fallback has no adapter to name — show the probed CPU descriptor
   // (architecture + logical cores) on the Device row instead of a dash.
@@ -156,6 +165,37 @@ export function PerfOverlay() {
             <span>{t('workbench.perf.mode')}</span>
             <strong className="perf-value-cap">{td(`workbench.mode.${mode}`)}</strong>
           </div>
+        </section>
+
+        <section className="perf-section perf-section-wide">
+          <h4 className="perf-section-title">{t('workbench.perf.section.kernels')}</h4>
+          {kernels.length === 0 ? (
+            <div className="perf-kernel-empty">{t('workbench.perf.kernel_empty')}</div>
+          ) : (
+            <div className="perf-kernel-list">
+              {[...kernels]
+                .reverse()
+                .slice(0, 8)
+                .map((sample, i) => (
+                  <div className="perf-kernel-row" key={`${sample.kernel}-${i}`}>
+                    <span className="perf-kernel-name">{sample.kernel}</span>
+                    <span
+                      className={`perf-kernel-engine perf-kernel-engine-${sample.engine}`}
+                      title={
+                        sample.engine === 'gpu'
+                          ? t('workbench.perf.kernel_engine_gpu')
+                          : t('workbench.perf.kernel_engine_cpu')
+                      }
+                    >
+                      {sample.engine === 'gpu'
+                        ? t('workbench.perf.kernel_engine_gpu')
+                        : t('workbench.perf.kernel_engine_cpu')}
+                    </span>
+                    <strong className="perf-kernel-ms">{sample.durationMs.toFixed(2)} ms</strong>
+                  </div>
+                ))}
+            </div>
+          )}
         </section>
       </div>
 

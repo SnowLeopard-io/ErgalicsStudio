@@ -10,6 +10,7 @@ import { transformBlocks } from './transform';
 import { filterBlocks } from './filter';
 import { mathBlocks } from './math';
 import { statisticsBlocks } from './statistics';
+import { gpuBlocks } from './gpu';
 import { unitsBlocks } from './units';
 import { visualizeBlocks } from './visualize';
 import { plotBlocks } from './plot';
@@ -22,6 +23,7 @@ export function registerBuiltinBlocks(registry: BlockRegistry): void {
     ...filterBlocks,
     ...mathBlocks,
     ...statisticsBlocks,
+    ...gpuBlocks,
     ...unitsBlocks,
     ...visualizeBlocks,
     ...plotBlocks,
@@ -33,6 +35,7 @@ export function registerBuiltinBlocks(registry: BlockRegistry): void {
 
 export {
   dataSourceBlocks,
+  gpuBlocks,
   transformBlocks,
   filterBlocks,
   mathBlocks,

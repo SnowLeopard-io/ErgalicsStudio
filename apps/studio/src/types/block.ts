@@ -28,6 +28,7 @@ export type BlockCategory =
   | 'math'
   | 'statistics'
   | 'signal'
+  | 'compute'
   | 'visualize'
   | 'output'
   | 'utility';

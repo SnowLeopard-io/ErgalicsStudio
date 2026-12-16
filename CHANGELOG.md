@@ -10,6 +10,14 @@ All notable changes to Ergalics Studio are documented here. The format follows [
 
 ## [Unreleased]
 
+- GPU 积木族：积木模式新增独立的「GPU 计算」分类，提供矩阵乘 / FFT / K 均值 / 分箱 / 稀疏矩阵向量乘五个 `gpu.*` 积木，复用已验证的 WebGPU 内核并带 CPU 回退；每个积木提供自动 / 仅 GPU / 仅 CPU 引擎选择器，便于对比性能。
+- 逐内核遥测可视化：性能看板新增「内核调用记录」区块，实时显示最近的内核引擎、耗时与内存，让 GPU 加速是否真正生效一目了然。
+- h5ad（AnnData）导入：单细胞表达矩阵（含 CSC/CSR 稀疏 `/X`）重建为二维变量，附带 obs/var 轴名与元数据列；`.h5ad` 扩展名接入统一科学数据分发器。
+
+- GPU block family: Block mode gains a dedicated "GPU Compute" category with five `gpu.*` blocks — matrix multiply, FFT, k-means, binning and sparse matrix-vector multiply — reusing the verified WebGPU kernels with CPU fallback. Each block exposes an auto / GPU-only / CPU-only engine selector for comparison.
+- Per-kernel telemetry: the performance panel gains a "Kernel Executions" section showing recent kernel engine, duration and memory, making it visible whether GPU acceleration actually engaged.
+- h5ad (AnnData) import: single-cell expression matrices (including sparse CSC/CSR `/X`) are reconstructed into a 2-D variable with obs/var axis names and metadata columns; `.h5ad` is wired into the unified scientific data dispatcher.
+
 - L4 验收证据闭环（v2.4.0 后续）：30 张验收卡全部通过。导出对账改为「页面指标 ↔ `ergalics.sidecar/1` ↔ 产物 SHA-256」，并明确记录所用方法；两类浏览器 Worker 内核改用仓库内已提交的内核验证产物，卡片中如实标注未覆盖的运行时。刷新恢复与独立复算排除执行时间类指标，避免把机器快慢当作科学结果。
 - 发布门禁：新增 `l4:collect` / `l4:gate` 复现链校验（从证据重算 30 个 ResultRecord 指纹），release workflow 在打标签时先跑 L4 采集、门禁与复现校验，并把证据报告随 Release 发布。
 - 错误处理：终端、运行时提示、AI 助手与对话框组各自接入错误边界；结合已有的启动恢复、懒加载分块重试、插件崩溃提示、Worker 重启与 WASM 缺失回退，错误处理状态从 Partial 收束为 Done。

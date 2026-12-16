@@ -17,6 +17,7 @@ export const BLOCK_CATEGORIES: BlockCategory[] = [
   'math',
   'statistics',
   'signal',
+  'compute',
   'visualize',
   'output',
   'utility',
