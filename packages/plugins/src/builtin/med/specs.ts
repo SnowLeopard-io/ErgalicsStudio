@@ -3,6 +3,7 @@ import type { ParamDefinition } from '@ergalics/plugin-sdk';
 import { chiSquareIndependence, tTestTwoSample } from '@ergalics/sci-kernels/stats/tests';
 import { bonferroni, benjaminiHochberg } from '@ergalics/sci-kernels/stats/correction';
 import { column, defineSpec, finite, synthetic, type ResearchSpec } from '../shared/researchPlugin';
+import { hanleyMcNeilAucSe, normalInterval, predictiveValues, wilsonInterval } from '../shared/proportions';
 import { bisect, trapezoid } from '../shared/numericToolbox';
 
 const num = (key: string, en: string, zh: string, value: number, min: number, max: number, step: number): ParamDefinition =>
@@ -38,10 +39,33 @@ const diagnostic = defineSpec({
     const score = Math.max(0, Math.min(1, (disease ? 0.65 : 0.35) + (rng() - 0.5) * 0.5));
     return [score, disease];
   }),
-  params: [],
+  primaryMetric: 'auc',
+  params: [
+    {
+      key: 'confidence', label: 'Confidence level', labelI18n: { 'zh-CN': '置信水平', 'en-US': 'Confidence level' },
+      type: 'range', min: 0.5, max: 0.999, step: 0.005, value: 0.95,
+    },
+    {
+      key: 'thresholdRule', label: 'Threshold rule', labelI18n: { 'zh-CN': '阈值规则', 'en-US': 'Threshold rule' },
+      type: 'select', value: 'youden',
+      options: [
+        { value: 'youden', label: 'Youden J', labelI18n: { 'zh-CN': 'Youden 指数', 'en-US': 'Youden J' } },
+        { value: 'sensitivity', label: 'Max sensitivity', labelI18n: { 'zh-CN': '最大敏感度', 'en-US': 'Max sensitivity' } },
+        { value: 'specificity', label: 'Max specificity', labelI18n: { 'zh-CN': '最大特异度', 'en-US': 'Max specificity' } },
+        { value: 'balanced', label: 'Balanced (0.5 / 0.5)', labelI18n: { 'zh-CN': '均衡（0.5 / 0.5）', 'en-US': 'Balanced (0.5 / 0.5)' } },
+      ],
+    },
+    {
+      key: 'calibrationBins', label: 'Calibration bins', labelI18n: { 'zh-CN': '校准分箱数', 'en-US': 'Calibration bins' },
+      type: 'range', min: 2, max: 20, step: 1, value: 5,
+    },
+  ],
   run(input) {
     const score = finite(column(input, 'score'));
     const label = finite(column(input, 'label'));
+    const confidence = Math.min(0.999, Math.max(0.5, Number(input.params.confidence ?? 0.95)));
+    const thresholdRule = String(input.params.thresholdRule ?? 'youden');
+    const binCount = Math.min(20, Math.max(2, Math.floor(Number(input.params.calibrationBins ?? 5))));
     const pos = score.filter((v, i) => label[i] === 1 && Number.isFinite(v));
     const neg = score.filter((_, i) => label[i] === 0);
     const thresholds = [...new Set(score)].sort((a, b) => a - b);
@@ -57,31 +81,69 @@ const diagnostic = defineSpec({
     let auc2 = 0;
     for (let i = 1; i < roc.length; i += 1) auc2 += (roc[i]!.fpr - roc[i - 1]!.fpr) * (roc[i]!.tpr + roc[i - 1]!.tpr) / 2;
     void auc;
+    // The threshold rule decides which operating point is reported: Youden's
+    // J maximises Se + Sp − 1, the other rules favour one side of the ROC.
     let best = roc[1]!; let bestJ = -Infinity;
     for (const p of roc) {
       const j = p.tpr - p.fpr;
-      if (j > bestJ) { bestJ = j; best = p; }
+      const criterion = thresholdRule === 'sensitivity' ? p.tpr
+        : thresholdRule === 'specificity' ? 1 - p.fpr
+        : thresholdRule === 'balanced' ? -Math.abs(p.tpr - 0.5) - Math.abs((1 - p.fpr) - 0.5)
+        : j;
+      if (criterion > bestJ) { bestJ = criterion; best = p; }
     }
+    const youden = best.tpr - best.fpr;
     const se = best.tpr;
     const sp = 1 - best.fpr;
     const lrPlus = sp > 0 ? se / sp : Infinity;
     const lrMinus = se < 1 ? (1 - se) / (1 - sp || 1e-12) : 0;
     // Calibration: bin scores, compare predicted vs observed.
-    const bins = Array.from({ length: 5 }, (_, b) => {
-      const lo = b / 5; const hi = (b + 1) / 5;
+    const bins = Array.from({ length: binCount }, (_, b) => {
+      const lo = b / binCount; const hi = (b + 1) / binCount;
       const inBin = score.map((v, i) => ({ v, y: label[i]! })).filter((p) => p.v >= lo && p.v < hi);
       return { pred: inBin.reduce((s, p) => s + p.v, 0) / Math.max(1, inBin.length), obs: inBin.reduce((s, p) => s + p.y, 0) / Math.max(1, inBin.length) };
     }).filter((b) => Number.isFinite(b.pred));
+    // Intervals: Wilson for the proportions, Hanley–McNeil for the AUC.
+    const seInterval = wilsonInterval(Math.round(se * pos.length), pos.length, confidence);
+    const spInterval = wilsonInterval(Math.round(sp * neg.length), neg.length, confidence);
+    const aucSe = hanleyMcNeilAucSe(auc2, pos.length, neg.length);
+    const aucInterval = normalInterval(auc2, aucSe, confidence);
+    const prevalence = pos.length / Math.max(1, score.length);
+    const { ppv, npv } = predictiveValues(se, sp, prevalence);
+    const warnings: Array<[string, string]> = [];
+    if (pos.length < 20 || neg.length < 20) {
+      warnings.push([
+        `Only ${pos.length} diseased and ${neg.length} non-diseased subjects — the intervals are wide and the estimate is unstable.`,
+        `仅 ${pos.length} 例患病与 ${neg.length} 例未患病，置信区间很宽且估计不稳定。`,
+      ]);
+    }
+    if (auc2 < 0.5) {
+      warnings.push([
+        'The AUC is below 0.5 — the score ranks cases worse than chance; check the label direction.',
+        'AUC 低于 0.5，说明该分数对病例的排序不如随机，请检查标签方向。',
+      ]);
+    }
+    const pct = (confidence * 100).toFixed(0);
     return {
       metrics: [
         { key: 'auc', en: 'ROC AUC', zh: 'ROC AUC', value: auc2 },
-        { key: 'youden_j', en: 'Youden J', zh: 'Youden 指数', value: bestJ },
+        { key: 'auc_ci_low', en: `AUC lower ${pct}%`, zh: `AUC 下限 ${pct}%`, value: aucInterval.lower },
+        { key: 'auc_ci_high', en: `AUC upper ${pct}%`, zh: `AUC 上限 ${pct}%`, value: aucInterval.upper },
+        { key: 'youden_j', en: 'Youden J', zh: 'Youden 指数', value: youden },
         { key: 'threshold', en: 'Optimal threshold', zh: '最佳阈值', value: best.thr },
         { key: 'sensitivity', en: 'Sensitivity', zh: '敏感度', value: se },
+        { key: 'sensitivity_ci_low', en: `Sensitivity lower ${pct}%`, zh: `敏感度下限 ${pct}%`, value: seInterval.lower },
+        { key: 'sensitivity_ci_high', en: `Sensitivity upper ${pct}%`, zh: `敏感度上限 ${pct}%`, value: seInterval.upper },
         { key: 'specificity', en: 'Specificity', zh: '特异度', value: sp },
+        { key: 'specificity_ci_low', en: `Specificity lower ${pct}%`, zh: `特异度下限 ${pct}%`, value: spInterval.lower },
+        { key: 'specificity_ci_high', en: `Specificity upper ${pct}%`, zh: `特异度上限 ${pct}%`, value: spInterval.upper },
         { key: 'lr_plus', en: 'LR+', zh: '阳性似然比', value: lrPlus },
         { key: 'lr_minus', en: 'LR−', zh: '阴性似然比', value: lrMinus },
-        { key: 'prevalence', en: 'Prevalence', zh: '患病率', value: pos.length / Math.max(1, score.length) },
+        { key: 'ppv', en: 'PPV', zh: '阳性预测值', value: ppv },
+        { key: 'npv', en: 'NPV', zh: '阴性预测值', value: npv },
+        { key: 'prevalence', en: 'Prevalence', zh: '患病率', value: prevalence },
+        { key: 'n_positive', en: 'Diseased subjects', zh: '患病例数', value: pos.length },
+        { key: 'n_negative', en: 'Non-diseased subjects', zh: '未患病例数', value: neg.length },
       ],
       series: [
         { key: 'roc', en: 'ROC curve', zh: 'ROC 曲线', points: roc.map((p) => ({ x: p.fpr, y: p.tpr })), kind: 'line' },
@@ -89,6 +151,7 @@ const diagnostic = defineSpec({
         { key: 'calib', en: 'Calibration', zh: '校准曲线', points: bins.map((b) => ({ x: b.pred, y: b.obs })), kind: 'scatter', color: '#5ee6d0' },
       ],
       csv: { baseName: 'med-diagnostic-roc', header: ['threshold', 'tpr', 'fpr'], rows: roc.map((p) => [p.thr === Infinity ? '' : p.thr === -Infinity ? '' : p.thr, p.tpr, p.fpr]) },
+      ...(warnings.length ? { warnings } : {}),
     };
   },
 });
