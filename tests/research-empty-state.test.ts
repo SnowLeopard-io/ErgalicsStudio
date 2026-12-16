@@ -2,6 +2,13 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
 import type { PluginApi } from '@ergalics/plugin-sdk';
+import {
+  clearScienceOutputs,
+  getFigureSheetHost,
+  getScienceOutputs,
+  setFigureSheetHost,
+  type FigurePanelSpec,
+} from '@ergalics/plugin-sdk/bridges';
 import { ALL_RESEARCH_SPECS } from '../packages/plugins/src/builtin/registrySpecs';
 import { createResearchPlugin } from '../packages/plugins/src/builtin/shared/researchPlugin';
 import { EconometricsPlugin } from '../packages/plugins/src/builtin/econ/econometrics/plugin';
@@ -46,6 +53,52 @@ describe('data-driven research plugins start empty', () => {
       const out = await plugin.compute();
       expect(out.ok, spec.id).toBe(true);
       expect(api.readText).toHaveBeenCalled();
+    }
+  });
+
+  it('Figure Studio command keeps the published metric strip', async () => {
+    const spec = ALL_RESEARCH_SPECS.find((s) => s.id === 'example.econ-finance')!;
+    const filename = `research-${spec.id.replace(/^example\./, '')}.csv`;
+    const text = readFileSync(resolve('examples/data', filename), 'utf8');
+    const plugin = createResearchPlugin(spec);
+    clearScienceOutputs(spec.id);
+    await plugin.init(mockApi(text));
+    await plugin.loadData(fileOf(text, filename));
+    expect(getScienceOutputs()[spec.id]).toBeTruthy();
+
+    // Simulate a host that invalidated outputs before forwarding the click.
+    clearScienceOutputs(spec.id);
+    await plugin.updateParams({ sendToFigure: { action: 'sendToFigure' } });
+    await new Promise((r) => setTimeout(r, 0));
+    expect(getScienceOutputs()[spec.id]).toBeTruthy();
+  });
+
+  it('sends bar series as real bars with a short panel tag', async () => {
+    const spec = ALL_RESEARCH_SPECS.find((s) => s.id === 'example.psych-psychometrics')!;
+    const filename = `research-${spec.id.replace(/^example\./, '')}.csv`;
+    const text = readFileSync(resolve('examples/data', filename), 'utf8');
+    const panels: FigurePanelSpec[] = [];
+    const previous = getFigureSheetHost();
+    setFigureSheetHost({
+      getActiveSheetId: () => null,
+      createSheet: () => 'test-sheet',
+      addPanel: (_id, plot, placement) => {
+        panels.push({ spec: plot, row: placement?.row ?? 0, col: placement?.col ?? 0, tag: placement?.tag ?? 'a' });
+      },
+      updateSheet: () => {},
+    });
+    try {
+      const plugin = createResearchPlugin(spec);
+      await plugin.init(mockApi(text));
+      await plugin.loadData(fileOf(text, filename));
+      await plugin.updateParams({ sendToFigure: { action: 'sendToFigure' } });
+      await new Promise((r) => setTimeout(r, 0));
+      expect(panels).toHaveLength(1);
+      expect(panels[0]!.tag).toBe('a');
+      expect(panels[0]!.spec.series[0]!.kind).toBe('bar');
+      expect(panels[0]!.spec.series[0]!.bars?.length).toBeGreaterThan(0);
+    } finally {
+      setFigureSheetHost(previous);
     }
   });
 

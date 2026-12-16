@@ -23,6 +23,7 @@ import {
 import {
   clearScienceOutputs,
   fmtMetric,
+  panelTag,
   pushPanelsToFigure,
   setScienceOutputs,
   type FigurePanelSpec,
@@ -216,9 +217,12 @@ export class EconometricsPlugin implements Plugin {
 
   updateParams(params: Record<string, unknown>) {
     const s = this.state;
-    if (actionFired(params, 'exportCsv')) { this.exportCsv(); return; }
-    if (actionFired(params, 'exportPng')) { exportCanvasPng(this.api, this.ctx?.canvas2d, 'econometrics'); return; }
-    if (actionFired(params, 'sendToFigure')) { void this.sendToFigure(); return; }
+    // Commands are not data changes — keep the metric strip alive even if the
+    // host cleared outputs before forwarding the button click.
+    const republish = () => { if (this.result) this.publish(this.result); };
+    if (actionFired(params, 'exportCsv')) { this.exportCsv(); republish(); return; }
+    if (actionFired(params, 'exportPng')) { exportCanvasPng(this.api, this.ctx?.canvas2d, 'econometrics'); republish(); return; }
+    if (actionFired(params, 'sendToFigure')) { void this.sendToFigure().finally(republish); return; }
     if (actionFired(params, 'run')) { this.run(); return; }
     let dirty = false;
     for (const key of ['model', 'robust', 'y', 'x1', 'x2', 'weight', 'endogenous', 'instrument', 'treated', 'post'] as const) {
@@ -314,7 +318,7 @@ export class EconometricsPlugin implements Plugin {
       grid: true, ticks: 5, legend: true,
       series: [fitted, residual],
     };
-    const panel: FigurePanelSpec = { spec: specPlot, row: 0, col: 0, tag: 'econometrics' };
+    const panel: FigurePanelSpec = { spec: specPlot, row: 0, col: 0, tag: panelTag(0) };
     await pushPanelsToFigure(
       this.api,
       { zh: '计量经济学工作台', en: 'Econometrics Workbench' },
