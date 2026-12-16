@@ -54,4 +54,34 @@ describe('standalone script', () => {
     expect(script).toContain('UNVERIFIABLE: opaque');
     expect(script).toContain('check("sum"');
   });
+
+  it('emits Python literals for booleans, null and nested params', () => {
+    const boolRecord = createResultRecord({
+      pluginId: 'example.chem-crystal',
+      pluginVersion: '1.0.0',
+      dataHash: 'b'.repeat(64),
+      params: {
+        bonds: true,
+        showCell: false,
+        axes: null,
+        nested: { flag: true, values: [1, 2, 3] },
+        label: 'MgO',
+        nonFinite: Number.NaN,
+      },
+      seed: 20261214,
+      metrics: [
+        { key: 'cell_volume', label: 'cell volume', value: 77.187, display: '77.187' },
+      ],
+    });
+    const script = buildReproductionScript(boolRecord);
+
+    // JSON-only tokens must never leak into Python source.
+    expect(script).not.toMatch(/PARAMS = .*\b(true|false|null)\b/);
+    expect(script).toContain('"bonds": True');
+    expect(script).toContain('"showCell": False');
+    expect(script).toContain('"axes": None');
+    expect(script).toContain('"nested": {"flag": True, "values": [1, 2, 3]}');
+    expect(script).toContain('"label": "MgO"');
+    expect(script).toContain('"nonFinite": None');
+  });
 });

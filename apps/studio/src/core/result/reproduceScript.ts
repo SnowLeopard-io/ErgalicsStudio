@@ -10,8 +10,29 @@
 import { canonicalJSON } from './canonical';
 import type { ResultRecord } from './types';
 
+/** Serialise a JSON value as a Python literal. JSON.stringify is not valid
+ *  here: its `true` / `false` / `null` tokens are names in Python, not
+ *  literals, and a params object containing a boolean crashed the generated
+ *  script with `NameError: name 'true' is not defined`. Strings still use
+ *  JSON.stringify's double-quoted form — Python accepts that escaping — but
+ *  every JSON-only token is translated explicitly. */
 function pythonLiteral(value: unknown): string {
-  return JSON.stringify(value ?? null);
+  if (value === null || value === undefined) return 'None';
+  if (typeof value === 'boolean') return value ? 'True' : 'False';
+  if (typeof value === 'number') {
+    // NaN / Infinity have no bare Python literal; None keeps the script
+    // runnable rather than emitting an undefined name.
+    return Number.isFinite(value) ? String(value) : 'None';
+  }
+  if (typeof value === 'string') return JSON.stringify(value);
+  if (Array.isArray(value)) return `[${value.map(pythonLiteral).join(', ')}]`;
+  if (typeof value === 'object') {
+    const entries = Object.entries(value as Record<string, unknown>)
+      .filter(([, v]) => v !== undefined)
+      .map(([key, v]) => `${JSON.stringify(key)}: ${pythonLiteral(v)}`);
+    return `{${entries.join(', ')}}`;
+  }
+  return 'None';
 }
 
 export function buildReproductionScript(record: ResultRecord): string {
