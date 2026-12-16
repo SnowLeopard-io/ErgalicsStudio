@@ -37,10 +37,13 @@ describe('param effect probe', () => {
     for (const spec of ALL_RESEARCH_SPECS) {
       for (const p of spec.params) {
         const base = run(spec, {});
-        const probe = (side: 'lo' | 'hi'): number | string => {
+        const probe = (side: 'lo' | 'hi'): number | string | boolean => {
           if (p.type === 'select' && p.options?.length) {
             return p.options[side === 'lo' ? 0 : p.options.length - 1]!.value;
           }
+          // A boolean control has no numeric bounds: its two states are the
+          // only two legal values.
+          if (p.type === 'checkbox' || p.type === 'toggle') return side === 'lo';
           return side === 'lo' ? (p.min ?? 0) : (p.max ?? 1);
         };
         const lo = run(spec, { [p.key]: probe('lo') });

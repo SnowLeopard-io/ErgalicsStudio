@@ -72,7 +72,7 @@ describe('research handoff', () => {
 
   it('a research plugin publishes a table artifact with column roles', async () => {
     const spec = ALL_RESEARCH_SPECS.find((s) => s.id === 'example.stats-regression')!;
-    const csv = 'x,y\n1,2\n2,4\n3,5\n4,8\n5,9\n';
+    const csv = 'y,x1,x2\n2,1,0.5\n4,2,1.1\n5,3,2.2\n8,4,3.0\n9,5,4.4\n';
     const plugin = createResearchPlugin(spec);
     await plugin.init(mockApi(csv));
     await plugin.loadData(fileOf(csv, 't.csv'));
@@ -82,8 +82,13 @@ describe('research handoff', () => {
     const table = published.find((a) => a.kind === 'table');
     expect(table).toBeTruthy();
     const payload = table!.payload as { kind: 'table'; data: { header: string[]; rows: number[][]; columns: Array<{ name: string; role: string }> } };
-    expect(payload.data.header).toEqual(['x', 'y']);
-    expect(payload.data.columns.map((c) => c.name)).toEqual(['x', 'y']);
+    expect(payload.data.header).toEqual(['y', 'x1', 'x2']);
+    expect(payload.data.columns.map((c) => c.name)).toEqual(['y', 'x1', 'x2']);
+    // The response column carries the 'y' role, so a receiving tool can pick
+    // it without guessing from the column order.
+    const roles = payload.data.columns.map((c) => c.role);
+    expect(roles).toContain('y');
+    expect(roles).toContain('x');
     // The artifact carries the reproducibility context.
     expect(table!.provenance.seed).toBe(42);
     expect(table!.provenance.producerId).toBe(spec.id);
@@ -91,7 +96,7 @@ describe('research handoff', () => {
 
   it('a plugin also publishes the plotted series', async () => {
     const spec = ALL_RESEARCH_SPECS.find((s) => s.id === 'example.stats-regression')!;
-    const csv = 'x,y\n1,2\n2,4\n3,5\n4,8\n5,9\n';
+    const csv = 'y,x1,x2\n2,1,0.5\n4,2,1.1\n5,3,2.2\n8,4,3.0\n9,5,4.4\n';
     const plugin = createResearchPlugin(spec);
     await plugin.init(mockApi(csv));
     await plugin.loadData(fileOf(csv, 't.csv'));

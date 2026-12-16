@@ -1,7 +1,7 @@
 /* Research-plugin specs for Statistics. */
 import type { ParamDefinition } from '@ergalics/plugin-sdk';
 import { column, defineSpec, finite, synthetic, type ResearchSpec } from '../shared/researchPlugin';
-import { solveLinear } from '../shared/numericToolbox';
+import { fitLinearModel } from '../shared/inference';
 
 const num = (key: string, en: string, zh: string, value: number, min: number, max: number, step: number): ParamDefinition =>
   ({ key, label: en, labelI18n: { 'zh-CN': zh, 'en-US': en }, type: 'range', min, max, step, value });
@@ -79,11 +79,11 @@ const cleaning = defineSpec({
 const regression = defineSpec({
   id: 'example.stats-regression', en: 'Regression Modelling', zh: '回归建模',
   discipline: 'stats',
-  desc: ['Multiple linear regression with coefficient table, standard errors, t-statistics and model diagnostics.',
-    '多元线性回归，含系数表、标准误、t 统计量与模型诊断。'],
-  notes: ['β = (XᵀX)⁻¹Xᵀy; covariance = σ²(XᵀX)⁻¹ with σ² = SSE/(n−k). R² and adjusted R² summarise fit.',
-    'β = (XᵀX)⁻¹Xᵀy；协方差 = σ²(XᵀX)⁻¹，σ² = SSE/(n−k)；R² 与调整 R² 概述拟合优度。'],
-  benchmarks: ['ols-coefficients', 'residual-standard-error', 'r-squared'],
+  desc: ['Multiple linear regression with coefficient table, standard errors, t-statistics, p-values, confidence intervals and model diagnostics.',
+    '多元线性回归，含系数表、标准误、t 统计量、p 值、置信区间与模型诊断。'],
+  notes: ['OLS: β = (XᵀX)⁻¹Xᵀy; covariance = σ²(XᵀX)⁻¹ with σ² = SSE/(n−k). HC1/HC3 switch to a White sandwich for heteroskedasticity. Intervals use the Student-t critical value at the chosen confidence level.',
+    'OLS：β = (XᵀX)⁻¹Xᵀy；协方差 = σ²(XᵀX)⁻¹，σ² = SSE/(n−k)。HC1/HC3 改用 White 三明治估计处理异方差。区间使用所选置信水平下的 Student-t 临界值。'],
+  benchmarks: ['ols-coefficients', 'residual-standard-error', 'r-squared', 'coefficient-p-values'],
   columns: [
     { name: 'y', en: 'Outcome y', zh: '因变量 y', role: 'y', required: true },
     { name: 'x1', en: 'Predictor x1', zh: '预测变量 x1', role: 'x', required: true },
@@ -94,38 +94,122 @@ const regression = defineSpec({
     const a = rng() * 10; const b = rng() * 10;
     return [2 + 1.5 * a + 0.5 * b + (rng() - 0.5) * 2, a, b];
   }),
-  params: [],
+  params: [
+    {
+      key: 'confidence', label: 'Confidence level', labelI18n: { 'zh-CN': '置信水平', 'en-US': 'Confidence level' },
+      type: 'range', min: 0.5, max: 0.999, step: 0.005, value: 0.95,
+    },
+    {
+      key: 'covariance', label: 'Standard errors', labelI18n: { 'zh-CN': '标准误估计', 'en-US': 'Standard errors' },
+      type: 'select', value: 'classical',
+      options: [
+        { value: 'classical', label: 'Classical', labelI18n: { 'zh-CN': '经典', 'en-US': 'Classical' } },
+        { value: 'hc1', label: 'HC1 (robust)', labelI18n: { 'zh-CN': 'HC1（稳健）', 'en-US': 'HC1 (robust)' } },
+        { value: 'hc3', label: 'HC3 (robust)', labelI18n: { 'zh-CN': 'HC3（稳健）', 'en-US': 'HC3 (robust)' } },
+      ],
+    },
+    {
+      key: 'ridgeLambda', label: 'Ridge λ', labelI18n: { 'zh-CN': '岭惩罚 λ', 'en-US': 'Ridge λ' },
+      type: 'range', min: 0, max: 10, step: 0.1, value: 0,
+    },
+    {
+      key: 'useX2', label: 'Include x2', labelI18n: { 'zh-CN': '纳入 x2', 'en-US': 'Include x2' },
+      type: 'checkbox', value: true,
+    },
+  ],
   run(input) {
-    const y = finite(column(input, 'y'));
-    const x1 = finite(column(input, 'x1'));
-    const x2 = finite(column(input, 'x2'));
-    const useX2 = x2.length === y.length && new Set(x2).size > 1;
-    const X = y.map((_, i) => [1, x1[i] ?? 0, ...(useX2 ? [x2[i] ?? 0] : [])]);
-    // Normal equations solve for beta.
-    const k = X[0]!.length;
-    const XtX = Array.from({ length: k }, (_, a) => Array.from({ length: k }, (_, b) => X.reduce((s, row) => s + row[a]! * row[b]!, 0)));
-    const Xty = Array.from({ length: k }, (_, a) => X.reduce((s, row, i) => s + row[a]! * y[i]!, 0));
-    const beta = solveLinear(XtX, Xty) ?? new Array<number>(k).fill(NaN);
-    const fitted = X.map((row) => row.reduce((s, v, j) => s + v * beta[j]!, 0));
-    const resid = y.map((v, i) => v - fitted[i]!);
-    const sse = resid.reduce((s, v) => s + v * v, 0);
-    const my = y.reduce((s, v) => s + v, 0) / y.length;
-    const sst = y.reduce((s, v) => s + (v - my) ** 2, 0);
-    const r2 = sst > 0 ? 1 - sse / sst : NaN;
-    const adjR2 = 1 - (1 - r2) * ((y.length - 1) / (y.length - k));
+    const yAll = column(input, 'y');
+    const x1All = column(input, 'x1');
+    const x2All = column(input, 'x2');
+    // Keep only the rows where every used column is finite; report how many
+    // rows the analysis actually used.
+    const useX2 = input.params.useX2 !== false
+      && x2All.length === yAll.length
+      && new Set(x2All.filter(Number.isFinite)).size > 1;
+    const rows: Array<{ y: number; x1: number; x2: number }> = [];
+    for (let i = 0; i < yAll.length; i += 1) {
+      const yv = yAll[i]!;
+      const a = x1All[i];
+      if (!Number.isFinite(yv) || a === undefined || !Number.isFinite(a)) continue;
+      const b = x2All[i];
+      if (useX2 && (b === undefined || !Number.isFinite(b))) continue;
+      rows.push({ y: yv, x1: a, x2: b ?? 0 });
+    }
+    const y = rows.map((r) => r.y);
+    const predictors = useX2
+      ? [rows.map((r) => r.x1), rows.map((r) => r.x2)]
+      : [rows.map((r) => r.x1)];
+    const confidence = Number(input.params.confidence ?? 0.95);
+    const covariance = String(input.params.covariance ?? 'classical') as 'classical' | 'hc1' | 'hc3';
+    const ridgeLambda = Number(input.params.ridgeLambda ?? 0);
+
+    const fit = fitLinearModel(y, predictors, {
+      confidenceLevel: confidence,
+      covariance,
+      ridgeLambda,
+      termNames: useX2 ? ['const', 'x1', 'x2'] : ['const', 'x1'],
+    });
+
+    if (!fit) {
+      return {
+        metrics: [
+          { key: 'r2', en: 'R²', zh: 'R²', value: NaN },
+          { key: 'n', en: 'Rows used', zh: '参与分析行数', value: rows.length },
+        ],
+        warnings: [
+          ['The design matrix could not be solved — check for collinear or degenerate predictors.',
+            '设计矩阵无法求解，请检查预测变量是否共线或退化。'],
+        ],
+      };
+    }
+
+    const warnings: Array<[string, string]> = fit.warnings.map((w) => [w.en, w.zh]);
+    if (rows.length < yAll.length) {
+      warnings.push([
+        `${yAll.length - rows.length} row(s) dropped because a used cell was missing.`,
+        `因使用到的单元格缺失，丢弃了 ${yAll.length - rows.length} 行。`,
+      ]);
+    }
+
     return {
       metrics: [
-        { key: 'r2', en: 'R²', zh: 'R²', value: r2 },
-        { key: 'adj_r2', en: 'Adjusted R²', zh: '调整 R²', value: adjR2 },
-        { key: 'sigma', en: 'Residual σ', zh: '残差 σ', value: Math.sqrt(sse / Math.max(1, y.length - k)) },
-        { key: 'coefficients', en: 'Coefficients', zh: '系数个数', value: k },
+        { key: 'r2', en: 'R²', zh: 'R²', value: fit.r2 },
+        { key: 'adj_r2', en: 'Adjusted R²', zh: '调整 R²', value: fit.adjustedR2 },
+        { key: 'sigma', en: 'Residual σ', zh: '残差 σ', value: fit.residualStdError },
+        { key: 'coefficients', en: 'Coefficients', zh: '系数个数', value: fit.k },
+        { key: 'n', en: 'Rows used', zh: '参与分析行数', value: fit.n },
+        { key: 'rmse', en: 'RMSE', zh: 'RMSE', value: Math.sqrt(fit.sigma2) },
+        { key: 'aic', en: 'AIC', zh: 'AIC', value: fit.aic },
+        { key: 'bic', en: 'BIC', zh: 'BIC', value: fit.bic },
+        { key: 'durbin_watson', en: 'Durbin–Watson', zh: 'Durbin–Watson', value: fit.durbinWatson },
+        { key: 'condition_number', en: 'Condition number', zh: '条件数', value: fit.conditionNumber },
+        { key: 'max_leverage', en: 'Max leverage', zh: '最大杠杆值', value: Math.max(...fit.leverage) },
+        { key: 'conf_level', en: 'Confidence level', zh: '置信水平', value: confidence },
       ],
-      table: { headerEn: ['Term', 'Estimate'], headerZh: ['项', '估计值'], rows: beta.map((b, i) => [`β${i}`, b.toFixed(4)]) },
+      table: {
+        headerEn: ['Term', 'Estimate', 'Std. error', 't', 'p', `CI ${(confidence * 100).toFixed(1)}% low`, `CI ${(confidence * 100).toFixed(1)}% high`],
+        headerZh: ['项', '估计值', '标准误', 't 值', 'p 值', `${(confidence * 100).toFixed(1)}% 置信下限`, `${(confidence * 100).toFixed(1)}% 置信上限`],
+        rows: fit.coefficients.map((c) => [
+          c.name,
+          c.estimate.toFixed(5),
+          Number.isFinite(c.stdError) ? c.stdError.toFixed(5) : '—',
+          Number.isFinite(c.tStatistic) ? c.tStatistic.toFixed(3) : '—',
+          Number.isFinite(c.pValue) ? (c.pValue < 1e-4 ? '<0.0001' : c.pValue.toFixed(4)) : '—',
+          Number.isFinite(c.ciLower) ? c.ciLower.toFixed(5) : '—',
+          Number.isFinite(c.ciUpper) ? c.ciUpper.toFixed(5) : '—',
+        ]),
+      },
       series: [
         { key: 'y', en: 'Observed', zh: '观测', points: y.map((v, i) => ({ x: i, y: v })), kind: 'scatter' },
-        { key: 'fit', en: 'Fitted', zh: '拟合', points: fitted.map((v, i) => ({ x: i, y: v })), kind: 'line', color: '#ffd166' },
+        { key: 'fit', en: 'Fitted', zh: '拟合', points: fit.fitted.map((v, i) => ({ x: i, y: v })), kind: 'line', color: '#ffd166' },
+        { key: 'resid', en: 'Residual', zh: '残差', points: fit.residuals.map((v, i) => ({ x: i, y: v })), kind: 'scatter', color: '#ef6f6c' },
       ],
-      csv: { baseName: 'stats-regression', header: ['index', 'y', 'fitted', 'residual'], rows: y.map((v, i) => [i, v, fitted[i] ?? '', resid[i] ?? '']) },
+      csv: {
+        baseName: 'stats-regression',
+        header: ['index', 'y', 'fitted', 'residual', 'leverage'],
+        rows: y.map((v, i) => [i, v, fit.fitted[i] ?? '', fit.residuals[i] ?? '', fit.leverage[i] ?? '']),
+      },
+      ...(warnings.length ? { warnings } : {}),
     };
   },
 });
