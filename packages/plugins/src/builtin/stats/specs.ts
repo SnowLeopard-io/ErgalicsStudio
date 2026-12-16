@@ -1,7 +1,7 @@
 /* Research-plugin specs for Statistics. */
 import type { ParamDefinition } from '@ergalics/plugin-sdk';
 import { column, defineSpec, finite, synthetic, type ResearchSpec } from '../shared/researchPlugin';
-import { fitLinearModel } from '../shared/inference';
+import { fitLinearModel, normalCritical } from '../shared/inference';
 import { bootstrapRows } from '../shared/bootstrap';
 
 const num = (key: string, en: string, zh: string, value: number, min: number, max: number, step: number): ParamDefinition =>
@@ -493,13 +493,28 @@ const survey = defineSpec({
     const h = (i % 4) + 1;
     return [h, Math.floor(i / 12) + 1, 1 + h * 0.5, 10 + h * 2 + (rng() - 0.5) * 6];
   }),
-  primaryMetric: 'mean',
-  params: [],
+  primaryMetric: 'weighted_mean',
+  params: [
+    {
+      key: 'confidence', label: 'Confidence level', labelI18n: { 'zh-CN': '置信水平', 'en-US': 'Confidence level' },
+      type: 'range', min: 0.5, max: 0.999, step: 0.005, value: 0.95,
+    },
+    {
+      key: 'estimator', label: 'Estimator', labelI18n: { 'zh-CN': '估计量', 'en-US': 'Estimator' },
+      type: 'select', value: 'hajek',
+      options: [
+        { value: 'hajek', label: 'Hájek ratio', labelI18n: { 'zh-CN': 'Hájek 比率', 'en-US': 'Hájek ratio' } },
+        { value: 'weighted-mean', label: 'Weighted mean', labelI18n: { 'zh-CN': '加权均值', 'en-US': 'Weighted mean' } },
+      ],
+    },
+  ],
   run(input) {
     const h = finite(column(input, 'strata'));
     const c = finite(column(input, 'cluster'));
     const w = finite(column(input, 'weight'));
     const y = finite(column(input, 'value'));
+    const confidence = Math.min(0.999, Math.max(0.5, Number(input.params.confidence ?? 0.95)));
+    const estimator = String(input.params.estimator ?? 'hajek') === 'weighted-mean' ? 'weighted-mean' : 'hajek';
     const wSum = w.reduce((s, v) => s + v, 0);
     const total = y.reduce((s, v, i) => s + v * (w[i] ?? 0), 0);
     const mean = total / Math.max(1e-12, wSum);
@@ -519,9 +534,37 @@ const survey = defineSpec({
     const mu = y.reduce((a, b) => a + b, 0) / n;
     const srsVar = y.reduce((a, b) => a + (b - mu) ** 2, 0) / Math.max(1, n - 1) / n;
     const deff = srsVar > 0 ? variance / srsVar : NaN;
+    // The Hájek ratio is the ratio estimator; the weighted mean is the
+    // (unbiased for a known mean) alternative with a different variance.
+    // Hajek: the ratio of weighted totals, sum(w*y)/sum(w).
+    // Weighted mean: sum(w*y)/n — the unbiased alternative when the weights are
+    // known and the unweighted denominator is the right one.
+    const estimate = estimator === 'hajek' ? mean : total / Math.max(1, y.length);
+    const se = Math.sqrt(Math.max(0, variance));
+    const critical = normalCritical(1 - confidence);
+    const nEff = Number.isFinite(deff) && deff > 0 ? n / deff : NaN;
+    const clusterCount = new Set(c).size;
+    const warnings: Array<[string, string]> = [];
+    if (clusterCount < 30) {
+      warnings.push([
+        `Only ${clusterCount} cluster(s): a complex design needs many clusters for a reliable variance.`,
+        `仅 ${clusterCount} 个整群：复杂抽样设计需要足够多的整群才能得到可靠方差。`,
+      ]);
+    }
+    if (Number.isFinite(deff) && deff > 2) {
+      warnings.push([
+        `The design effect is ${deff.toFixed(2)} — clustering inflated the variance ${deff.toFixed(1)}× versus simple random sampling.`,
+        `设计效应为 ${deff.toFixed(2)}，整群抽样使方差相对简单随机抽样放大了 ${deff.toFixed(1)} 倍。`,
+      ]);
+    }
     return {
       metrics: [
         { key: 'weighted_mean', en: 'Weighted mean', zh: '加权均值', value: mean },
+        { key: 'estimate', en: estimator === 'hajek' ? 'Hajek estimate' : 'Weighted-mean estimate', zh: estimator === 'hajek' ? 'Hájek 估计' : '加权均值估计', value: estimate },
+        { key: 'ci_low', en: `Lower ${(confidence * 100).toFixed(0)}%`, zh: `${(confidence * 100).toFixed(0)}% 置信下限`, value: estimate - critical * se },
+        { key: 'ci_high', en: `Upper ${(confidence * 100).toFixed(0)}%`, zh: `${(confidence * 100).toFixed(0)}% 置信上限`, value: estimate + critical * se },
+        { key: 'effective_n', en: 'Effective sample size', zh: '有效样本量', value: nEff },
+        { key: 'clusters', en: 'Clusters', zh: '整群数', value: clusterCount },
         { key: 'estimated_total', en: 'Estimated total', zh: '总量估计', value: total },
         { key: 'se', en: 'Design SE', zh: '设计标准误', value: Math.sqrt(Math.max(0, variance)) },
         { key: 'deff', en: 'Design effect', zh: '设计效应', value: deff },
@@ -536,6 +579,7 @@ const survey = defineSpec({
         }), kind: 'bars',
       }],
       csv: { baseName: 'stats-survey', header: ['strata', 'cluster', 'weight', 'value', 'residual'], rows: y.map((v, i) => [h[i] ?? '', c[i] ?? '', w[i] ?? '', v, residual[i] ?? '']) },
+      ...(warnings.length ? { warnings } : {}),
     };
   },
 });
@@ -546,8 +590,8 @@ const spatialStats = defineSpec({
   discipline: 'stats',
   desc: ["Moran's I with a seeded permutation null for spatial autocorrelation in point data.",
     '点数据空间自相关的 Moran’s I 与固定种子置换零分布。'],
-  notes: ["Weights are row-standardised inverse distances wᵢⱼ ∝ 1/dᵢⱼ; Moran's I = (n/S₀)·Σᵢⱼwᵢⱼ(yᵢ−ȳ)(yⱼ−ȳ)/Σᵢ(yᵢ−ȳ)². The p-value comes from seeded label permutations, so it is exactly reproducible.",
-    '权重为行标准化距离倒数 wᵢⱼ ∝ 1/dᵢⱼ；Moran’s I = (n/S₀)·Σᵢⱼwᵢⱼ(yᵢ−ȳ)(yⱼ−ȳ)/Σᵢ(yᵢ−ȳ)²。p 值来自固定种子的标签置换，完全可复现。'],
+  notes: ["The neighbourhood is the k nearest neighbours of each observation, row-standardised. Weights are inverse distances 1/dᵖ (or equal). Moran's I = (n/S₀)·Σᵢⱼwᵢⱼ(yᵢ−ȳ)(yⱼ−ȳ)/Σᵢ(yᵢ−ȳ)². The p-value comes from seeded label permutations, so it is exactly reproducible.",
+    '邻域为每个观测的 k 个最近邻并做行标准化；权重取距离倒数 1/dᵖ（或等权重）。Moran’s I = (n/S₀)·Σᵢⱼwᵢⱼ(yᵢ−ȳ)(yⱼ−ȳ)/Σᵢ(yᵢ−ȳ)²。p 值来自固定种子的标签置换，完全可复现。'],
   benchmarks: ['morans-i', 'permutation-null', 'row-standardised-weights'],
   columns: [
     { name: 'x', en: 'Coordinate x', zh: '坐标 x', role: 'x', required: true },
@@ -559,7 +603,20 @@ const spatialStats = defineSpec({
     const x = rng() * 10; const y = rng() * 10;
     return [x, y, 3 + 0.6 * x + 0.3 * y + (rng() - 0.5) * 2];
   }),
-  params: [num('permutations', 'Permutations', '置换次数', 199, 49, 999, 50)],
+  primaryMetric: 'morans_i',
+  params: [
+    num('permutations', 'Permutations', '置换次数', 199, 49, 999, 50),
+    {
+      key: 'weightScheme', label: 'Spatial weights', labelI18n: { 'zh-CN': '空间权重', 'en-US': 'Spatial weights' },
+      type: 'select', value: 'inverse-distance',
+      options: [
+        { value: 'inverse-distance', label: 'Inverse distance', labelI18n: { 'zh-CN': '距离倒数', 'en-US': 'Inverse distance' } },
+        { value: 'knn', label: 'Equal weights', labelI18n: { 'zh-CN': '等权重', 'en-US': 'Equal weights' } },
+      ],
+    },
+    num('power', 'Distance power p', '距离幂次 p', 1, 1, 4, 1),
+    num('neighbours', 'Neighbours k', '近邻数 k', 5, 1, 20, 1),
+  ],
   run(input) {
     const xs = finite(column(input, 'x'));
     const ys = finite(column(input, 'y'));
@@ -567,12 +624,28 @@ const spatialStats = defineSpec({
     const n = Math.min(xs.length, ys.length, vals.length);
     const v = vals.slice(0, n);
     const mu = v.reduce((a, b) => a + b, 0) / Math.max(1, n);
-    const W: number[][] = Array.from({ length: n }, () => new Array<number>(n).fill(0));
+    const scheme = String(input.params.weightScheme ?? 'inverse-distance');
+    const power = Math.min(4, Math.max(1, Number(input.params.power ?? 1)));
+    const k = Math.min(Math.max(1, n - 1), Math.floor(Number(input.params.neighbours ?? 5)));
+    // Distances between every pair of observations.
+    const dist: number[][] = Array.from({ length: n }, () => new Array<number>(n).fill(0));
     for (let i = 0; i < n; i += 1) {
       for (let j = 0; j < n; j += 1) {
         if (i === j) continue;
-        const d = Math.hypot((xs[i] ?? 0) - (xs[j] ?? 0), (ys[i] ?? 0) - (ys[j] ?? 0));
-        W[i]![j] = d > 1e-12 ? 1 / d : 0;
+        dist[i]![j] = Math.hypot((xs[i] ?? 0) - (xs[j] ?? 0), (ys[i] ?? 0) - (ys[j] ?? 0));
+      }
+    }
+    // The neighbourhood is the k nearest neighbours of every observation —
+    // the usual spatial-statistics choice. Within that neighbourhood the
+    // weights are either inverse distances (1/dᵖ) or equal.
+    const W: number[][] = Array.from({ length: n }, () => new Array<number>(n).fill(0));
+    for (let i = 0; i < n; i += 1) {
+      const order = [...Array(n).keys()]
+        .filter((j) => j !== i)
+        .sort((a, b) => dist[i]![a]! - dist[i]![b]!);
+      for (const j of order.slice(0, k)) {
+        const d = dist[i]![j]!;
+        W[i]![j] = scheme === 'knn' ? 1 : (d > 1e-12 ? 1 / d ** power : 0);
       }
       const rowSum = W[i]!.reduce((a, b) => a + b, 0);
       if (rowSum > 0) W[i] = W[i]!.map((z) => z / rowSum);
@@ -603,18 +676,36 @@ const spatialStats = defineSpec({
     }
     const nullMean = nulls.reduce((a, b) => a + b, 0) / Math.max(1, nulls.length);
     const nullSd = Math.sqrt(nulls.reduce((a, b) => a + (b - nullMean) ** 2, 0) / Math.max(1, nulls.length - 1));
+    const pValue = (extreme + 1) / (count + 1);
+    const warnings: Array<[string, string]> = [];
+    if (n < 10) {
+      warnings.push([
+        `Only ${n} observation(s): Moran's I has very little power on a small sample.`,
+        `仅 ${n} 个观测值，Moran’s I 在小样本上几乎没有检验功效。`,
+      ]);
+    }
+    if (pValue > 0.1 && Number.isFinite(observed)) {
+      warnings.push([
+        `The permutation p-value is ${pValue.toFixed(3)} — no significant spatial autocorrelation at this scheme.`,
+        `置换 p 值为 ${pValue.toFixed(3)}，在该权重方案下没有显著的空间自相关。`,
+      ]);
+    }
     return {
       metrics: [
         { key: 'morans_i', en: "Moran's I", zh: 'Moran’s I', value: observed },
         { key: 'expected_i', en: 'Expected I', zh: '期望 I', value: -1 / Math.max(1, n - 1) },
         { key: 'z_score', en: 'Permutation z', zh: '置换 z 值', value: nullSd > 0 ? (observed - nullMean) / nullSd : NaN },
-        { key: 'p_value', en: 'Permutation p', zh: '置换 p 值', value: (extreme + 1) / (count + 1) },
+        { key: 'p_value', en: 'Permutation p', zh: '置换 p 值', value: pValue },
+        { key: 'null_mean', en: 'Null mean', zh: '零分布均值', value: nullMean },
+        { key: 'null_sd', en: 'Null SD', zh: '零分布标准差', value: nullSd },
+        { key: 'weight_scheme', en: 'Weight scheme', zh: '权重方案', value: scheme },
       ],
       series: [
         { key: 'values', en: 'Value field', zh: '数值场', points: v.map((_, i) => ({ x: xs[i] ?? 0, y: ys[i] ?? 0 })), kind: 'scatter' },
         { key: 'null', en: 'Permutation null', zh: '置换零分布', points: nulls.map((z, i) => ({ x: i, y: z })), kind: 'line', color: '#ffd166' },
       ],
       csv: { baseName: 'stats-spatial', header: ['x', 'y', 'value'], rows: v.map((z, i) => [xs[i] ?? '', ys[i] ?? '', z]) },
+      ...(warnings.length ? { warnings } : {}),
     };
   },
 });
