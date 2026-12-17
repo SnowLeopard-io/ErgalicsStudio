@@ -48,6 +48,17 @@ Notable testing techniques:
 | Strict-mode pitfalls documented | `new Function` in strict mode cannot combine a `"use strict"` directive with default parameter values; the legacy sandbox therefore uses plain parameters and passes `undefined` explicitly. Such points that “look like style issues but are actually correctness issues” are recorded in test comments. |
 | Institutionalized regression cases | Fixed plugin defects become regression cases such as `pluginBugfixes`, and tests verify i18n keys are complete to avoid recurrence. |
 
+### 1.1 Quality gates for the research plugins {#_1-1-research-plugin-quality-gates}
+
+A research plugin must not only work — it must be **numerically trustworthy**. Four dedicated gates cover every discipline:
+
+| Gate | File | Assertion |
+| --- | --- | --- |
+| Dead-parameter audit | `tests/research-params.test.ts` | Every parameter must move the output. A control that cannot move a number is a lie in the panel. Boolean controls are probed in both states, and a change in the warning text counts as an observable effect. |
+| Numerical robustness audit | `tests/research-numerical-audit.test.ts` | Every plugin is driven through its real path (load a table → compute → publish) with degenerate tables, constant columns, extreme magnitudes, duplicate rows and near-zero spread: it never throws, it never publishes ±∞, a problem is always disclosed (a NaN metric or a warning), and the same input always yields the same output. |
+| Reference-value checks | `tests/research-inference.test.ts`, `research-factors.test.ts`, `research-reliability.test.ts`, `research-timeseries.test.ts`, `research-proportions.test.ts` and others | t-distribution critical values, Wilson intervals, the Weibull maximum likelihood, factor analysis, time-series trends and more are compared against the theoretical result. |
+| Determinism | `tests/research-specs.test.ts` | Two runs on the same input must produce identical metrics. |
+
 ## II. End-to-end tests (Playwright-core) {#二、端到端测试-playwright-core}
 
 Each script starts its own `vite preview` production preview (with exceptions for a few suites), drives a headless browser, and asserts real pixels and zero console errors:
