@@ -11,6 +11,16 @@ import {
 } from '@ergalics/plugin-sdk';
 import { useT } from '@/i18n';
 import { conversionFactor, dimsMatch, parseUnitExpr, UNIT_NAMES } from '@/core/units/quantity';
+import { SEND_TO_SUITE_PREFIX } from './HandoffUI';
+import { getTool } from '@/pages/research/toolRegistry';
+
+/** The injected suite buttons reuse the Figure Studio action row styling,
+ *  including its leading glyph. */
+function suiteSendIcon(key: string) {
+  if (!key.startsWith(SEND_TO_SUITE_PREFIX)) return null;
+  const tool = getTool(key.slice(SEND_TO_SUITE_PREFIX.length));
+  return tool ? <ToolIcon kind={tool.icon} size={14} /> : null;
+}
 
 interface ParamPanelProps {
   params: ParamDefinition[];
@@ -305,6 +315,7 @@ function Control({
           {def.key === 'benchmark' && <ClipboardIcon size={14} />}
           {def.key.startsWith('export') && <DownloadIcon size={14} />}
           {def.key === 'sendToFigure' && <ToolIcon kind="figures" size={14} />}
+          {suiteSendIcon(def.key)}
           {label(def)}
         </Button>
       );

@@ -1,6 +1,6 @@
 import { Button } from '@ergalics/ui';
-import { useEffect, useMemo, useRef, useState, type CSSProperties, type AnimationEvent } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties, type AnimationEvent } from 'react';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { td, useT, useLocale } from '@/i18n';
 import { usePluginStore, buildPluginApi } from '@/stores/pluginStore';
 import { useAppStore, toolTabKey } from '@/stores/appStore';
@@ -14,13 +14,24 @@ import { ResultPreview } from '@/components/editor/ResultPreview';
 import { VariablePanel } from '@/components/editor/VariablePanel';
 import type { FilePreviewState } from '@/stores/appStore';
 import { ParamPanel } from '@/components/ParamPanel';
+import {
+  deliverSuiteHandoff,
+  SEND_TO_SUITE_PREFIX,
+  suiteHandoffTargets,
+  type SuiteHandoffTarget,
+} from '@/components/HandoffUI';
+import {
+  listResearchArtifacts,
+  subscribeResearchArtifacts,
+} from '@/core/researchArtifacts';
+import { useResultStore } from '@/stores/resultStore';
 import { PluginDataSection } from '@/components/data-editor/PluginDataSection';
 import { ParamEditor } from '@/components/blocks/ParamEditor';
 import { EmptyState } from '@/components/EmptyState';
 import { CITATION_META, citationUrl, currentAppVersion } from '@/core/citation';
 import { BUILTIN_PLUGIN_STATS } from '@ergalics/plugins/builtin-stats';
 import { ClockIcon, FileIcon, GitBranchIcon, ToolIcon } from '@/components/icons';
-import { getTool } from '@/pages/research/toolRegistry';
+import { getTool, openToolEmbedded } from '@/pages/research/toolRegistry';
 import { useEngineeringStore } from '@/stores/engineeringStore';
 import { formatEngineering } from '@/core/engineering/materials';
 import { metricLabel } from '@/pages/industrial/labels';
@@ -216,6 +227,8 @@ function RightPanelWelcome() {
 export function RightPanel() {
   const t = useT();
   const { locale } = useLocale();
+  const navigate = useNavigate();
+  const { pathname } = useLocation();
   const activeId = usePluginStore((s) => s.activeId);
   const activePlugin = usePluginStore(
     (s) => s.registry.find((e) => e.id === s.activeId)?.plugin ?? null,
@@ -233,6 +246,41 @@ export function RightPanel() {
   const embeddedToolId = activeTabKey?.startsWith('tool:') ? activeTabKey.slice(5) : null;
   const resize = usePanelWidth('ergalics:right-panel-width', 284, 220, 520, 'left');
   const [params, setParams] = useState<ParamDefinition[]>([]);
+
+  // The named "send to <suite>" buttons live right under the Figure Studio
+  // action. They need the active plugin's published artifact (semantics) and
+  // the latest result id (provenance), both read live so a recompute updates
+  // the destinations without a panel remount.
+  const artifacts = useSyncExternalStore(
+    subscribeResearchArtifacts,
+    listResearchArtifacts,
+    listResearchArtifacts,
+  );
+  const activeArtifact = useMemo(
+    () => artifacts.find((a) => a.provenance.producerId === activeId),
+    [artifacts, activeId],
+  );
+  const handoffResultId = useResultStore((s) => (activeId ? s.latestByPlugin[activeId] : undefined));
+
+  // Each destination becomes an ordinary `button` param injected right after
+  // "sendToFigure", so it inherits the exact same row, width and styling.
+  const handoffActions = useMemo<SuiteHandoffTarget[]>(
+    () => suiteHandoffTargets(activeArtifact, activeId),
+    [activeArtifact, activeId],
+  );
+  const panelParams = useMemo<ParamDefinition[]>(() => {
+    if (!handoffActions.length) return params;
+    const index = params.findIndex((p) => p.key === 'sendToFigure');
+    if (index < 0) return params;
+    const injected: ParamDefinition[] = handoffActions.map((action) => ({
+      key: `${SEND_TO_SUITE_PREFIX}${action.id}`,
+      label: t('handoff.send_to_named', { name: action.name }),
+      type: 'button',
+      variant: 'default',
+      action: action.id,
+    }));
+    return [...params.slice(0, index + 1), ...injected, ...params.slice(index + 1)];
+  }, [params, handoffActions, t]);
 
   // ---- 用插件打开 ----
   // 预览文件时，声明了该扩展名的插件在右栏列成一张表。原先这排按钮横在
@@ -375,6 +423,24 @@ export function RightPanel() {
 
   const onChange = (key: string, value: unknown) => {
     if (!activeId) return;
+    // Injected suite buttons are host actions: deliver the artifact here
+    // instead of forwarding a bogus parameter to the plugin.
+    if (key.startsWith(SEND_TO_SUITE_PREFIX)) {
+      const target = key.slice(SEND_TO_SUITE_PREFIX.length);
+      void deliverSuiteHandoff({
+        target,
+        artifact: activeArtifact,
+        kind: activeArtifact?.kind ?? 'result',
+        name: `${activeId} result`,
+        producer: activeId,
+        ...(handoffResultId ? { resultId: handoffResultId } : {}),
+      }).then(() => {
+        if (handoffActions.find((a) => a.id === target)?.hasUi) {
+          openToolEmbedded(navigate, target, pathname);
+        }
+      });
+      return;
+    }
     emit(`plugin:${activeId}:params`, { [key]: value });
   };
 
@@ -510,7 +576,7 @@ export function RightPanel() {
                 />
               )}
               <ParamPanel
-                params={params}
+                params={panelParams}
                 api={buildPluginApi(activeId)}
                 onChange={onChange}
               />

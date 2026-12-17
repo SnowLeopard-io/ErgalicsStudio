@@ -4,7 +4,7 @@ import type { LocaleDictionary } from '../types';
 
 export const uxZh = {
   // ---- 类型化交接（v2.8 R4.2）----
-  'handoff.send_to': '发送到…',
+  'handoff.send_to_named': '发送到 {name}',
   'handoff.received': '已接收自 {producer} · {name}',
   'handoff.confirm_hint': '确认后才应用到参数面板',
   'handoff.confirm_apply': '确认应用',
@@ -247,7 +247,7 @@ export const uxZh = {
 
 export const uxEn = {
   // ---- Typed handoff (v2.8 R4.2) ----
-  'handoff.send_to': 'Send to…',
+  'handoff.send_to_named': 'Send to {name}',
   'handoff.received': 'Received from {producer} · {name}',
   'handoff.confirm_hint': 'Apply to the parameter panel only after confirmation',
   'handoff.confirm_apply': 'Apply',

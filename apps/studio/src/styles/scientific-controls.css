@@ -191,7 +191,7 @@
   margin-top: 4px;
 }
 
-.param-panel .field[data-control='button'] :is([data-param-key^='export'], [data-param-key='sendToFigure'], [data-param-key='benchmark']):not(.btn-primary, .btn-danger) {
+.param-panel .field[data-control='button'] :is([data-param-key^='export'], [data-param-key='sendToFigure'], [data-param-key^='sendToSuite:'], [data-param-key='benchmark']):not(.btn-primary, .btn-danger) {
   justify-content: flex-start;
   border-color: transparent;
   padding: 3px 0;
@@ -199,7 +199,7 @@
   font-weight: 450;
 }
 
-.param-panel .field[data-control='button'] :is([data-param-key^='export'], [data-param-key='sendToFigure'], [data-param-key='benchmark']):not(.btn-primary, .btn-danger, :hover) {
+.param-panel .field[data-control='button'] :is([data-param-key^='export'], [data-param-key='sendToFigure'], [data-param-key^='sendToSuite:'], [data-param-key='benchmark']):not(.btn-primary, .btn-danger, :hover) {
   background: transparent;
 }
 

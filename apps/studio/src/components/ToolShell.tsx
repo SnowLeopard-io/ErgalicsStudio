@@ -21,6 +21,7 @@ import { StatusBar } from '@/pages/workbench/StatusBar';
 import { ToolIcon, ArrowLeftIcon, SettingsIcon } from './icons';
 import { recordTool } from '@/core/recentTools';
 import { getTool } from '@/pages/research/toolRegistry';
+import { HandoffToolContext } from '@/core/handoffFileOpen';
 
 interface ToolShellProps {
   /** Registry id (also the /studio/<id> slug). */
@@ -53,20 +54,23 @@ export function ToolShell({ toolId, title, headerExtra, children }: ToolShellPro
   // unreachable in embedded mode.
   if (!location.pathname.startsWith('/studio')) {
     return (
-      <div className="tool-shell embedded" data-tour="embedded-tool">
-        {headerExtra && (
-          <div className="tool-embedded-bar">
-            <div className="tool-topbar-extra">{headerExtra}</div>
-          </div>
-        )}
-        <main className="tool-body">
-          <div className="tool-content">{children}</div>
-        </main>
-      </div>
+      <HandoffToolContext.Provider value={toolId}>
+        <div className="tool-shell embedded" data-tour="embedded-tool">
+          {headerExtra && (
+            <div className="tool-embedded-bar">
+              <div className="tool-topbar-extra">{headerExtra}</div>
+            </div>
+          )}
+          <main className="tool-body">
+            <div className="tool-content">{children}</div>
+          </main>
+        </div>
+      </HandoffToolContext.Provider>
     );
   }
 
   return (
+    <HandoffToolContext.Provider value={toolId}>
     <div className="tool-shell">
       <header className="tool-topbar">
         <div className="tool-topbar-main">
@@ -101,6 +105,7 @@ export function ToolShell({ toolId, title, headerExtra, children }: ToolShellPro
 
       <StatusBar />
     </div>
+    </HandoffToolContext.Provider>
   );
 }
 

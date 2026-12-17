@@ -23,6 +23,7 @@ import {
   type FilePickerItem,
 } from '@/components/FilePicker';
 import { collectProjectFiles, listDataFilesGrouped, resolveDataFile } from '@/core/dataFiles';
+import { useAutoOpenHandoffFile } from '@/core/handoffFileOpen';
 import { DATA_FILE_ACCEPT, isSupportedDataFileName } from '@/core/fileFormat';
 import { resolvePluginDataSchemas } from '@/core/data-schema/presets';
 import { assessFileCompatibility } from '@/core/data-schema/profile-cache';
@@ -621,6 +622,10 @@ export function DataFilePickField({
 }: PickFieldProps) {
   const t = useT();
   const [open, setOpen] = useState(false);
+  // A handoff from a plugin imports the CSV and asks the destination suite
+  // to open it. Routing through the shared picker keeps every suite's own
+  // load/reset logic authoritative (including example-data sources).
+  useAutoOpenHandoffFile(onChange);
   return (
     <>
       <span className={className ? `data-file-field ${className}` : 'data-file-field'}>

@@ -1,17 +1,19 @@
 // ==========================================================================
 // Typed handoff UI (v2.8 R4.2)
-//   HandoffMenu  — "send to…" on a result card, filtered by accepts
-//   HandoffBanner— reception banner + artifact inbox for the open project
+//   suiteHandoffTargets / deliverSuiteHandoff — named destinations injected
+//       into the parameter panel as ordinary action buttons, immediately
+//       after the existing "Send to Figure Studio" button
+//   HandoffBanner — reception banner + artifact inbox for the project
 //
-// The menu is driven by the *artifact* the producer published, not by a
-// coarse kind: each candidate tool is checked against the artifact's own
-// contract, and an incompatible tool is hidden rather than offered as a
-// broken action.
+// The list is driven by the *artifact* the producer published, not by a
+// coarse kind: each candidate suite is checked against the artifact's own
+// contract, and an incompatible suite is hidden rather than offered as a
+// broken action. There is deliberately no second "send to…" menu: the
+// Figure Studio button already exists in that spot, so it is excluded here.
 // ==========================================================================
 
 import { Button } from '@ergalics/ui';
 import { useMemo, useState } from 'react';
-import { useLocation, useNavigate } from 'react-router-dom';
 import { capabilityRegistry } from '@/core/capabilities/registry';
 import type { ArtifactKind } from '@/core/capabilities/types';
 import {
@@ -29,9 +31,9 @@ import {
   type HandoffPayload,
 } from '@/core/labHandoff';
 import { artifactToCsv } from '@/core/artifactCsv';
-import { openToolEmbedded } from '@/pages/research/toolRegistry';
+import { executeHandoff } from '@/core/handoffExecutor';
 import { useAppStore } from '@/stores/appStore';
-import { useT } from '@/i18n';
+import { hasTranslationKey, td, useT } from '@/i18n';
 
 /** What a target tool needs from an artifact. */
 export interface HandoffRequirement {
@@ -80,85 +82,89 @@ export function handoffTargets(artifact: ResearchArtifact, producerId: string) {
     .filter((entry) => entry.compatibility.compatible);
 }
 
-export function HandoffMenu({
+/** Host-handled action params; also selected by the panel's action-button CSS. */
+export const SEND_TO_SUITE_PREFIX = 'sendToSuite:';
+
+/** The panel's own "Send to Figure Studio" action already delivers there. */
+const EXISTING_PANEL_TARGETS = new Set(['figures']);
+
+/** A suite offered as an ordinary action button in the parameter panel. */
+export interface SuiteHandoffTarget {
+  id: string;
+  /** Already translated display name (e.g. "不确定性套件"). */
+  name: string;
+  /** Whether the destination has an embeddable UI surface to open. */
+  hasUi: boolean;
+}
+
+/**
+ * Destinations for the parameter panel. Figure Studio is excluded: the panel
+ * already renders that action, and these entries are injected directly after
+ * it so every button shares the same level and styling.
+ */
+export function suiteHandoffTargets(
+  artifact: ResearchArtifact | undefined,
+  producer: string | null,
+): SuiteHandoffTarget[] {
+  // Nothing has been computed yet: there is no result to send. Offering a
+  // long list of destinations here only produces dead buttons (and before
+  // the artifact existed it also exposed plugin titles with no translation).
+  if (!artifact || !producer) return [];
+  return handoffTargets(artifact, producer)
+    .filter(({ descriptor }) =>
+      descriptor.source === 'suite' && !EXISTING_PANEL_TARGETS.has(descriptor.id))
+    .flatMap(({ descriptor }) => {
+      const key = descriptor.titleKey ?? descriptor.name;
+      // Never show a raw i18n key as a button label.
+      if (!hasTranslationKey(key)) return [];
+      return [{
+        id: descriptor.id,
+        name: td(key),
+        hasUi: Boolean(descriptor.ui),
+      }];
+    });
+}
+
+/**
+ * Deliver the active result to a named suite. The caller opens the suite UI
+ * only after this resolves, so a data destination has really been imported
+ * before it mounts.
+ */
+export async function deliverSuiteHandoff({
+  target,
+  artifact,
   kind,
   name,
   producer,
   resultId,
   vfsPath,
-  artifact,
 }: {
+  target: string;
+  artifact?: ResearchArtifact;
   kind: ArtifactKind;
   name: string;
   producer: string;
   resultId?: string;
   vfsPath?: string;
-  /** The full research artifact, when the producer published one. */
-  artifact?: ResearchArtifact;
-}) {
-  const t = useT();
-  const navigate = useNavigate();
-  const { pathname } = useLocation();
-  const [open, setOpen] = useState(false);
-
-  const targets = useMemo(() => {
-    if (artifact) return handoffTargets(artifact, producer);
-    // Without an artifact the coarse kind is all we know: offer every tool
-    // that declares the kind, with no extra requirement.
-    return capabilityRegistry
-      .targetsFor(kind)
-      .filter((d) => d.id !== producer)
-      .map((descriptor) => ({
-        descriptor,
-        compatibility: { compatible: true, reasons: [] },
-      }));
-  }, [artifact, kind, producer]);
-
-  if (targets.length === 0) return null;
-
-  const deliver = (target: string) => {
-    if (artifact) {
-      // Carry the artifact (semantics + provenance) together with the CSV
-      // transport, so a receiving tool can act on the result directly.
-      stageArtifactHandoff(artifact, target, artifactToCsv(artifact));
-    } else {
-      stageHandoff({
-        kind,
-        name,
-        producer,
-        target,
-        ref: resultId
-          ? { kind: 'resultId', value: resultId }
-          : { kind: 'vfsPath', value: vfsPath ?? name },
-      });
-    }
-    setOpen(false);
-    if (targets.find((entry) => entry.descriptor.id === target)?.descriptor.ui) {
-      openToolEmbedded(navigate, target, pathname);
-    }
-  };
-
-  return (
-    <span className="handoff-menu" style={{ position: 'relative' }}>
-      <Button size="sm" onClick={() => setOpen((v) => !v)}>
-        {t('handoff.send_to')}
-      </Button>
-      {open && (
-        <span className="handoff-menu-list" role="menu" style={{ display: 'flex', flexDirection: 'column' }}>
-          {targets.map(({ descriptor }) => (
-            <Button
-              key={descriptor.id}
-              role="menuitem"
-              size="sm"
-              onClick={() => deliver(descriptor.id)}
-            >
-              {descriptor.name}
-            </Button>
-          ))}
-        </span>
-      )}
-    </span>
-  );
+}): Promise<void> {
+  if (artifact) {
+    // Carry the artifact (semantics + provenance) together with the CSV
+    // transport, so a receiving tool can act on the result directly.
+    stageArtifactHandoff(artifact, target, artifactToCsv(artifact));
+    // Staging is not delivery: actually plot / import / publish at the
+    // destination, otherwise the suite opens onto an empty picker.
+    await executeHandoff(artifact, target);
+    return;
+  }
+  stageHandoff({
+    kind,
+    name,
+    producer,
+    target,
+    ref: resultId
+      ? { kind: 'resultId', value: resultId }
+      : { kind: 'vfsPath', value: vfsPath ?? name },
+  });
 }
 
 /** Reception state for the active embedded suite, plus a compact inbox. */

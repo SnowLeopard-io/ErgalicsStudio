@@ -53,6 +53,15 @@ function reportMissing(key: string, locale: Locale): void {
   console.warn(`[i18n] Missing "${key}" in ${locale}; falling back to zh-CN or the raw key.`);
 }
 
+/**
+ * Whether a key resolves to a real dictionary entry in any supported locale.
+ * Runtime-composed keys (e.g. capability titles) must be screened with this
+ * before translation, otherwise `td()` echoes the raw key to the user.
+ */
+export function hasTranslationKey(key: string): boolean {
+  return Object.values(dictionaries).some((dictionary) => dictionary[key] !== undefined);
+}
+
 /** Missing keys observed at runtime. Useful for diagnostics and tests. */
 export function getMissingTranslationKeys(): readonly string[] {
   return [...reportedMissingKeys];

@@ -18,11 +18,6 @@ import { td, useLocale, useT } from '@/i18n';
 import { appendMetricUnit } from '@/core/result/format';
 import { ProvenanceCard } from './ProvenanceCard';
 import { displayMetricLabel } from './metric-label';
-import { HandoffMenu } from './HandoffUI';
-import {
-  listResearchArtifacts,
-  subscribeResearchArtifacts,
-} from '@/core/researchArtifacts';
 import { useActivityStore } from '@/stores/activityStore';
 import { fingerprintState, type FingerprintState } from '@/core/workbench/timeline';
 import { getCurrentDataHash } from '@/stores/resultStore';
@@ -70,19 +65,6 @@ export function ScienceOutputStrip() {
     getScienceOutputs,
     getScienceOutputs,
   );
-  // The research artifacts published by the active plugin. They carry the
-  // column roles, parameters and provenance, so the "send to…" menu can pick
-  // genuinely compatible targets instead of a coarse kind.
-  const artifacts = useSyncExternalStore(
-    subscribeResearchArtifacts,
-    listResearchArtifacts,
-    listResearchArtifacts,
-  );
-  const activeArtifact = useMemo(
-    () => artifacts.find((a) => a.provenance.producerId === activeId),
-    [artifacts, activeId],
-  );
-
   // Deep-link source: the active plugin's latest data-import run record, but
   // only when that file actually lives in the project's data-file registry —
   // the research suites resolve tables by name through that registry (binary
@@ -291,15 +273,6 @@ export function ScienceOutputStrip() {
           >
             {verifyLabels[fingerprintStatus]}
           </span>
-        )}
-        {entry?.resultId && entry.pluginId === activeId && (
-          <HandoffMenu
-            kind={activeArtifact?.kind ?? 'result'}
-            producer={entry.pluginId}
-            name={`${entry.pluginId} result`}
-            resultId={entry.resultId}
-            {...(activeArtifact ? { artifact: activeArtifact } : {})}
-          />
         )}
         <div
           className="science-strip-items"
