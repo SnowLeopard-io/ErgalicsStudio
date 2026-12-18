@@ -47,10 +47,6 @@ export function imageMime(path: string): string | null {
   return WORKSPACE_IMAGE_MIME[ext] ?? null;
 }
 
-export function isImagePath(path: string): boolean {
-  return imageMime(path) !== null;
-}
-
 /**
  * Bounded recursive listing of image files under `root` (workspace-relative).
  * Missing directories are fine — the VFS returns [] for them.

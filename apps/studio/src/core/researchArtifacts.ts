@@ -10,7 +10,6 @@
 // ==========================================================================
 
 import {
-  getResearchArtifactHost,
   setResearchArtifactHost,
   type ResearchArtifact,
 } from '@ergalics/plugin-sdk/bridges';
@@ -76,14 +75,11 @@ export function clearResearchArtifacts(): void {
   refresh();
 }
 
-let registered = false;
-
 /**
  * Register the SDK host bridge. Idempotent, so it can be called from both
  * the app boot path and isolated tests.
  */
 export function registerResearchArtifactHost(): void {
-  registered = true;
   setResearchArtifactHost({
     createArtifact: (artifact) => {
       publishResearchArtifact({ ...artifact, id: artifact.id ?? artifact.provenance.producerId });
@@ -92,20 +88,4 @@ export function registerResearchArtifactHost(): void {
     publishArtifact: publishResearchArtifact,
     listArtifacts: listResearchArtifacts,
   });
-}
-
-/** Remove the SDK host bridge (tests). */
-export function unregisterResearchArtifactHost(): void {
-  registered = false;
-  setResearchArtifactHost(null);
-}
-
-/** True while the host bridge is registered. */
-export function isResearchArtifactHostRegistered(): boolean {
-  return registered;
-}
-
-/** The registered host, for diagnostics. */
-export function researchArtifactHost(): ReturnType<typeof getResearchArtifactHost> {
-  return getResearchArtifactHost();
 }

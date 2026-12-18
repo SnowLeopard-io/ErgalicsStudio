@@ -510,7 +510,3 @@ export class JuliaAdapter extends BaseKernelAdapter {
   }
 }
 
-/** Register all built-in adapters once; tests can override individual factories. */
-export function registerBuiltinAdapters(): void {
-  // Registration is done in ./index to keep this module side-effect free.
-}

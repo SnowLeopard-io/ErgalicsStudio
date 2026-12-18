@@ -20,7 +20,6 @@ import {
   type DataValue,
 } from '@ergalics/plugin-sdk/types';
 import { encodeArrowBatch, rowsToArrowTable, tableFromIPC } from '@/core/bigdata/arrow-batch';
-import { quantity } from '@/core/units/quantity';
 import type { KernelValue } from './protocol';
 
 type Row = Record<string, unknown>;
@@ -79,28 +78,6 @@ export function kernelArrowToRows(value: Extract<KernelValue, { kind: 'arrow' }>
     out.push(record);
   }
   return out;
-}
-
-/** Build a platform Quantity from an exchange value (unit metadata preserved). */
-export function kernelValueToQuantity(value: Extract<KernelValue, { kind: 'quantity' }>) {
-  return quantity(value.value, value.unit);
-}
-
-export function scalarToKernelQuantity(
-  name: string,
-  value: number,
-  unit: string,
-): KernelValue {
-  const q = quantity(value, unit);
-  return {
-    kind: 'quantity',
-    name,
-    value: q.value,
-    unit: q.expr,
-    dims: Array.from(q.dims),
-    scale: q.scale,
-    expr: q.expr,
-  };
 }
 
 function rIdentifier(name: string): string {

@@ -11,7 +11,7 @@ import {
   type PythonAdapterOptions,
   type RAdapterOptions,
 } from './adapters';
-import { hasKernelAdapter, registerKernelAdapter } from './registry';
+import { registerKernelAdapter } from './registry';
 
 export * from './protocol';
 export * from './registry';
@@ -44,11 +44,6 @@ export function initKernelAdapters(options: KernelAdapterHostOptions = {}): void
   registerKernelAdapter('wasm', createWasmAdapter);
   registerKernelAdapter('gpu', createGpuAdapter);
   registerKernelAdapter('julia', () => new JuliaAdapter());
-}
-
-/** Convenience for hosts that only need the default adapters. */
-export function ensureKernelAdapters(): void {
-  if (!hasKernelAdapter('python')) initKernelAdapters();
 }
 
 export {

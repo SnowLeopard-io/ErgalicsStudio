@@ -57,11 +57,6 @@ export function getSessionAuditKey(): AuditSigningKey {
   return sessionKey;
 }
 
-/** Reset the session key (tests / explicit user action). */
-export function resetSessionAuditKey(): void {
-  sessionKey = null;
-}
-
 /** Canonical bytes covered by the Ed25519 signature (signature field excluded). */
 export function auditSignaturePayload(envelope: AuditChainEnvelope): Uint8Array {
   return utf8Bytes(stableStringify({
@@ -78,11 +73,12 @@ export function signAuditChain(
   key: AuditSigningKey = getSessionAuditKey(),
 ): AuditChainEnvelope {
   const snapshot = [...records];
+  const tail = tailFingerprint(snapshot);
   const envelope: AuditChainEnvelope = {
     schema: 'ergalics.audit-chain/1',
     algorithm: FINGERPRINT_ALGORITHM,
     records: snapshot,
-    ...(tailFingerprint(snapshot) ? { tailFingerprint: tailFingerprint(snapshot) } : {}),
+    ...(tail ? { tailFingerprint: tail } : {}),
   };
   const signature = ed25519Sign(auditSignaturePayload(envelope), hexToBytes(key.seedHex));
   return {

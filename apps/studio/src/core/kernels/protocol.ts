@@ -222,11 +222,6 @@ export const makeStatusMessage = (
   parent: KernelHeader | null = null,
 ): KernelStatusMessage => envelope('status', parent, { execution_state }) as KernelStatusMessage;
 
-export const makeProgressMessage = (
-  content: KernelProgressMessage['content'],
-  parent: KernelHeader | null = null,
-): KernelProgressMessage => envelope('progress', parent, content) as KernelProgressMessage;
-
 export const makeExecuteResultMessage = (
   content: KernelExecuteResultMessage['content'],
   parent: KernelHeader | null = null,

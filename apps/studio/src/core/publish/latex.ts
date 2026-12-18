@@ -170,11 +170,6 @@ function escapeLatex(s: string): string {
   return out;
 }
 
-/** Escape plain text for insertion into a LaTeX document. */
-export function latexEscape(s: string): string {
-  return escapeLatex(s);
-}
-
 function preamble(doc: LatexDocument, template: LatexTemplate): string {
   const opts = template.classOptions.length > 0 ? `[${template.classOptions.join(',')}]` : '';
   const lines = [

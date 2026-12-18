@@ -18,8 +18,6 @@ import type {
   ResultSource,
 } from './types';
 
-let registeredAppVersion = __APP_VERSION__;
-
 /**
  * Session index for resolving parent fingerprints while minting a child.
  * Imported/projects records are indexed by `adoptResultFingerprint`; the map
@@ -32,19 +30,6 @@ export function adoptResultFingerprint(record: ResultRecord): void {
     ? record.fingerprint
     : calculateFingerprint(record);
   knownFingerprints.set(record.resultId, fingerprint);
-}
-
-export function forgetResultFingerprint(resultId: string): void {
-  knownFingerprints.delete(resultId);
-}
-
-/** Set once at boot from the app manifest so records carry the real version. */
-export function setAppVersion(version: string): void {
-  if (version.trim()) registeredAppVersion = version;
-}
-
-export function getAppVersion(): string {
-  return registeredAppVersion;
 }
 
 function newResultId(): string {
@@ -91,7 +76,7 @@ export interface CreateResultRecordArgs {
 function defaultEnvironment(overrides: Partial<ResultEnvironment> = {}): ResultEnvironment {
   const nav = typeof navigator === 'undefined' ? undefined : navigator;
   return {
-    appVersion: overrides.appVersion ?? registeredAppVersion,
+    appVersion: overrides.appVersion ?? __APP_VERSION__,
     locale: overrides.locale ?? (nav?.language ?? 'zh-CN'),
     backend: overrides.backend ?? 'cpu',
     ...(overrides.userAgentFingerprint !== undefined
