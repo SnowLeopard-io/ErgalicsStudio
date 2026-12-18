@@ -153,17 +153,37 @@ describe('research handoff', () => {
     expect(empty.find((t) => t.id === 'model-lab')?.icon).toBeTruthy();
   });
 
-  it('an artifact enables only the compatible subset of the curated group', () => {
+  it('an artifact keeps every suite visible and only disables incompatible ones', () => {
     ensureBuiltinCapabilities();
     const producer = 'example.stats-regression';
+    const empty = suiteHandoffTargets(undefined, producer);
     const artifact = tableArtifact('a1', [
       { name: 'x', role: 'x' },
       { name: 'y', role: 'y' },
     ], [[1, 2], [2, 4], [3, 6], [4, 8]]);
     const ready = suiteHandoffTargets(artifact, producer);
-    expect(ready.length).toBeGreaterThan(0);
-    expect(ready.every((t) => !t.disabled)).toBe(true);
-    expect(ready.map((t) => t.id)).toContain('model-lab');
+    expect(ready.map((t) => t.id)).toEqual(empty.map((t) => t.id));
+    expect(ready.find((t) => t.id === 'model-lab')?.disabled).toBe(false);
+    // Four rows satisfy model-lab but not inference's eight-row minimum.
+    expect(ready.find((t) => t.id === 'inference')?.disabled).toBe(true);
+    expect(ready.some((t) => !t.disabled)).toBe(true);
+  });
+
+  it('a result artifact does not shrink the suite list', () => {
+    ensureBuiltinCapabilities();
+    const producer = 'example.stats-regression';
+    const empty = suiteHandoffTargets(undefined, producer);
+    const result: ResearchArtifact = {
+      id: 'r1',
+      kind: 'result',
+      payload: { kind: 'result', data: { ok: true } },
+      provenance: { producerId: producer },
+    };
+    const ready = suiteHandoffTargets(result, producer);
+    expect(ready.map((t) => t.id)).toEqual(empty.map((t) => t.id));
+    expect(ready.find((t) => t.id === 'notebook')?.disabled).toBe(false);
+    expect(ready.find((t) => t.id === 'report')?.disabled).toBe(false);
+    expect(ready.find((t) => t.id === 'model-lab')?.disabled).toBe(true);
   });
 
   it('a model-lab style target only accepts an artifact with x and y roles', () => {

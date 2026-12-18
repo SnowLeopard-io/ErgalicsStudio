@@ -293,7 +293,9 @@ export function RightPanel() {
     // Grey out the plugin's own "Send to Figure Studio" action in the empty
     // state so it does not sit alone as the only enabled send button.
     const base = params.map((p) =>
-      p.key === 'sendToFigure' ? { ...p, disabled: !canSend } : p,
+      p.key === 'sendToFigure'
+        ? { ...p, disabled: !canSend, group: 'sendActions' }
+        : p,
     );
     if (!handoffActions.length) return base;
     const index = base.findIndex((p) => p.key === 'sendToFigure');
@@ -303,8 +305,12 @@ export function RightPanel() {
       label: t('handoff.send_to_named', { name: action.name }),
       type: 'button',
       variant: 'default',
+      group: 'sendActions',
       action: action.id,
-      disabled: !canSend,
+      // Two independent gates: the plugin must have a live result, and the
+      // result must be consumable by this particular suite. The button list
+      // itself is stable — incompatibility greys an entry out, never hides it.
+      disabled: !canSend || action.disabled,
     }));
     return [...base.slice(0, index + 1), ...injected, ...base.slice(index + 1)];
   }, [params, handoffActions, t, canSend]);

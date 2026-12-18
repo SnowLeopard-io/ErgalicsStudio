@@ -5,13 +5,12 @@
 //       after the existing "Send to Figure Studio" button
 //   HandoffBanner — reception banner + artifact inbox for the project
 //
-// The list is driven by the *artifact* the producer published, not by a
-// coarse kind: each candidate suite is checked against the artifact's own
-// contract, and an incompatible suite is skipped rather than offered as a
-// broken action. There is deliberately no second "send to…" menu: the
-// Figure Studio button already exists in that spot, so it is excluded here.
-// Before a result exists the whole curated group is still shown, greyed out,
-// so the destinations stay discoverable instead of popping in later.
+// The curated group is stable: the same suites are listed before and after a
+// computation. Each target is checked against the artifact's own contract,
+// but an incompatible target stays visible and greyed out instead of
+// disappearing once a result arrives. There is deliberately no second
+// "send to…" menu: the Figure Studio button already exists in that spot, so
+// it is excluded here.
 // ==========================================================================
 
 import { Button } from '@ergalics/ui';
@@ -70,20 +69,6 @@ export const TOOL_REQUIREMENTS: Record<string, HandoffRequirement> = {
   reprolock: { kinds: ['result', 'table'] },
 };
 
-/** Candidate targets for an artifact, with the reason each was kept or cut. */
-export function handoffTargets(artifact: ResearchArtifact, producerId: string) {
-  const registry = capabilityRegistry.list();
-  return registry
-    .filter((d) => d.id !== producerId && !d.disabled)
-    .filter((d) => (d.handoff?.accepts?.length ?? 0) > 0)
-    .map((d) => {
-      const requirement = TOOL_REQUIREMENTS[d.id] ?? { kinds: d.handoff?.accepts };
-      const compatibility = checkArtifactCompatibility(artifact, requirement);
-      return { descriptor: d, compatibility };
-    })
-    .filter((entry) => entry.compatibility.compatible);
-}
-
 /** Host-handled action params; also selected by the panel's action-button CSS. */
 export const SEND_TO_SUITE_PREFIX = 'sendToSuite:';
 
@@ -121,8 +106,8 @@ export interface SuiteHandoffTarget {
   /** Icon declared by the capability descriptor (works for invoke-only
    *  suites such as the FEA solver that are absent from the tool registry). */
   icon?: string;
-  /** Greyed out while nothing has been computed yet; hidden only when there
-   *  is no active plugin at all. */
+  /** Greyed out while nothing has been computed, or when the current artifact
+   *  cannot be consumed by this suite. */
   disabled: boolean;
 }
 
@@ -131,9 +116,10 @@ export interface SuiteHandoffTarget {
  * already renders that action, and these entries are injected directly after
  * it so every button shares the same level and styling.
  *
- * In an empty state (no artifact yet) the same group is still returned, but
- * greyed out — the user should see that these destinations exist and become
- * available after a computation, rather than having them silently appear.
+ * The suite list stays the same before and after a computation: only the
+ * disabled state changes. A result that cannot be consumed by a suite greys
+ * that button out instead of removing it, so destinations never disappear
+ * from under the cursor.
  */
 export function suiteHandoffTargets(
   artifact: ResearchArtifact | undefined,
@@ -141,29 +127,24 @@ export function suiteHandoffTargets(
 ): SuiteHandoffTarget[] {
   // No active plugin: the panel shows the welcome card, not action buttons.
   if (!producer) return [];
-  const ready = Boolean(artifact);
-  // With a result, offer only the curated suites that can actually consume
-  // it. In the empty state show the whole curated group greyed out so the
-  // destinations are discoverable without offering dead actions.
-  const consuming = new Set(
-    artifact
-      ? handoffTargets(artifact, producer).map((entry) => entry.descriptor.id)
-      : HANDOFF_SUITE_IDS,
-  );
   return HANDOFF_SUITE_IDS
     .flatMap((id) => {
       const descriptor = capabilityRegistry.get(id);
       if (!descriptor || descriptor.disabled) return [];
-      if (producer === id || EXISTING_PANEL_TARGETS.has(id) || !consuming.has(id)) return [];
+      if (producer === id || EXISTING_PANEL_TARGETS.has(id)) return [];
       const key = descriptor.titleKey ?? descriptor.name;
       // Never show a raw i18n key as a button label.
       if (!hasTranslationKey(key)) return [];
+      const requirement = TOOL_REQUIREMENTS[id] ?? { kinds: descriptor.handoff?.accepts };
+      const compatible = artifact
+        ? checkArtifactCompatibility(artifact, requirement).compatible
+        : false;
       return [{
         id,
         name: td(key),
         hasUi: Boolean(descriptor.ui),
         icon: descriptor.icon,
-        disabled: !ready,
+        disabled: !compatible,
       }];
     });
 }

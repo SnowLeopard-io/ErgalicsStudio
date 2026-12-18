@@ -203,6 +203,20 @@
   background: transparent;
 }
 
+/* "Send to" actions form a compact two-column grid: the panel's own Figure
+   Studio action and the injected suites share the same row size. Grouped
+   buttons override the generic full-row flex item used by other groups. */
+.param-panel .param-group:has([data-param-key='sendToFigure']) {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  column-gap: var(--space-3);
+}
+
+.param-panel .param-group:has([data-param-key='sendToFigure']) > .field {
+  flex: initial;
+  min-width: 0;
+}
+
 /* Send actions stay visible in an empty state but read as clearly inactive —
    the generic `.btn:disabled` fade is too subtle on the transparent row. */
 .param-panel .field[data-control='button'] :is([data-param-key='sendToFigure'], [data-param-key^='sendToSuite:']):disabled {
