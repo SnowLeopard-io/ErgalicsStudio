@@ -44,7 +44,9 @@ export interface ExportArtifact {
   mime?: string;
   /** Target skeleton directory for the workspace channel. */
   dir: ArtifactDir;
-  /** Optional data-tour hook placed on both buttons of this artifact. */
+  /** Optional data-tour hook placed on the workspace ("save") button only.
+   *  Onboarding steps target a real save action; tagging the download button
+   *  as well would let a non-saving click advance the step. */
   dataTour?: string;
   /** Optional format-specific control rendered inside this artifact's card. */
   extra?: ReactNode;
@@ -165,7 +167,6 @@ export function ExportArtifacts({ artifacts, className }: Props) {
             <div className="export-card-actions">
               <Button
                 size="sm"
-                data-tour={a.dataTour}
                 disabled={downloadDisabled}
                 title={downloadDisabled ? t('export.none') : undefined}
                 aria-label={t('export.btn.download', { name })}
@@ -174,7 +175,8 @@ export function ExportArtifacts({ artifacts, className }: Props) {
                 {t('export.channel.download')}
               </Button>
               <Button
-                size="sm" variant="primary"
+                size="sm"
+                variant="primary"
                 data-tour={a.dataTour}
                 disabled={workspaceDisabled}
                 title={workspaceDisabled && !project ? t('labs.no_project') : undefined}

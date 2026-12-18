@@ -10,7 +10,7 @@
 
 import { renderSVG, exportSVG, rasterizePNG, buildPDF, downloadBytes } from '@ergalics/plugin-sdk/plot';
 import type { PlotSpec } from '@ergalics/plugin-sdk/plot';
-import { saveTextArtifact, saveBinaryArtifact } from '@/core/workspace-artifacts';
+import { saveTextArtifact, saveBinaryArtifact, safeArtifactStem } from '@/core/workspace-artifacts';
 import {
   buildSidecar,
   downloadSidecar,
@@ -328,7 +328,7 @@ export async function saveFigureToWorkspace(
 ): Promise<string> {
   const composed = composeFigure(fs);
   const tpl = templateById(fs.templateId);
-  const safe = filename.replace(/[^\w.-]+/g, '-');
+  const safe = safeArtifactStem(filename);
   const persistSidecar = async (artifactName: string, hash: string) => {
     if (!provenance.record) return;
     await saveSidecarToWorkspace(

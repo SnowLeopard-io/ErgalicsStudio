@@ -13,6 +13,21 @@ import { getVfs } from './vfs';
 import { joinVfsPath as joinPath } from './vfs/path';
 import type { Project } from '@/types/project';
 
+/**
+ * Make a user-facing title safe for use as a file-name stem.
+ *
+ * `\w` is ASCII-only, so a pure-Chinese title was previously reduced to "-"
+ * (`figures/-.svg`). Unicode letters/digits are valid in VFS paths and in
+ * every modern filesystem, so keep them; collapse whitespace/punctuation to
+ * a single hyphen and trim the edges. Callers append their own extension.
+ */
+export function safeArtifactStem(name: string, fallback = 'figure'): string {
+  const stem = name
+    .replace(/[^\p{L}\p{N}._-]+/gu, '-')
+    .replace(/^[._-]+|[._-]+$/g, '');
+  return stem || fallback;
+}
+
 /** Skeleton dirs of the project template; '' = repo root (e.g. repro.lock). */
 export type ArtifactDir =
   | 'figures'

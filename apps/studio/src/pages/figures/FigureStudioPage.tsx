@@ -47,7 +47,7 @@ import {
 import type { PlotSpec, ChartKind } from '@ergalics/plugin-sdk/plot';
 import { buildPaperPackage, zipPaperPackage, type PaperPackageOptions } from '@/core/package/paper';
 import { downloadBlob } from '@/core/download';
-import { saveBinaryArtifact } from '@/core/workspace-artifacts';
+import { saveBinaryArtifact, safeArtifactStem } from '@/core/workspace-artifacts';
 
 /** Resolve the ResultRecord behind a sheet's panels for export sidecars.
  *
@@ -326,6 +326,7 @@ export default function FigureStudioPage() {
   const [checkOpen, setCheckOpen] = useState(false);
   const [captionOpen, setCaptionOpen] = useState(false);
   const [pendingExport, setPendingExport] = useState<FigureExportFormat | null>(null);
+  const [pendingDelete, setPendingDelete] = useState(false);
 
   const composed = useMemo(() => {
     if (!active) return null;
@@ -515,7 +516,7 @@ export default function FigureStudioPage() {
   };
 
   const paperZipName = () =>
-    `${(active?.name || 'figure').replace(/[^\w.-]+/g, '_')}-paper.zip`;
+    `${safeArtifactStem(active?.name || 'figure')}-paper.zip`;
 
   const exportPaper = async () => {
     if (!active || paperBusy) return;
@@ -568,9 +569,10 @@ export default function FigureStudioPage() {
     await doExport(format);
   };
 
-  // Delete instantly and offer undo — a modal confirm for a reversible edit
-  // only adds friction. Ctrl+Z replays the most recent deletion while focus
-  // is not in a text field.
+  // Deleting a whole sheet (all panels at once) gets a confirm — it sits next
+  // to positive actions in the toolbar and is easy to hit by accident. The
+  // deletion itself stays reversible via undo. Ctrl+Z replays the most recent
+  // deletion while focus is not in a text field.
   const handleDeleteSheet = () => {
     if (!active) return;
     const sheet = active;
@@ -630,7 +632,7 @@ export default function FigureStudioPage() {
         <Button size="sm" onClick={() => createSheet()}>
           + {t('figure.new_sheet')}
         </Button>
-        <Button size="sm" variant="danger" onClick={handleDeleteSheet}>
+        <Button size="sm" variant="danger" onClick={() => setPendingDelete(true)}>
           {t('figure.delete_sheet')}
         </Button>
         <Button size="sm" onClick={() => { setCheckOpen(false); setCaptionOpen(true); }}
@@ -808,8 +810,12 @@ export default function FigureStudioPage() {
                 artifacts={[
                   ...(['svg', 'pdf', 'png600'] as FigureExportFormat[]).map((format) => ({
                     key: format,
+                    // The debut tour's save step highlights the first
+                    // workspace button — the SVG card. It must be the only tagged
+                    // export so querySelector lands on the button that actually saves.
+                    ...(format === 'svg' ? { dataTour: 'figure-save-ws' } : {}),
                     label: exportLabel(format),
-                    filename: `${(active?.name || 'figure').replace(/[^\w.-]+/g, '_')}.${format === 'png600' ? 'png' : format}`,
+                    filename: `${safeArtifactStem(active?.name || 'figure')}.${format === 'png600' ? 'png' : format}`,
                     mime: format === 'svg' ? 'image/svg+xml' : format === 'pdf' ? 'application/pdf' : 'image/png',
                     dir: 'figures' as const,
                     disabled: active.panels.length === 0,
@@ -1033,6 +1039,15 @@ export default function FigureStudioPage() {
           }}
         />
       )}
+
+      <ConfirmDialog
+        open={pendingDelete}
+        title={t('figure.delete_sheet_confirm_title')}
+        message={t('figure.delete_sheet_confirm', { name: active?.name ?? '' })}
+        confirmLabel={t('figure.delete_sheet')}
+        onConfirm={handleDeleteSheet}
+        onClose={() => setPendingDelete(false)}
+      />
 
       <ConfirmDialog
         open={pendingExport !== null}
