@@ -12,6 +12,7 @@ import { Button, Input, Select, Textarea } from '@ergalics/ui';
 import { useMemo, useState } from 'react';
 import { useT } from '@/i18n';
 import { ToolShell } from '@/components/ToolShell';
+import { ResearchPageHead } from '@/pages/research/ResearchPageHead';
 import { ConfirmDialog } from '@/components/ConfirmDialog';
 import { ExportArtifacts } from '@/components/ExportArtifacts';
 import { useAppStore } from '@/stores/appStore';
@@ -204,6 +205,7 @@ export default function CitationManagerPage() {
 
   return (
     <ToolShell toolId="citation-manager">
+      <ResearchPageHead toolId="citation-manager" />
       <div className="publish-page">
         <aside className="publish-side">
           <div className="publish-side-head">

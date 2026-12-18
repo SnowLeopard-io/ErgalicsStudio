@@ -12,6 +12,7 @@ import { Button, Input, Select, Textarea } from '@ergalics/ui';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useT } from '@/i18n';
 import { ToolShell } from '@/components/ToolShell';
+import { ResearchPageHead } from '@/pages/research/ResearchPageHead';
 import { ConfirmDialog } from '@/components/ConfirmDialog';
 import { useAppStore } from '@/stores/appStore';
 import { usePublishStore } from '@/stores/publishStore';
@@ -279,6 +280,7 @@ export default function CollabNotebookPage() {
 
   return (
     <ToolShell toolId="collab-notebook">
+      <ResearchPageHead toolId="collab-notebook" />
       <div className="publish-page">
         <aside className="publish-side">
           <div className="publish-side-head">

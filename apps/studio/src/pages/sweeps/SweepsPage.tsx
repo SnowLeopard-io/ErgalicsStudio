@@ -22,6 +22,7 @@ import type { SweepPlan, SweepResult } from '@/core/sweep/types';
 import { sendSpecToFigure } from '../research/researchUi';
 import { ConfirmDialog } from '@/components/ConfirmDialog';
 import { ToolShell } from '@/components/ToolShell';
+import { ResearchPageHead } from '@/pages/research/ResearchPageHead';
 import {
   buildPlanDraft,
   draftFromPlan,
@@ -178,6 +179,7 @@ export default function SweepsPage() {
 
   return (
     <ToolShell toolId="sweeps">
+      <ResearchPageHead toolId="sweeps" />
       {project ? (
         <div className="figures-main">
           <PlanList

@@ -12,6 +12,7 @@ import { ExportArtifacts } from '@/components/ExportArtifacts';
 import { ConfirmDialog } from '@/components/ConfirmDialog';
 import { CloseIcon } from '@/components/icons';
 import { ToolShell } from '@/components/ToolShell';
+import { ResearchPageHead } from '@/pages/research/ResearchPageHead';
 
 function fmtTime(ts: number): string {
   const d = new Date(ts);
@@ -114,6 +115,7 @@ export default function RunsPage() {
 
   return (
     <ToolShell toolId="runs">
+      <ResearchPageHead toolId="runs" />
       <div className="runs-dialog">
         {runs.length === 0 && !loading && (
           <p className="runs-empty">{t('research.runs.empty')}</p>

@@ -18,6 +18,7 @@ import { useNavigate } from 'react-router-dom';
 import { td, useT, useLocale } from '@/i18n';
 import type { Locale } from '@/i18n/types';
 import { ToolShell } from '@/components/ToolShell';
+import { ResearchPageHead } from '@/pages/research/ResearchPageHead';
 import { Modal } from '@/components/Modal';
 import { EmptyState } from '@/components/EmptyState';
 import { pickLocale, loadTemplate } from '@/core/templates';
@@ -295,6 +296,7 @@ export default function GalleryPage() {
 
   return (
     <ToolShell toolId="gallery" title={t('gallery.title')}>
+      <ResearchPageHead toolId="gallery" title={t('gallery.title')} />
       <div className="gallery-body">
         {/* ---- Tabs ---- */}
         <div className="gallery-tabs" role="tablist">

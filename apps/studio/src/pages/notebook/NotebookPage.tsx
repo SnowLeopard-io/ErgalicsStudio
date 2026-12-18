@@ -12,6 +12,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useT } from '@/i18n';
 import { EmptyState } from '@/components/EmptyState';
 import { ToolShell } from '@/components/ToolShell';
+import { ResearchPageHead } from '@/pages/research/ResearchPageHead';
 import { useAppStore } from '@/stores/appStore';
 import { useProjectStore } from '@/stores/projectStore';
 import { useNotebookStore } from '@/stores/notebookStore';
@@ -271,6 +272,7 @@ export default function NotebookPage() {
         </>
       }
     >
+      <ResearchPageHead toolId="notebook" />
       {project && cells.length === 0 && <EmptyState title={t('notebook.empty')} />}
 
       <div

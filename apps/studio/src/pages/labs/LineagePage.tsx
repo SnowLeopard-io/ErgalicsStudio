@@ -14,6 +14,7 @@ import { LineageCanvas } from '@/components/LineageCanvas';
 import { ResultLineagePanel } from '@/components/ResultLineagePanel';
 import { useLineageStore } from '@/stores/lineageStore';
 import { ToolShell } from '@/components/ToolShell';
+import { ResearchPageHead } from '@/pages/research/ResearchPageHead';
 import { ExportArtifacts } from '@/components/ExportArtifacts';
 import {
   annotateVersions,
@@ -109,6 +110,7 @@ export default function LineagePage() {
 
   return (
     <ToolShell toolId="lineage">
+      <ResearchPageHead toolId="lineage" />
       <ResultLineagePanel />
       <div className="lineage-dialog">
         {graph.nodes.length === 0 && !loading && <p className="lineage-empty">{t('lineage.empty')}</p>}

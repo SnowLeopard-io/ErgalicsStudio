@@ -17,6 +17,7 @@ import { ExportArtifacts } from '@/components/ExportArtifacts';
 import { ResultPickerModal } from '@/components/ResultPickerModal';
 import { LayersIcon } from '@/components/icons';
 import { ToolShell } from '@/components/ToolShell';
+import { ResearchPageHead } from '@/pages/research/ResearchPageHead';
 import { useAppStore } from '@/stores/appStore';
 import { useProjectStore } from '@/stores/projectStore';
 import { useResultStore } from '@/stores/resultStore';
@@ -644,6 +645,7 @@ export default function FigureStudioPage() {
 
   return (
     <ToolShell toolId="figures" headerExtra={sheetActions}>
+      <ResearchPageHead toolId="figures" />
       {project && sheets.length === 0 && (
         <EmptyState
           icon={<LayersIcon size={30} strokeWidth={1.4} />}

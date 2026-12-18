@@ -11,6 +11,7 @@ import { Button, Checkbox, Input, Select, Textarea } from '@ergalics/ui';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { td, useT } from '@/i18n';
 import { ToolShell } from '@/components/ToolShell';
+import { ResearchPageHead } from '@/pages/research/ResearchPageHead';
 import { PaperPreview } from '@/components/PaperPreview';
 import { useAppStore } from '@/stores/appStore';
 import { useProjectStore } from '@/stores/projectStore';
@@ -353,6 +354,7 @@ export default function ReportBuilderPage() {
 
   return (
     <ToolShell toolId="report">
+      <ResearchPageHead toolId="report" />
       {project && (
         <div className="report-main">
           <aside className="figures-side report-side">

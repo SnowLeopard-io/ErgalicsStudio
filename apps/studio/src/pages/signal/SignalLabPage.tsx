@@ -12,6 +12,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useT } from '@/i18n';
 import { EmptyState } from '@/components/EmptyState';
 import { ToolShell } from '@/components/ToolShell';
+import { ResearchPageHead } from '@/pages/research/ResearchPageHead';
 import { DataFilePickField } from '@/components/DataFilePickerModal';
 import { useAppStore } from '@/stores/appStore';
 import { useProjectStore } from '@/stores/projectStore';
@@ -416,6 +417,7 @@ export default function SignalLabPage() {
 
   return (
     <ToolShell toolId="signal">
+      <ResearchPageHead toolId="signal" />
       {project && (
         <div className="research-toolbar">
           <DataFilePickField

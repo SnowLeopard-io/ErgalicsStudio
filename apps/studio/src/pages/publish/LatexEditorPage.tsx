@@ -12,6 +12,7 @@ import { Button, Input, Select, Textarea } from '@ergalics/ui';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useT } from '@/i18n';
 import { ToolShell } from '@/components/ToolShell';
+import { ResearchPageHead } from '@/pages/research/ResearchPageHead';
 import { ExportArtifacts } from '@/components/ExportArtifacts';
 import { ConfirmDialog } from '@/components/ConfirmDialog';
 import { PaperPreview } from '@/components/PaperPreview';
@@ -392,6 +393,7 @@ export default function LatexEditorPage() {
 
   return (
     <ToolShell toolId="latex-editor">
+      <ResearchPageHead toolId="latex-editor" />
       <div className="publish-page">
         <aside className="publish-side">
           <div className="publish-side-head">

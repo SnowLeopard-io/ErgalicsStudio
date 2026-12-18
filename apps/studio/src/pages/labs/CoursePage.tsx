@@ -21,6 +21,7 @@ import { Button, Checkbox, Input, Select, Textarea } from '@ergalics/ui';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { td, useT, useLocale } from '@/i18n';
 import { ToolShell } from '@/components/ToolShell';
+import { ResearchPageHead } from '@/pages/research/ResearchPageHead';
 import { useProjectStore } from '@/stores/projectStore';
 import { SUBJECT_TEMPLATES, getTemplate, pickLocale } from '@/core/templates/catalog';
 import { buildLock, lockToJson } from '@/core/repro/lock';
@@ -299,6 +300,7 @@ export default function CoursePage() {
   if (showSetup) {
     return (
       <ToolShell toolId="course">
+        <ResearchPageHead toolId="course" />
         <div className="course-shell course-signin">
           <div className="course-signin-card">
             <h2 className="course-signin-title">{t('course.title')}</h2>
@@ -358,6 +360,7 @@ export default function CoursePage() {
 
   return (
     <ToolShell toolId="course">
+      <ResearchPageHead toolId="course" />
       <div className="analysis-body course-shell">
         {/* ---- identity bar + global alerts ---- */}
         <div className="course-identitybar">

@@ -33,6 +33,7 @@ import type { SvgPlotPayload } from '@ergalics/plugin-sdk/plot';
 import type { PlotSpec } from '@ergalics/plugin-sdk/plot';
 import { sendSpecToFigure } from '../research/researchUi';
 import { ToolShell } from '@/components/ToolShell';
+import { ResearchPageHead } from '@/pages/research/ResearchPageHead';
 import { NarrativePanel } from '@/components/NarrativePanel';
 import { PublicationChartsPanel } from './PublicationChartsPanel';
 
@@ -615,6 +616,7 @@ export default function AnalysisPage() {
 
   return (
     <ToolShell toolId="analysis">
+      <ResearchPageHead toolId="analysis" />
       <div className="analysis-body analysis-workspace">
         {/* ---- Data source ---- */}
         <div className="analysis-row analysis-data-row">

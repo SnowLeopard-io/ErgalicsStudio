@@ -27,6 +27,7 @@ import {
 } from '@/core/sql/engine';
 import { toCsv } from '@ergalics/plugin-sdk/tools';
 import { ToolShell } from '@/components/ToolShell';
+import { ResearchPageHead } from '@/pages/research/ResearchPageHead';
 import { VirtualTable } from '@/components/VirtualTable';
 
 /** Display cap: beyond this, the preview downsamples (export stays full). */
@@ -351,6 +352,7 @@ export default function SqlWorkbenchPage() {
 
   return (
     <ToolShell toolId="sql">
+      <ResearchPageHead toolId="sql" />
       {!project ? (
         <EmptyState title={t('sql.need_project')} />
       ) : (

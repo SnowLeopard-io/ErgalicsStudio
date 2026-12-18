@@ -13,6 +13,7 @@ import { Button, Input, Select } from '@ergalics/ui';
 import { useEffect, useMemo, useState } from 'react';
 import { useT } from '@/i18n';
 import { ToolShell } from '@/components/ToolShell';
+import { ResearchPageHead } from '@/pages/research/ResearchPageHead';
 import { ConfirmDialog } from '@/components/ConfirmDialog';
 import { useAppStore } from '@/stores/appStore';
 import { useProjectStore } from '@/stores/projectStore';
@@ -238,6 +239,7 @@ export default function PreprintPage() {
 
   return (
     <ToolShell toolId="preprint">
+      <ResearchPageHead toolId="preprint" />
       <div className="publish-page">
         <section className="publish-main">
           <div className="publish-card">
