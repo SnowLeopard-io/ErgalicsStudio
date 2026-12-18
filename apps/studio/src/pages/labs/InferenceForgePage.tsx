@@ -404,7 +404,20 @@ export default function InferenceForgePage() {
         {outcome && (
           <>
             {outcome.rHatWarn.length > 0 && (
-              <p className="analysis-note">{t('inference.rhat_warn', { n: outcome.rHatWarn.join(', ') })}</p>
+              <>
+                <p className="analysis-warning" role="status">⚠ {t('inference.rhat_warn', { n: outcome.rHatWarn.join(', ') })}</p>
+                {(() => {
+                  const rate =
+                    outcome.chains.reduce((s, c) => s + c.acceptRate, 0) / outcome.chains.length;
+                  if (rate > 0.95) {
+                    return <p className="analysis-warning" role="status">⚠ {t('inference.rhat_accept_high', { rate: fmt(rate, 4) })}</p>;
+                  }
+                  if (rate < 0.6) {
+                    return <p className="analysis-warning" role="status">⚠ {t('inference.rhat_accept_low', { rate: fmt(rate, 4) })}</p>;
+                  }
+                  return null;
+                })()}
+              </>
             )}
 
             <h4 className="share-section-title">{t('inference.summary')}</h4>
@@ -504,18 +517,23 @@ export default function InferenceForgePage() {
                     outcome.loo
                       ? `${t('inference.loo')} = ${fmt(outcome.loo.elpd, 4)} ± ${fmt(outcome.loo.se, 4)}  (p_eff ${fmt(outcome.loo.p_eff, 4)})`
                       : '',
-                    outcome.loo && outcome.loo.maxParetoK > 0.7
-                      ? t('inference.pareto_warn', { k: fmt(outcome.loo.maxParetoK, 3) })
-                      : '',
                   ].filter(Boolean).join('\n')}
                 </pre>
+                {outcome.loo && outcome.loo.maxParetoK > 0.7 && (
+                  <p className="analysis-warning" role="status">⚠ {t('inference.pareto_warn', { k: fmt(outcome.loo.maxParetoK, 3) })}</p>
+                )}
               </>
             )}
 
             {outcome.ppc && (
-              <pre className="analysis-output">
-                {`${t('inference.ppc')} — ${t('inference.ppc_stat')}: ${outcome.ppc.stat} · ${t('inference.ppc_observed')}: ${fmt(outcome.ppc.observed, 5)} · ${t('inference.ppc_p')}: ${fmt(outcome.ppc.pValue, 4)}`}
-              </pre>
+              <>
+                <pre className="analysis-output">
+                  {`${t('inference.ppc')} — ${t('inference.ppc_stat')}: ${outcome.ppc.stat} · ${t('inference.ppc_observed')}: ${fmt(outcome.ppc.observed, 5)} · ${t('inference.ppc_p')}: ${fmt(outcome.ppc.pValue, 4)}`}
+                </pre>
+                {(outcome.ppc.pValue <= 0.01 || outcome.ppc.pValue >= 0.99) && (
+                  <p className="analysis-warning" role="status">⚠ {t('inference.ppc_warn', { p: fmt(outcome.ppc.pValue, 4) })}</p>
+                )}
+              </>
             )}
 
             {outcome.charts.length > 0 && (

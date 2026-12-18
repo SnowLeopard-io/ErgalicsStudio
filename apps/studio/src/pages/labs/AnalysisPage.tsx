@@ -20,7 +20,7 @@ import {
 } from '@ergalics/plugin-sdk/plot';
 import { summary } from '@ergalics/sci-kernels/stats/descriptive';
 import { tTestOneSample, tTestTwoSample, mannWhitney } from '@ergalics/sci-kernels/stats/tests';
-import { pearson, studentTCdf, cohensD, mean, std } from '@ergalics/sci-kernels/stats';
+import { pearson, studentTCdf, cohensD, cohensDCI, mean, std } from '@ergalics/sci-kernels/stats';
 import { tukeyHSD, dunnettTest } from '@ergalics/sci-kernels/stats/posthoc';
 import { kruskalWallis, dunnPostHoc } from '@ergalics/sci-kernels/stats/nonparametric';
 import { kaplanMeier, logRankTest, type KMPoint } from '@ergalics/sci-kernels/stats/survival';
@@ -369,6 +369,8 @@ export default function AnalysisPage() {
           variant: 'two',
           result: r,
           d: a.length > 1 && b.length > 1 ? cohensD(a, b) : undefined,
+          dCi: a.length > 1 && b.length > 1 ? cohensDCI(a, b) ?? undefined : undefined,
+          welch: true,
           groupA: testA,
           groupB: testB,
         });

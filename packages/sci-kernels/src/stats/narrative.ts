@@ -98,6 +98,10 @@ export interface TTestNarrative {
   result: TestResult;
   /** Cohen's d when the caller has computed it (effect.ts `cohensD`). */
   d?: number;
+  /** Approximate 95% CI for d (effect.ts `cohensDCI`). */
+  dCi?: { low: number; high: number };
+  /** Welch (unequal-variance) correction was applied — say so explicitly. */
+  welch?: boolean;
   /** Optional group/variable names for richer phrasing. */
   groupA?: string;
   groupB?: string;
@@ -226,14 +230,27 @@ function dfText(df: number | [number, number] | undefined): string {
 function ttestNarrative(input: TTestNarrative, lang: NarrativeLang): string {
   const r = input.result;
   const sig = Number.isFinite(r.pValue) && r.pValue < ALPHA;
-  const label = pick(T_LABEL[input.variant], lang);
+  const baseLabel = pick(T_LABEL[input.variant], lang);
+  // Report the Welch approximation explicitly: a fractional df is otherwise
+  // unexplained in the paragraph, and readers should know equal variances
+  // were not assumed.
+  const label = input.welch
+    ? lang === 'zh-CN'
+      ? `${baseLabel}（Welch 近似，不假定方差齐性）`
+      : `${baseLabel} (Welch approximation, unequal variances)`
+    : baseLabel;
   const claim = pick(sig ? T_SIG[input.variant] : T_NS[input.variant], lang);
   const stats = [
     `t(${dfText(r.df)}) = ${fmtStat(r.statistic, 2)}`,
     formatP(r.pValue),
   ];
   if (input.d !== undefined && Number.isFinite(input.d)) {
-    stats.push(effectClause("Cohen's d", input.d, 'd', lang));
+    let dClause = effectClause("Cohen's d", input.d, 'd', lang);
+    if (input.dCi && Number.isFinite(input.dCi.low) && Number.isFinite(input.dCi.high)) {
+      const ci = `95% CI [${fmtStat(input.dCi.low, 2)}, ${fmtStat(input.dCi.high, 2)}]`;
+      dClause = lang === 'zh-CN' ? `${dClause}，${ci}` : `${dClause}, ${ci}`;
+    }
+    stats.push(dClause);
   }
   const body = lang === 'zh-CN' ? `${label}显示，${claim}，${joinClauses(stats)}` : `${label} revealed that ${claim}, ${joinClauses(stats)}`;
   return endSentence(body, lang);

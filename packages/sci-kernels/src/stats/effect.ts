@@ -29,6 +29,33 @@ export function cohensD(a: number[], b: number[], paired = false): number {
   return sp === 0 ? 0 : (ma - mb) / sp;
 }
 
+/**
+ * Approximate 95% confidence interval for Cohen's d (Hedges & Olkin, large
+ * sample). `se = sqrt((na+nb)/(na*nb) + d²/(2*(na+nb)))`; the interval is
+ * `d ± 1.96·se`. Returns null for degenerate samples. Pair `paired = true`
+ * with the d computed on difference scores and pass the pair count as `n`.
+ */
+export function cohensDCI(
+  a: number[],
+  b: number[],
+  paired = false,
+): { low: number; high: number } | null {
+  const d = cohensD(a, b, paired);
+  if (!Number.isFinite(d)) return null;
+  let se: number;
+  if (paired) {
+    const n = Math.min(a.length, b.length);
+    if (n < 3) return null;
+    se = Math.sqrt(1 / n + (d * d) / (2 * n));
+  } else {
+    const na = a.length;
+    const nb = b.length;
+    if (na < 2 || nb < 2) return null;
+    se = Math.sqrt((na + nb) / (na * nb) + (d * d) / (2 * (na + nb)));
+  }
+  return { low: d - 1.96 * se, high: d + 1.96 * se };
+}
+
 /** Pearson product-moment correlation. Returns 0 if either variance is 0. */
 export function pearson(x: number[], y: number[]): number {
   const n = Math.min(x.length, y.length);
