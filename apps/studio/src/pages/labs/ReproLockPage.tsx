@@ -22,6 +22,8 @@ import {
   parseLock,
   verifyLock,
   reproduceWithLock,
+  APP_DEPENDENCY_NAME,
+  appBuildHash,
   type ReproLock,
   type LockVerifyResult,
   type LockReproReport,
@@ -52,7 +54,12 @@ function collectEnvironment(): { runtime: LockVersions['runtime']; dependencies:
     wasm: typeof WebAssembly !== 'undefined' ? 'wasm-2.0' : 'none',
     pyodide: undefined, // not loaded until code mode runs; unknown on purpose
   };
-  const dependencies: LockDependency[] = [];
+  const dependencies: LockDependency[] = [
+    // The reserved `app` entry is written by buildLock; report the live build
+    // hash here so verification can actually compare it instead of flagging
+    // "current version unknown" for the app itself.
+    { name: APP_DEPENDENCY_NAME, version: appBuildHash() },
+  ];
   if (typeof navigator !== 'undefined' && 'gpu' in navigator) {
     dependencies.push({ name: 'webgpu', version: 'available' });
   }
@@ -393,7 +400,7 @@ export default function ReproLockPage() {
                         <span className={`profile-badge profile-badge-${d.severity === 'fail' ? 'high' : 'low'}`}>
                           {td(`reprolock.category_${d.category}`)}
                         </span>{' '}
-                        {d.kind}
+                        <span title={d.kind}>{td(`reprolock.drift_kind_${d.kind}`)}</span>
                       </td>
                       <td><code>{d.target}</code></td>
                       <td>
@@ -439,8 +446,15 @@ export default function ReproLockPage() {
                     )
                     .map(({ run: r, metric: m }, i) => (
                       <tr key={i}>
-                        <td><code>{r.runId.slice(0, 8)}</code> {m ? '' : r.status}</td>
-                        <td>{m ? '' : r.error ?? r.status}</td>
+                        <td>
+                          <code>{r.runId.slice(0, 8)}</code>{' '}
+                          {m ? '' : <span title={r.status}>{td(`reprolock.repro_status_${r.status}`)}</span>}
+                        </td>
+                        <td>
+                          {m ? '' : r.error ? (
+                            <span title={r.error}>{td('reprolock.repro_status_error')}</span>
+                          ) : ''}
+                        </td>
                         <td>{m?.name ?? ''}</td>
                         <td>{m ? fmt(m.expected ?? Number.NaN) : ''}</td>
                         <td>{m ? fmt(m.actual) : ''}</td>

@@ -163,6 +163,7 @@
 .research-workspace .sweep-table thead th {
   position: sticky;
   top: 0;
+  z-index: 1;
   background: var(--color-bg-secondary);
   color: var(--color-text-secondary);
   font-weight: 600;
