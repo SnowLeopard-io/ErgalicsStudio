@@ -285,16 +285,22 @@ export function RightPanel() {
     () => suiteHandoffTargets(activeArtifact, activeId),
     [activeArtifact, activeId],
   );
-  // One signal for the whole "send to" group: the plugin's own Figure Studio
-  // action and the injected suite actions are enabled together, and all grey
-  // out together while there is still no computable result.
+  // Computation-only plugins declare that their result is produced from
+  // parameters alone — a figure with no scientific metrics to publish
+  // (visual/parameter-driven tools). A figure export stays live without a
+  // scienceOutput, so we don't fabricate metrics (and spurious ResultRecords)
+  // just to unlock it. Research-suite destinations still require a real
+  // result, and more figure-style suites may honour this flag later.
+  const computationOnly = Boolean(activePlugin?.manifest.computationOnly);
   const canSend = hasLiveResult;
+  const canSendToFigure = hasLiveResult || computationOnly;
   const panelParams = useMemo<ParamDefinition[]>(() => {
     // Grey out the plugin's own "Send to Figure Studio" action in the empty
-    // state so it does not sit alone as the only enabled send button.
+    // state so it does not sit alone as the only enabled send button — unless
+    // the plugin declares itself computation-only, where the figure IS the result.
     const base = params.map((p) =>
       p.key === 'sendToFigure'
-        ? { ...p, disabled: !canSend, group: 'sendActions' }
+        ? { ...p, disabled: !canSendToFigure, group: 'sendActions' }
         : p,
     );
     if (!handoffActions.length) return base;
@@ -313,7 +319,7 @@ export function RightPanel() {
       disabled: !canSend || action.disabled,
     }));
     return [...base.slice(0, index + 1), ...injected, ...base.slice(index + 1)];
-  }, [params, handoffActions, t, canSend]);
+  }, [params, handoffActions, t, canSend, canSendToFigure]);
 
   // ---- 用插件打开 ----
   // 预览文件时，声明了该扩展名的插件在右栏列成一张表。原先这排按钮横在
@@ -479,7 +485,7 @@ export function RightPanel() {
     // every other "send to suite" action: open Figure Studio after the send.
     if (key === 'sendToFigure') {
       emit(`plugin:${activeId}:params`, { [key]: value });
-      if (canSend) openToolEmbedded(navigate, 'figures', pathname);
+      if (canSendToFigure) openToolEmbedded(navigate, 'figures', pathname);
       return;
     }
     emit(`plugin:${activeId}:params`, { [key]: value });
