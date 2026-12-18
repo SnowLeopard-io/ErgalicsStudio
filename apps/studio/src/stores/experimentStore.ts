@@ -133,6 +133,16 @@ export const useExperimentStore = create<ExperimentStore>((set, get) => ({
     if (get().runs.some((r) => r.id === run.id)) return run; // dedup
     set((s) => ({ runs: [run, ...s.runs].slice(0, 200) }));
     emit(RUN_COMPLETED, { run });
+    // Project suite runs into the shared result pool so Figure Studio's
+    // "source result" picker can bind to them. Lazy import avoids the
+    // experimentStore ↔ resultStore module-init cycle; idempotent per runId
+    // and a no-op for failed / metric-less runs and sources that already
+    // publish their own record.
+    if (!run.failed) {
+      void import('./resultStore').then(({ useResultStore }) => {
+        useResultStore.getState().publishRunResult(run);
+      });
+    }
     // §3.4 auto-commit: mirror the finished run into the project repo
     // (runs/run-<id>.json + index) and commit `run: <label> (source=…)`.
     // Fire-and-forget + internally guarded: never breaks the run itself.

@@ -48,6 +48,20 @@ interface ResultStore {
   /** Fast lookup of the last result id per plugin. */
   latestByPlugin: Record<string, string>;
   publishResult: (args: CreateResultRecordArgs) => ResultRecord;
+  /**
+   * Project a suite RunRecord into a bindable ResultRecord. Idempotent per
+   * runId so a suite that already publishes its own result is never doubled.
+   */
+  publishRunResult: (run: {
+    id: string;
+    source: string;
+    label?: string;
+    params: Record<string, unknown>;
+    inputsHash?: string;
+    metrics: Record<string, number>;
+    metricUnits?: Record<string, string>;
+    seed?: number | null;
+  }) => ResultRecord | null;
   publishMetrics: (pluginId: string, metrics: ScienceMetric[], context?: { params?: Record<string, string | number | boolean>; seed?: number }) => ResultRecord;
   getResult: (resultId: string) => ResultRecord | undefined;
   getLatest: (pluginId: string) => ResultRecord | undefined;
@@ -119,6 +133,36 @@ export const useResultStore = create<ResultStore>((set, get) => ({
     return record;
   },
 
+  publishRunResult: (run) => {
+    // A run with no numeric conclusions has nothing to bind; and sources that
+    // mint their own ResultRecord (sweep aggregate, industrial FEM solve)
+    // must not be doubled. Those publish without a runId, so the check below
+    // alone cannot catch them — skip them explicitly.
+    if (run.source === 'sweep' || run.source === 'industrial') return null;
+    const numeric = Object.entries(run.metrics).filter(
+      ([, value]) => typeof value === 'number' && Number.isFinite(value),
+    );
+    if (numeric.length === 0) return null;
+    if (get().records.some((r) => r.runId === run.id)) {
+      return get().records.find((r) => r.runId === run.id) ?? null;
+    }
+    return get().publishResult({
+      pluginId: `suite.${run.source}`,
+      pluginVersion: '1',
+      runId: run.id,
+      ...(run.inputsHash ? { dataHash: run.inputsHash } : {}),
+      params: run.params,
+      ...(run.seed !== null && run.seed !== undefined ? { seed: run.seed } : {}),
+      metrics: numeric.map(([key, value]) => ({
+        key,
+        label: run.label ? `${run.label} · ${key}` : key,
+        value: value as number,
+        display: String(Number((value as number).toPrecision(6))),
+        ...(run.metricUnits?.[key] ? { unit: run.metricUnits[key] } : {}),
+      })),
+    });
+  },
+
   /**
    * Adapter for the existing `setScienceOutputs` bus: every plugin that
    * publishes metrics gets a ResultRecord without changing plugin code.
@@ -164,12 +208,32 @@ let boundProjectId: string | null = null;
 function reconcileProject(project: Project | null): void {
   const incoming = project?.state.results ?? [];
   const projectId = project?.id ?? null;
-  if (!project || boundProjectId !== projectId) {
+  const current = useResultStore.getState().records;
+  const previousBound = boundProjectId;
+  if (!project) {
+    boundProjectId = null;
+    useResultStore.getState().syncFromProject([]);
+    return;
+  }
+  if (boundProjectId !== projectId) {
     boundProjectId = projectId;
+    // Records minted before any project existed (first-run plugin runs, the
+    // 30-second debut, user-created demos) live only in the mirror. When the
+    // first project is created, adopt them into its snapshot instead of
+    // dropping them — otherwise the result picker shows zero records even
+    // though the user just ran several computations. Only a genuinely fresh
+    // binding (previousBound === null) adopts; switching between two real
+    // projects must never carry one project's records into the other.
+    if (previousBound === null && incoming.length === 0 && current.length > 0) {
+      useProjectStore.setState({
+        project: { ...project, state: { ...project.state, results: [...current] } },
+      });
+      useProjectStore.getState().setDirty(true);
+      return;
+    }
     useResultStore.getState().syncFromProject(incoming);
     return;
   }
-  const current = useResultStore.getState().records;
   const ids = new Set(incoming.map((r) => r.resultId));
   const extras = current.filter((r) => !ids.has(r.resultId));
   if (extras.length === 0) {

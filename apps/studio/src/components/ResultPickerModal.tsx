@@ -6,13 +6,16 @@
 // feels identical to choosing a project data file.
 // ==========================================================================
 
-import { Checkbox } from '@ergalics/ui';
+import { Button, Checkbox } from '@ergalics/ui';
 import { useEffect, useMemo, useState } from 'react';
 import { useT, useLocale } from '@/i18n';
+import { useAppStore } from '@/stores/appStore';
 import { FilesManagerModal } from './FilesManagerModal';
 import { FilePickerPanel, type FilePickerColumn } from './FilePicker';
 import { useResultStore } from '@/stores/resultStore';
 import { usePluginStore } from '@/stores/pluginStore';
+import { getTool } from '@/pages/research/toolRegistry';
+import { tdl } from '@/i18n';
 
 /** Sentinel item id for "no result — manual data". */
 const MANUAL = '__manual__';
@@ -30,6 +33,7 @@ export function ResultPickerModal({ open, value, onChoose, onClose }: ResultPick
   const { locale } = useLocale();
   const records = useResultStore((s) => s.records);
   const registry = usePluginStore((s) => s.registry);
+  const showPluginCanvas = useAppStore((s) => s.showPluginCanvas);
   const [showAll, setShowAll] = useState(false);
 
   // Each panel opens with the compact "latest per plugin" view. The toggle is
@@ -41,7 +45,15 @@ export function ResultPickerModal({ open, value, onChoose, onClose }: ResultPick
   const columns = useMemo<FilePickerColumn[]>(() => {
     const nameOf = (pluginId: string) => {
       const entry = registry.find((e) => e.id === pluginId);
-      return entry?.nameI18n?.[locale] ?? entry?.name ?? pluginId;
+      if (entry) return entry.nameI18n?.[locale] ?? entry.name ?? pluginId;
+      // Suite-generated records use the `suite.<tool-id>` namespace; resolve
+      // them through the shared capability registry so the picker shows a
+      // real suite name instead of an internal id.
+      if (pluginId.startsWith('suite.')) {
+        const tool = getTool(pluginId.slice('suite.'.length));
+        if (tool) return tdl(locale, tool.titleKey);
+      }
+      return pluginId;
     };
     // Newest first. The picker defaults to one row per plugin: repeated
     // development runs leave dozens of historical records per plugin, and a
@@ -121,6 +133,11 @@ export function ResultPickerModal({ open, value, onChoose, onClose }: ResultPick
           />
           <span>{t('figure.source_picker_show_all', { count: records.length })}</span>
         </label>
+        {records.length === 0 && (
+          <Button size="sm" onClick={() => { onClose(); showPluginCanvas(); }}>
+            {t('figure.source_picker_go_run')}
+          </Button>
+        )}
       </div>
       <FilePickerPanel
         columns={columns}
