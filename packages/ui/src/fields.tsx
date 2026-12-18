@@ -4,10 +4,8 @@ import type { ComponentPropsWithRef } from 'react';
 type StyledControl = { unstyled?: boolean };
 export type InputProps = ComponentPropsWithRef<'input'> & StyledControl;
 export type TextareaProps = ComponentPropsWithRef<'textarea'> & StyledControl;
-export type SelectProps = ComponentPropsWithRef<'select'> & StyledControl & {
-  /** Use the OS arrow when a control shares the plain input surface. */
-  nativeArrow?: boolean;
-};
+// `Select` and `SelectProps` now live in ./select (a Base UI-powered custom
+// dropdown). Re-exported below so existing `@ergalics/ui` imports are stable.
 
 function controlClass(base: string, className: string | undefined, unstyled?: boolean) {
   return unstyled ? className : className ? `${base} ${className}` : base;
@@ -22,10 +20,8 @@ export function Textarea({ unstyled, className, ...props }: TextareaProps) {
   return <textarea {...props} className={controlClass('input', className, unstyled)} />;
 }
 
-/** Preserve native option/optgroup, keyboard, form, and mobile picker semantics. */
-export function Select({ unstyled, nativeArrow, className, ...props }: SelectProps) {
-  return <select {...props} className={controlClass(nativeArrow ? 'input' : 'select', className, unstyled)} />;
-}
+export { Select, extractOptionDefs, needsNativeSelect } from './select';
+export type { SelectProps, SelectOptionDef } from './select';
 
 // Keep a single native, focusable input. Studio labels, touch input, and range
 // handlers rely on checked/valueAsNumber and the original event target.
