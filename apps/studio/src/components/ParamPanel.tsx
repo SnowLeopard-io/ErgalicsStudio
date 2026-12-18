@@ -12,14 +12,17 @@ import {
 import { useT } from '@/i18n';
 import { conversionFactor, dimsMatch, parseUnitExpr, UNIT_NAMES } from '@/core/units/quantity';
 import { SEND_TO_SUITE_PREFIX } from './HandoffUI';
-import { getTool } from '@/pages/research/toolRegistry';
+import { capabilityRegistry } from '@/core/capabilities/registry';
 
 /** The injected suite buttons reuse the Figure Studio action row styling,
- *  including its leading glyph. */
+ *  including its leading glyph. Icons come from the capability descriptor so
+ *  invoke-only suites (e.g. the FEA solver) are covered too — the legacy
+ *  tool registry only lists capabilities with a UI facet. */
 function suiteSendIcon(key: string) {
   if (!key.startsWith(SEND_TO_SUITE_PREFIX)) return null;
-  const tool = getTool(key.slice(SEND_TO_SUITE_PREFIX.length));
-  return tool ? <ToolIcon kind={tool.icon} size={14} /> : null;
+  const id = key.slice(SEND_TO_SUITE_PREFIX.length);
+  const icon = capabilityRegistry.get(id)?.icon;
+  return icon ? <ToolIcon kind={icon} size={14} /> : null;
 }
 
 interface ParamPanelProps {
@@ -308,6 +311,7 @@ function Control({
         <Button
           data-param-key={def.key}
           variant={def.variant === 'danger' || def.variant === 'primary' ? def.variant : 'default'}
+          disabled={def.disabled}
           onClick={() => emit({ action: def.action ?? def.key })}
         >
           {def.key === 'detect' && <PlayIcon size={14} />}

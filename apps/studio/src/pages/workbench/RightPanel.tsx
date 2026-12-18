@@ -37,6 +37,10 @@ import { formatEngineering } from '@/core/engineering/materials';
 import { metricLabel } from '@/pages/industrial/labels';
 import { emit, on, type BusSubscription } from '@ergalics/plugin-sdk';
 import type { ParamDefinition } from '@ergalics/plugin-sdk';
+import {
+  getScienceOutputs,
+  subscribeScienceOutputs,
+} from '@ergalics/plugin-sdk/bridges';
 import { usePanelWidth } from '@/hooks/usePanelWidth';
 import { useSurfaceChrome } from '@/stores/surfaceChromeStore';
 import { useIndustrialChrome } from '@/stores/industrialChromeStore';
@@ -262,25 +266,48 @@ export function RightPanel() {
   );
   const handoffResultId = useResultStore((s) => (activeId ? s.latestByPlugin[activeId] : undefined));
 
+  // "Has a live result" must follow the canvas: science outputs are cleared the
+  // moment the plugin has no data, while the result/artifact records are
+  // persistent and linger after a reset. Subscribing to the output bus is what
+  // makes the send group grey out in the empty state instead of staying live.
+  const scienceOutputs = useSyncExternalStore(
+    subscribeScienceOutputs,
+    getScienceOutputs,
+    getScienceOutputs,
+  );
+  const hasLiveResult = activeId
+    ? Boolean(scienceOutputs[activeId]?.metrics?.length)
+    : false;
+
   // Each destination becomes an ordinary `button` param injected right after
   // "sendToFigure", so it inherits the exact same row, width and styling.
   const handoffActions = useMemo<SuiteHandoffTarget[]>(
     () => suiteHandoffTargets(activeArtifact, activeId),
     [activeArtifact, activeId],
   );
+  // One signal for the whole "send to" group: the plugin's own Figure Studio
+  // action and the injected suite actions are enabled together, and all grey
+  // out together while there is still no computable result.
+  const canSend = hasLiveResult;
   const panelParams = useMemo<ParamDefinition[]>(() => {
-    if (!handoffActions.length) return params;
-    const index = params.findIndex((p) => p.key === 'sendToFigure');
-    if (index < 0) return params;
+    // Grey out the plugin's own "Send to Figure Studio" action in the empty
+    // state so it does not sit alone as the only enabled send button.
+    const base = params.map((p) =>
+      p.key === 'sendToFigure' ? { ...p, disabled: !canSend } : p,
+    );
+    if (!handoffActions.length) return base;
+    const index = base.findIndex((p) => p.key === 'sendToFigure');
+    if (index < 0) return base;
     const injected: ParamDefinition[] = handoffActions.map((action) => ({
       key: `${SEND_TO_SUITE_PREFIX}${action.id}`,
       label: t('handoff.send_to_named', { name: action.name }),
       type: 'button',
       variant: 'default',
       action: action.id,
+      disabled: !canSend,
     }));
-    return [...params.slice(0, index + 1), ...injected, ...params.slice(index + 1)];
-  }, [params, handoffActions, t]);
+    return [...base.slice(0, index + 1), ...injected, ...base.slice(index + 1)];
+  }, [params, handoffActions, t, canSend]);
 
   // ---- 用插件打开 ----
   // 预览文件时，声明了该扩展名的插件在右栏列成一张表。原先这排按钮横在
@@ -439,6 +466,14 @@ export function RightPanel() {
           openToolEmbedded(navigate, target, pathname);
         }
       });
+      return;
+    }
+    // The plugin owns its own Figure Studio action (it draws via the figure
+    // bridge). Keep that behaviour, but make the navigation consistent with
+    // every other "send to suite" action: open Figure Studio after the send.
+    if (key === 'sendToFigure') {
+      emit(`plugin:${activeId}:params`, { [key]: value });
+      if (canSend) openToolEmbedded(navigate, 'figures', pathname);
       return;
     }
     emit(`plugin:${activeId}:params`, { [key]: value });

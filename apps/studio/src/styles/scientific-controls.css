@@ -203,6 +203,14 @@
   background: transparent;
 }
 
+/* Send actions stay visible in an empty state but read as clearly inactive —
+   the generic `.btn:disabled` fade is too subtle on the transparent row. */
+.param-panel .field[data-control='button'] :is([data-param-key='sendToFigure'], [data-param-key^='sendToSuite:']):disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+  color: var(--color-text-tertiary, var(--color-text-secondary));
+}
+
 /* A narrow sidebar stacks sliders, long values keep their full precision. */
 @container (min-width: 220px) {
   .param-panel > .field[data-control='range'] {

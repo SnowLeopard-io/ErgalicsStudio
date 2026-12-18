@@ -29,7 +29,10 @@ import {
   registerResearchArtifactHost,
 } from '../apps/studio/src/core/researchArtifacts';
 import { artifactToCsv } from '../apps/studio/src/core/artifactCsv';
-import { TOOL_REQUIREMENTS } from '../apps/studio/src/components/HandoffUI';
+import {
+  TOOL_REQUIREMENTS,
+  suiteHandoffTargets,
+} from '../apps/studio/src/components/HandoffUI';
 import type { PluginApi } from '@ergalics/plugin-sdk';
 
 function mockApi(text = ''): PluginApi {
@@ -122,6 +125,45 @@ describe('research handoff', () => {
     expect(ids).toContain('figures');
     expect(ids).toContain('signal');
     expect(ids).toContain('uncertainty');
+  });
+
+  it('the panel offers a short curated suite group, greyed out in the empty state', () => {
+    ensureBuiltinCapabilities();
+    const producer = 'example.stats-regression';
+    // No artifact / no result yet: the same curated group stays visible but
+    // every action is disabled, so destinations are discoverable yet inert.
+    const empty = suiteHandoffTargets(undefined, producer);
+    expect(empty.length).toBeGreaterThan(0);
+    expect(empty.length).toBeLessThanOrEqual(9);
+    expect(empty.every((t) => t.disabled)).toBe(true);
+    // Only curated research suites — no engineering / plumbing tools.
+    const ids = empty.map((t) => t.id);
+    expect(ids).not.toContain('figures'); // already has its own panel action
+    expect(ids).not.toContain('fem.solve');
+    expect(ids).not.toContain('sql');
+    expect(ids).toContain('analysis');
+    expect(ids).toContain('uncertainty');
+    expect(ids).toContain('report');
+    // Every destination carries an i18n display name and an icon, including
+    // invoke-only suites that are absent from the UI tool registry.
+    for (const target of empty) {
+      expect(target.name).not.toMatch(/^tool\./);
+      expect(target.name.length).toBeGreaterThan(0);
+    }
+    expect(empty.find((t) => t.id === 'model-lab')?.icon).toBeTruthy();
+  });
+
+  it('an artifact enables only the compatible subset of the curated group', () => {
+    ensureBuiltinCapabilities();
+    const producer = 'example.stats-regression';
+    const artifact = tableArtifact('a1', [
+      { name: 'x', role: 'x' },
+      { name: 'y', role: 'y' },
+    ], [[1, 2], [2, 4], [3, 6], [4, 8]]);
+    const ready = suiteHandoffTargets(artifact, producer);
+    expect(ready.length).toBeGreaterThan(0);
+    expect(ready.every((t) => !t.disabled)).toBe(true);
+    expect(ready.map((t) => t.id)).toContain('model-lab');
   });
 
   it('a model-lab style target only accepts an artifact with x and y roles', () => {
