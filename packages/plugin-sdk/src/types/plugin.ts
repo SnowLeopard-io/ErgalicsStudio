@@ -111,6 +111,18 @@ export interface PluginManifest {
    */
   accepts?: ArtifactKind[];
   emits?: ArtifactKind[];
+  /**
+   * Computation-only plugin: its result is produced from parameters alone,
+   * with no dataset to bind and no scientific metrics to publish (e.g.
+   * parameter-driven simulations, generative or visualisation tools). The
+   * host treats a rendered figure as a valid result for these plugins, so a
+   * figure export stays enabled without a scienceOutput publish, while
+   * research-suite destinations remain governed by artifact compatibility.
+   * This avoids fabricating metrics (and spurious ResultRecords) purely to
+   * unlock an export. The name is deliberately about the plugin's nature,
+   * not a specific destination, so more suites may honour it later.
+   */
+  computationOnly?: boolean;
   /** Package signature (FR-05). Absent = unsigned. */
   signature?: PluginSignature;
   /**

@@ -19,6 +19,9 @@ export const waveManifest: PluginManifest = {
   },
   license: 'MIT',
   entry: 'example.wave',
+  // Parameter-driven computation: the figure is the result, with no
+  // dataset and no routine scienceOutput publish; keep figure export live.
+  computationOnly: true,
   category: 'scientific',
   icon: '◎',
   formats: [

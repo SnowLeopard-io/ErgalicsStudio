@@ -21,6 +21,9 @@ export const solarManifest: PluginManifest = {
   license: 'MIT',
   entry: 'example.geo-solar',
   category: 'scientific',
+  // Parameter-driven calculation (latitude/longitude/date → curves): the
+  // figure is the result, no dataset required and no routine scienceOutput.
+  computationOnly: true,
   research: {
     tier: 'research',
     units: { declination: 'deg', elevation: 'deg', dayLength: 'h', radiation: 'MJ/m²/d', equationOfTime: 'min' },

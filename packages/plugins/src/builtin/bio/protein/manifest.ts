@@ -19,6 +19,9 @@ export const proteinManifest: PluginManifest = {
   },
   license: 'MIT',
   entry: 'example.protein',
+  // Parameter-driven computation: the figure is the result, with no
+  // dataset and no routine scienceOutput publish; keep figure export live.
+  computationOnly: true,
   research: {
     tier: 'research',
     benchmarks: ['ppi-topology-closed-form', 'ppi-enrichment-hypergeometric'],

@@ -16,6 +16,9 @@ export const chemReactionManifest: PluginManifest = {
   },
   license: 'MIT',
   entry: 'example.chem-reaction',
+  // Parameter-driven computation: the figure is the result, with no
+  // dataset and no routine scienceOutput publish; keep figure export live.
+  computationOnly: true,
   category: 'scientific',
   sandbox: 'trusted',
   formats: [

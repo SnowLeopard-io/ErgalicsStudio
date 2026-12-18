@@ -17,6 +17,9 @@ export const bioNeuronManifest: PluginManifest = {
   license: 'MIT',
   entry: 'example.bio-neuron',
   category: 'scientific',
+  // Parameter-driven simulation: the figure is the result, with no dataset
+  // and no routine scienceOutput publish (only the benchmark does that).
+  computationOnly: true,
   research: {
     tier: 'research',
     units: { voltage: 'mV', current: 'µA/cm²', conductance: 'mS/cm²' },

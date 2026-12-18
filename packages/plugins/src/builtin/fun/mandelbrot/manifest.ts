@@ -20,6 +20,9 @@ export const mandelbrotManifest: PluginManifest = {
   },
   license: 'MIT',
   entry: 'fun.mandelbrot',
+  // Parameter-driven computation: the figure is the result, with no
+  // dataset and no routine scienceOutput publish; keep figure export live.
+  computationOnly: true,
   category: 'fun',
   icon: '◉',
 };

@@ -19,6 +19,9 @@ export const aiTrainingManifest: PluginManifest = {
   },
   license: 'MIT',
   entry: 'example.ai-training',
+  // Parameter-driven computation: the figure is the result, with no
+  // dataset and no routine scienceOutput publish; keep figure export live.
+  computationOnly: true,
   category: 'scientific',
   sandbox: 'trusted',
   formats: [

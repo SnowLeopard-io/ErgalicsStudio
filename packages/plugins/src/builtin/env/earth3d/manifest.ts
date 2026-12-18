@@ -20,5 +20,8 @@ export const earth3dManifest: PluginManifest = {
   },
   license: 'MIT',
   entry: 'example.env-earth3d',
+  // Parameter-driven computation: the figure is the result, with no
+  // dataset and no routine scienceOutput publish; keep figure export live.
+  computationOnly: true,
   category: 'scientific',
 };

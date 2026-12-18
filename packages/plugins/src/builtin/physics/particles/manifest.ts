@@ -19,6 +19,9 @@ export const particleManifest: PluginManifest = {
   },
   license: 'MIT',
   entry: 'example.particles',
+  // Parameter-driven computation: the figure is the result, with no
+  // dataset and no routine scienceOutput publish; keep figure export live.
+  computationOnly: true,
   formats: [
     { extension: '.dat', mimeTypes: ['application/octet-stream'], description: 'Particle data' },
   ],

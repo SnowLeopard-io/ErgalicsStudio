@@ -19,6 +19,9 @@ export const paletteManifest: PluginManifest = {
   },
   license: 'MIT',
   entry: 'fun.palette',
+  // Parameter-driven computation: the figure is the result, with no
+  // dataset and no routine scienceOutput publish; keep figure export live.
+  computationOnly: true,
   category: 'utility',
   icon: '❖',
 };

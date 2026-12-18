@@ -22,6 +22,9 @@ export const structureManifest: PluginManifest = {
   },
   license: 'MIT',
   entry: 'example.structure',
+  // Parameter-driven computation: the figure is the result, with no
+  // dataset and no routine scienceOutput publish; keep figure export live.
+  computationOnly: true,
   category: 'scientific',
   icon: '⌂',
   formats: [
