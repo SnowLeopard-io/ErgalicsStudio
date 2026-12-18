@@ -10,6 +10,7 @@
 // @vitest-environment jsdom
 
 import { describe, expect, it, vi, beforeEach } from 'vitest';
+import { deferred } from './helpers/deferred';
 
 const runtime = vi.hoisted(() => ({
   runPython: vi.fn(),
@@ -21,22 +22,6 @@ const runtime = vi.hoisted(() => ({
 vi.mock('@/core/pyodide/runtime', () => ({
   createCodeRuntime: () => runtime,
 }));
-
-interface Deferred<T> {
-  promise: Promise<T>;
-  resolve: (v: T) => void;
-  reject: (e: unknown) => void;
-}
-
-function deferred<T>(): Deferred<T> {
-  let resolve!: (v: T) => void;
-  let reject!: (e: unknown) => void;
-  const promise = new Promise<T>((res, rej) => {
-    resolve = res;
-    reject = rej;
-  });
-  return { promise, resolve, reject };
-}
 
 describe('warmPythonRuntime boot generations', () => {
   beforeEach(() => {

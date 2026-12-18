@@ -1,16 +1,11 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { deferred } from '../helpers/deferred';
 import { useBlockStore, FLOW_RUN_FINISHED } from '@/stores/blockStore';
 import { blockRegistry } from '@/blocks/registry';
 import { block } from '../blocks/fixtures';
 import { on } from '@ergalics/plugin-sdk';
 import type { DataValue } from '@ergalics/plugin-sdk/types';
 
-function deferred<T>() {
-  let resolve!: (value: T) => void;
-  let reject!: (reason: unknown) => void;
-  const promise = new Promise<T>((yes, no) => { resolve = yes; reject = no; });
-  return { promise, resolve, reject };
-}
 const empty = { instances: [], connections: [], viewport: { x: 0, y: 0, zoom: 1 } };
 const meta = block({
   id: 'test.lifecycle.slow', category: 'data_source', inputs: [],

@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { deferred } from '../helpers/deferred';
 import { useChunkStore } from '@/stores/chunkStore';
 import { previewSample } from '@/core/chunked/reader';
 import { DATA_INGESTED, on } from '@ergalics/plugin-sdk';
@@ -11,11 +12,6 @@ vi.mock('@/core/chunked/reader', async (original) => {
   const actual = await original<typeof import('@/core/chunked/reader')>();
   return { ...actual, previewSample: vi.fn(actual.previewSample) };
 });
-function deferred<T>() {
-  let resolve!: (value: T) => void;
-  const promise = new Promise<T>((done) => { resolve = done; });
-  return { promise, resolve };
-}
 function file(content: string): FileEntry {
   return { id: 'test.file', name: 'data.csv', content, size: content.length, mimeType: 'text/csv', format: 'csv' };
 }

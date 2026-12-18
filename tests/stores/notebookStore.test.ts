@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { deferred } from '../helpers/deferred';
 import { useProjectStore } from '@/stores/projectStore';
 import { useNotebookStore } from '@/stores/notebookStore';
 import { createEmptyProject, type Project } from '@/types/project';
@@ -24,13 +25,6 @@ vi.mock('@/core/storage', () => ({
   getProject: vi.fn(), listProjects: vi.fn(async () => []), saveRun: vi.fn(async () => {}),
   listRuns: vi.fn(async () => []), deleteRun: vi.fn(), deleteRunsByProject: vi.fn(),
 }));
-
-function deferred<T>() {
-  let resolve!: (value: T) => void;
-  let reject!: (error: unknown) => void;
-  const promise = new Promise<T>((yes, no) => { resolve = yes; reject = no; });
-  return { promise, resolve, reject };
-}
 
 function execution(stdout = ''): KernelExecution {
   return {

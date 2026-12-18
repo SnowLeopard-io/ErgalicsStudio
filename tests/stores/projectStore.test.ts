@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { deferred } from '../helpers/deferred';
 import { createEmptyProject, type Project } from '@/types/project';
 import { getProject, listProjects, saveProject } from '@/core/storage';
 import { listProjectFiles, setProjectFiles } from '@/core/dataFiles';
@@ -23,13 +24,6 @@ vi.mock('@/core/storage', () => ({
   getProject: vi.fn(), saveProject: vi.fn(), listProjects: vi.fn(),
   deleteProject: vi.fn(), deleteRunsByProject: vi.fn(),
 }));
-
-function deferred<T>() {
-  let resolve!: (value: T) => void;
-  let reject!: (reason: unknown) => void;
-  const promise = new Promise<T>((yes, no) => { resolve = yes; reject = no; });
-  return { promise, resolve, reject };
-}
 
 function slowFile(name: string, content: Promise<string>): File {
   const file = new File([], name, { type: 'text/plain' });

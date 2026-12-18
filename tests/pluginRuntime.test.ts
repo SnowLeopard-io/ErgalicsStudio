@@ -2,6 +2,7 @@
 // cache, and the pluginStore lifecycle fixes (unload → deactivate, snapshot
 // resilience, run history).
 import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { deferred } from './helpers/deferred';
 import { logger, configureLogger } from '@ergalics/plugin-sdk';
 import {
   createPluginCache,
@@ -44,12 +45,6 @@ function manifest(id: string): PluginManifest {
 
 interface Probe {
   events: string[];
-}
-
-function deferred<T>() {
-  let resolve!: (value: T) => void;
-  const promise = new Promise<T>((done) => { resolve = done; });
-  return { promise, resolve };
 }
 
 /** A minimal plugin that records lifecycle calls. */
