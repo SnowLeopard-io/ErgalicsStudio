@@ -18,14 +18,6 @@ import { sendSpecToFigure } from '../research/researchUi';
 
 type ChartType = 'box' | 'violin' | 'qq' | 'error' | 'regression' | 'density' | 'dual';
 
-const SAMPLE = `group,x,y,y2
-A,1.1,2.0,10
-A,1.9,3.4,20
-A,3.2,4.1,31
-B,1.2,5.2,12
-B,2.4,5.8,25
-B,3.7,7.1,37`;
-
 function parseTable(text: string): string[][] {
   return text.split(/\r?\n/).map((line) => line.split(',').map((cell) => cell.trim())).filter((row) => row.some(Boolean));
 }
@@ -49,7 +41,10 @@ function numeric(rows: string[][], column: number): number[] {
 
 export function PublicationChartsPanel() {
   const t = useT();
-  const [text, setText] = useState(SAMPLE);
+  // Start empty: an example chart rendered on arrival makes a freshly loaded
+  // template look like its dataset was already analysed. The user pastes their
+  // own CSV (or the suite's selected data) to produce a chart.
+  const [text, setText] = useState('');
   const [type, setType] = useState<ChartType>('box');
   const [animating, setAnimating] = useState(false);
 
@@ -130,7 +125,6 @@ export function PublicationChartsPanel() {
     <section className="analysis-section">
       <h4 className="share-section-title">
         {t('analysis.pubcharts.title')}
-        {text === SAMPLE && <span className="analysis-note">{t('analysis.pubcharts.exampleLabel')}</span>}
       </h4>
       <div className="analysis-actions">
         <label className="research-field">
@@ -145,6 +139,7 @@ export function PublicationChartsPanel() {
       <Textarea
         rows={5}
         aria-label={t('analysis.pubcharts.input')}
+        placeholder={t('analysis.pubcharts.input')}
         value={text}
         onChange={(e) => setText(e.target.value)}
       />

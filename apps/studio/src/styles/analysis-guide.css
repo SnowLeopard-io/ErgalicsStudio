@@ -17,6 +17,8 @@
   width: var(--tour-width);
   display: flex;
   flex-direction: column;
+  min-width: 0;
+  overflow-x: hidden;
   padding: var(--tour-pad);
   background: var(--color-bg-secondary);
   border-inline-start: 1px solid var(--color-border);
@@ -68,11 +70,15 @@
 .template-tour-body {
   flex: 1;
   min-height: 0;
+  min-width: 0;
   overflow: auto;
   padding-block: var(--tour-pad);
   line-height: 1.8;
   color: var(--color-text-secondary);
+  /* Long unbroken tokens (file names, g = 2h/t², code) must wrap inside the
+     panel instead of widening it beyond the viewport. */
   overflow-wrap: anywhere;
+  word-break: break-word;
 }
 
 .template-tour-body p { margin: 0; }
@@ -89,12 +95,20 @@
 .template-tour-fields > div {
   border-bottom: 1px solid var(--color-border);
   padding-block: var(--space-2);
+  min-width: 0;
+}
+
+.template-tour-fields dt,
+.template-tour-fields dd {
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 
 .template-tour-fields dd {
   margin: 0;
   font-weight: 600;
   color: var(--color-text-primary);
+  text-align: right;
 }
 
 .template-tour-apparatus { margin: var(--space-5) 0 0; }
