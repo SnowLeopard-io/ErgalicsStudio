@@ -21,7 +21,7 @@
 
 import type { PlotSpec, PlotSeries } from '@ergalics/plugin-sdk/plot';
 import { payloadOf, type ResearchArtifact } from '@ergalics/plugin-sdk/types';
-import { getLocale } from '@/i18n';
+import { getLocale, t } from '@/i18n';
 import { useFigureStore } from '@/stores/figureStore';
 import { useProjectStore } from '@/stores/projectStore';
 import { useAppStore } from '@/stores/appStore';
@@ -147,7 +147,7 @@ export async function executeHandoff(artifact: ResearchArtifact, target: string)
   if (action === 'figure') {
     const spec = specFromArtifact(artifact);
     if (!spec) {
-      const message = zh ? '没有可绘制的数据，无法发送到图表工作台。' : 'No plottable data to send to Figure Studio.';
+      const message = t('handoff.exec.no_plottable');
       notify('warning', message);
       return { ok: false, action, detail: message };
     }
@@ -157,21 +157,21 @@ export async function executeHandoff(artifact: ResearchArtifact, target: string)
       let sheetId = store.activeSheetId;
       if (!sheetId || !sheets.some((s) => s.id === sheetId)) sheetId = store.createSheet(spec.title);
       if (!sheetId) {
-        const message = zh ? '请先打开一个项目，再发送到图表工作台。' : 'Open a project before sending to Figure Studio.';
+        const message = t('handoff.exec.open_project_figure');
         notify('warning', message);
         return { ok: false, action, detail: message };
       }
       const caption = artifact.warnings?.length
-        ? `${artifact.title?.[zh ? 'zh' : 'en'] ?? ''} ${zh ? '（含注意项）' : '(with warnings)'}`.trim()
+        ? `${artifact.title?.[zh ? 'zh' : 'en'] ?? ''} ${t('handoff.exec.with_warnings')}`.trim()
         : undefined;
       if (caption) store.updateSheet(sheetId, { caption });
       store.addPanel(sheetId, spec, { sourceResultId: artifact.provenance.resultId ?? null });
       store.setActive(sheetId);
-      const message = zh ? '已在该图表中新增面板。' : 'Added a panel to Figure Studio.';
+      const message = t('handoff.exec.panel_added');
       notify('success', message);
       return { ok: true, action, detail: message, sheetId };
     } catch (error) {
-      const message = zh ? '发送到图表工作台失败。' : 'Failed to send to Figure Studio.';
+      const message = t('handoff.exec.figure_failed');
       notify('error', `${message} ${error instanceof Error ? error.message : String(error)}`);
       return { ok: false, action, detail: message };
     }
@@ -190,7 +190,7 @@ export async function executeHandoff(artifact: ResearchArtifact, target: string)
              [i, ...series.series.map((s) => s.points[i]?.y ?? '')].join(','))].join('\n')
         : '';
     if (!csv) {
-      const message = zh ? '该结果没有可导入的表格数据。' : 'This result carries no tabular data to import.';
+      const message = t('handoff.exec.no_table');
       notify('warning', message);
       return { ok: false, action, detail: message };
     }
@@ -201,7 +201,7 @@ export async function executeHandoff(artifact: ResearchArtifact, target: string)
       // registry on mount, so navigating earlier would show an empty picker.
       const dataFileId = await useProjectStore.getState().addDataFile(file).catch(() => null);
       if (!dataFileId) {
-        const message = zh ? '请先打开一个项目，再导入数据。' : 'Open a project before importing data.';
+        const message = t('handoff.exec.open_project_import');
         notify('warning', message);
         return { ok: false, action, detail: message };
       }
@@ -209,11 +209,11 @@ export async function executeHandoff(artifact: ResearchArtifact, target: string)
       // exact file. Without this, example-data handoffs leave its picker
       // empty even though the CSV is now in the project.
       requestOpenFile(name, target);
-      const message = zh ? `已将数据导入为 ${name}。` : `Imported data as ${name}.`;
+      const message = t('handoff.exec.imported', { name });
       notify('success', message);
       return { ok: true, action, detail: message, dataFileId };
     } catch (error) {
-      const message = zh ? '导入数据失败。' : 'Failed to import data.';
+      const message = t('handoff.exec.import_failed');
       notify('error', `${message} ${error instanceof Error ? error.message : String(error)}`);
       return { ok: false, action, detail: message };
     }
@@ -221,7 +221,7 @@ export async function executeHandoff(artifact: ResearchArtifact, target: string)
 
   // publish-result: the queue already carries the result id; nothing else to
   // materialise. The receiving page reads it on mount.
-  const message = zh ? '已发送结果记录。' : 'Sent the result record.';
+  const message = t('handoff.exec.result_sent');
   notify('info', message);
   return { ok: true, action, detail: message };
 }
