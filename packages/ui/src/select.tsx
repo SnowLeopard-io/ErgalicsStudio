@@ -152,20 +152,22 @@ export function Select({ children, className, nativeArrow, disabled, value, onCh
         aria-label={ariaLabel as string | undefined}
       >
         <BaseSelect.Value className="ui-select-value" />
-        <BaseSelect.Icon className="ui-select-chevron" aria-hidden="true">
-          <svg viewBox="0 0 16 16" width="12" height="12" fill="none" aria-hidden="true">
-            <path
-              d="M4 6l4 4 4-4"
-              stroke="currentColor"
-              strokeWidth="1.6"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            />
-          </svg>
-        </BaseSelect.Icon>
+        {/* Base UI renders a literal "▼" as the icon's default child; drop it so
+            the CSS chevron below is the only arrow on the trigger. */}
+        <BaseSelect.Icon className="ui-select-chevron" aria-hidden="true">{null}</BaseSelect.Icon>
       </BaseSelect.Trigger>
       <BaseSelect.Portal>
-        <BaseSelect.Positioner className="ui-select-positioner" sideOffset={4} collisionPadding={8}>
+        {/* Always drop below the trigger like a native select: never flip to
+            the top when the control sits near the viewport bottom, and don't
+            overlap the trigger to align the selected item. */}
+        <BaseSelect.Positioner
+          className="ui-select-positioner"
+          side="bottom"
+          alignItemWithTrigger={false}
+          sideOffset={4}
+          collisionPadding={8}
+          collisionAvoidance={{ side: 'shift', align: 'shift', fallbackAxisSide: 'none' }}
+        >
           <BaseSelect.Popup className={({ transitionStatus }) => [
             'menu',
             'ui-select-popup',

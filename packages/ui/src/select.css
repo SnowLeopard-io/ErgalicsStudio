@@ -47,35 +47,32 @@
 
 .ui-select-chevron {
   flex: 0 0 auto;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 14px;
-  height: 14px;
-  color: var(--color-text-tertiary);
+  width: 0;
+  height: 0;
+  border-left: 4px solid transparent;
+  border-right: 4px solid transparent;
+  border-top: 5px solid var(--color-text-tertiary);
   transition: transform var(--transition-fast);
-}
-
-.ui-select-chevron svg {
-  display: block;
-  width: 12px;
-  height: 12px;
 }
 
 .ui-select-trigger[data-open] .ui-select-chevron {
   transform: rotate(180deg);
 }
 
-/* Compact variant used where the native control previously shared the plain
-   input surface (`nativeArrow`, often with `input-sm`). */
+/* `nativeArrow` call sites previously rendered a native select with the plain
+   `.input` surface. Keep that exact box (7px 10px) so dense forms do not
+   shrink after the migration to the custom Select. */
 .ui-select-input.ui-select-trigger {
-  padding: 5px 8px;
+  padding: 7px 10px;
 }
 
 /* ---- popup: reuses the shared menu surface from overlays.css ---- */
 
+/* Above every in-app overlay (modal 2000, command palette 2600, gutter and
+   touch menus 3000) so an open dropdown is never covered — but below the boot
+   failure screen (9999), which must always win. */
 .ui-select-positioner {
-  z-index: 1100;
+  z-index: 3200;
 }
 
 .ui-select-positioner .ui-select-popup {

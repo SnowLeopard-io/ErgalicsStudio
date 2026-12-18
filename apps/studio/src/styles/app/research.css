@@ -1343,7 +1343,11 @@
   border-bottom: 1px solid var(--color-border);
 }
 
-.research-toolbar .input {
+/* `nativeArrow` selects used to carry the plain `.input` class; the custom
+   trigger uses `ui-select-input` instead, so include it to keep compact
+   toolbar controls instead of stretching every dropdown across the row. */
+.research-toolbar .input,
+.research-toolbar .ui-select-input {
   max-width: 220px;
 }
 
