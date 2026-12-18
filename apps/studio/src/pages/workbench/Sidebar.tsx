@@ -144,7 +144,7 @@ export function Sidebar() {
 
   /** Activating a plugin hands the canvas back to it: switch to the plugin
    *  tab. Open file/suite tabs stay in the strip and can be switched back. */
-  const showPluginCanvas = () => useAppStore.getState().showPluginCanvas();
+  const showPluginCanvas = (pluginId?: string) => useAppStore.getState().showPluginCanvas(pluginId);
 
   useEffect(() => {
     void useProjectStore.getState().loadRecent();
@@ -542,7 +542,9 @@ export function Sidebar() {
                         title={`${entry.name} ${entry.version}`}
                         onClick={() => {
                           void activate(entry.id);
-                          showPluginCanvas();
+                          // Pass the id so canvas auto-restore cannot bring
+                          // back the suite's old plugin over this click.
+                          showPluginCanvas(entry.id);
                         }}
                       >
                         <span className="plugin-icon"><PluginIcon id={entry.id} fallback={entry.icon} /></span>

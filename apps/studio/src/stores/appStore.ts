@@ -198,13 +198,23 @@ function bindSurfaceTabSession(tab: CanvasTab | undefined): void {
   });
 }
 
+/** Monotonic user-intent token for the shared plugin canvas. A lazy
+ *  deactivation only applies if no newer "show plugin canvas" intent arrived
+ *  while its dynamic import was pending — otherwise a suite switch followed
+ *  by a sidebar click could deactivate the plugin the user just chose. */
+let canvasIntentSeq = 0;
+
 /** Stop the active plugin, if any. Lazy import keeps appStore free of a
  *  pluginStore cycle. Fire-and-forget: callers never need the result. The
  *  plugin id is remembered (`lastActivePluginId`) so the canvas plugin tab
  *  can bring it back when the user switches to it. */
 function deactivatePluginLazy(): void {
+  const seq = ++canvasIntentSeq;
   void import('./pluginStore')
     .then((m) => {
+      // A newer click (sidebar item, plugin canvas tab, standard mode) has
+      // superseded this deactivation; applying it would empty the canvas.
+      if (seq !== canvasIntentSeq) return;
       const ps = m.usePluginStore.getState();
       if (!ps.activeId) return;
       useAppStore.setState({ lastActivePluginId: ps.activeId });
@@ -360,8 +370,10 @@ interface AppStore {
   /** Activate a tab by key (no-op if the tab is not open). */
   activateTab: (key: string) => void;
   /** Show the plugin canvas: clears the active tab without closing any tab —
-   *  open file/suite tabs stay in the strip and can be switched back to. */
-  showPluginCanvas: () => void;
+   *  open file/suite tabs stay in the strip and can be switched back to.
+   *  Pass a plugin id for a direct sidebar switch: it suppresses the
+   *  auto-restore of the previous plugin while that activation is in flight. */
+  showPluginCanvas: (pluginId?: string) => void;
   /** Brand-click "home": reset the central area to the boot state — every
    *  open tab closes (file blob URLs revoked, editor buffers dropped) and
    *  the plugin canvas deactivates (not remembered for restore), so the
@@ -1015,11 +1027,25 @@ export const useAppStore = create<AppStore>((set, get) => {
    *  open file/suite tabs stay in the strip and can be switched back to. If
    *  the plugin was auto-deactivated while a tab covered it, the last active
    *  plugin is re-activated so the tab actually shows it again. */
-  showPluginCanvas: () => {
+  showPluginCanvas: (pluginId) => {
+    // Claim the canvas for the plugin side, invalidating any lazy deactivation
+    // still waiting on its dynamic import.
+    canvasIntentSeq += 1;
     set({ activeTab: null });
     void import('./pluginStore')
       .then((m) => {
         const ps = m.usePluginStore.getState();
+        // A direct sidebar click already registered this id synchronously;
+        // don't restore an older plugin over it, and don't start a second
+        // activation that would invalidate the chosen one.
+        if (ps.pendingActivationId) {
+          if (pluginId && ps.pendingActivationId !== pluginId) return ps.activate(pluginId);
+          return;
+        }
+        if (pluginId) {
+          if (ps.activeId !== pluginId) return ps.activate(pluginId);
+          return;
+        }
         if (ps.activeId) return;
         const id = get().lastActivePluginId;
         if (!id || !ps.registry.some((e) => e.id === id)) return;

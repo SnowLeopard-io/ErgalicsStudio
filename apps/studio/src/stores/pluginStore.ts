@@ -37,6 +37,13 @@ interface PluginStore {
   registry: PluginRegistryEntry[];
   activeId: string | null;
   /**
+   * Plugin id whose activation was explicitly requested and has not settled
+   * yet. Set synchronously by activate() so a suite-tab deactivation queued a
+   * moment earlier, or showPluginCanvas()'s auto-restore, cannot supersede a
+   * direct user click on the sidebar list.
+   */
+  pendingActivationId: string | null;
+  /**
    * Plugin id that started the in-flight computation (recorded by the api's
    * `setStatus('computing')` wrapper). Lets the UI scope the compute overlay
    * to that plugin's context, and lets a background completion release the
@@ -680,6 +687,7 @@ async function deactivateCurrentPlugin(): Promise<void> {
 export const usePluginStore = create<PluginStore>((set, get) => ({
   registry: [],
   activeId: null,
+  pendingActivationId: null,
   computingId: null,
   canCancelActive: false,
   loadingIds: [],
@@ -817,27 +825,52 @@ export const usePluginStore = create<PluginStore>((set, get) => ({
       logger.warn('plugin', 'cannot activate unloaded plugin', { id });
       return;
     }
-    if (get().activeId === id) return;
-    // This generation uniquely identifies this activation attempt. Every
-    // checkpoint below bails when a newer transition (another activate, a
-    // deactivate from mode switching, an unload) bumped the generation, so an
-    // RPC that resolves late can never publish a superseded activeId.
-    const gen = ++activationGen;
+    // Claim the transition synchronously — before any await. A suite tab's
+    // deactivation may still be queued from an earlier lazy import; bumping
+    // the generation here lets this explicit click win instead of being
+    // superseded by that older transition. The pending id is also read by
+    // appStore so its canvas auto-restore cannot overwrite this choice.
+    activationGen += 1;
+    const gen = activationGen;
+    set({ pendingActivationId: id });
+    const clearPending = () => {
+      if (get().pendingActivationId === id) set({ pendingActivationId: null });
+    };
+    // `activeId` alone is not proof the plugin is still live: a deactivation
+    // interrupted before it cleared the registry flag can leave a stale id.
+    // Only a matching `active` entry makes a re-click a genuine no-op.
+    const isLive = () =>
+      get().activeId === id && get().registry.some((e) => e.id === id && e.active);
+    if (isLive()) {
+      // Already active, but a queued deactivate may still be waiting: the
+      // generation bump above invalidated it, so simply settle the claim.
+      clearPending();
+      return;
+    }
+    // Every checkpoint below bails when a newer transition (another activate,
+    // a deactivate from mode switching, an unload) bumped the generation, so
+    // an RPC that resolves late can never publish a superseded activeId.
     const run = async () => {
-      if (gen !== activationGen) return;
-      if (usePluginStore.getState().activeId === id) return;
-      await deactivateCurrentPlugin();
-      if (gen !== activationGen) return;
-      // Mid-activation window: open the canvas gate for this plugin across
-      // createContext → activate() → render() → param restore, because
-      // `activeId` is published only at the very end of runActivation. The
-      // window must always close (finally) — a leaked id would let a
-      // background plugin paint into the shared canvas forever.
-      activatingIds.add(id);
       try {
-        await runActivation();
+        if (gen !== activationGen) return;
+        if (isLive()) return;
+        await deactivateCurrentPlugin();
+        if (gen !== activationGen) return;
+        // Mid-activation window: open the canvas gate for this plugin across
+        // createContext → activate() → render() → param restore, because
+        // `activeId` is published only at the very end of runActivation. The
+        // window must always close (finally) — a leaked id would let a
+        // background plugin paint into the shared canvas forever.
+        activatingIds.add(id);
+        try {
+          await runActivation();
+        } finally {
+          activatingIds.delete(id);
+        }
       } finally {
-        activatingIds.delete(id);
+        // The claim must be released on every exit, including a superseded
+        // attempt that returns at one of the generation checkpoints.
+        clearPending();
       }
     };
 
@@ -924,6 +957,9 @@ export const usePluginStore = create<PluginStore>((set, get) => ({
         activeId: id,
         registry: s.registry.map((e) => (e.id === id ? { ...e, active: true } : e)),
       }));
+      // An explicit switch is the new canvas-tab restore target, so a later
+      // suite visit brings this plugin back rather than an older one.
+      useAppStore.setState({ lastActivePluginId: id });
       // Persist the switch into the project snapshot immediately (debounced via
       // setDirty). The previous code relied on the next *edit* to save the
       // active plugin — a plain activation+refresh therefore dropped the plugin
