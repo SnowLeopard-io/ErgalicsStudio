@@ -198,6 +198,13 @@ export interface BaseParam {
    * not use it), so the panel only shows controls that actually take effect.
    */
   visibleWhen?: ParamVisibilityRule;
+  /**
+   * Render the associated control greyed out and non-interactive. The host
+   * uses this for context-dependent action buttons (e.g. "send to suite"
+   * actions that need a computed result) so the whole action group stays
+   * visible in an empty state instead of disappearing.
+   */
+  disabled?: boolean;
 }
 
 export interface ParamVisibility {
