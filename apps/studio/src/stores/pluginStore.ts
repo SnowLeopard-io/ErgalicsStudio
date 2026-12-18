@@ -67,6 +67,12 @@ interface PluginStore {
   getAllParams: () => Promise<Record<string, Record<string, unknown>>>;
   /** Load all built-in example plugins once (spec §3.3.1). */
   ensureBuiltinsLoaded: () => Promise<void>;
+  /**
+   * Import and register ONLY this one plugin, so the canvas can activate the
+   * last-used plugin without waiting for the whole sidebar catalogue. The
+   * remaining plugins are loaded later by ensureBuiltinsLoaded().
+   */
+  activatePriorityPlugin: (id: string) => Promise<boolean>;
   /** Restore project state: activate plugin, restore params. */
   restoreState: (projectState: { state?: { activePlugin?: string | null; parameters?: Record<string, Record<string, unknown>> } }) => Promise<void>;
   getFormats: () => { pluginId: string; formats: SupportedFormat[] }[];
@@ -270,6 +276,44 @@ function enqueueLifecycle(task: () => Promise<void> | void): Promise<void> {
  * poisoning every later call with a permanently-rejected promise.
  */
 let builtinsPromise: Promise<void> | null = null;
+/**
+ * Cached, parallel-warmed builtin instances used by the full sidebar
+ * registration. The priority canvas path loads its single module separately
+ * (to avoid waiting for the whole warm); load()'s isLoaded/loadingIds guards
+ * ensure that plugin is only ever registered once.
+ */
+let warmedBuiltins: Promise<(Plugin | null)[]> | null = null;
+
+/**
+ * Parallel-import every autoload builtin module and cache the resulting
+ * instances for the sidebar. The priority (canvas) path deliberately does NOT
+ * wait on this — it imports just the last-used plugin's module. Side-effectful
+ * lifecycle hooks (`init`) still only run in load().
+ */
+function warmBuiltins(): Promise<(Plugin | null)[]> {
+  if (warmedBuiltins) return warmedBuiltins;
+  warmedBuiltins = (async () => {
+    const { BUILTIN_PLUGINS } = await import('@/core/plugin-host/pack-registry');
+    const autoloadable = BUILTIN_PLUGINS.filter((info) => info.autoload !== false);
+    return Promise.all(
+      autoloadable.map((info) =>
+        info.load().then(
+          (plugin) => plugin,
+          (err) => {
+            logger.warn('plugin', 'failed to load builtin', { id: info.manifest.id }, err);
+            return null;
+          },
+        ),
+      ),
+    );
+  })().catch((err) => {
+    // A transient import failure must not poison the cache permanently.
+    warmedBuiltins = null;
+    throw err;
+  });
+  return warmedBuiltins;
+}
+
 /** Monotonic run-record id source (also keeps ids sortable by start). */
 let runSeq = 0;
 
@@ -951,24 +995,21 @@ export const usePluginStore = create<PluginStore>((set, get) => ({
     const isCurrent = () => gen === restoreGen;
     const activeId = projectState?.state?.activePlugin ?? null;
     const params = projectState?.state?.parameters ?? {};
+    // Start the catalogue load at restore entry, but don't await it yet: the
+    // priority plugin activates in parallel. Awaiting later keeps this promise
+    // meaningful for callers that need a fully settled restore, while the
+    // workbench caller (which does not await) still paints immediately.
+    const builtinsLoading = get().ensureBuiltinsLoaded();
+    void builtinsLoading.catch((err) =>
+      logger.warn('plugin', 'builtin catalogue load failed', err),
+    );
     try {
-      await get().ensureBuiltinsLoaded();
-      if (!isCurrent()) return;
-      // A fun/utility plugin (autoload:false) may have been the active one
-      // when the project was saved; ensureBuiltinsLoaded skips it, so load
-      // it on demand here before attempting activation.
-      if (activeId && !get().isLoaded(activeId)) {
-        try {
-          const { BUILTIN_PLUGINS } = await import('@/core/plugin-host/pack-registry');
-          const info = BUILTIN_PLUGINS.find((p) => p.manifest.id === activeId);
-          if (info) {
-            const plugin = await info.load();
-            if (!isCurrent()) return;
-            await get().load(plugin);
-          }
-        } catch (err) {
-          logger.warn('plugin', 'failed to lazy-load builtin', { id: activeId }, err);
-        }
+      // FAST PATH — the canvas no longer waits for the whole sidebar
+      // catalogue. Warm all modules in parallel, register ONLY the last-used
+      // plugin, and activate it so the figure paints immediately. The rest of
+      // the list is filled in the background below.
+      if (activeId) {
+        await get().activatePriorityPlugin(activeId);
       }
       if (!isCurrent()) return;
       // Await activation BEFORE pushing stored params. The previous code
@@ -986,6 +1027,15 @@ export const usePluginStore = create<PluginStore>((set, get) => ({
           if (isCurrent()) await deactivateCurrentPlugin();
         });
       }
+      if (!isCurrent()) return;
+      // Fill in the remaining built-ins for the sidebar. The workbench caller
+      // does not await restoreState(), so the canvas is already interactive;
+      // awaiting here only keeps THIS promise meaningful for callers that do
+      // need the catalogue and parameter replay to have fully settled.
+      // Non-active plugins' stored params can only be replayed once they are
+      // registered, so chain that work onto the catalogue load. The active
+      // plugin's params were already restored inside activate() above.
+      await builtinsLoading;
       if (!isCurrent()) return;
       // Apply stored params directly to every loaded plugin rather than via
       // the bus: non-active plugins have no subscription to receive them.
@@ -1014,6 +1064,33 @@ export const usePluginStore = create<PluginStore>((set, get) => ({
     }
   },
 
+  activatePriorityPlugin: async (id) => {
+    if (get().isLoaded(id)) return true;
+    try {
+      // Load ONLY this one module — the canvas must not wait for the parallel
+      // warm of the whole catalogue. The full registration later skips this
+      // id via its isLoaded() guard, so the extra instance is simply dropped.
+      const { BUILTIN_PLUGINS } = await import('@/core/plugin-host/pack-registry');
+      const info = BUILTIN_PLUGINS.find((p) => p.manifest.id === id);
+      const plugin: Plugin | null | undefined = info ? await info.load() : undefined;
+      if (!plugin) return false;
+      await get().load(plugin);
+      // load() may be a no-op if a concurrent full registration already
+      // claimed this id (its loadingIds guard). Wait briefly for that other
+      // path to finish publishing the entry before deciding the canvas can't
+      // activate — otherwise a fast restore could miss a plugin that is
+      // milliseconds from appearing in the registry.
+      if (get().isLoaded(id)) return true;
+      for (let i = 0; i < 30 && !get().isLoaded(id); i++) {
+        await new Promise<void>((resolve) => setTimeout(resolve, 16));
+      }
+      return get().isLoaded(id);
+    } catch (err) {
+      logger.warn('plugin', 'failed to preload priority builtin', { id }, err);
+      return false;
+    }
+  },
+
   ensureBuiltinsLoaded: async () => {
     // Caching the in-flight promise (instead of only an `initialized` flag)
     // makes concurrent callers await the same load: previously the flag was
@@ -1022,30 +1099,14 @@ export const usePluginStore = create<PluginStore>((set, get) => ({
     if (builtinsPromise) return builtinsPromise;
     builtinsPromise = (async () => {
       try {
-        const { BUILTIN_PLUGINS } = await import('@/core/plugin-host/pack-registry');
-        const autoloadable = BUILTIN_PLUGINS.filter((info) => info.autoload !== false);
-        // Phase 1 — warm every plugin module in parallel. A naive loop that
-        // awaits `info.load()` per plugin serializes the network round-trips
-        // (dozens of chunks × RTT — visibly "plugins loading one by one" on
-        // slow links). Calling the module factories here is safe: they just
-        // build the plain plugin objects; lifecycle
-        // hooks with side effects (`init`) only run in `get().load` below.
-        const warmed = await Promise.all(
-          autoloadable.map((info) =>
-            info.load().then(
-              (plugin) => plugin,
-              (err) => {
-                logger.warn('plugin', 'failed to load builtin', { id: info.manifest.id }, err);
-                return null;
-              },
-            ),
-          ),
-        );
-        // Phase 2 — register in declared order (list order is UI order).
-        // After each registration, yield one frame so the browser paints:
-        // the sidebar then fills progressively instead of jumping from empty
-        // to full in a single commit. `document.hidden` falls back to a
-        // macrotask (rAF never fires in a hidden tab).
+        const warmed = await warmBuiltins();
+        // Register in declared order (list order is UI order). Yield one frame
+        // per BATCH so the browser paints and the sidebar fills progressively,
+        // without spending one frame per plugin (~156 frames ≈ 2.6 s before).
+        // A batch of 8 keeps registration responsive but drops the cost to a
+        // couple of dozen frames. `document.hidden` falls back to a macrotask
+        // (rAF never fires in a hidden tab).
+        const BATCH = 8;
         const paint = () =>
           new Promise<void>((resolve) => {
             if (typeof document !== 'undefined' && document.hidden) {
@@ -1054,14 +1115,19 @@ export const usePluginStore = create<PluginStore>((set, get) => ({
             }
             requestAnimationFrame(() => resolve());
           });
+        let sincePaint = 0;
         for (const plugin of warmed) {
           if (!plugin) continue; // module failed to load — skip, stay degraded
+          if (get().isLoaded(plugin.manifest.id)) continue; // priority path already did it
           try {
             await get().load(plugin);
           } catch (err) {
             logger.warn('plugin', 'failed to register builtin', { id: plugin.manifest.id }, err);
           }
-          await paint();
+          if (++sincePaint >= BATCH) {
+            sincePaint = 0;
+            await paint();
+          }
         }
         // Mark ready only once the registry is actually populated.
         set({ initialized: true });
