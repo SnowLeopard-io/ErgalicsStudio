@@ -17,10 +17,6 @@ export function registerKernelAdapter(id: KernelId, factory: KernelAdapterFactor
   if (previous) void previous.dispose().catch(() => undefined);
 }
 
-export function hasKernelAdapter(id: KernelId): boolean {
-  return factories.has(id);
-}
-
 export function listKernelAdapters(): KernelId[] {
   return [...factories.keys()];
 }

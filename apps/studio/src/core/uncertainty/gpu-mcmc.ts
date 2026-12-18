@@ -104,11 +104,6 @@ function abortError(): Error {
 // CPU multi-chain MH
 // --------------------------------------------------------------------------
 
-export interface CpuMcmcChainOutput {
-  samples: Float64Array[];
-  accepted: number;
-}
-
 async function runCpuChains(
   logPost: (theta: number[]) => number,
   inits: number[][],

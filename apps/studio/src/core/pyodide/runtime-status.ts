@@ -101,11 +101,6 @@ export function pythonRuntimeFail(token: string, error: unknown): void {
   publish();
 }
 
-/** True while any interpreter boot is in flight. */
-export function isPythonRuntimeLoading(): boolean {
-  return activeTokens.size > 0;
-}
-
 /** Hide the failure notice until the next boot/failure. */
 export function dismissPythonRuntimeNotice(): void {
   usePythonRuntimeStatus.setState({ dismissed: true });

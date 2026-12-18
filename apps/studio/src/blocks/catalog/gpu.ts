@@ -23,7 +23,6 @@ import {
   kmeansAsync,
   matmulAsync,
   spmvAsync,
-  GPU_KERNEL_THRESHOLDS,
   type KernelEngineChoice,
 } from '@/core/gpu-kernels';
 import { asFloat64, requireColumn } from '../ops';
@@ -327,4 +326,3 @@ export const gpuBlocks: BlockDefinition[] = [
 ];
 
 /** Threshold labels for the "why GPU didn't engage" hint in block docs. */
-export const GPU_BLOCK_THRESHOLDS = GPU_KERNEL_THRESHOLDS;

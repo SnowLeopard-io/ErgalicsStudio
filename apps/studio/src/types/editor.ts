@@ -6,7 +6,6 @@
 // `@/editor/ir` and is referenced here as the single source of truth.
 // ==========================================================================
 
-import type { DataValue } from '@ergalics/plugin-sdk/types';
 import type { IRProgram } from '@/editor/ir/types';
 import type { BlockGraphState } from './block';
 
@@ -23,16 +22,6 @@ export interface ConsoleEntry {
   stream: 'stdout' | 'stderr' | 'info';
   text: string;
   timestamp: number;
-}
-
-export interface EditorRunResult {
-  ok: boolean;
-  /** Top-level variable name → value snapshot (VariablePanel). */
-  outputs: Record<string, DataValue>;
-  console: ConsoleEntry[];
-  error?: { line?: number; message: string };
-  gpuMs?: number;
-  durationMs: number;
 }
 
 export interface EditorSession {

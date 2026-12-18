@@ -87,8 +87,6 @@ export const GPU_KERNEL_THRESHOLDS = {
   spmv: 65536,
 } as const;
 
-export type GpuKernelKind = keyof typeof GPU_KERNEL_THRESHOLDS;
-
 /** Explicit engine override; 'auto' routes through `selectEngine`. */
 export type KernelEngineChoice = 'auto' | 'gpu' | 'cpu';
 

@@ -101,8 +101,3 @@ export function buildTimeline(
       params: timelineParams(record.params),
     }));
 }
-
-/** Latest first, capped — used by the notification center's task links. */
-export function recentResults(records: ResultRecord[], limit = 5): ResultRecord[] {
-  return [...records].sort((a, b) => b.createdAt.localeCompare(a.createdAt)).slice(0, limit);
-}

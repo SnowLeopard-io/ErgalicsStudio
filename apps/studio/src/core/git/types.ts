@@ -241,10 +241,6 @@ export interface GitError extends Error {
   gitCommand?: string;
 }
 
-export function isGitError(err: unknown): err is GitError {
-  return err instanceof Error && 'code' in err;
-}
-
 export const GIT_ERROR_CODES = {
   NOT_A_REPO: 'ENOTREPO',
   NOT_FOUND: 'ENOTFOUND',

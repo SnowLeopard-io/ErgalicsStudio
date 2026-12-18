@@ -20,8 +20,6 @@ export const VENDORED_PYTHON_PACKAGES = [
   'sympy',
 ] as const;
 
-export type VendoredPythonPackage = (typeof VENDORED_PYTHON_PACKAGES)[number];
-
 const PINNED_KEY = 'ergalics:python:pinned-packages';
 
 function readPinned(): string[] {

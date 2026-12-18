@@ -103,12 +103,3 @@ export function requireUnit(input: UnitCheckInput): number {
   return result.value!;
 }
 
-/** Validate a record of declared parameters against expected units. */
-export function checkUnits(
-  values: Record<string, number | string | { value: number; unit?: string }>,
-  expected: Record<string, string>,
-): UnitCheckResult[] {
-  return Object.entries(expected)
-    .filter(([key]) => key in values)
-    .map(([key, unit]) => checkUnit({ value: values[key]!, expected: unit, label: key }));
-}

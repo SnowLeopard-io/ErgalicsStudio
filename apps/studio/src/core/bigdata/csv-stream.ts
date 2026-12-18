@@ -51,12 +51,6 @@ function countOutsideQuotes(line: string, delimiter: string): number {
   return count;
 }
 
-export interface CsvRowBatch {
-  rows: string[][];
-  /** True once at least one full row (header or data) was emitted. */
-  started: boolean;
-}
-
 /**
  * Resumable CSV row splitter. Feed chunks (bytes or strings); collect
  * batches via `takeRows()`. `skipHeader`/`onHeader` handle the first row:

@@ -37,13 +37,6 @@ export const DEFAULT_SETTINGS: SettingsState = {
   restoreLastProject: true,
 };
 
-/** Effective chunk size when the user picked 'auto'. */
-export const AUTO_CHUNK_ROWS = 50_000;
-
-export function resolveChunkRows(setting: SettingsState['chunkRows']): number {
-  return setting === 'auto' ? AUTO_CHUNK_ROWS : setting;
-}
-
 const STORAGE_KEY = 'ergalics:settings';
 
 const POOL_SIZES: ReadonlyArray<SettingsState['workerPoolSize']> = ['auto', 1, 2, 4, 8];

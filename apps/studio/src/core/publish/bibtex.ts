@@ -22,8 +22,6 @@ export interface BibAuthor {
   family: string;
 }
 
-const KNOWN_KEYS = ['author', 'title', 'year', 'journal', 'booktitle', 'publisher', 'doi', 'url'];
-
 /** Fields whose values are emitted before the rest (stable, readable output). */
 const FIELD_ORDER = [
   'author', 'editor', 'title', 'journal', 'booktitle', 'publisher',
@@ -352,4 +350,3 @@ export function entrySummary(entry: BibEntry): string {
 }
 
 /** Field names that participate in known-field ordering (exported for tests). */
-export const BIB_KNOWN_KEYS = KNOWN_KEYS;

@@ -18,12 +18,6 @@ export interface WorkspaceSymbol {
   docstring: string;
 }
 
-export interface SymbolHit {
-  symbol: WorkspaceSymbol;
-  /** Short preview of the definition line used by peek/hover. */
-  preview: string;
-}
-
 const PY_DEF = /^\s*(?:async\s+)?def\s+([A-Za-z_]\w*)\s*\(([^)]*)\)\s*(?:->\s*([^:]+))?\s*:/;
 const PY_CLASS = /^\s*class\s+([A-Za-z_]\w*)\s*(?:\(([^)]*)\))?\s*:/;
 const R_DEF = /^\s*([A-Za-z_.][\w.]*)\s*<-\s*function\s*\(([^)]*)\)/;

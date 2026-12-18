@@ -21,7 +21,6 @@ import {
 } from './supplement';
 
 export const ERGALICS_FORMAT = 'ergalics/1';
-export const ERGALICS_EXTENSION = '.ergalics';
 
 export interface ErgPluginEntry {
   id: string;

@@ -12,7 +12,6 @@
 // ==========================================================================
 
 /** Which side of the course UI an identity is acting on (local, not enforced). */
-export type CourseRole = 'teacher' | 'student';
 
 export interface Course {
   id: string;

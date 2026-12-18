@@ -175,6 +175,3 @@ export function parseEngineeringFile(text: string, name: string): EngineeringStu
     throw err;
   }
 }
-
-/** Backward-compatible alias used by the workbench file router. */
-export const parseEngineeringInput = parseEngineeringFile;

@@ -76,7 +76,6 @@ export type CleaningStep =
   | DedupeStep
   | RenameStep;
 
-export type CleaningStepKind = CleaningStep['kind'];
 
 /** Default outlier thresholds per method. */
 export const DEFAULT_IQR_MULTIPLIER = 1.5;

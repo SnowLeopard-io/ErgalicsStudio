@@ -382,10 +382,6 @@ export function stopAmbient(): void {
   }, 8000);
 }
 
-export function isAmbientRunning(): boolean {
-  return ambientNodes !== null;
-}
-
 // ---- global interaction sounds -------------------------------------------------
 
 let installed = false;
