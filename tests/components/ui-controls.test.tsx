@@ -86,12 +86,15 @@ describe('shared controls in Studio', () => {
         { type: 'checkbox', key: 'fit', label: '拟合', value: false },
       ]} />,
     );
-    const units = host.querySelector<HTMLSelectElement>('select.param-unit-select')!;
+    // The unit dropdown is now a custom Base UI select: open its trigger and
+    // pick the `min` option rather than setting a native select's value.
+    const units = host.querySelector<HTMLButtonElement>('.param-unit-select.ui-select-trigger')!;
+    await act(async () => units.click());
+    const minItem = [...document.querySelectorAll('.ui-select-item')]
+      .find((el) => el.textContent?.trim() === 'min') as HTMLElement | undefined;
+    expect(minItem).toBeDefined();
+    await act(async () => minItem!.click());
     const field = host.querySelector<HTMLInputElement>('input[type=text]')!;
-    await act(async () => {
-      units.value = 'min';
-      units.dispatchEvent(new Event('change', { bubbles: true }));
-    });
     expect(field.value).toBe('2');
     expect(emit).not.toHaveBeenCalled();
     await act(async () => field.focus());
