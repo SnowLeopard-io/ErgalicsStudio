@@ -262,19 +262,3 @@ export function rk4Tracked(
   }
   return { value: out, iterations: maxSteps, converged: false, finalNorm: norm, tolerance, reason: 'max-iterations' };
 }
-
-/** Human-readable reason, bilingual. */
-export function solverReasonText(reason: SolverOutcome<unknown>['reason']): [string, string] {
-  switch (reason) {
-    case 'tolerance':
-      return ['Converged: the stopping tolerance was met.', '已收敛：达到停止容差。'];
-    case 'flat':
-      return ['Stopped early: the gradient vanished.', '提前停止：梯度已消失。'];
-    case 'max-iterations':
-      return ['Stopped at the iteration limit without meeting the tolerance.', '达到迭代上限但未满足容差。'];
-    case 'no-bracket':
-      return ['The interval does not bracket a root.', '该区间内没有变号，无法界定根。'];
-    case 'diverged':
-      return ['The iteration diverged (a non-finite value appeared).', '迭代发散（出现非有限数值）。'];
-  }
-}

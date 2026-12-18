@@ -36,12 +36,6 @@ export function countNonFinite(values: readonly number[]): number {
   return n;
 }
 
-/** First non-finite value, if any — used to explain a broken column. */
-export function firstNonFinite(values: readonly number[]): number | undefined {
-  for (const v of values) if (!Number.isFinite(v)) return v;
-  return undefined;
-}
-
 /** Division that never yields Infinity; `fallback` is returned on a bad divisor. */
 export function safeDiv(a: number, b: number, fallback = NaN): number {
   if (!Number.isFinite(a) || !Number.isFinite(b) || b === 0) return fallback;

@@ -1161,47 +1161,4 @@ export function defineSpec(options: SpecOptions): ResearchSpec {
   return { ...rest, descEn: desc[0], descZh: desc[1], notesEn: notes[0], notesZh: notes[1] };
 }
 
-/** Convenience: build a linear XY series from two columns. */
-export function xySeries(
-  input: ResearchRunInput,
-  xName: string,
-  yName: string,
-  en: string,
-  zh: string,
-  color?: string,
-): ResearchSeries {
-  const xs = column(input, xName);
-  const ys = column(input, yName);
-  const points: Array<{ x: number; y: number }> = [];
-  for (let i = 0; i < Math.min(xs.length, ys.length); i += 1) {
-    const x = xs[i]!;
-    const y = ys[i]!;
-    if (Number.isFinite(x) && Number.isFinite(y)) points.push({ x, y });
-  }
-  return { key: `${xName}-${yName}`, en, zh, points, color, kind: 'scatter' };
-}
-
-/** Convenience: an indexed curve from one column. */
-export function curveSeries(
-  values: number[],
-  en: string,
-  zh: string,
-  color?: string,
-  kind: ResearchSeries['kind'] = 'line',
-): ResearchSeries {
-  return {
-    key: en,
-    en,
-    zh,
-    points: values.map((y, x) => ({ x, y })).filter((p) => Number.isFinite(p.y)),
-    color,
-    kind,
-  };
-}
-
-/** A compact card-style metric strip used by kernels that have no chart. */
-export function metricCard(metric: ResearchMetric, zh: boolean): string {
-  return `${zh ? metric.zh : metric.en}: ${typeof metric.value === 'number' ? fmt(metric.value) : metric.value}`;
-}
-
 export { drawCard, CS };
