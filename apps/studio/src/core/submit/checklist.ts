@@ -87,6 +87,13 @@ export interface SubmissionDoc {
   export: SubmissionExportSettings;
   /** True when a sidecar exists for this figure (FR-4). */
   hasProvenance?: boolean;
+  /**
+   * Strict provenance gate: every data panel binds a ResultRecord whose
+   * input fingerprint (dataHash) is recorded. Loose `hasProvenance` only
+   * checks that a record was bound, which lets "input fingerprint missing"
+   * figures pass as provenance-complete — a false green for submission.
+   */
+  provenanceComplete?: boolean;
 }
 
 // --------------------------------------------------------------------------
@@ -316,9 +323,12 @@ export function runSubmissionCheck(
       target,
       'provenance_present',
       'metadata',
-      // Legacy callers that do not model provenance are not penalised; an
-      // explicit false (no ResultRecord/sidecar) is a real failure.
-      doc.hasProvenance !== false,
+      // Strict gate: a bound record alone is not enough — its input
+      // fingerprint must be present. Callers that only model the legacy
+      // boolean still pass via `hasProvenance !== false` to avoid breaking
+      // non-Figure callers; the Figure Studio path always supplies the
+      // strict flag.
+      doc.provenanceComplete ?? doc.hasProvenance !== false,
       'figure-panel-list',
     ),
   );

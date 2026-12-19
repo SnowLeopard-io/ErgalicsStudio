@@ -66,6 +66,23 @@ function figureProvenance(panels: import('@/types/project').FigureSheet['panels'
   return { record, sourceResultIds: ids, colorSpace: colorMode };
 }
 
+/**
+ * Strict submission gate: every bound source result must carry an input
+ * fingerprint. A panel bound to a record with no `dataHash` (e.g. "input
+ * fingerprint not recorded") must not appear provenance-complete.
+ */
+function provenanceComplete(panels: import('@/types/project').FigureSheet['panels']): boolean {
+  const results = useResultStore.getState();
+  const ids = panels
+    .map((p) => p.sourceResultId)
+    .filter((id): id is string => Boolean(id));
+  if (ids.length === 0) return false;
+  return ids.every((id) => {
+    const record = results.getResult(id);
+    return Boolean(record?.input.dataHash);
+  });
+}
+
 type PanelKind = Extract<ChartKind, 'line' | 'scatter' | 'histogram' | 'bar' | 'field'>;
 
 interface PanelDraft {
@@ -425,6 +442,7 @@ export default function FigureStudioPage() {
         panels: active.panels,
         export: exportSettings,
         hasProvenance: !!figureProvenance(active.panels, exportSettings.colorMode).record,
+        provenanceComplete: provenanceComplete(active.panels),
       }
     : null;
 
