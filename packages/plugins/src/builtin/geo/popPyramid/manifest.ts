@@ -20,6 +20,9 @@ export const popPyramidManifest: PluginManifest = {
   },
   license: 'MIT',
   entry: 'example.geo-pop-pyramid',
+  // Dataset/parameter-driven figure: the chart is the result, with no routine
+  // scienceOutput publish; keep the Figure Studio export live.
+  computationOnly: true,
   category: 'scientific',
   research: {
     tier: 'research',

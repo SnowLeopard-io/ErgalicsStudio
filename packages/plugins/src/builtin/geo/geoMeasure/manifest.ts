@@ -20,6 +20,9 @@ export const geoMeasureManifest: PluginManifest = {
   },
   license: 'MIT',
   entry: 'example.geo-measure',
+  // Dataset/parameter-driven figure: the chart is the result, with no routine
+  // scienceOutput publish; keep the Figure Studio export live.
+  computationOnly: true,
   category: 'scientific',
   research: {
     tier: 'research',
