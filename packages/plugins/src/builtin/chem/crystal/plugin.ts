@@ -38,6 +38,9 @@ import {
 export { chemCrystalManifest } from './manifest';
 import { chemCrystalManifest } from './manifest';
 
+/** Sentinel value for the dropdown entry representing the loaded file. */
+const LOADED_FILE_SAMPLE = '__loaded_file__';
+
 interface State {
   /** Where the current cell came from. */
   source: 'sample' | 'file';
@@ -158,11 +161,19 @@ export class ChemCrystalPlugin implements Plugin {
         label: 'Crystal',
         labelI18n: { 'zh-CN': '选择晶胞', 'en-US': 'Crystal' },
         type: 'select',
-        options: CRYSTAL_SAMPLES.map((s) => ({
-          value: s.id,
-          label: zh ? `${s.nameZh} · ${s.source}` : `${s.nameEn} · ${s.source}`,
-        })),
-        value: this.state.source === 'sample' ? this.state.sampleId : this.state.sampleId,
+        options: [
+          // A loaded file (including an example CIF) is the active cell; show
+          // it as the selected entry instead of the stale default sample id,
+          // otherwise the dropdown claims NaCl while the cell is quartz.
+          ...(this.state.source === 'file' && this.state.file
+            ? [{ value: LOADED_FILE_SAMPLE, label: zh ? `已加载：${this.state.file.name}` : `Loaded: ${this.state.file.name}` }]
+            : []),
+          ...CRYSTAL_SAMPLES.map((s) => ({
+            value: s.id,
+            label: zh ? `${s.nameZh} · ${s.source}` : `${s.nameEn} · ${s.source}`,
+          })),
+        ],
+        value: this.state.source === 'file' && this.state.file ? LOADED_FILE_SAMPLE : this.state.sampleId,
       },
       {
         key: 'representation',
