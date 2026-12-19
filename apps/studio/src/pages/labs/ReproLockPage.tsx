@@ -27,12 +27,18 @@ import {
   type ReproLock,
   type LockVerifyResult,
   type LockReproReport,
+  type LockRunner,
   type LockRunReproResult,
   type LockMetricResult,
   type LockDependency,
   type LockVersions,
 } from '@/core/repro/lock';
 import { downloadBlob } from '@/core/download';
+import { reproduceInference } from '@/core/inference/reproduce';
+import type { TemplateKind } from '@/core/inference/templates';
+import type { InferenceConfig } from '@/core/inference/types';
+import { loadTable } from '../research/researchUi';
+import { asFloat64 } from '@/blocks/ops';
 import { attestationToJson } from '@/core/build/provenance';
 import { buildSupplement, verifySupplementBundle } from '@/core/package/supplement';
 import { getSessionAuditKey } from '@/core/result/auditSignature';
@@ -213,6 +219,40 @@ export default function ReproLockPage() {
     }
   };
 
+  /**
+   * Real inference re-executor. Restores the recorded config/template/columns
+   * from the run's params, reloads the data file and reruns the sampler with
+   * the same seed. Returns the diagnostic metric set recorded by the Forge so
+   * the lock can assert them — no stubbed or fabricated numbers.
+   */
+  const inferenceRunner: LockRunner = async (run) => {
+    const p = run.params as Record<string, unknown>;
+    const str = (key: string): string => (typeof p[key] === 'string' ? (p[key] as string) : '');
+    const num = (key: string, fallback: number): number => {
+      const v = Number(p[key]);
+      return Number.isFinite(v) && p[key] !== undefined && p[key] !== null ? v : fallback;
+    };
+    const file = str('file');
+    const template = (str('template') || 'normal-mean') as TemplateKind;
+    const yCol = str('y');
+    if (!file || !yCol) throw new Error('inference run missing file/column params');
+    const config: InferenceConfig = {
+      chains: Math.max(1, Math.min(8, num('chains', 4))),
+      warmup: Math.max(0, num('warmup', 500)),
+      samples: Math.max(10, num('samples', 1000)),
+      seed: num('seed', 2026),
+      algorithm: str('algorithm') === 'hmc' ? 'hmc' : 'nuts',
+      targetAccept: Math.min(0.99, Math.max(0.5, num('targetAccept', 0.8))),
+    };
+    const { table } = await loadTable(file);
+    const arrays = {
+      y: asFloat64(table, yCol),
+      x: template === 'normal-linear' ? asFloat64(table, str('x')) : undefined,
+      group: template === 'normal-hierarchical' ? asFloat64(table, str('group')) : undefined,
+    };
+    return { metrics: await reproduceInference({ config, template, arrays }) };
+  };
+
   const handleReproduce = async () => {
     if (!lock) return;
     setBusy(true);
@@ -221,9 +261,9 @@ export default function ReproLockPage() {
     try {
       const report = await reproduceWithLock(lock, {
         runs,
-        // Source runners register here once the workbench surfaces expose
-        // rerun APIs; absent runners are reported as 'missing-runner'.
-        runners: {},
+        // Only sources with a real re-executor are registered here. Others
+        // are reported as 'missing-runner' rather than faked.
+        runners: { inference: inferenceRunner },
         onProgress: (done, total) => setProgress({ done, total }),
       });
       setRepro(report);
