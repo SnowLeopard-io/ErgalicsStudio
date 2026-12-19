@@ -3,6 +3,8 @@ import { useMemo, useRef, useState } from 'react';
 import { useT } from '@/i18n';
 import { useProjectStore } from '@/stores/projectStore';
 import { useAppStore } from '@/stores/appStore';
+import { useExperimentStore } from '@/stores/experimentStore';
+import { sha256Text } from '@/core/result/hash';
 import { saveTextArtifact } from '@/core/workspace-artifacts';
 import { useAnalysisStore } from '@/stores/analysisStore';
 import { listDataFilesGrouped, resolveDataFile, DATA_EXTS_SERIES } from '@/core/dataFiles';
@@ -174,6 +176,7 @@ export default function AnalysisPage() {
   const [mu0, setMu0] = useState('0');
   const [testResult, setTestResult] = useState('');
   const [narrativeInput, setNarrativeInput] = useState<NarrativeInput | null>(null);
+  const recordRun = useExperimentStore((s) => s.recordRun);
 
   // ---- advanced multi-group comparisons (Tukey / Dunnett / Kruskal-Wallis) --
   const [advKind, setAdvKind] = useState<AdvKind>('tukey');
@@ -346,37 +349,48 @@ export default function AnalysisPage() {
   const runTest = () => {
     if (!table) return;
     setNarrativeInput(null);
+    const started = performance.now();
     try {
       const a = Array.from(asFloat64(table, testA));
       const b = testB ? Array.from(asFloat64(table, testB)) : [];
       const mu = Number(mu0);
       const f = (v: number) => (Number.isNaN(v) ? '—' : v.toFixed(4));
+      let metrics: Record<string, number> = {};
+      let label = '';
       if (testKind === 't1') {
         const r = tTestOneSample(a, mu);
         setTestResult(`t = ${f(r.statistic)}, df = ${r.df ?? '—'}, p = ${f(r.pValue)}`);
         const sd = std(a);
+        const d = sd > 0 ? (mean(a) - mu) / sd : undefined;
         setNarrativeInput({
           kind: 'ttest',
           variant: 'one',
           result: r,
-          d: sd > 0 ? (mean(a) - mu) / sd : undefined,
+          d,
         });
+        metrics = { t: r.statistic, df: r.df === undefined ? Number.NaN : Number(r.df), p: r.pValue, mean: mean(a), n: a.length, ...(d !== undefined ? { d } : {}) };
+        label = `t-test (1 sample) · ${testA}`;
       } else if (testKind === 't2') {
         const r = tTestTwoSample(a, b);
         setTestResult(`t = ${f(r.statistic)}, df = ${f(Number(r.df))}, p = ${f(r.pValue)}`);
+        const d = a.length > 1 && b.length > 1 ? cohensD(a, b) : undefined;
         setNarrativeInput({
           kind: 'ttest',
           variant: 'two',
           result: r,
-          d: a.length > 1 && b.length > 1 ? cohensD(a, b) : undefined,
+          d,
           dCi: a.length > 1 && b.length > 1 ? cohensDCI(a, b) ?? undefined : undefined,
           welch: true,
           groupA: testA,
           groupB: testB,
         });
+        metrics = { t: r.statistic, df: Number(r.df), p: r.pValue, ...(d !== undefined ? { d } : {}) };
+        label = `t-test (Welch) · ${testA} / ${testB}`;
       } else if (testKind === 'mw') {
         const r = mannWhitney(a, b);
         setTestResult(`U = ${r.u}, z = ${f(r.z)}, p = ${f(r.pValue)}`);
+        metrics = { U: r.u, z: r.z, p: r.pValue };
+        label = `Mann-Whitney U · ${testA} / ${testB}`;
       } else {
         const r = pearson(a, b);
         const n = Math.min(a.length, b.length);
@@ -387,7 +401,21 @@ export default function AnalysisPage() {
         }
         setTestResult(`r = ${f(r)}, p = ${f(p)}`);
         setNarrativeInput({ kind: 'correlation', r, pValue: p, n, xName: testA, yName: testB });
+        metrics = { r, p, n };
+        label = `Pearson r · ${testA} / ${testB}`;
       }
+      // Publish to the shared run ledger + result pool. recordRun internally
+      // calls publishRunResult, so this one call makes the statistic bindable
+      // in Figure Studio, visible in the experiment ledger, lockable and
+      // reportable — regardless of which entry produced it.
+      void recordRun({
+        source: 'analysis',
+        label,
+        params: { kind: testKind, a: testA, b: testB || undefined, mu: testKind === 't1' ? mu : undefined, file },
+        metrics,
+        inputsHash: sha256Text(toCsvTable(table)),
+        durationMs: Math.round(performance.now() - started),
+      });
     } catch (err) {
       setTestResult(err instanceof Error ? err.message : String(err));
     }
