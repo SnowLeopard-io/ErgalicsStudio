@@ -54,13 +54,30 @@
 
 .runs-actions {
   display: flex;
-  align-items: center;
+  flex-direction: column;
+  align-items: stretch;
   gap: var(--space-3);
 }
 
+.runs-toolbar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
 .runs-hint {
+  flex: 1 1 240px;
+  min-width: 0;
   color: var(--color-text-tertiary);
   font-size: var(--font-size-xs);
+  line-height: 1.5;
+}
+
+/* The export card only appears with a diff — keep it a compact card below
+   the toolbar instead of stretching across the whole page width. */
+.runs-actions .runs-export {
+  width: min(100%, 420px);
 }
 
 .runs-diff {
@@ -2138,6 +2155,7 @@
 }
 
 .repro-run-list {
+  margin-top: var(--space-2);
   max-height: 180px;
   overflow-y: auto;
   border: 1px solid var(--color-border);

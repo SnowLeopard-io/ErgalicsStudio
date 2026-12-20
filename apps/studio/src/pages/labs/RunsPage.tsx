@@ -168,33 +168,37 @@ export default function RunsPage() {
         )}
 
         <div className="runs-actions">
-          <Button
-            variant="primary"
-            disabled={!a || !b}
-            onClick={handleCompare}
-          >
-            {t('repro2.compare')}
-          </Button>
-          <ExportArtifacts
-            artifacts={[
-              {
-                key: 'diff-json',
-                label: t('repro2.export_diff'),
-                filename: `run-diff-${diff?.runA.id ?? ''}-vs-${diff?.runB.id ?? ''}.json`,
-                mime: 'application/json',
-                dir: 'runs',
-                disabled: !diff,
-                content: () => (diff ? runDiffToJson(diff) : null),
-              },
-            ]}
-          />
-          <Button
-            disabled={runs.length === 0}
-            onClick={() => setDeleteTarget({ kind: 'all' })}
-          >
-            {t('research.runs.clear')}
-          </Button>
-          <span className="runs-hint">{t('repro2.compare_hint')}</span>
+          <div className="runs-toolbar">
+            <Button
+              variant="primary"
+              disabled={!a || !b}
+              onClick={handleCompare}
+            >
+              {t('repro2.compare')}
+            </Button>
+            <Button
+              disabled={runs.length === 0}
+              onClick={() => setDeleteTarget({ kind: 'all' })}
+            >
+              {t('research.runs.clear')}
+            </Button>
+            <span className="runs-hint">{t('repro2.compare_hint')}</span>
+          </div>
+          {diff && (
+            <ExportArtifacts
+              className="runs-export"
+              artifacts={[
+                {
+                  key: 'diff-json',
+                  label: t('repro2.export_diff'),
+                  filename: `run-diff-${diff.runA.id}-vs-${diff.runB.id}.json`,
+                  mime: 'application/json',
+                  dir: 'runs',
+                  content: () => runDiffToJson(diff),
+                },
+              ]}
+            />
+          )}
         </div>
 
         {diff && (
@@ -305,6 +309,10 @@ export default function RunsPage() {
           if (!deleteTarget) return;
           if (deleteTarget.kind === 'all') void clearRuns();
           else void removeRun(deleteTarget.id);
+          // A diff describes two specific runs — keep neither the selection
+          // nor the stale JSON card after either run is removed.
+          setSelected([]);
+          setDiff(null);
         }}
       />
     </ToolShell>
