@@ -1650,13 +1650,26 @@
 }
 
 .param-value {
-  min-width: 44px;
+  width: 58px;
+  min-width: 58px;
   text-align: right;
   font-size: var(--font-size-sm);
   font-family: var(--font-mono);
   color: var(--color-accent-text);
   background: var(--color-bg-tertiary);
-  padding: 1px 6px;
+  padding: 4px 6px;
+  border: 1px solid var(--color-border-hover);
+  transition: border-color var(--transition-fast), box-shadow var(--transition-fast);
+}
+
+.param-value:hover {
+  border-color: var(--color-accent);
+}
+
+.param-value:focus {
+  outline: none;
+  border-color: var(--color-accent);
+  box-shadow: 0 0 0 2px var(--color-accent-soft);
   border-radius: var(--radius-sm);
 }
 

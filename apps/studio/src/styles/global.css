@@ -44,6 +44,16 @@ body {
   text-rendering: optimizeLegibility;
   transition: background-color var(--transition-base), color var(--transition-base);
 }
+/* Inline code / keyboard / sample text have no UA font assigned. Without an
+ * explicit rule they inherit the prose sans stack — or, on Windows, fall back
+ * to SimSun for the monospace slot. Pin them to the designed mono stack so
+ * hashes, IDs and identifiers read consistently everywhere. */
+code,
+kbd,
+samp {
+  font-family: var(--font-mono, monospace);
+}
+
 
 /* UI chrome is click/drag-only: toolbars, panels, tabs, buttons, canvas
  * figures and chart SVGs must not fall victim to accidental text/image

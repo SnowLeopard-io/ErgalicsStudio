@@ -14,6 +14,10 @@ export interface NumFieldProps {
   autoFocus?: boolean;
   ariaLabel?: string;
   onKeyDown?: (e: React.KeyboardEvent<HTMLInputElement>) => void;
+  /** Fires alongside the internal focus/blur handling, so a host can hold an
+   *  optimistic value steady while the field is being typed into. */
+  onFocus?: (e: React.FocusEvent<HTMLInputElement>) => void;
+  onBlur?: (e: React.FocusEvent<HTMLInputElement>) => void;
 }
 
 /**
@@ -37,6 +41,8 @@ export function NumField({
   autoFocus,
   ariaLabel,
   onKeyDown,
+  onFocus,
+  onBlur,
 }: NumFieldProps) {
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(Number.isFinite(value) ? String(value) : '');
@@ -59,9 +65,10 @@ export function NumField({
       autoFocus={autoFocus}
       aria-label={ariaLabel}
       value={editing ? draft : Number.isFinite(value) ? String(value) : ''}
-      onFocus={() => {
+      onFocus={(e) => {
         setEditing(true);
         setDraft(Number.isFinite(value) ? String(value) : '');
+        onFocus?.(e);
       }}
       onChange={(e) => {
         const text = e.target.value;
@@ -69,7 +76,10 @@ export function NumField({
         const n = Number(text);
         if (text !== '' && Number.isFinite(n)) onChange(n);
       }}
-      onBlur={() => setEditing(false)}
+      onBlur={(e) => {
+        setEditing(false);
+        onBlur?.(e);
+      }}
       onKeyDown={onKeyDown}
     />
   );

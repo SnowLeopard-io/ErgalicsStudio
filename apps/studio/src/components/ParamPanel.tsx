@@ -88,6 +88,23 @@ export function ParamPanel({ params, api, onChange }: ParamPanelProps) {
 }
 
 /**
+ * Snap a typed number onto the declared range/step. Typed input bypasses the
+ * slider's native clamping, so it must be normalised here — otherwise values
+ * like 21.3 on a step-2 range would reach the plugin and be clamped there,
+ * leaving the field showing a value the engine never accepted.
+ */
+function clampToStep(n: number, min: number, max: number, step: number): number {
+  const bounded = Math.min(max, Math.max(min, n));
+  if (!step || step <= 0) return bounded;
+  const snapped = min + Math.round((bounded - min) / step) * step;
+  // Round-trip through finite precision to drop binary-float tails (e.g. 0.795
+  // becoming 0.7950000000000001). Works for any magnitude, including steps
+  // written in exponent form such as 1e-6, where String(step).split('.') fails.
+  const rounded = Number(snapped.toPrecision(12));
+  return Math.min(max, Math.max(min, rounded));
+}
+
+/**
  * Emit at most once per animation frame. A `range` input fires `onChange` for
  * every pointer move and a number field for every keystroke; without
  * coalescing a fast drag queues dozens of plugin recomputes (the panel-level
@@ -140,14 +157,25 @@ function RangeControl({
 }) {
   const def = rangeDef as RangeParam;
   const [local, setLocal] = useState<number | null>(null);
+  // `editingRef` mirrors the number field's focus WITHOUT being an effect
+  // dependency: an echo arriving mid-keystroke must not clobber the draft,
+  // and blurring alone (no new def.value) must not snap it back either.
+  const editingRef = useRef(false);
   const emit = useCoalescedEmit(def.key, onChange);
-  // Adopt the authoritative value whenever the plugin reports one back (it
-  // may have clamped the raw input, e.g. the optics focal-length range) —
-  // until then the thumb follows the pointer, never snapping back mid-drag.
+  // Adopt the authoritative value when the plugin reports one back (it may
+  // clamp the raw input, e.g. the optics focal-length range). Never while the
+  // field is focused: a keystroke's round-trip used to reset `local` to the
+  // stale pre-edit `def.value`, snapping both the number and the thumb back.
   useEffect(() => {
-    setLocal(null);
+    if (editingRef.current) return;
+    setLocal(Number(def.value));
   }, [def.value, def.min, def.max, def.step]);
   const value = local ?? Number(def.value);
+  const commit = (n: number) => {
+    const clamped = clampToStep(n, def.min, def.max, def.step);
+    setLocal(clamped);
+    emit(clamped);
+  };
   const fraction = def.max > def.min ? Math.min(1, Math.max(0, (value - def.min) / (def.max - def.min))) : 0;
   const label = def.labelI18n?.[api.locale] ?? def.label;
   return (
@@ -159,13 +187,16 @@ function RangeControl({
         max={def.max}
         step={def.step}
         value={value}
-        onChange={(e) => {
-          const n = Number(e.target.value);
-          setLocal(n);
-          emit(n);
-        }}
+        onChange={(e) => commit(Number(e.target.value))}
       />
-      <span className="param-value">{value}</span>
+      <NumField
+        className="param-value"
+        value={value}
+        ariaLabel={label}
+        onFocus={() => { editingRef.current = true; }}
+        onBlur={() => { editingRef.current = false; }}
+        onChange={commit}
+      />
     </div>
   );
 }

@@ -25,11 +25,14 @@ export type { SelectProps, SelectOptionDef } from './select';
 
 // Keep a single native, focusable input. Studio labels, touch input, and range
 // handlers rely on checked/valueAsNumber and the original event target.
-export type CheckboxProps = Omit<ComponentPropsWithRef<'input'>, 'type'>;
+export type CheckboxProps = Omit<ComponentPropsWithRef<'input'>, 'type'> & StyledControl;
 export type SliderProps = Omit<ComponentPropsWithRef<'input'>, 'type'>;
 
-export function Checkbox(props: CheckboxProps) {
-  return <input {...props} type="checkbox" />;
+export function Checkbox({ className, unstyled, ...props }: CheckboxProps) {
+  // Single native, focusable input — checked / event.target stay intact for
+  // callers — but styled with the toolkit checkbox skin (see controls.css).
+  // `unstyled` opts out for custom controls (e.g. the ambience switch).
+  return <input {...props} type="checkbox" className={controlClass('checkbox', className, unstyled)} />;
 }
 
 export function Slider(props: SliderProps) {

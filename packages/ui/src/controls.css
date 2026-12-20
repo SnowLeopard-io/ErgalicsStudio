@@ -162,6 +162,69 @@
   cursor: pointer;
 }
 
+/* ---- checkboxes ---- */
+
+.checkbox {
+  appearance: none;
+  -webkit-appearance: none;
+  flex: none;
+  position: relative;
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  border: 1px solid var(--color-border-hover);
+  border-radius: 4px;
+  background: var(--color-bg-elevated);
+  cursor: pointer;
+  vertical-align: middle;
+  display: inline-grid;
+  place-items: center;
+  transition:
+    background var(--transition-fast),
+    border-color var(--transition-fast),
+    box-shadow var(--transition-fast);
+}
+
+.checkbox:hover:not(:disabled) {
+  border-color: var(--color-accent);
+}
+
+.checkbox:checked,
+.checkbox:indeterminate {
+  background: var(--color-accent);
+  border-color: var(--color-accent);
+}
+
+/* Check mark, drawn from a rotated border so no icon asset is needed. */
+.checkbox:checked::after {
+  content: '';
+  width: 4px;
+  height: 8px;
+  margin-top: -2px;
+  border: solid var(--color-text-inverse);
+  border-width: 0 2px 2px 0;
+  transform: rotate(45deg);
+}
+
+/* Indeterminate: a single bar instead of the check. */
+.checkbox:indeterminate::after {
+  content: '';
+  width: 8px;
+  height: 2px;
+  background: var(--color-text-inverse);
+}
+
+.checkbox:focus-visible {
+  outline: none;
+  border-color: var(--color-accent);
+  box-shadow: 0 0 0 3px var(--color-accent-soft);
+}
+
+.checkbox:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
 .field {
   display: flex;
   flex-direction: column;

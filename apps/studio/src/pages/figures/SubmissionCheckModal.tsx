@@ -198,6 +198,7 @@ export function SubmissionCheckModal({
             <Checkbox
               id="submit-font-embed"
               className="submit-font-embed"
+              unstyled
               checked={settings.fontEmbedded}
               onChange={(e) => onSettingsChange({ fontEmbedded: e.target.checked })}
             />

@@ -41,6 +41,7 @@ export function AmbienceSettingsPanel() {
           <Checkbox
             id="ambience-sound"
             className="ambience-switch"
+            unstyled
             checked={settings.soundEnabled}
             onChange={(e) => setSoundEnabled(e.target.checked)}
           />
@@ -54,6 +55,7 @@ export function AmbienceSettingsPanel() {
           <Checkbox
             id="ambience-ambient"
             className="ambience-switch"
+            unstyled
             checked={settings.ambientEnabled}
             disabled={!settings.soundEnabled}
             onChange={(e) => setAmbientEnabled(e.target.checked)}
@@ -113,6 +115,7 @@ export function AmbienceSettingsPanel() {
           <Checkbox
             id="ambience-rewards"
             className="ambience-switch"
+            unstyled
             checked={settings.rewardsEnabled}
             onChange={(e) => setRewardsEnabled(e.target.checked)}
           />
