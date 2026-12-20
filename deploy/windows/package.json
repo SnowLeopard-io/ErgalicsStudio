@@ -15,7 +15,7 @@
     "dist": "electron-builder --win --config electron-builder.yml --publish never"
   },
   "devDependencies": {
-    "@types/node": "^26.6.11",
+    "@types/node": "^26.6.12",
     "electron": "^45.7.0",
     "electron-builder": "^26.18.0",
     "esbuild": "^0.28.1",
@@ -23,7 +23,7 @@
   },
   "dependencies": {
     "electron-updater": "^6.8.11",
-    "simple-git": "^4.0.1"
+    "simple-git": "^4.3.0"
   },
   "overrides": {
     "minimatch": "^11.0.10",
