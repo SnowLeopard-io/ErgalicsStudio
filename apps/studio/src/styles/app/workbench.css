@@ -819,17 +819,30 @@
   position: absolute;
   right: 14px;
   bottom: 14px;
-  padding: 4px 10px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 11px;
   border-radius: 999px;
   background: var(--color-bg-elevated);
   border: 1px solid var(--color-accent);
   box-shadow: var(--shadow-1);
   color: var(--color-accent-text);
   font-size: var(--font-size-sm);
-  font-family: Consolas, monospace;
+  font-family: inherit;
   cursor: pointer;
   z-index: 6;
 }
+.central-zoom-badge-icon {
+  font-size: 15px;
+  line-height: 1;
+}
+
+.central-zoom-badge-value {
+  font-family: var(--font-mono);
+  opacity: 0.75;
+}
+
 
 .central-zoom-badge:hover {
   filter: brightness(1.15);

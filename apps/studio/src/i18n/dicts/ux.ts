@@ -139,6 +139,7 @@ export const uxZh = {
   'ux.shortcuts.key_dclick': '双击',
   // ---- 2D 视口 ----
   'ux.view.reset': '滚轮缩放 · 双击画布或点击此处复位视图',
+  'ux.view.reset_button': '复位视图',
   // ---- 导航 ----
   'ux.nav.workbench': '工作台',
   'ux.nav.welcome': '欢迎页',
@@ -392,6 +393,7 @@ export const uxEn = {
   'ux.shortcuts.key_dclick': 'Double-click',
   // ---- 2D viewport ----
   'ux.view.reset': 'Wheel to zoom · double-click the canvas or click here to reset the view',
+  'ux.view.reset_button': 'Reset view',
   // ---- navigation ----
   'ux.nav.workbench': 'Workbench',
   'ux.nav.welcome': 'Welcome',

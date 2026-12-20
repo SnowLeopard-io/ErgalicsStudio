@@ -72,7 +72,6 @@ import { useTabAnimations } from './useTabAnimations';
 let scene3dModule: Promise<typeof import('@/core/scene3d')> | null = null;
 const loadScene3dModule = () => (scene3dModule ??= import('@/core/scene3d'));
 import {
-  resetViewport2d,
   wrapCanvas2d,
   clearCanvas2dInViewport,
 } from '@/core/viewport2d';
@@ -331,7 +330,7 @@ export function CentralArea() {
   const { chooser, routeFile, loadIntoPlugin, closeChooser } = useFileRouting();
 
   // 2D viewport gestures live in their own hook (pan / pinch / wheel / reset).
-  const { vp2d, setVp2d, onPointerDown, onPointerMove, onPointerEnd, onDoubleClick } =
+  const { vp2d, resetView, onPointerDown, onPointerMove, onPointerEnd, onDoubleClick } =
     useViewport2dGestures({ wrapperRef, domRef, canvasRef, scene3dRef, activeId });
 
   useEffect(() => {
@@ -903,13 +902,11 @@ export function CentralArea() {
             className="central-zoom-badge"
             title={t('ux.view.reset')}
             aria-label={t('ux.view.reset')}
-            onClick={() => {
-              resetViewport2d();
-              setVp2d({ x: 0, y: 0, scale: 1 });
-              rerenderActivePlugin();
-            }}
+            onClick={resetView}
           >
-            {Math.round(vp2d.scale * 100)}%
+            <span aria-hidden="true" className="central-zoom-badge-icon">⟲</span>
+            <span>{t('ux.view.reset_button')}</span>
+            <span className="central-zoom-badge-value">{Math.round(vp2d.scale * 100)}%</span>
           </Button>
         )}
         {/* Immersive fullscreen: second instance of the right panel so it

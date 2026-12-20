@@ -25,6 +25,17 @@ const IDENTITY: Viewport2D = { x: 0, y: 0, scale: 1 };
 const MIN_SCALE = 0.1;
 const MAX_SCALE = 12;
 const WHEEL_SENSITIVITY = 0.0012;
+// Pan easing. The canvas position chases the pointer with a time-based
+// exponential smoothing instead of snapping 1:1, so a drag eases into motion
+// and settles softly when the pointer stops. HALF_LIFE is the time (ms) for
+// the remaining distance to halve; SNAP_EPSILON ends the animation once the
+// gap is sub-pixel. Kept small (~50ms) so there is a perceptible ease without
+// the lag that would make precise data alignment feel imprecise.
+const PAN_HALF_LIFE = 50;
+const SNAP_EPSILON = 0.25;
+// Scale converges on a log scale, so its epsilon is relative rather than a
+// fixed pixel delta. 0.1% is well below any perceptible zoom difference.
+const SCALE_SNAP_EPSILON = 0.001;
 
 interface Point {
   x: number;
@@ -46,8 +57,12 @@ const clampScale = (n: number): number => Math.min(MAX_SCALE, Math.max(MIN_SCALE
 export interface Viewport2dGestures {
   /** Mirrors the out-of-React viewport store for the zoom badge / reset button. */
   vp2d: Viewport2D;
-  /** Direct setter used by the badge reset button. */
-  setVp2d: React.Dispatch<React.SetStateAction<Viewport2D>>;
+  /**
+   * Reset pan/zoom to identity. Cancels any in-flight easing first so a
+   * pending animation frame cannot pull the view back off-centre after reset.
+   * Shared by the badge button and double-click to keep them consistent.
+   */
+  resetView: () => void;
   onPointerDown: (e: React.PointerEvent<HTMLDivElement>) => void;
   onPointerMove: (e: React.PointerEvent<HTMLDivElement>) => void;
   onPointerEnd: (e: React.PointerEvent<HTMLDivElement>) => void;
@@ -79,6 +94,15 @@ export function useViewport2dGestures({
   const touchPoints = useRef<Map<number, Point>>(new Map());
   const pinch = useRef<{ dist: number; cx: number; cy: number } | null>(null);
 
+  // The viewport target follows the pointer (or reset destination) immediately;
+  // the rendered viewport eases toward it in the rAF loop below. Keeping the
+  // target separate from the store means wheel zoom / pinch can still read the
+  // true rendered state while an animation is in flight. Scale is included so
+  // reset can animate zoom back to 1 as well as pan back to centre.
+  const panTarget = useRef<Viewport2D | null>(null);
+  const panFrame = useRef<number | null>(null);
+  const panLastTs = useRef<number | null>(null);
+
   // Pan/zoom only on a bare 2D viewport: the 3D canvas owns its input via
   // OrbitControls, and plugin DOM keeps its own pointer interactions.
   const pan2dAllowed = (target: EventTarget | null) =>
@@ -101,14 +125,97 @@ export function useViewport2dGestures({
     rerenderActivePlugin();
   };
 
+  /** Cancel any in-flight pan easing without moving the rendered viewport. */
+  const stopPanAnimation = () => {
+    if (panFrame.current !== null) {
+      cancelAnimationFrame(panFrame.current);
+      panFrame.current = null;
+    }
+    panLastTs.current = null;
+    panTarget.current = null;
+  };
+
+  /** Snap instantly to identity (no animation) — used on plugin switch. */
+  const snapToIdentity = () => {
+    stopPanAnimation();
+    resetViewport2d();
+    setVp2d(IDENTITY);
+    rerenderActivePlugin();
+  };
+
+  /**
+   * Drive the rendered viewport toward the target with frame-rate independent
+   * exponential smoothing. Pan interpolates linearly; scale interpolates
+   * geometrically (via log space) so each frame is an equal-ratio zoom step.
+   */
+  const tickPan = (ts: number) => {
+    const target = panTarget.current;
+    if (!target) {
+      panFrame.current = null;
+      panLastTs.current = null;
+      return;
+    }
+    const last = panLastTs.current ?? ts;
+    const dt = Math.min(64, Math.max(0, ts - last));
+    panLastTs.current = ts;
+
+    const v = getViewport2d();
+    const k = 1 - Math.pow(0.5, dt / PAN_HALF_LIFE);
+    const x = v.x + (target.x - v.x) * k;
+    const y = v.y + (target.y - v.y) * k;
+    const scale = v.scale * Math.pow(target.scale / v.scale, k);
+    const settled =
+      Math.abs(target.x - x) < SNAP_EPSILON &&
+      Math.abs(target.y - y) < SNAP_EPSILON &&
+      Math.abs(target.scale - scale) / target.scale < SCALE_SNAP_EPSILON;
+    if (settled) {
+      const p = clampPan(target.x, target.y);
+      commit({ x: p.x, y: p.y, scale: target.scale });
+      panFrame.current = null;
+      panLastTs.current = null;
+      panTarget.current = null;
+      return;
+    }
+    commit({ x, y, scale });
+    panFrame.current = requestAnimationFrame(tickPan);
+  };
+
+  /** Start (or retarget) the easing loop toward a clamped pan position. */
+  const easePanTo = (x: number, y: number) => {
+    const p = clampPan(x, y);
+    // Keep the current scale while panning — only reset animates zoom.
+    panTarget.current = { x: p.x, y: p.y, scale: getViewport2d().scale };
+    if (panFrame.current === null) {
+      panLastTs.current = null;
+      panFrame.current = requestAnimationFrame(tickPan);
+    }
+  };
+
+  /**
+   * Ease the viewport back to identity — pan glides to centre and scale zooms
+   * back to 1 under the same damping as a drag. Reuses any in-flight animation
+   * frame by retargeting it, so a reset mid-drag stays smooth.
+   */
+  const resetView = () => {
+    panTarget.current = { ...IDENTITY };
+    if (panFrame.current === null) {
+      panLastTs.current = null;
+      panFrame.current = requestAnimationFrame(tickPan);
+    }
+  };
+
   const onPointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
     if (!pan2dAllowed(e.target)) return;
     touchPoints.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
     if (touchPoints.current.size === 2) {
       // Second finger down: switch from pan to pinch-zoom.
+      stopPanAnimation();
       pinch.current = pinchAnchor(touchPoints.current.values());
       drag2d.current = null;
     } else if (touchPoints.current.size === 1) {
+      // A new press stops any easing and grabs the *rendered* position, so
+      // grabbing a still-moving canvas does not jump to the old target.
+      stopPanAnimation();
       const v = getViewport2d();
       drag2d.current = { startX: e.clientX, startY: e.clientY, baseX: v.x, baseY: v.y };
     }
@@ -142,9 +249,8 @@ export function useViewport2dGestures({
     }
     const drag = drag2d.current;
     if (drag) {
-      const v = getViewport2d();
-      const p = clampPan(drag.baseX + (e.clientX - drag.startX), drag.baseY + (e.clientY - drag.startY));
-      commit({ x: p.x, y: p.y, scale: v.scale });
+      // Target tracks the pointer 1:1; the rendered view eases toward it.
+      easePanTo(drag.baseX + (e.clientX - drag.startX), drag.baseY + (e.clientY - drag.startY));
     } else {
       e.currentTarget.style.cursor = pan2dAllowed(e.target) ? 'grab' : '';
     }
@@ -178,9 +284,7 @@ export function useViewport2dGestures({
 
   const onDoubleClick = (e: React.MouseEvent<HTMLDivElement>) => {
     if (!pan2dAllowed(e.target)) return;
-    resetViewport2d();
-    setVp2d(IDENTITY);
-    rerenderActivePlugin();
+    resetView();
   };
 
   // Wheel is attached natively with passive:false so preventDefault works.
@@ -192,6 +296,10 @@ export function useViewport2dGestures({
       if (e.target !== domRef.current) return;
       e.preventDefault();
       if (!canvasRef.current) return;
+      // Zoom is immediate and precise; an easing still in flight (pan or a
+      // reset glide) would otherwise overwrite the freshly computed transform
+      // on its next frame.
+      stopPanAnimation();
       const rect = host.getBoundingClientRect();
       const px = e.clientX - rect.left;
       const py = e.clientY - rect.top;
@@ -203,16 +311,22 @@ export function useViewport2dGestures({
     };
     host.addEventListener('wheel', onWheel, { passive: false });
     return () => host.removeEventListener('wheel', onWheel);
-    // `commit()` closes over module functions + setState (both stable). The
-    // refs are stable objects too — listing them only satisfies exhaustive-deps.
+    // `commit()` / `stopPanAnimation()` close over module functions, setState
+    // and refs — all stable objects — so the listener never sees stale values.
+    // Listing the refs only satisfies exhaustive-deps.
   }, [wrapperRef, domRef, canvasRef, scene3dRef]);
 
-  // Reset when the active plugin changes so pan/zoom never leaks between tools.
+  // Snap (no animation) when the active plugin changes so pan/zoom never
+  // leaks between tools — an animated glide here would show the old tool's
+  // framing while the new one renders.
   useEffect(() => {
-    resetViewport2d();
-    setVp2d(IDENTITY);
-    rerenderActivePlugin();
-  }, [activeId]);
+    snapToIdentity();
+  }, [activeId]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  return { vp2d, setVp2d, onPointerDown, onPointerMove, onPointerEnd, onDoubleClick };
+  // Cancel the easing frame on unmount so a pending rAF never touches state
+  // after the host is gone. stopPanAnimation only uses stable refs, so the
+  // mount-time closure is safe to keep.
+  useEffect(() => () => stopPanAnimation(), []);
+
+  return { vp2d, resetView, onPointerDown, onPointerMove, onPointerEnd, onDoubleClick };
 }
