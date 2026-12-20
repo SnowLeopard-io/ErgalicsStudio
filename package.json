@@ -78,7 +78,7 @@
     "react-router-dom": "^7.18.6",
     "three": "^0.187.0",
     "turbo": "^2.5.4",
-    "typescript": "~5.7.2",
+    "typescript": "~6.0.3",
     "typescript-eslint": "^8.73.0",
     "vite": "^8.4.1",
     "vitest": "^5.1.1",
