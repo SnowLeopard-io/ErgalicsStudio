@@ -22,7 +22,7 @@ export function ThemeSwitcher() {
   return (
     <Dropdown
       ariaLabel={t('settings.theme')}
-      trigger={<span className="lang-icon" title={t('settings.theme')}><ThemeIcon mode={preference} /></span>}
+      trigger={<span className="lang-icon theme-icon-trigger" title={t('settings.theme')}><ThemeIcon mode={preference} /></span>}
       items={items.map((i) => ({
         key: i.key,
         label: i.label,

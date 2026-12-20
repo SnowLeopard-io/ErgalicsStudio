@@ -1,0 +1,41 @@
+{
+  "id": "journal-serif",
+  "name": {
+    "zh": "期刊双栏",
+    "en": "Journal Two-Column"
+  },
+  "desc": {
+    "zh": "衬线字体、纸白底色与克制的蓝墨强调色，为长时间撰写与审稿设计。",
+    "en": "Serif type, paper-white surfaces and a restrained ink-blue accent — built for long writing and reviewing sessions."
+  },
+  "author": "Ergalics Official",
+  "version": "1.0.0",
+  "base": "light",
+  "density": "comfortable",
+  "downloads": 1284,
+  "tags": [
+    "academic",
+    "serif",
+    "light"
+  ],
+  "vars": {
+    "--color-bg-primary": "#fbfaf7",
+    "--color-bg-elevated": "#ffffff",
+    "--color-text-primary": "#1c1b1a",
+    "--color-accent": "#1f4e79",
+    "--color-accent-hover": "#163a5c",
+    "--font-sans": "'Source Serif 4', Georgia, 'Songti SC', serif",
+    "--amb-orb-near": "rgba(31, 78, 121, 0.15)",
+    "--amb-orb-far": "rgba(191, 149, 63, 0.10)",
+    "--amb-orb-soft": "rgba(31, 78, 121, 0.07)",
+    "--amb-veil": "rgba(191, 149, 63, 0.04)",
+    "--amb-accent-glow": "rgba(31, 78, 121, 0.30)"
+  },
+  "chartPalette": [
+    "#1f4e79",
+    "#c0504d",
+    "#9bbf30",
+    "#f79646",
+    "#4f81bd"
+  ]
+}

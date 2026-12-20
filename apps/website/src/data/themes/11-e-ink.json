@@ -1,0 +1,41 @@
+{
+  "id": "e-ink",
+  "name": {
+    "zh": "电子墨水",
+    "en": "E-Ink Paper"
+  },
+  "desc": {
+    "zh": "近零彩度的纸面界面：灰阶层级取代彩色强调，状态色保持最低限度可辨识，长时间读报告不疲劳，图表为印刷友好的灰阶色带。",
+    "en": "A near-zero chroma paper UI: grayscale hierarchy replaces color accents, status colors stay minimally identifiable, and charts ship a print-friendly grayscale ramp."
+  },
+  "author": "community:paperlike",
+  "version": "1.0.0",
+  "base": "light",
+  "density": "comfortable",
+  "downloads": 641,
+  "tags": [
+    "light",
+    "reading",
+    "low-strain"
+  ],
+  "vars": {
+    "--color-bg-primary": "#f4f4f1",
+    "--color-bg-elevated": "#fbfbf9",
+    "--color-text-primary": "#1c1c1a",
+    "--color-accent": "#3a3a38",
+    "--color-accent-hover": "#2b2b29",
+    "--color-border": "#d6d6d2",
+    "--amb-orb-near": "rgba(58, 58, 56, 0.10)",
+    "--amb-orb-far": "rgba(120, 120, 116, 0.06)",
+    "--amb-orb-soft": "rgba(58, 58, 56, 0.04)",
+    "--amb-veil": "rgba(58, 58, 56, 0.02)",
+    "--amb-accent-glow": "rgba(58, 58, 56, 0.20)"
+  },
+  "chartPalette": [
+    "#111111",
+    "#6e6e6e",
+    "#a8a8a8",
+    "#3a3a3a",
+    "#8c8c8c"
+  ]
+}

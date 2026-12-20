@@ -1,0 +1,41 @@
+{
+  "id": "warm-terminal",
+  "name": {
+    "zh": "暖沙夜航",
+    "en": "Warm Terminal"
+  },
+  "desc": {
+    "zh": "低蓝光暖棕灰终端底与橘红强调，区别于琥珀单色仪表：保留全彩图表色系，夜间多序列绘图依然可读。",
+    "en": "Low-blue-light brown-grey shell with a tangerine accent — unlike mono Amber Instrument it keeps a full-color chart palette for multi-series night sessions."
+  },
+  "author": "community:lowlight",
+  "version": "0.8.0",
+  "base": "dark",
+  "density": "compact",
+  "downloads": 285,
+  "tags": [
+    "dark",
+    "warm",
+    "low-blue-light"
+  ],
+  "vars": {
+    "--color-bg-primary": "#1b1410",
+    "--color-bg-elevated": "#201812",
+    "--color-text-primary": "#f0e6d8",
+    "--color-accent": "#fb923c",
+    "--color-accent-hover": "#ffab63",
+    "--color-text-secondary": "#c0b0a0",
+    "--amb-orb-near": "rgba(251, 146, 60, 0.23)",
+    "--amb-orb-far": "rgba(250, 204, 21, 0.12)",
+    "--amb-orb-soft": "rgba(231, 116, 97, 0.09)",
+    "--amb-veil": "rgba(251, 146, 60, 0.04)",
+    "--amb-accent-glow": "rgba(251, 146, 60, 0.38)"
+  },
+  "chartPalette": [
+    "#fb923c",
+    "#facc15",
+    "#e87461",
+    "#7dd3fc",
+    "#c4b5fd"
+  ]
+}

@@ -1,0 +1,40 @@
+{
+  "id": "classroom-high-contrast",
+  "name": {
+    "zh": "教室高对比",
+    "en": "Classroom High-Contrast"
+  },
+  "desc": {
+    "zh": "大字号、粗描边与最大化对比度，适合投影授课与无障碍场景。",
+    "en": "Large type, bold outlines and maximum contrast — made for projector teaching and accessibility."
+  },
+  "author": "Ergalics Official",
+  "version": "1.0.1",
+  "base": "light",
+  "density": "comfortable",
+  "downloads": 876,
+  "tags": [
+    "education",
+    "a11y",
+    "high-contrast"
+  ],
+  "vars": {
+    "--color-bg-primary": "#ffffff",
+    "--color-text-primary": "#000000",
+    "--color-border": "#000000",
+    "--color-accent": "#0b57d0",
+    "--font-size-base": "15.5px",
+    "--amb-orb-near": "rgba(11, 87, 208, 0.10)",
+    "--amb-orb-far": "rgba(11, 87, 208, 0.06)",
+    "--amb-orb-soft": "rgba(11, 87, 208, 0.04)",
+    "--amb-veil": "rgba(11, 87, 208, 0.02)",
+    "--amb-accent-glow": "rgba(11, 87, 208, 0.22)"
+  },
+  "chartPalette": [
+    "#0b57d0",
+    "#d93025",
+    "#e37400",
+    "#137333",
+    "#7627bb"
+  ]
+}

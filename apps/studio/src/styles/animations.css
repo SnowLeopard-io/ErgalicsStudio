@@ -289,6 +289,24 @@
   transition: box-shadow var(--transition-fast);
 }
 
+/* Theme switcher: a small, deliberate tilt on hover and a quick settle on
+   press — the one control that changes the whole surface gets a hint of
+   feedback. Scoped to the theme trigger so the language switcher keeps its
+   existing behaviour. */
+.theme-icon-trigger {
+  transition: transform var(--transition-base) var(--ease-out),
+    filter var(--transition-base) var(--ease-out);
+}
+
+.theme-icon-trigger:hover {
+  transform: rotate(-12deg) scale(1.08);
+  filter: drop-shadow(0 0 6px var(--amb-accent-glow));
+}
+
+.theme-icon-trigger:active {
+  transform: rotate(-12deg) scale(0.94);
+}
+
 /* ---- list cascade (stagger) ----
    Mark a container `.stagger` and its direct children get a short fade-up
    entrance, each offset a few ms so lists settle like a console powering on.
@@ -384,5 +402,10 @@ details > summary {
   .banner.leaving {
     animation: none !important;
     opacity: 0;
+  }
+
+  .theme-icon-trigger {
+    transform: none !important;
+    filter: none !important;
   }
 }

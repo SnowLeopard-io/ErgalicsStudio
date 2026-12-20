@@ -1,0 +1,39 @@
+{
+  "id": "midnight-plot",
+  "name": {
+    "zh": "午夜制图",
+    "en": "Midnight Plot"
+  },
+  "desc": {
+    "zh": "为出版级图表预览优化的暗色主题：画布纯黑、网格线极细，所见即所得。",
+    "en": "A dark theme optimized for publication preview: pure-black canvas, hairline grids, WYSIWYG."
+  },
+  "author": "Ergalics Official",
+  "version": "1.0.0",
+  "base": "dark",
+  "density": "compact",
+  "downloads": 1893,
+  "tags": [
+    "dark",
+    "figures",
+    "compact"
+  ],
+  "vars": {
+    "--color-bg-primary": "#000000",
+    "--color-bg-elevated": "#0a0a0a",
+    "--color-accent": "#4ade80",
+    "--color-border": "#1f1f1f",
+    "--amb-orb-near": "rgba(74, 222, 128, 0.16)",
+    "--amb-orb-far": "rgba(96, 165, 250, 0.10)",
+    "--amb-orb-soft": "rgba(192, 132, 252, 0.07)",
+    "--amb-veil": "rgba(74, 222, 128, 0.03)",
+    "--amb-accent-glow": "rgba(74, 222, 128, 0.30)"
+  },
+  "chartPalette": [
+    "#4ade80",
+    "#60a5fa",
+    "#f87171",
+    "#facc15",
+    "#c084fc"
+  ]
+}

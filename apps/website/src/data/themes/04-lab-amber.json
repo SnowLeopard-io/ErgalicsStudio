@@ -1,0 +1,40 @@
+{
+  "id": "lab-amber",
+  "name": {
+    "zh": "琥珀仪表",
+    "en": "Amber Instrument"
+  },
+  "desc": {
+    "zh": "复古真空管仪表盘的琥珀单色显，长时监控与低光环境友好。",
+    "en": "Amber monochrome in the spirit of vintage tube instruments — easy on the eyes in low light."
+  },
+  "author": "community:old-console",
+  "version": "0.9.0",
+  "base": "dark",
+  "density": "compact",
+  "downloads": 542,
+  "tags": [
+    "retro",
+    "dark",
+    "mono"
+  ],
+  "vars": {
+    "--color-bg-primary": "#0c0803",
+    "--color-bg-elevated": "#171006",
+    "--color-accent": "#ffb347",
+    "--color-accent-hover": "#ffc978",
+    "--color-text-primary": "#ffd9a0",
+    "--amb-orb-near": "rgba(255, 179, 71, 0.26)",
+    "--amb-orb-far": "rgba(255, 140, 66, 0.15)",
+    "--amb-orb-soft": "rgba(255, 209, 102, 0.10)",
+    "--amb-veil": "rgba(255, 179, 71, 0.05)",
+    "--amb-accent-glow": "rgba(255, 179, 71, 0.42)"
+  },
+  "chartPalette": [
+    "#ffb347",
+    "#ff8c42",
+    "#ffd166",
+    "#c98a3b",
+    "#ffe0b3"
+  ]
+}

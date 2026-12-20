@@ -1,0 +1,41 @@
+{
+  "id": "blueprint",
+  "name": {
+    "zh": "蓝图制图",
+    "en": "Blueprint"
+  },
+  "desc": {
+    "zh": "工程蓝图风：深普鲁士蓝晒图纸底、白色墨线与高饱和记号笔强调色，适合晶胞、地形等 3D 几何与网格检视。",
+    "en": "Engineering blueprint: deep prussian drafting film, white ink linework and high-saturation marker accents — tuned for 3D geometry and mesh inspection."
+  },
+  "author": "Ergalics Official",
+  "version": "1.0.0",
+  "base": "dark",
+  "density": "compact",
+  "downloads": 1204,
+  "tags": [
+    "dark",
+    "engineering",
+    "figures"
+  ],
+  "vars": {
+    "--color-bg-primary": "#0e3253",
+    "--color-bg-elevated": "#103a60",
+    "--color-text-primary": "#dbeeff",
+    "--color-accent": "#8fd0ff",
+    "--color-accent-hover": "#b4e2ff",
+    "--color-border": "#2a618f",
+    "--amb-orb-near": "rgba(143, 208, 255, 0.24)",
+    "--amb-orb-far": "rgba(255, 209, 102, 0.12)",
+    "--amb-orb-soft": "rgba(76, 201, 240, 0.10)",
+    "--amb-veil": "rgba(143, 208, 255, 0.05)",
+    "--amb-accent-glow": "rgba(143, 208, 255, 0.40)"
+  },
+  "chartPalette": [
+    "#FFD166",
+    "#EF476F",
+    "#06D6A0",
+    "#4CC9F0",
+    "#F78C6B"
+  ]
+}

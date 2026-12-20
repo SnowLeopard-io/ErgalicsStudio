@@ -1,0 +1,41 @@
+{
+  "id": "abyssal",
+  "name": {
+    "zh": "深海探测",
+    "en": "Abyssal"
+  },
+  "desc": {
+    "zh": "深渊海军蓝底色与生物荧光青强调，比深空更冷、更中性，为海洋与水流类插件的沉浸式工作调校。",
+    "en": "Abyssal navy with bioluminescent teal accents — darker and cooler than Deep Space, tuned for immersive ocean and flow work."
+  },
+  "author": "Ergalics Official",
+  "version": "1.0.0",
+  "base": "dark",
+  "density": "comfortable",
+  "downloads": 957,
+  "tags": [
+    "dark",
+    "ocean",
+    "immersive"
+  ],
+  "vars": {
+    "--color-bg-primary": "#04121f",
+    "--color-bg-elevated": "#071d30",
+    "--color-text-primary": "#d7ecf5",
+    "--color-accent": "#2dd4bf",
+    "--color-accent-hover": "#5ee2d0",
+    "--color-text-secondary": "#8fb5c6",
+    "--amb-orb-near": "rgba(45, 212, 191, 0.25)",
+    "--amb-orb-far": "rgba(34, 211, 238, 0.15)",
+    "--amb-orb-soft": "rgba(163, 230, 53, 0.09)",
+    "--amb-veil": "rgba(45, 212, 191, 0.05)",
+    "--amb-accent-glow": "rgba(45, 212, 191, 0.40)"
+  },
+  "chartPalette": [
+    "#22d3ee",
+    "#2dd4bf",
+    "#a3e635",
+    "#f472b6",
+    "#fbbf24"
+  ]
+}

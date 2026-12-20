@@ -1,0 +1,39 @@
+{
+  "id": "clinical-mint",
+  "name": {
+    "zh": "临床薄荷",
+    "en": "Clinical Mint"
+  },
+  "desc": {
+    "zh": "清爽的薄荷绿与中性灰，医学与生信数据的长时间浏览不疲劳。",
+    "en": "Fresh mint and neutral greys for long sessions over clinical and bioinformatics data."
+  },
+  "author": "community:medkit",
+  "version": "1.1.0",
+  "base": "light",
+  "density": "comfortable",
+  "downloads": 1102,
+  "tags": [
+    "medical",
+    "light",
+    "calm"
+  ],
+  "vars": {
+    "--color-bg-primary": "#f4faf8",
+    "--color-accent": "#0d9488",
+    "--color-accent-hover": "#0f766e",
+    "--color-border": "#c8e3dd",
+    "--amb-orb-near": "rgba(13, 148, 136, 0.14)",
+    "--amb-orb-far": "rgba(3, 105, 161, 0.10)",
+    "--amb-orb-soft": "rgba(45, 212, 191, 0.07)",
+    "--amb-veil": "rgba(13, 148, 136, 0.03)",
+    "--amb-accent-glow": "rgba(13, 148, 136, 0.28)"
+  },
+  "chartPalette": [
+    "#0d9488",
+    "#0369a1",
+    "#7c3aed",
+    "#be123c",
+    "#ca8a04"
+  ]
+}

@@ -45,6 +45,18 @@
      feeling bouncy. */
   --ease-out: cubic-bezier(0.22, 0.61, 0.36, 1);
   --ease-spring: cubic-bezier(0.34, 1.4, 0.5, 1);
+
+  /* ---- ambience depth tokens ----
+     Every value is derived from the *active* accent rather than a hardcoded
+     hue. Theme packs override --color-accent through data-cs-theme, so these
+     tones follow the chosen pack automatically — no second palette to keep
+     in sync. The per-mode blocks below only retune the mix ratios to give
+     dark surfaces a faint glow and light surfaces a paler wash. */
+  --amb-orb-near: color-mix(in srgb, var(--color-accent) 20%, transparent);
+  --amb-orb-far: color-mix(in srgb, var(--color-accent) 14%, transparent);
+  --amb-orb-soft: color-mix(in srgb, var(--color-accent) 10%, var(--color-bg-primary));
+  --amb-veil: color-mix(in srgb, var(--color-accent) 5%, var(--color-bg-primary));
+  --amb-accent-glow: color-mix(in srgb, var(--color-accent) 35%, transparent);
 }
 
 /* ---- dark theme (default) — graphite ---- */

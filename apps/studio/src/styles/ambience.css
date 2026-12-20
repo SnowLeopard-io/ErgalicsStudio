@@ -77,6 +77,23 @@
   transition: width 480ms var(--ease-out);
 }
 
+/* A quiet glow with a slow breath — the rail reads as "alive" without ever
+   pulling focus. Gated to full motion; [data-motion=off] and reduced-motion
+   already neutralise it. */
+:root[data-motion='full'] .xp-rail-fill {
+  animation: xp-rail-breathe 3.2s ease-in-out infinite;
+}
+
+@keyframes xp-rail-breathe {
+  0%,
+  100% {
+    box-shadow: 0 0 6px var(--amb-accent-glow);
+  }
+  50% {
+    box-shadow: 0 0 12px var(--amb-accent-glow);
+  }
+}
+
 .xp-detail {
   position: absolute;
   top: calc(100% + 8px);

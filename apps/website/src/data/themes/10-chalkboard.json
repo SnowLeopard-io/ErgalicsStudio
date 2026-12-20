@@ -1,0 +1,41 @@
+{
+  "id": "chalkboard",
+  "name": {
+    "zh": "黑板课堂",
+    "en": "Chalkboard"
+  },
+  "desc": {
+    "zh": "墨绿黑板与粉笔白文字，粉笔色系强调色与放大字号，为教室投影与课程模式调校。",
+    "en": "Deep board green with chalk-white text, pastel chalk accents and slightly enlarged type — tuned for classroom projection and course mode."
+  },
+  "author": "Ergalics Official",
+  "version": "1.0.0",
+  "base": "dark",
+  "density": "comfortable",
+  "downloads": 763,
+  "tags": [
+    "dark",
+    "education",
+    "projector"
+  ],
+  "vars": {
+    "--color-bg-primary": "#1f3b30",
+    "--color-bg-elevated": "#224538",
+    "--color-text-primary": "#f1efe6",
+    "--color-accent": "#f7d774",
+    "--color-accent-hover": "#fbe49b",
+    "--color-text-secondary": "#c2cfc2",
+    "--amb-orb-near": "rgba(247, 215, 116, 0.22)",
+    "--amb-orb-far": "rgba(159, 216, 239, 0.12)",
+    "--amb-orb-soft": "rgba(244, 166, 161, 0.09)",
+    "--amb-veil": "rgba(247, 215, 116, 0.04)",
+    "--amb-accent-glow": "rgba(247, 215, 116, 0.38)"
+  },
+  "chartPalette": [
+    "#f7d774",
+    "#9fd8ef",
+    "#f4a6a1",
+    "#a8d5a2",
+    "#c9b6e4"
+  ]
+}

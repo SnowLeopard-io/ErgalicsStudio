@@ -51,7 +51,64 @@
   display: flex;
   flex-direction: column;
   overflow: hidden;
-  background: var(--color-bg-primary);
+  /* A theme-specific wash sits over the base surface: just enough to tint the
+     page toward the active theme's mood (warm paper, cold nebula, etc.)
+     without shifting the surface value enough to hurt text contrast. */
+  background: linear-gradient(var(--amb-veil), var(--amb-veil)), var(--color-bg-primary);
+  /* Own the stacking context so the ambient layer can sit behind the
+     content without escaping under the page surface. */
+  position: relative;
+  isolation: isolate;
+}
+
+/* ---- ambient light field -------------------------------------------------
+   Three low-saturation radial gradients drift on a 60s loop. All colors come
+   from the theme's derived ambience tokens, so every theme pack (including
+   custom .cstheme imports) gets its own hue with zero extra configuration.
+   The `data-daypart` hook is already maintained by AmbienceLayer; consuming
+   it here turns the idle welcome page into a quiet, time-aware surface.
+   Decorative only: pointer-transparent, transform/opacity-only, and fully
+   frozen unless motion is 'full' and the system allows it. */
+.welcome::before {
+  content: '';
+  position: absolute;
+  inset: -20%;
+  z-index: -1;
+  pointer-events: none;
+  background:
+    radial-gradient(38% 44% at 22% 28%, var(--amb-orb-near), transparent 70%),
+    radial-gradient(32% 40% at 78% 22%, var(--amb-orb-far), transparent 72%),
+    radial-gradient(42% 48% at 62% 82%, var(--amb-orb-soft), transparent 74%);
+  opacity: var(--amb-orb-opacity, 0.6);
+  transition: opacity 1.2s var(--ease-out);
+  animation: ambient-orb-drift 60s ease-in-out infinite;
+}
+
+@keyframes ambient-orb-drift {
+  0%,
+  100% {
+    transform: translate3d(-1.2%, 0.6%, 0) scale(1);
+  }
+  50% {
+    transform: translate3d(1%, -1%, 0) scale(1.05);
+  }
+}
+
+/* Daypart changes intensity only — never hue or position — so a long-running
+   session never jumps; the 1.2s opacity transition carries the shift. */
+:root[data-daypart='dawn'] { --amb-orb-opacity: 0.78; }
+:root[data-daypart='day'] { --amb-orb-opacity: 0.45; }
+:root[data-daypart='dusk'] { --amb-orb-opacity: 0.85; }
+:root[data-daypart='night'] { --amb-orb-opacity: 0.68; }
+
+:root:not([data-motion='full']) .welcome::before {
+  animation: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .welcome::before {
+    animation: none;
+  }
 }
 
 .welcome-topbar {

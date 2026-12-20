@@ -1,0 +1,41 @@
+{
+  "id": "field-notes",
+  "name": {
+    "zh": "野外手记",
+    "en": "Field Notes"
+  },
+  "desc": {
+    "zh": "牛皮纸野外笔记本：米黄纸底、墨棕文字与苔绿强调，为地理、地形与轨迹数据的野外录入设计。",
+    "en": "Kraft-paper field notebook: straw paper, ink-brown text and moss-green accents for geography, terrain and track data collected in the field."
+  },
+  "author": "community:fieldbook",
+  "version": "0.9.0",
+  "base": "light",
+  "density": "comfortable",
+  "downloads": 389,
+  "tags": [
+    "light",
+    "fieldwork",
+    "geo"
+  ],
+  "vars": {
+    "--color-bg-primary": "#f6f1e4",
+    "--color-bg-elevated": "#fbf8ef",
+    "--color-text-primary": "#3b3222",
+    "--color-accent": "#5c7a3f",
+    "--color-accent-hover": "#4a6432",
+    "--color-border": "#ddd2b6",
+    "--amb-orb-near": "rgba(92, 122, 63, 0.16)",
+    "--amb-orb-far": "rgba(181, 101, 29, 0.10)",
+    "--amb-orb-soft": "rgba(163, 196, 124, 0.08)",
+    "--amb-veil": "rgba(92, 122, 63, 0.04)",
+    "--amb-accent-glow": "rgba(92, 122, 63, 0.30)"
+  },
+  "chartPalette": [
+    "#6b8f3e",
+    "#b5651d",
+    "#3d6b8e",
+    "#a8763e",
+    "#7d5ba6"
+  ]
+}

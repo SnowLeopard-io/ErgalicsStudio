@@ -719,3 +719,32 @@ html.theme-transition .cross-site-switcher {
 .l4-discipline { color: var(--color-text-secondary); }
 .l4-pass { color: var(--color-success, #1D9E75); font-weight: 500; }
 .l4-fail { color: var(--color-danger, #E24B4A); font-weight: 500; }
+/* ---- theme flip: radial reveal ----
+   Scoped to .theme-vt, which theme/index.ts adds only around a theme swap.
+   The route-change View Transition in App.tsx never carries this class, so
+   it keeps its ordinary cross-fade. The old snapshot holds while the new
+   palette expands from the control that was just used. */
+html.theme-vt::view-transition-old(root),
+html.theme-vt::view-transition-new(root) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+
+html.theme-vt::view-transition-old(root) {
+  z-index: 1;
+}
+
+html.theme-vt::view-transition-new(root) {
+  z-index: 2;
+  animation: theme-radial-reveal 420ms var(--ease-out) both;
+}
+
+@keyframes theme-radial-reveal {
+  from {
+    clip-path: circle(0px at var(--vt-origin-x, 50%) var(--vt-origin-y, 50%));
+  }
+  to {
+    clip-path: circle(150vmax at var(--vt-origin-x, 50%) var(--vt-origin-y, 50%));
+  }
+}
+

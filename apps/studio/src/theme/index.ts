@@ -45,16 +45,50 @@ export function getResolvedTheme(): 'light' | 'dark' {
   return preference === 'system' ? (systemDark() ? 'dark' : 'light') : preference;
 }
 
-/** Briefly enable a global background/color/border transition so a theme or
- *  system-scheme flip eases rather than snaps. The class is removed again a
- *  beat later so the transition is only active around the swap — keeping it
- *  permanent would add per-frame work and make every hover feel like it lags
- *  behind the pointer. */
-function beginThemeTransition(): void {
-  if (typeof document === 'undefined' || typeof window === 'undefined') return;
+/** View Transitions are feature-detected; widen Document instead of
+ *  re-declaring the interface (TS may already ship the type). */
+type ViewTransitionDocument = Document & {
+  startViewTransition?: (update: () => void) => { finished: Promise<void> };
+};
+
+/** Commit a theme / system-scheme swap with the motion the browser supports.
+ *  Where View Transitions exist, the new palette is revealed as a soft circle
+ *  expanding from the control just used; otherwise the transient class eases
+ *  the colour-bearing surfaces as before. Reduced motion commits instantly.
+ *  The old path stays as the fallback, so behaviour is unchanged on browsers
+ *  without the API. */
+function runThemeTransition(commit: () => void): void {
+  if (typeof document === 'undefined' || typeof window === 'undefined') {
+    commit();
+    return;
+  }
   const root = document.documentElement;
-  if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
+  if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) {
+    commit();
+    return;
+  }
+  const doc = document as ViewTransitionDocument;
+  if (typeof doc.startViewTransition === 'function') {
+    try {
+      // The focused menu item (or switcher trigger) is the natural origin;
+      // fall back to the viewport centre when focus is elsewhere.
+      const el = document.activeElement as HTMLElement | null;
+      const rect = el?.getBoundingClientRect?.();
+      const cx = rect && rect.width > 0 ? rect.left + rect.width / 2 : window.innerWidth / 2;
+      const cy = rect && rect.height > 0 ? rect.top + rect.height / 2 : window.innerHeight / 2;
+      root.style.setProperty('--vt-origin-x', `${Math.round(cx)}px`);
+      root.style.setProperty('--vt-origin-y', `${Math.round(cy)}px`);
+      root.classList.add('theme-vt');
+      const transition = doc.startViewTransition(commit);
+      void transition.finished.finally(() => root.classList.remove('theme-vt'));
+      return;
+    } catch {
+      root.classList.remove('theme-vt');
+      // fall through to the class-based path
+    }
+  }
   root.classList.add('theme-transition');
+  commit();
   window.setTimeout(() => root.classList.remove('theme-transition'), 320);
 }
 
@@ -65,9 +99,10 @@ export function setThemePreference(next: ThemePreference) {
   } catch {
     /* ignore */
   }
-  beginThemeTransition();
-  apply();
-  emit();
+  runThemeTransition(() => {
+    apply();
+    emit();
+  });
 }
 
 function subscribe(listener: Listener): () => void {
@@ -85,9 +120,10 @@ function watchSystemTheme(): void {
   const mediaQuery = window.matchMedia('(prefers-color-scheme: dark)');
   const onSystemChange = () => {
     if (preference === 'system') {
-      beginThemeTransition();
-      apply();
-      emit();
+      runThemeTransition(() => {
+        apply();
+        emit();
+      });
     }
   };
   if (mediaQuery?.addEventListener) {

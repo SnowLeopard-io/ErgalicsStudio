@@ -1,0 +1,40 @@
+{
+  "id": "deep-space",
+  "name": {
+    "zh": "深空观测",
+    "en": "Deep Space"
+  },
+  "desc": {
+    "zh": "星云紫与脉冲青的高对比暗色主题，为暗室中的天文与信号工作调校。",
+    "en": "High-contrast dark theme in nebula purple and pulsar cyan, tuned for dark-room astronomy and signal work."
+  },
+  "author": "Ergalics Official",
+  "version": "1.2.0",
+  "base": "dark",
+  "density": "comfortable",
+  "downloads": 2431,
+  "tags": [
+    "dark",
+    "astronomy",
+    "high-contrast"
+  ],
+  "vars": {
+    "--color-bg-primary": "#07070f",
+    "--color-bg-elevated": "#101024",
+    "--color-accent": "#8b7cf6",
+    "--color-accent-hover": "#a99dfb",
+    "--color-text-secondary": "#a5a3c7",
+    "--amb-orb-near": "rgba(139, 124, 246, 0.26)",
+    "--amb-orb-far": "rgba(34, 211, 238, 0.15)",
+    "--amb-orb-soft": "rgba(244, 114, 182, 0.10)",
+    "--amb-veil": "rgba(139, 124, 246, 0.05)",
+    "--amb-accent-glow": "rgba(139, 124, 246, 0.42)"
+  },
+  "chartPalette": [
+    "#8b7cf6",
+    "#22d3ee",
+    "#f472b6",
+    "#fbbf24",
+    "#34d399"
+  ]
+}
