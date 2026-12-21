@@ -107,7 +107,9 @@ describe('shared controls in Studio', () => {
       typeValue(slider, '8');
     });
     await frame();
-    expect(host.querySelector('.param-value')?.textContent).toBe('8');
+    // The value readout is now an editable NumField (plain-text input), so
+    // its number lives in `value`, not in `textContent`.
+    expect(host.querySelector<HTMLInputElement>('.param-value')?.value).toBe('8');
     await act(async () => host.querySelector<HTMLInputElement>('input[type=checkbox]')!.click());
     expect(emit.mock.calls).toEqual([['delay', 90], ['level', 8], ['fit', true]]);
   });
