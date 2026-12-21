@@ -74,7 +74,7 @@ describe('reproducibility kernel', () => {
       studioVersion: '1.2.3',
       manifestId: 'run-x',
       nodes: [
-        { id: 'src', blockId: 'data_source.csv', params: {}, inputs: [] },
+        { id: 'src', blockId: 'source.generate_random', params: { count: 10, seed: 3 }, inputs: [] },
         {
           id: 't',
           blockId: 'statistics.tTestTwo',
@@ -90,6 +90,46 @@ describe('reproducibility kernel', () => {
     expect(py).toContain('n0'); // src variable
     // t-test references the upstream dataframe column
     expect(py).toContain("n1 = scipy.stats.ttest_ind(n0['a'], n0['b'], equal_var=False)");
+  });
+
+  it('dagToPython rebuilds generated data sources from recorded params', () => {
+    const py = dagToPython({
+      seed: 1,
+      studioVersion: 'v',
+      nodes: [
+        { id: 'a', blockId: 'source.example_data', params: { count: 50, seed: 9 }, inputs: [] },
+        { id: 'b', blockId: 'source.generate_random', params: { count: 20, seed: 4 }, inputs: [] },
+        { id: 'c', blockId: 'source.generate_grid', params: { size: 7 }, inputs: [] },
+      ],
+    });
+    expect(py).toContain('_example_data(50, 9)');
+    expect(py).toContain('_generate_random(20, 4)');
+    expect(py).toContain('_generate_grid(7)');
+    expect(py).toContain('def _lcg(seed):');
+    expect(py).not.toContain('pd.DataFrame()  # TODO');
+  });
+
+  it('dagToPython reads recorded input files with a hash check', () => {
+    const py = dagToPython({
+      seed: 1,
+      studioVersion: 'v',
+      nodes: [{ id: 'src', blockId: 'source.file', params: { fileName: 'data.csv' }, inputs: [] }],
+      inputs: [{ name: 'data.csv', hash: 'deadbeef' }],
+    });
+    expect(py).toContain("pd.read_csv('inputs/data.csv')");
+    expect(py).toContain("_verify_hash('inputs/data.csv', 'deadbeef')");
+    expect(py).toContain('def _fnv1a(text):');
+  });
+
+  it('dagToPython fails loudly when a file input was not recorded', () => {
+    const py = dagToPython({
+      seed: 1,
+      studioVersion: 'v',
+      nodes: [{ id: 'src', blockId: 'source.file', params: { fileName: 'missing.csv' }, inputs: [] }],
+    });
+    expect(py).toContain('RuntimeError');
+    expect(py).toContain('missing.csv');
+    expect(py).not.toContain('pd.DataFrame()  # TODO');
   });
 
   it('dagToPython degrades unknown blocks to valid TODO comments', () => {

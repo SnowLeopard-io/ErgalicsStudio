@@ -3,8 +3,10 @@
 //
 // Emits a runnable Python script (numpy / pandas / scipy / matplotlib) that
 // replays the analysis. Known statistic/plot blocks map to real scipy/pyplot
-// calls; unknown blocks degrade to a labelled TODO so the scaffold stays
-// valid Python. The global seed is set up front so randomness is captured.
+// calls. Data-source blocks are rebuilt from their recorded parameters (or
+// read back from `inputs/` with a hash check); unknown blocks degrade to a
+// labelled TODO so the scaffold stays valid Python. The global seed is set up
+// front so randomness is captured.
 // ==========================================================================
 
 export interface ExportNode {
@@ -20,6 +22,71 @@ export interface ExportGraph {
   seed: number;
   studioVersion: string;
   manifestId?: string;
+  /**
+   * Input files recorded by the run manifest (name + content hash). The
+   * reproduction package ships these under `inputs/`; source.file blocks read
+   * them back and verify the hash before use.
+   */
+  inputs?: Array<{ name: string; hash: string }>;
+}
+
+/** Escape a value for embedding in a single-quoted Python literal. */
+function pyStr(value: string): string {
+  return value.replaceAll('\\', '\\\\').replaceAll("'", "\\'").replaceAll('\n', '\\n');
+}
+
+/** Rebuild a data-source block as real Python, or an explicit failure. */
+function emitSource(n: ExportNode, varName: string, inputs: ExportGraph['inputs']): string {
+  const p = n.params;
+  const int = (key: string, fallback: number) => {
+    const v = Number(p[key]);
+    return Number.isFinite(v) ? Math.max(1, Math.floor(v)) : fallback;
+  };
+  switch (n.blockId) {
+    case 'source.example_data': {
+      const count = int('count', 100);
+      const seed = Number.isFinite(Number(p.seed)) ? Number(p.seed) : 1;
+      return [
+        `# example_data: ${count} points, seed ${seed}`,
+        `${varName} = _example_data(${count}, ${seed})`,
+      ].join('\n');
+    }
+    case 'source.generate_random': {
+      const count = int('count', 100);
+      const seed = Number.isFinite(Number(p.seed)) ? Number(p.seed) : 0;
+      return [
+        `# generate_random: ${count} points, seed ${seed}`,
+        `${varName} = _generate_random(${count}, ${seed})`,
+      ].join('\n');
+    }
+    case 'source.generate_grid': {
+      const size = int('size', 10);
+      return [
+        `# generate_grid: ${size}x${size}`,
+        `${varName} = _generate_grid(${size})`,
+      ].join('\n');
+    }
+    case 'source.file': {
+      const fileName = String(p.fileName ?? '');
+      const input = inputs?.find((i) => i.name === fileName);
+      if (!fileName || !input) {
+        return [
+          `# source.file: input "${pyStr(fileName)}" was not recorded in the manifest`,
+          `raise RuntimeError('Cannot reproduce source.file: input file "${pyStr(fileName)}" is missing from the reproduction package')`,
+        ].join('\n');
+      }
+      return [
+        `# source.file: ${pyStr(input.name)} (sha256 expected ${input.hash})`,
+        `${varName} = pd.read_csv('inputs/${pyStr(input.name)}')`,
+        `_verify_hash('inputs/${pyStr(input.name)}', '${input.hash}')`,
+      ].join('\n');
+    }
+    default:
+      return [
+        `# data source ${n.id} (${n.blockId}) — reconstruction not available`,
+        `raise RuntimeError('Cannot reproduce data source ${pyStr(n.blockId)}: no generator available')`,
+      ].join('\n');
+  }
 }
 
 /** Topologically order nodes (Kahn). Falls back to input order on a cycle. */
@@ -106,6 +173,42 @@ export function dagToPython(graph: ExportGraph): string {
     'np.random.seed(' + graph.seed + ')',
     '',
     '# --- helpers (stand-ins for the studios statistics kernel) ---',
+    'def _fnv1a(text):',
+    '    h = 0x811c9dc5',
+    '    for byte in text.encode("utf-8"):',
+    '        h ^= byte',
+    '        h = (h * 0x01000193) & 0xffffffff',
+    '    return format(h, "08x")',
+    '',
+    'def _verify_hash(path, expected):',
+    '    with open(path, "r", encoding="utf-8") as f:',
+    '        actual = _fnv1a(f.read())',
+    '    if actual != expected:',
+    '        raise RuntimeError(f"input hash mismatch: {path} expected {expected}, got {actual}")',
+    '',
+    'def _lcg(seed):',
+    '    s = seed & 0xffffffff',
+    '    def next_u():',
+    '        nonlocal s',
+    '        s = (s * 1664525 + 1013904223) & 0xffffffff',
+    '        return s / 0xffffffff',
+    '    return next_u',
+    '',
+    'def _example_data(count, seed):',
+    '    rand = _lcg(seed)',
+    '    t = np.array([(i / count) * np.pi * 2 for i in range(count)])',
+    '    x = np.sin(t) + np.array([(rand() - 0.5) * 0.2 for _ in range(count)])',
+    '    return pd.DataFrame({"t": t, "x": x})',
+    '',
+    'def _generate_random(count, seed):',
+    '    rand = _lcg(seed)',
+    '    return pd.DataFrame({"x": [rand() for _ in range(count)]})',
+    '',
+    'def _generate_grid(size):',
+    '    xs = [i for i in range(size) for _ in range(size)]',
+    '    ys = [j for _ in range(size) for j in range(size)]',
+    '    return pd.DataFrame({"x": xs, "y": ys})',
+    '',
     'def _mean(a): return float(np.mean(a))',
     'def _pooled_sd(a, b):',
     '    na, nb = len(a), len(b)',
@@ -131,8 +234,8 @@ export function dagToPython(graph: ExportGraph): string {
   const body: string[] = [];
   for (const n of ordered) {
     const ins = n.inputs.map((up) => varOf.get(up) ?? `n_UNKNOWN_${up}`);
-    if (n.blockId.startsWith('data_source')) {
-      body.push(`# data source: ${n.blockId}\nn${ordered.indexOf(n)} = pd.DataFrame()  # TODO: reconstruct from manifest input`);
+    if (n.blockId.startsWith('data_source') || n.blockId.startsWith('source.')) {
+      body.push(emitSource(n, varOf.get(n.id)!, graph.inputs));
       continue;
     }
     body.push(emitBlock(n, ins, varOf.get(n.id)!));
