@@ -60,9 +60,11 @@ jobs:
           path: apps/studio/dist
           retention-days: 1
 
-  # E2E smoke: the two fastest, most fundamental verifies (core interactions +
-  # post-redesign layout). Full suite stays local: `pnpm run test:e2e` runs all
-  # 11 scripts with --continue semantics via scripts/e2e-run.mjs.
+  # E2E: smoke + ui (core interactions + layout) plus code/block/research,
+  # which cover the editor, block pipeline and research export chain. The
+  # remaining scripts (3d, plugins, webgpu, ai-*, fixes) need a real WebGPU or
+  # WASM build and stay local: `pnpm run test:e2e` runs all 11 with --continue
+  # semantics via scripts/e2e-run.mjs.
   e2e-smoke:
     needs: verify
     runs-on: ubuntu-latest
@@ -79,7 +81,10 @@ jobs:
           name: web-dist
           path: apps/studio/dist
 
-      - name: E2E smoke (smoke + ui)
-        run: node scripts/e2e-run.mjs smoke ui
+      - name: E2E smoke + core data/code paths
+        # smoke/ui are the fastest fundamentals; code/block/research cover the
+        # editor, block pipeline and research export chain that regressed most
+        # often. Scripts that need a real WebGPU/WASM build stay local.
+        run: node scripts/e2e-run.mjs smoke ui code block research
         env:
           CHROME_PATH: /usr/bin/google-chrome
