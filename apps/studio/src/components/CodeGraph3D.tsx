@@ -299,6 +299,16 @@ export function CodeGraph3D({ onClose }: { onClose: () => void }) {
         return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v);
       };
 
+      // Node degree, so leaf functions (no imports in or out) can be dimmed.
+      // Most are plugin default exports aggregated through arrays, which the
+      // static function-body scan cannot link — real data, but visually noisy.
+      const nodeDegree = new Uint8Array(nodeCount);
+      for (const [source, dependent] of graph.edges) {
+        if (source < nodeCount && (nodeDegree[source] ?? 0) < 255) nodeDegree[source] = (nodeDegree[source] ?? 0) + 1;
+        if (dependent < nodeCount && (nodeDegree[dependent] ?? 0) < 255) nodeDegree[dependent] = (nodeDegree[dependent] ?? 0) + 1;
+      }
+      const leafTint = 0.42;
+
       const colorCache = new Map<string, THREE.Color>();
       const colorFor = (pkg: string | undefined) => {
         const key = pkg ?? '';
@@ -331,9 +341,10 @@ export function CodeGraph3D({ onClose }: { onClose: () => void }) {
         positions[i * 3 + 1] = center[1] + gy;
         positions[i * 3 + 2] = center[2] + gx * sa + gz * ca;
         const color = colorFor(graph.packages[pkg]);
-        baseNodeColors[i * 3] = color.r;
-        baseNodeColors[i * 3 + 1] = color.g;
-        baseNodeColors[i * 3 + 2] = color.b;
+        const tint = (nodeDegree[i] ?? 0) === 0 ? leafTint : 1;
+        baseNodeColors[i * 3] = color.r * tint;
+        baseNodeColors[i * 3 + 1] = color.g * tint;
+        baseNodeColors[i * 3 + 2] = color.b * tint;
       }
 
       const nodeGeometry = new THREE.BufferGeometry();

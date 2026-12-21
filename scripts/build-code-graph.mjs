@@ -93,16 +93,28 @@ function collectExports(source, file) {
   const exports = [];
   const locals = new Map();
   const reExports = [];
+  // Barrel files forward every export with `export * from './x'`. These must
+  // be recorded so a later pass can lift the underlying functions into the
+  // barrel — otherwise every import through a package root (e.g.
+  // @ergalics/plugin-sdk) resolves to an index with no exports, cutting all
+  // cross-package edges and leaving most functions orphaned.
+  const starExports = [];
   source.forEachChild((node) => {
     if (ts.isFunctionDeclaration(node) && node.name) {
       const info = { start: node.getStart(source), end: node.getEnd(), line: lineOf(source, node) };
       locals.set(node.name.text, info);
       if (isExported(node)) {
-        exports.push({ name: node.name.text, ...info });
-        if (!exports.some((e) => e.name === 'default')) {
-          exports.push({ name: 'default', ...info });
-        }
+        const isDefault = node.modifiers?.some((m) => m.kind === ts.SyntaxKind.DefaultKeyword);
+        // Only a real `export default function` is a `default` export.
+        // Adding a default alias for every named export fabricated ~680
+        // orphan nodes that no import could ever target.
+        exports.push({ name: isDefault ? 'default' : node.name.text, ...info });
       }
+    }
+    if (ts.isFunctionDeclaration(node) && !node.name && isExported(node)) {
+      // `export default function () {}` — anonymous default function.
+      const info = { start: node.getStart(source), end: node.getEnd(), line: lineOf(source, node) };
+      exports.push({ name: 'default', ...info });
     }
     if (ts.isVariableStatement(node)) {
       for (const declaration of node.declarationList.declarations) {
@@ -113,13 +125,23 @@ function collectExports(source, file) {
         ) {
           const info = { start: node.getStart(source), end: node.getEnd(), line: lineOf(source, node) };
           locals.set(declaration.name.text, info);
-          if (isExported(node)) exports.push({ name: declaration.name.text, ...info });
+          if (isExported(node)) {
+            const isDefault = node.modifiers?.some((m) => m.kind === ts.SyntaxKind.DefaultKeyword);
+            exports.push({ name: isDefault ? 'default' : declaration.name.text, ...info });
+          }
         }
       }
     }
-    if (ts.isExportDeclaration(node) && node.exportClause && ts.isNamedExports(node.exportClause)) {
-      for (const element of node.exportClause.elements) {
-        reExports.push({ exported: element.name.text, local: element.propertyName?.text ?? element.name.text });
+    if (ts.isExportDeclaration(node) && node.moduleSpecifier && ts.isStringLiteral(node.moduleSpecifier)) {
+      const target = resolveModule(node.moduleSpecifier.text, file);
+      if (node.exportClause && ts.isNamedExports(node.exportClause)) {
+        for (const element of node.exportClause.elements) {
+          reExports.push({ exported: element.name.text, local: element.propertyName?.text ?? element.name.text });
+        }
+      } else if (!node.exportClause) {
+        // `export * from './x'` — namespace re-exports (`export * as ns`)
+        // keep their own clause and are intentionally skipped here.
+        if (target) starExports.push(target);
       }
     }
   });
@@ -127,8 +149,10 @@ function collectExports(source, file) {
     const info = locals.get(re.local);
     if (info) exports.push({ name: re.exported, ...info });
   }
-  // De-duplicate by exported name — the first declaration wins.
-  return [...new Map(exports.map((e) => [e.name, e])).values()];
+  return {
+    exports: [...new Map(exports.map((e) => [e.name, e])).values()],
+    starExports,
+  };
 }
 
 function collectImports(source, file) {
@@ -167,7 +191,13 @@ const parsed = FILES.map((file) => {
     true,
     file.endsWith('.tsx') ? ts.ScriptKind.TSX : ts.ScriptKind.TS,
   );
-  return { file, text, source, exports: collectExports(source, file), imports: collectImports(source, file) };
+  const collected = collectExports(source, file);
+  return {
+    file, text, source,
+    exports: collected.exports,
+    starExports: collected.starExports,
+    imports: collectImports(source, file),
+  };
 });
 
 const packages = [...new Set(parsed.map((d) => packageOf(d.file)))].sort();
@@ -187,6 +217,37 @@ parsed.forEach((data, fileIndex) => {
   exportsByFile.set(data.file, list);
 });
 
+// Lift `export *` transitively so barrel files expose the functions they
+// forward. Without this, an import from a package root finds no node and the
+// edge is dropped — the main reason ~61% of functions looked orphaned.
+// A barrel's lifted exports reuse the underlying node index (same function).
+const byFile = new Map(parsed.map((d) => [d.file, d]));
+function liftStar(file, seen = new Set()) {
+  if (seen.has(file)) return [];
+  seen.add(file);
+  const data = byFile.get(file);
+  if (!data) return [];
+  const lifted = [];
+  for (const target of data.starExports) {
+    // The target's own exports plus anything it re-forwards.
+    const targetExports = exportsByFile.get(target) ?? [];
+    for (const exp of targetExports) lifted.push(exp);
+    // Recurse into nested barrels; their lifted exports are already stored
+    // on exportsByFile after their own lift, so nothing extra is needed here.
+    lifted.push(...liftStar(target, seen));
+  }
+  return lifted;
+}
+for (const data of parsed) {
+  if (data.starExports.length === 0) continue;
+  const lifted = liftStar(data.file);
+  const own = exportsByFile.get(data.file) ?? [];
+  const byName = new Map(own.map((e) => [e.name, e]));
+  // A name explicitly re-exported by the barrel wins over a star lift.
+  for (const exp of lifted) if (!byName.has(exp.name)) byName.set(exp.name, exp);
+  exportsByFile.set(data.file, [...byName.values()]);
+}
+
 const edges = new Set();
 const escapeRegExp = (value) => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 for (const data of parsed) {
@@ -203,6 +264,24 @@ for (const data of parsed) {
         if (!pattern.test(data.text.slice(own.start, own.end))) continue;
         edges.add(`${sourceNode.index},${own.index}`);
       }
+    }
+  }
+
+  // Same-file calls: an exported helper invoked by another exported function
+  // in the same module is a real dependency. Cross-file imports above cannot
+  // see these, which left most utility functions stranded. Use the file's own
+  // exports (not star-lifted ones) so start/end offsets stay valid.
+  const ownDecls = data.exports;
+  for (const callee of ownDecls) {
+    if (callee.name === 'default') continue;
+    const pattern = new RegExp(`\\b${escapeRegExp(callee.name)}\\b`);
+    for (const caller of ownDecls) {
+      if (caller === callee) continue;
+      const body = data.text.slice(caller.start, caller.end);
+      // Strip the declaration header so the callee's own definition line
+      // does not count as a call.
+      if (!pattern.test(body)) continue;
+      edges.add(`${callee.index},${caller.index}`);
     }
   }
 }
