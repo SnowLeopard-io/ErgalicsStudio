@@ -31,9 +31,16 @@ try {
   }
   await sleep(300);
 
-  // Switch to 积木 (block) mode.
-  const blockBtn = page.locator('.mode-switch .mode-btn', { hasText: '积木' });
-  await blockBtn.click();
+  // Enter 积木 (block) mode. The workbench no longer has a mode-switch
+  // button strip — an editor surface opens from a sample in the 示例 dialog,
+  // whose `openSampleTab()` sets the app mode and mounts the Blockly editor.
+  await page.locator('.topbar-cluster .cluster-btn', { hasText: '示例' }).click();
+  await sleep(500);
+  await page.locator('.data-dialog-tab', { hasText: '积木示例' }).click();
+  await sleep(300);
+  const blockLoad = page.locator('.plugin-card .btn', { hasText: '加载' }).first();
+  if (!(await blockLoad.count())) throw new Error('no block sample load button found');
+  await blockLoad.click();
   await sleep(2500);
 
   const workspaceCount = await page.locator('.block-editor-workspace').count();
@@ -42,27 +49,16 @@ try {
   console.log('workspace present:', workspaceCount > 0);
   console.log('blockly svg present:', injectionSvg > 0);
   console.log('toolbar present:', toolbar > 0);
+  if (workspaceCount === 0) errors.push('[assert] block editor workspace missing');
+  if (injectionSvg === 0) errors.push('[assert] blockly svg missing');
+  if (toolbar === 0) errors.push('[assert] block editor toolbar missing');
 
-  // Click "运行" (run) to exercise the interpreter path on an empty program.
+  // Click "运行" (run) to exercise the interpreter path on the loaded program.
   const runBtn = page.locator('.block-editor-toolbar .btn', { hasText: '运行' });
   if (await runBtn.count()) {
     await runBtn.click();
     await sleep(1500);
     console.log('run clicked, no throw');
-  }
-
-  // Load a block sample from the top-bar 示例 dialog → 积木示例 tab.
-  await page.locator('.topbar-cluster .cluster-btn', { hasText: '示例' }).click();
-  await sleep(500);
-  await page.locator('.data-dialog-tab', { hasText: '积木示例' }).click();
-  await sleep(300);
-  const loadBtn = page.locator('.plugin-card .btn', { hasText: '加载' }).first();
-  if (await loadBtn.count()) {
-    await loadBtn.click();
-    await sleep(1800);
-    console.log('block sample loaded via top-bar dialog');
-  } else {
-    console.log('no block sample load button found');
   }
 
   // Verify block labels resolved (i18n) — Chinese text, no literal %{BKY_}.
@@ -73,14 +69,17 @@ try {
   console.log('block label has "载入":', blockText.includes('载入'));
   console.log('block label has "设":', blockText.includes('设'));
   console.log('block label leaks BKY ref:', blockText.includes('%{BKY_'));
+  if (blockText.includes('%{BKY_')) errors.push('[assert] block label leaks BKY reference');
 
   await page.screenshot({ path: shot('block-mode.png') });
 
   console.log('=== ERRORS ===');
   console.log(errors.length ? errors.join('\n') : '(none)');
+  if (errors.length) process.exitCode = 1;
 } catch (err) {
   console.error('SMOKE FAILED:', err);
   console.error('errors so far:', errors.join('\n'));
+  process.exitCode = 1;
 } finally {
   if (browser) await browser.close().catch(() => {});
   server.stop();

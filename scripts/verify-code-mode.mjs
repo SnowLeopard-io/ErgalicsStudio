@@ -34,9 +34,16 @@ try {
   }
   await sleep(300);
 
-  // Switch to 代码 (code) mode.
-  const codeBtn = page.locator('.mode-switch .mode-btn', { hasText: '代码' });
-  await codeBtn.click();
+  // Enter 代码 (code) mode. The workbench no longer has a mode-switch
+  // button strip — an editor surface opens from a sample in the 示例 dialog,
+  // whose `openSampleTab()` sets the app mode and mounts the Monaco editor.
+  await page.locator('.topbar-cluster .cluster-btn', { hasText: '示例' }).click();
+  await sleep(500);
+  await page.locator('.data-dialog-tab', { hasText: '代码示例' }).click();
+  await sleep(300);
+  const codeLoad = page.locator('.plugin-card .btn', { hasText: '加载' }).first();
+  if (!(await codeLoad.count())) throw new Error('no code sample load button found');
+  await codeLoad.click();
   await sleep(3000);
 
   const monaco = await page.locator('.code-editor-monaco').count();
@@ -45,6 +52,8 @@ try {
   console.log('monaco present:', monaco > 0);
   console.log('toolbar present:', toolbar > 0);
   console.log('status pill present:', statusPill > 0);
+  if (monaco === 0) errors.push('[assert] monaco editor missing');
+  if (toolbar === 0) errors.push('[assert] editor toolbar missing');
 
   // Type a program into Monaco, then run it. Click the first visible view-line
   // to focus the editor (the hidden inputarea is overlapped by the canvas).
@@ -111,9 +120,11 @@ try {
 
   console.log('=== ERRORS ===');
   console.log(errors.length ? errors.join('\n') : '(none)');
+  if (errors.length) process.exitCode = 1;
 } catch (err) {
   console.error('SMOKE FAILED:', err);
   console.error('errors so far:', errors.join('\n'));
+  process.exitCode = 1;
 } finally {
   if (browser) await browser.close().catch(() => {});
   server.stop();

@@ -26,7 +26,12 @@ try {
   });
   const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
   page.on('console', (m) => m.type() === 'error' && errors.push(`[console] ${m.text()}`));
-  page.on('pageerror', (e) => errors.push(`[pageerror] ${e.message}`));
+  page.on('pageerror', (e) => {
+    // Rapid hash navigation cancels an in-flight View Transition; the browser
+    // reports it as a pageerror but it is harmless and does not affect state.
+    if (/ViewTransition|Transition was skipped/i.test(e.message)) return;
+    errors.push(`[pageerror] ${e.message}`);
+  });
 
   await page.goto(`${server.url}/#/`, { waitUntil: 'networkidle' });
   await sleep(800);
@@ -34,22 +39,29 @@ try {
   await sleep(1500);
   report.step('workbench reached', await page.evaluate(() => !!document.querySelector('.topbar')));
 
-  const openLauncher = async () => {
-    await page.getByRole('button', { name: /科研|Research/ }).first().click();
-    await page.locator('.launcher-menu').waitFor({ timeout: 3000 });
-    await sleep(200);
-  };
+  // The first-visit tour overlay sits above every tool page (hash navigation
+  // keeps it mounted) and swallows clicks. Dismiss it once up front so the
+  // figure/supplement buttons below are actually reachable.
+  for (let i = 0; i < 5; i += 1) {
+    const skip = page.locator('.tour-tip-actions .btn', { hasText: '跳过' });
+    if (await skip.count()) {
+      await skip.first().click();
+      break;
+    }
+    await sleep(300);
+  }
+  await sleep(300);
 
-  // Match a menu item by its TITLE node only: descriptions can repeat title
-  // words of another tool (e.g. notebook's desc contains "实验记录").
-  const menuItemByTitle = (re) =>
-    page.locator('[role="menuitem"]', { has: page.locator('.menu-item-label', { hasText: re }) }).first();
+  // Research suites are standalone #/studio/<id> pages. Navigation used to go
+  // through a top-bar launcher menu, but that menu is now a sidebar view — go
+  // straight to the route, as stages 3-5 already do. This also removes the
+  // dependence on menu item titles, whose descriptions can repeat other
+  // tools' titles (e.g. notebook's desc contains "实验记录").
 
-  // ---- stage 1: launcher → run history page --------------------------------
+  // ---- stage 1: run history page -------------------------------------------
   try {
-    await openLauncher();
-    await menuItemByTitle(/实验记录|Run History/).click();
-    await page.waitForFunction(() => location.hash.includes('/studio/runs'), null, { timeout: 5000 });
+    await page.goto(`${server.url}/#/studio/runs`, { waitUntil: 'domcontentloaded' });
+    await page.locator('.tool-shell').waitFor({ timeout: 5000 });
     await sleep(500);
     const shell = await page.locator('.tool-shell').count();
     report.step('run history page opens (/studio/runs)', shell > 0 && page.url().includes('/studio/runs'));
@@ -58,13 +70,10 @@ try {
     errors.push(`[runs] ${err.message}`);
   }
 
-  // ---- stage 2: launcher → lineage page ------------------------------------
+  // ---- stage 2: lineage page -----------------------------------------------
   try {
-    await page.goto(`${server.url}/#/workbench`, { waitUntil: 'domcontentloaded' });
-    await sleep(800);
-    await openLauncher();
-    await menuItemByTitle(/数据血缘|Data Lineage/).click();
-    await page.waitForFunction(() => location.hash.includes('/studio/lineage'), null, { timeout: 5000 });
+    await page.goto(`${server.url}/#/studio/lineage`, { waitUntil: 'domcontentloaded' });
+    await page.locator('.tool-shell').waitFor({ timeout: 5000 });
     await sleep(800);
     const lineage = await page.evaluate(() =>
       !!document.querySelector('.lineage-svg') || !!document.querySelector('.lineage-empty'),
@@ -90,13 +99,22 @@ try {
     report.step('figure panel added', panels);
     const svg = await page.evaluate(() => !!document.querySelector('.figures-preview-svg svg'));
     report.step('composed svg preview', svg);
-    // Export SVG → expect a download event.
-    const downloadPromise = page.waitForEvent('download', { timeout: 8000 });
-    await page.getByRole('button', { name: 'SVG', exact: true }).click();
-    // The minimal fixture has incomplete submission metadata. Confirm the
-    // warning before expecting the export to reach the download handler.
-    await page.getByRole('dialog').getByRole('button', { name: /继续导出|Export anyway/i }).click();
-    const download = await downloadPromise;
+    // Export SVG → expect a download event. The unified ExportArtifacts UI
+    // labels the download button "下载 SVG" / "Download SVG" (aria-label), not
+    // a bare "SVG". Bind the waiter to the click with Promise.all: if either
+    // rejects the other is still observed, so no unhandled rejection escapes
+    // and crashes Node before the stage's try/catch can record the error.
+    const [download] = await Promise.all([
+      page.waitForEvent('download', { timeout: 10000 }),
+      (async () => {
+        await page.getByRole('button', { name: /下载 SVG|Download SVG/i }).first().click();
+        // The minimal fixture has incomplete submission metadata, so a warning
+        // dialog normally appears. Confirm it when present; a complete fixture
+        // exports straight away, so don't hard-depend on the dialog existing.
+        const confirm = page.getByRole('dialog').getByRole('button', { name: /继续导出|Export anyway/i });
+        if (await confirm.count()) await confirm.click();
+      })(),
+    ]);
     report.step('svg download', download.suggestedFilename());
     await page.screenshot({ path: shot('research-03-figures.png') });
   } catch (err) {
@@ -112,9 +130,10 @@ try {
     const formOpen = await page.evaluate(() => !!document.querySelector('.supplement-form'));
     report.step('supplement page opens (/studio/supplement)', formOpen);
     await page.locator('#supplement-author').fill('E2E Bot');
-    const downloadPromise = page.waitForEvent('download', { timeout: 10000 });
-    await page.getByRole('button', { name: /打包并下载|Package & download/i }).click();
-    const download = await downloadPromise;
+    const [download] = await Promise.all([
+      page.waitForEvent('download', { timeout: 10000 }),
+      page.getByRole('button', { name: /打包并下载|Package & download/i }).click(),
+    ]);
     report.step('supplement zip download', download.suggestedFilename());
   } catch (err) {
     errors.push(`[supplement] ${err.message}`);
