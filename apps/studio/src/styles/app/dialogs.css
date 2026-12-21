@@ -744,10 +744,11 @@
 }
 
 .settings-topbar-title {
-  font-size: var(--font-size-lg);
+  font-size: var(--font-size-md);
   font-weight: 600;
+  line-height: 1.4;
   color: var(--color-text-primary);
-  letter-spacing: 0.02em;
+  letter-spacing: normal;
   padding-left: var(--space-4);
   border-left: 1px solid var(--color-border);
   white-space: nowrap;
@@ -761,25 +762,45 @@
 
 .settings-sidebar {
   flex-shrink: 0;
-  width: 200px;
-  padding: var(--space-8) var(--space-3) var(--space-5) var(--space-5);
+  width: 216px;
+  padding: var(--space-6) var(--space-3) var(--space-5) var(--space-4);
   border-right: 1px solid var(--color-border);
   display: flex;
   flex-direction: column;
-  gap: var(--space-1);
+  gap: var(--space-5);
   background: color-mix(in srgb, var(--color-bg-elevated) 40%, transparent);
 }
 
+/* Group captions give the flat nav a second level of order without adding a
+   second route level — deep links and category ids stay unchanged. */
+.settings-nav-group-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.settings-nav-group {
+  padding: 0 var(--space-3) 5px;
+  color: var(--color-text-secondary);
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.4;
+  letter-spacing: normal;
+  text-transform: none;
+}
+
 .settings-nav-item {
+  position: relative;
   display: block;
   width: 100%;
   text-align: left;
-  padding: var(--space-2) var(--space-3);
+  padding: 9px var(--space-3);
   border: none;
   border-radius: var(--radius-sm);
   background: transparent;
   color: var(--color-text-secondary);
-  font-size: var(--font-size-sm);
+  font-size: 14px;
+  line-height: 1.4;
   font-weight: 500;
   cursor: pointer;
   transition: background var(--transition-fast), color var(--transition-fast);
@@ -796,6 +817,17 @@
   font-weight: 600;
 }
 
+.settings-nav-item.active::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 8px;
+  bottom: 8px;
+  width: 2px;
+  border-radius: 2px;
+  background: var(--color-accent);
+}
+
 .settings-content {
   flex: 1;
   overflow-y: auto;
@@ -803,13 +835,13 @@
 }
 
 .settings-content-inner {
-  max-width: 1000px;
+  max-width: 1080px;
   width: 100%;
   margin: 0 auto;
-  padding: var(--space-6) var(--space-6) var(--space-8);
+  padding: var(--space-7) var(--space-6) var(--space-8);
   display: flex;
   flex-direction: column;
-  gap: var(--space-4);
+  gap: var(--space-5);
 }
 
 /* ---- 设置�?· 主题市场卡片网格 ----------------------------------------
@@ -878,58 +910,93 @@
 }
 
 .settings-title {
+  margin: 0;
   font-size: var(--font-size-lg);
-  margin: 0 0 var(--space-1);
-  letter-spacing: -0.02em;
+  font-weight: 650;
+  line-height: 1.35;
+  letter-spacing: -0.01em;
+  color: var(--color-text-primary);
 }
 
-@media (max-width: 640px) {
-  .settings-layout {
-    flex-direction: column;
-  }
-  .settings-sidebar {
-    width: auto;
-    flex-direction: row;
-    flex-wrap: wrap;
-    border-right: none;
-    border-bottom: 1px solid var(--color-border);
-    padding: var(--space-3);
-  }
-  .settings-nav-item {
-    width: auto;
-  }
+/* One type scale for the whole settings surface: page title (19) → card
+   title (15) → sub-heading (13.5) → field label (13) → hint (12). The old
+   mono/uppercase "shout" heading is gone; hierarchy now comes from weight
+   and size, not from letter-spacing tricks. */
+.settings-section-title {
+  margin: 0 0 var(--space-3);
+  font-family: var(--font-family);
+  font-size: var(--font-size-md);
+  font-weight: 600;
+  line-height: 1.45;
+  letter-spacing: normal;
+  text-transform: none;
+  color: var(--color-text-primary);
+}
+
+.settings-subheading {
+  margin-top: var(--space-5);
+  padding-top: var(--space-5);
+  border-top: 1px solid color-mix(in srgb, var(--color-border) 55%, transparent);
+}
+
+h3.settings-section-title {
+  font-size: var(--font-size-base);
+}
+
+/* Body copy reused the form-label class for years, which rendered every
+   explanatory paragraph at 12px in secondary grey. Paragraphs get real
+   reading typography; inline labels and hints keep their compact size. */
+.settings p.settings-label,
+.settings p.settings-hint {
+  max-width: 68ch;
+  margin: 0 0 var(--space-3);
+  font-size: var(--font-size-base);
+  line-height: 1.7;
+  color: var(--color-text-secondary);
+}
+
+.settings p.about-member-intro {
+  font-size: var(--font-size-sm);
+  line-height: 1.6;
 }
 
 .settings-section {
-  padding: var(--space-5);
+  padding: var(--space-5) var(--space-6);
+  border-radius: var(--radius-lg);
 }
 
-.settings-section-title {
-  margin: 0 0 var(--space-3);
-  font-size: var(--font-size-xs);
-  font-family: var(--font-mono);
-  color: var(--color-text-tertiary);
-  text-transform: uppercase;
-  letter-spacing: 0.16em;
-}
-
+/* A fixed label rail keeps every control at the same x position. The old
+   space-between flex pushed short labels and long labels to different gaps,
+   so adjacent rows looked misaligned even though they shared a container. */
 .settings-row {
-  display: flex;
+  display: grid;
+  grid-template-columns: minmax(140px, 260px) minmax(0, 1fr);
   align-items: center;
-  justify-content: space-between;
-  gap: var(--space-4);
-  padding: var(--space-2) 0;
+  gap: var(--space-3) var(--space-4);
+  min-height: 38px;
+  padding: 10px 0;
+}
+
+.settings-row > :first-child {
+  min-width: 0;
+}
+
+.settings-row + .settings-row {
+  border-top: 1px solid color-mix(in srgb, var(--color-border) 55%, transparent);
 }
 
 .settings-label {
-  font-size: var(--font-size-sm);
-  color: var(--color-text-secondary);
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1.5;
+  color: var(--color-text-primary);
 }
 
 /* Quiet helper line under a settings field (e.g. "also used as the Git
    commit author name"). */
 .settings-hint {
-  font-size: var(--font-size-xs);
+  font-size: var(--font-size-sm);
+  line-height: 1.6;
   color: var(--color-text-tertiary);
 }
 
@@ -955,13 +1022,59 @@
 }
 
 .settings-control {
-  width: 220px;
+  width: min(100%, 240px);
 }
 
 .settings-value {
-  font-size: var(--font-size-sm);
+  font-size: 12.5px;
+  line-height: 1.6;
   color: var(--color-text-primary);
   font-family: var(--font-mono);
+  overflow-wrap: anywhere;
+}
+
+/* Narrow screens: the label rail becomes a stacked form and the grouped nav
+   collapses into one wrapping row. Kept after the base rules so equal-
+   specificity media overrides actually win. */
+@media (max-width: 640px) {
+  .settings-layout {
+    flex-direction: column;
+  }
+  .settings-sidebar {
+    width: auto;
+    flex-direction: row;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+    border-right: none;
+    border-bottom: 1px solid var(--color-border);
+    padding: var(--space-3);
+  }
+  .settings-nav-group-wrap {
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-1);
+  }
+  .settings-nav-group {
+    display: none;
+  }
+  .settings-nav-item {
+    width: auto;
+    padding: 6px var(--space-2);
+  }
+  .settings-nav-item.active::before {
+    display: none;
+  }
+  .settings-row {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 4px;
+  }
+  .settings-content-inner {
+    padding: var(--space-5) var(--space-4) var(--space-7);
+  }
+  .settings-section {
+    padding: var(--space-5) var(--space-4);
+  }
 }
 
 /* Python package panel (Settings �?Python environment): one action button

@@ -506,8 +506,8 @@
 }
 
 .util-item-desc {
-  font-size: var(--font-size-xs);
-  line-height: 1.4;
+  font-size: var(--font-size-sm);
+  line-height: 1.45;
   color: var(--color-text-tertiary);
 }
 

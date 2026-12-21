@@ -1,5 +1,5 @@
 import { Button, Checkbox, Select } from '@ergalics/ui';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { td, useT } from '@/i18n';
 import { LOCALES, type Locale } from '@/i18n/types';
@@ -36,38 +36,52 @@ import { PwaPanel } from './PwaPanel';
 import PythonPackagesPanel from './PythonPackagesPanel';
 import { UserProfilePanel } from './UserProfilePanel';
 import { AmbienceSettingsPanel, AchievementsPanel } from '@/components/ambience/AmbiencePanels';
+import { CodeGraph3D } from '@/components/CodeGraph3D';
 
 /**
- * Settings taxonomy (conventional order: general → personalisation →
- * account → performance → storage → runtime → offline → about).
+ * Settings taxonomy, grouped by what the user is trying to do rather than
+ * by which subsystem owns a control. Each page holds one concern:
+ * - 偏好: app-wide behaviour, visual personalisation, editor display
+ * - 工作区: identity and progress
+ * - 系统与环境: compute knobs, everything on disk, and language/offline runtimes
+ * - 关于: project metadata, team and citation
  *
- * One category = one concern, and every control lives under the category it
- * actually belongs to:
- * - 通用: language + auto-save (app-wide behaviour)
- * - 外观: theme picker, theme marketplace and ambience (everything visual)
- * - 性能: GPU backend, memory cap, parse workers, chunk size (compute knobs)
- * - 存储: cache usage/clear + OPFS chunk store (anything that occupies disk)
- * - Python 环境: interpreter packages (runtime dependency, not storage)
+ * A page may stack several cards (e.g. performance + caches + OPFS under
+ * 性能与存储) — that is deliberate: related controls stay one click away
+ * instead of being scattered across top-level nav entries.
  */
 const CATEGORIES = [
   { id: 'general', labelKey: 'settings.general' },
   { id: 'appearance', labelKey: 'settings.appearance' },
-  { id: 'profile', labelKey: 'settings.profile' },
-  { id: 'achievements', labelKey: 'settings.achievements' },
-  { id: 'performance', labelKey: 'settings.performance' },
-  { id: 'store', labelKey: 'settings.store' },
-  { id: 'python', labelKey: 'settings.python' },
-  { id: 'pwa', labelKey: 'settings.pwa' },
+  { id: 'editor', labelKey: 'settings.editor' },
+  { id: 'account', labelKey: 'settings.account' },
+  { id: 'system', labelKey: 'settings.system' },
+  { id: 'runtime', labelKey: 'settings.runtime' },
   { id: 'about', labelKey: 'settings.about' },
 ] as const;
 type CategoryId = (typeof CATEGORIES)[number]['id'];
 
-/** Pre-reorganisation ids still reachable from bookmarks / welcome links. */
+/** Sidebar grouping. Defined once here so the nav and the category list can
+ *  never drift apart. */
+const NAV_GROUPS: ReadonlyArray<{ labelKey: string; ids: readonly CategoryId[] }> = [
+  { labelKey: 'settings.group_preferences', ids: ['general', 'appearance', 'editor'] },
+  { labelKey: 'settings.group_workspace', ids: ['account'] },
+  { labelKey: 'settings.group_system', ids: ['system', 'runtime'] },
+  { labelKey: 'settings.group_about', ids: ['about'] },
+];
+
+/** Old ids stay reachable from bookmarks and welcome-page deep links. */
 const CATEGORY_ALIASES: Record<string, CategoryId> = {
   theme: 'appearance',
   ambience: 'appearance',
-  gpu: 'performance',
-  data: 'store',
+  profile: 'account',
+  achievements: 'account',
+  performance: 'system',
+  store: 'system',
+  data: 'system',
+  gpu: 'system',
+  python: 'runtime',
+  pwa: 'runtime',
 };
 
 function resolveCategory(id: string | null): CategoryId | null {
@@ -161,13 +175,25 @@ export default function SettingsPage({ embedded = false }: { embedded?: boolean 
   const appVersion = currentAppVersion();
   const [usage, setUsage] = useState<StorageStatus>({ available: false, usageBytes: 0, usageHuman: '0 B' });
   const [clearOpen, setClearOpen] = useState(false);
+  const [graphOpen, setGraphOpen] = useState(false);
 
   // Deep link (#/settings?cat=theme) lands on the requested section; default to
   // General otherwise. The `cat` param is also kept in sync as the user browses.
   const [searchParams, setSearchParams] = useSearchParams();
   const paramCat = searchParams.get('cat');
   const [active, setActive] = useState<CategoryId>(() => resolveCategory(paramCat) ?? 'general');
+
+  // Scroll offsets belong to the page being read, not to the shared scroll
+  // container. Remembering them per category means a freshly opened page
+  // starts at the top and revisiting one returns to where it was left.
+  const contentRef = useRef<HTMLElement>(null);
+  const scrollByCategory = useRef<Partial<Record<CategoryId, number>>>({});
+  const rememberScroll = (id: CategoryId) => {
+    scrollByCategory.current[id] = contentRef.current?.scrollTop ?? 0;
+  };
+
   const selectCat = (id: CategoryId) => {
+    rememberScroll(active);
     setActive(id);
     setSearchParams((prev) => {
       const next = new URLSearchParams(prev);
@@ -181,9 +207,19 @@ export default function SettingsPage({ embedded = false }: { embedded?: boolean 
   // must move the panel too, not just the URL.
   useEffect(() => {
     const resolved = resolveCategory(paramCat);
-    if (resolved && resolved !== active) setActive(resolved);
+    if (resolved && resolved !== active) {
+      rememberScroll(active);
+      setActive(resolved);
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [paramCat]);
+
+  // Apply the saved offset after the new page's DOM is in place, before the
+  // browser paints — otherwise the previous page's scroll position flashes.
+  useLayoutEffect(() => {
+    const node = contentRef.current;
+    if (node) node.scrollTop = scrollByCategory.current[active] ?? 0;
+  }, [active]);
 
   // FR-17: chunk-storage panel state (all reads degrade to zero on failure).
   const opfsAvailable = isOpfsAvailable();
@@ -394,25 +430,37 @@ export default function SettingsPage({ embedded = false }: { embedded?: boolean 
 
       <div className="settings-layout">
         <nav className="settings-sidebar">
-          {CATEGORIES.map((cat) => (
-            <Button unstyled
-              key={cat.id}
-              className={`settings-nav-item${active === cat.id ? ' active' : ''}`}
-              onClick={() => selectCat(cat.id)}
-            >
-              {td(cat.labelKey)}
-            </Button>
+          {NAV_GROUPS.map((group) => (
+            <div key={group.labelKey} className="settings-nav-group-wrap">
+              <div className="settings-nav-group">{td(group.labelKey)}</div>
+              {group.ids.map((id) => {
+                const cat = CATEGORIES.find((c) => c.id === id)!;
+                return (
+                  <Button unstyled
+                    key={id}
+                    className={`settings-nav-item${active === id ? ' active' : ''}`}
+                    onClick={() => selectCat(id)}
+                  >
+                    {td(cat.labelKey)}
+                  </Button>
+                );
+              })}
+            </div>
           ))}
         </nav>
 
-        <main className="settings-content">
+        <main
+          className="settings-content"
+          ref={contentRef}
+          onScroll={(e) => {
+            scrollByCategory.current[active] = e.currentTarget.scrollTop;
+          }}
+        >
           <div className="settings-content-inner">
             <h1 className="settings-title">{td(activeCat.labelKey)}</h1>
 
             {active === 'general' && (
               <section className="card settings-section">
-                <h2 className="settings-section-title">{t('settings.general')}</h2>
-
                 <CapabilityGrantsPanel />
 
                 <div className="settings-row">
@@ -486,6 +534,11 @@ export default function SettingsPage({ embedded = false }: { embedded?: boolean 
                     <option value="system">{t('settings.theme_system')}</option>
                   </Select>
                 </div>
+              </section>
+            )}
+
+            {active === 'editor' && (
+              <section className="card settings-section">
                 <h2 className="settings-section-title">{t('editor.display_group')}</h2>
                 {([
                   ['editorMinimap', 'editor.minimap', 'Minimap'],
@@ -511,11 +564,14 @@ export default function SettingsPage({ embedded = false }: { embedded?: boolean 
 
             {active === 'appearance' && <AmbienceSettingsPanel />}
 
-            {active === 'profile' && <UserProfilePanel />}
+            {active === 'account' && (
+              <>
+                <UserProfilePanel />
+                <AchievementsPanel />
+              </>
+            )}
 
-            {active === 'achievements' && <AchievementsPanel />}
-
-            {active === 'performance' && (
+            {active === 'system' && (
               <section className="card settings-section">
                 <h2 className="settings-section-title">{t('settings.performance')}</h2>
 
@@ -575,7 +631,7 @@ export default function SettingsPage({ embedded = false }: { embedded?: boolean 
               </section>
             )}
 
-            {active === 'store' && (
+            {active === 'system' && (
               <section className="card settings-section">
                 <h2 className="settings-section-title">{t('settings.cache')}</h2>
 
@@ -595,7 +651,7 @@ export default function SettingsPage({ embedded = false }: { embedded?: boolean 
               </section>
             )}
 
-            {active === 'store' && (
+            {active === 'system' && (
               <section className="card settings-section">
                 <h2 className="settings-section-title">{t('settings.build_cache')}</h2>
                 <p className="settings-label">{t('settings.build_cache_intro')}</p>
@@ -682,7 +738,7 @@ export default function SettingsPage({ embedded = false }: { embedded?: boolean 
               </section>
             )}
 
-            {active === 'store' && (
+            {active === 'system' && (
               <section className="card settings-section">
                 <h2 className="settings-section-title">{t('store2.section_title')}</h2>
 
@@ -772,13 +828,15 @@ export default function SettingsPage({ embedded = false }: { embedded?: boolean 
               </section>
             )}
 
-            {active === 'python' && <PythonPackagesPanel />}
-
-            {active === 'pwa' && <PwaPanel />}
+            {active === 'runtime' && (
+              <>
+                <PythonPackagesPanel />
+                <PwaPanel />
+              </>
+            )}
 
             {active === 'about' && (
               <section className="card settings-section">
-                <h2 className="settings-section-title">{t('settings.about')}</h2>
                 <div className="settings-row">
                   <label className="settings-label">{t('settings.version')}</label>
                   <div className="settings-value">{appVersion}</div>
@@ -803,12 +861,12 @@ export default function SettingsPage({ embedded = false }: { embedded?: boolean 
                   </div>
                 </div>
 
-                <h3 className="settings-section-title" style={{ marginTop: 'var(--space-4)' }}>
+                <h3 className="settings-section-title settings-subheading">
                   {t('about.status_heading')}
                 </h3>
                 <p className="settings-label about-status">{t('about.status_text')}</p>
 
-                <h3 className="settings-section-title" style={{ marginTop: 'var(--space-4)' }}>
+                <h3 className="settings-section-title settings-subheading">
                   {t('about.team_heading')}
                 </h3>
                 <div className="about-team">
@@ -833,7 +891,7 @@ export default function SettingsPage({ embedded = false }: { embedded?: boolean 
                   ))}
                 </div>
 
-                <h3 className="settings-section-title" style={{ marginTop: 'var(--space-4)' }}>
+                <h3 className="settings-section-title settings-subheading">
                   {t('cite.section_title')}
                 </h3>
                 <p className="settings-label">{t('cite.intro', { version: appVersion })}</p>
@@ -855,6 +913,15 @@ export default function SettingsPage({ embedded = false }: { embedded?: boolean 
                 <pre className="citation-preview">{softwareCitationPlain(locale)}</pre>
 
                 <p className="settings-label">{t('cite.doi_note')}</p>
+
+                <button
+                  type="button"
+                  className="about-constellation-trigger"
+                  title={t('about.graph_hint')}
+                  onClick={() => setGraphOpen(true)}
+                >
+                  {t('about.graph_open')}
+                </button>
               </section>
             )}
           </div>
@@ -931,6 +998,8 @@ export default function SettingsPage({ embedded = false }: { embedded?: boolean 
           })}
         </p>
       </Modal>
+
+      {graphOpen && <CodeGraph3D onClose={() => setGraphOpen(false)} />}
     </div>
   );
 }

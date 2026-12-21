@@ -51,33 +51,63 @@ type ViewTransitionDocument = Document & {
   startViewTransition?: (update: () => void) => { finished: Promise<void> };
 };
 
+/** Last pointer position, used as the reveal origin when focus is not on the
+ *  control that changed the theme (keyboard shortcuts, market cards, etc.). */
+let lastPointer: { x: number; y: number } | null = null;
+
+function watchPointer(): void {
+  if (typeof window === 'undefined') return;
+  window.addEventListener(
+    'pointerdown',
+    (event) => {
+      lastPointer = { x: event.clientX, y: event.clientY };
+    },
+    { passive: true },
+  );
+}
+
+/** Resolve where the new theme should grow from: the focused control first,
+ *  then the last pointer position, then the viewport centre. */
+function revealOrigin(): { x: number; y: number } {
+  const el = document.activeElement as HTMLElement | null;
+  const rect = el?.getBoundingClientRect?.();
+  if (rect && rect.width > 0 && rect.height > 0 && el !== document.body) {
+    return { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 };
+  }
+  if (lastPointer) return lastPointer;
+  return { x: window.innerWidth / 2, y: window.innerHeight / 2 };
+}
+
 /** Commit a theme / system-scheme swap with the motion the browser supports.
- *  Where View Transitions exist, the new palette is revealed as a soft circle
- *  expanding from the control just used; otherwise the transient class eases
- *  the colour-bearing surfaces as before. Reduced motion commits instantly.
- *  The old path stays as the fallback, so behaviour is unchanged on browsers
- *  without the API. */
-function runThemeTransition(commit: () => void): void {
+ *  View Transitions reveal the new palette as a light-tinted circle expanding
+ *  from the control just used while the old one dims; browsers without the
+ *  API get a one-shot glow sweep plus eased colour surfaces. Reduced motion
+ *  commits instantly. Exported so theme packs (`.cstheme`) share the same
+ *  transition instead of snapping. */
+export function runThemeTransition(commit: () => void): void {
   if (typeof document === 'undefined' || typeof window === 'undefined') {
     commit();
     return;
   }
   const root = document.documentElement;
-  if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) {
+  // Honour both the OS setting and the in-app motion preference shared with
+  // the ambience system; a user who turned motion off does not want a full
+  // screen sweep every time they change colour mode.
+  if (
+    window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ||
+    root.dataset.motion === 'off' ||
+    root.dataset.motion === 'reduced'
+  ) {
     commit();
     return;
   }
+  const origin = revealOrigin();
+  root.style.setProperty('--vt-origin-x', `${Math.round(origin.x)}px`);
+  root.style.setProperty('--vt-origin-y', `${Math.round(origin.y)}px`);
+
   const doc = document as ViewTransitionDocument;
   if (typeof doc.startViewTransition === 'function') {
     try {
-      // The focused menu item (or switcher trigger) is the natural origin;
-      // fall back to the viewport centre when focus is elsewhere.
-      const el = document.activeElement as HTMLElement | null;
-      const rect = el?.getBoundingClientRect?.();
-      const cx = rect && rect.width > 0 ? rect.left + rect.width / 2 : window.innerWidth / 2;
-      const cy = rect && rect.height > 0 ? rect.top + rect.height / 2 : window.innerHeight / 2;
-      root.style.setProperty('--vt-origin-x', `${Math.round(cx)}px`);
-      root.style.setProperty('--vt-origin-y', `${Math.round(cy)}px`);
       root.classList.add('theme-vt');
       const transition = doc.startViewTransition(commit);
       void transition.finished.finally(() => root.classList.remove('theme-vt'));
@@ -89,7 +119,7 @@ function runThemeTransition(commit: () => void): void {
   }
   root.classList.add('theme-transition');
   commit();
-  window.setTimeout(() => root.classList.remove('theme-transition'), 320);
+  window.setTimeout(() => root.classList.remove('theme-transition'), 560);
 }
 
 export function setThemePreference(next: ThemePreference) {
@@ -133,6 +163,7 @@ function watchSystemTheme(): void {
   }
 }
 watchSystemTheme();
+watchPointer();
 
 export function useTheme(): {
   preference: ThemePreference;

@@ -44,6 +44,7 @@ body {
   text-rendering: optimizeLegibility;
   transition: background-color var(--transition-base), color var(--transition-base);
 }
+
 /* Inline code / keyboard / sample text have no UA font assigned. Without an
  * explicit rule they inherit the prose sans stack — or, on Windows, fall back
  * to SimSun for the monospace slot. Pin them to the designed mono stack so
@@ -53,7 +54,6 @@ kbd,
 samp {
   font-family: var(--font-mono, monospace);
 }
-
 
 /* UI chrome is click/drag-only: toolbars, panels, tabs, buttons, canvas
  * figures and chart SVGs must not fall victim to accidental text/image
@@ -685,6 +685,76 @@ html.theme-transition .cross-site-switcher {
     box-shadow var(--transition-base) !important;
 }
 
+/* ---- theme flip: light-tinted radial reveal ----
+   Scoped to .theme-vt, which theme/index.ts adds only around a theme swap.
+   The route-change View Transition in App.tsx never carries this class, so
+   it keeps its ordinary cross-fade. The old snapshot dims and softens while
+   the new palette expands from the control that was just used, with a brief
+   brightness lift at the leading edge — the flip reads as a sweep of light
+   rather than a hard palette swap. */
+html.theme-vt::view-transition-old(root),
+html.theme-vt::view-transition-new(root) {
+  mix-blend-mode: normal;
+}
+
+html.theme-vt::view-transition-old(root) {
+  z-index: 1;
+  animation: theme-recede 620ms var(--ease-out) both;
+}
+
+html.theme-vt::view-transition-new(root) {
+  z-index: 2;
+  animation: theme-radial-reveal 620ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes theme-recede {
+  from {
+    opacity: 1;
+    filter: saturate(1) blur(0);
+  }
+  to {
+    opacity: 0.25;
+    filter: saturate(0.7) blur(2px);
+  }
+}
+
+@keyframes theme-radial-reveal {
+  from {
+    clip-path: circle(0px at var(--vt-origin-x, 50%) var(--vt-origin-y, 50%));
+    filter: brightness(1.12) saturate(1.08);
+  }
+  to {
+    clip-path: circle(150vmax at var(--vt-origin-x, 50%) var(--vt-origin-y, 50%));
+    filter: brightness(1) saturate(1);
+  }
+}
+
+/* Browsers without View Transitions still get the light sweep: a transient
+   overlay washes outward from the same origin while colour-bearing surfaces
+   ease underneath. The class is removed by theme/index.ts after 560ms. */
+html.theme-transition::after {
+  content: '';
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+  pointer-events: none;
+  background: radial-gradient(
+    circle at var(--vt-origin-x, 50%) var(--vt-origin-y, 50%),
+    var(--amb-accent-glow),
+    transparent 55%
+  );
+  animation: theme-wash 560ms var(--ease-out) both;
+}
+
+@keyframes theme-wash {
+  from {
+    opacity: 0.55;
+  }
+  to {
+    opacity: 0;
+  }
+}
+
 /* ---- reduced motion ---- */
 
 @media (prefers-reduced-motion: reduce) {
@@ -729,32 +799,3 @@ html.theme-transition .cross-site-switcher {
 .l4-discipline { color: var(--color-text-secondary); }
 .l4-pass { color: var(--color-success, #1D9E75); font-weight: 500; }
 .l4-fail { color: var(--color-danger, #E24B4A); font-weight: 500; }
-/* ---- theme flip: radial reveal ----
-   Scoped to .theme-vt, which theme/index.ts adds only around a theme swap.
-   The route-change View Transition in App.tsx never carries this class, so
-   it keeps its ordinary cross-fade. The old snapshot holds while the new
-   palette expands from the control that was just used. */
-html.theme-vt::view-transition-old(root),
-html.theme-vt::view-transition-new(root) {
-  animation: none;
-  mix-blend-mode: normal;
-}
-
-html.theme-vt::view-transition-old(root) {
-  z-index: 1;
-}
-
-html.theme-vt::view-transition-new(root) {
-  z-index: 2;
-  animation: theme-radial-reveal 420ms var(--ease-out) both;
-}
-
-@keyframes theme-radial-reveal {
-  from {
-    clip-path: circle(0px at var(--vt-origin-x, 50%) var(--vt-origin-y, 50%));
-  }
-  to {
-    clip-path: circle(150vmax at var(--vt-origin-x, 50%) var(--vt-origin-y, 50%));
-  }
-}
-

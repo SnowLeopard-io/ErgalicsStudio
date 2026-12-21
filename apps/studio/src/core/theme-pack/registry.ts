@@ -364,6 +364,7 @@ export function restoreAppliedTheme(): string | null {
     setAppliedThemeId(null);
     return null;
   }
-  applyTheme(theme);
+  // Boot-time restore runs before first paint — no transition to play.
+  applyTheme(theme, false);
   return id;
 }

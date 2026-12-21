@@ -1,0 +1,699 @@
+/* ==========================================================================
+   Settings → About easter egg: full-screen 3D code constellation.
+
+   The overlay deliberately owns a dark palette: it is a separate "stage"
+   rather than a themed page, so the glowing edges keep their contrast in
+   both light and dark themes. Interactive accents still follow the active
+   theme through --color-accent.
+   ========================================================================== */
+
+.codegraph-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 2000;
+  display: flex;
+  flex-direction: column;
+  background:
+    radial-gradient(ellipse 80% 60% at 50% 42%, #0c1428 0%, #070d1b 48%, #03060f 100%);
+  color: #e2e8f0;
+  font-family: var(--font-family);
+  animation: codegraph-enter 620ms var(--ease-out) both;
+}
+
+@keyframes codegraph-enter {
+  from { opacity: 0; transform: scale(1.02); filter: brightness(0.4); }
+  60% { opacity: 1; }
+  to { opacity: 1; transform: none; filter: brightness(1); }
+}
+
+/* Reverse of the entry: collapse back toward the centre and dim out. The
+   component defers its unmount by 300ms so this has time to complete. */
+.codegraph-overlay.codegraph-closing {
+  animation: codegraph-exit 300ms cubic-bezier(0.4, 0, 1, 1) both;
+  pointer-events: none;
+}
+
+@keyframes codegraph-exit {
+  from { opacity: 1; transform: none; filter: brightness(1); }
+  to { opacity: 0; transform: scale(0.985); filter: brightness(0.35); }
+}
+
+/* A vignette + faint scan texture turns the stage into an observation deck
+   rather than a flat canvas. Sits above the WebGL surface, below all UI. */
+.codegraph-overlay::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  pointer-events: none;
+  background:
+    radial-gradient(ellipse 78% 72% at 50% 48%, transparent 42%, rgba(2, 4, 10, 0.55) 100%),
+    repeating-linear-gradient(0deg, rgba(255, 255, 255, 0.012) 0 1px, transparent 1px 3px);
+}
+
+.codegraph-header {
+  position: relative;
+  z-index: 12;
+  flex: 0 0 auto;
+  height: 62px;
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  padding: 0 var(--space-5);
+  border-bottom: 1px solid rgba(148, 163, 184, 0.14);
+  background: linear-gradient(180deg, rgba(10, 16, 30, 0.94), rgba(7, 12, 24, 0.88));
+  backdrop-filter: blur(14px);
+}
+
+/* A hairline of light under the header, like an instrument's status rail. */
+.codegraph-header::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -1px;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, rgba(129, 140, 248, 0.5) 22%, rgba(56, 189, 248, 0.4) 62%, transparent);
+  pointer-events: none;
+}
+
+.codegraph-brand {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+  min-width: 0;
+}
+
+.codegraph-title {
+  position: relative;
+  padding-left: 16px;
+  font-size: 15px;
+  font-weight: 650;
+  color: #f8fafc;
+  letter-spacing: 0.06em;
+  white-space: nowrap;
+  text-shadow: 0 0 18px rgba(129, 140, 248, 0.45);
+}
+
+/* A small pulsing beacon in front of the title. */
+.codegraph-title::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 50%;
+  width: 7px;
+  height: 7px;
+  margin-top: -3.5px;
+  border-radius: 50%;
+  background: var(--color-accent);
+  box-shadow: 0 0 10px var(--color-accent), 0 0 20px var(--color-accent);
+  animation: codegraph-beacon 2.6s ease-in-out infinite;
+}
+
+@keyframes codegraph-beacon {
+  0%, 100% { opacity: 1; transform: scale(1); }
+  50% { opacity: 0.45; transform: scale(0.75); }
+}
+
+.codegraph-stats {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: #7c8aa5;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.codegraph-search-wrap {
+  position: relative;
+  width: min(320px, 32vw);
+  margin-left: auto;
+  flex: 0 0 auto;
+}
+
+.codegraph-search {
+  width: 100%;
+  height: 32px;
+  padding: 0 12px;
+  border: 1px solid rgba(148, 163, 184, 0.25);
+  border-radius: 6px;
+  background: rgba(15, 23, 42, 0.9);
+  color: #e2e8f0;
+  font-family: var(--font-family);
+  font-size: 12.5px;
+  outline: none;
+  transition: border-color var(--transition-fast), box-shadow var(--transition-fast);
+}
+
+.codegraph-search::placeholder { color: #64748b; }
+
+.codegraph-search:focus {
+  border-color: var(--color-accent);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--color-accent) 22%, transparent);
+}
+
+.codegraph-results {
+  position: absolute;
+  top: 38px;
+  left: 0;
+  right: 0;
+  z-index: 4;
+  max-height: 320px;
+  overflow-y: auto;
+  border: 1px solid rgba(148, 163, 184, 0.2);
+  border-radius: 8px;
+  background: #0b1220;
+  box-shadow: 0 18px 40px rgba(0, 0, 0, 0.5);
+  padding: 4px;
+}
+
+.codegraph-result {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  width: 100%;
+  padding: 7px 9px;
+  border: 0;
+  border-radius: 5px;
+  background: transparent;
+  color: #e2e8f0;
+  font-family: var(--font-family);
+  font-size: 12.5px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.codegraph-result:hover { background: rgba(148, 163, 184, 0.14); }
+
+.codegraph-result small {
+  max-width: 100%;
+  color: #64748b;
+  font-size: 11px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.codegraph-result-empty {
+  padding: 10px;
+  color: #64748b;
+  font-size: 12px;
+}
+
+.codegraph-close,
+.codegraph-panel-close {
+  display: grid;
+  place-items: center;
+  flex: 0 0 auto;
+  width: 30px;
+  height: 30px;
+  border: 1px solid rgba(148, 163, 184, 0.18);
+  border-radius: 6px;
+  background: rgba(148, 163, 184, 0.06);
+  color: #94a3b8;
+  cursor: pointer;
+  transition: background var(--transition-fast), color var(--transition-fast);
+}
+
+.codegraph-close:hover,
+.codegraph-panel-close:hover {
+  background: rgba(148, 163, 184, 0.16);
+  color: #f8fafc;
+}
+
+.codegraph-body {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+}
+
+.codegraph-host {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  overflow: hidden;
+}
+
+/* Layered deep-space backdrop behind the transparent WebGL canvas. Two
+   counter-drifting sheets (cold violet/cyan and warm rose/amber) plus a fine
+   star-grain give the field real depth instead of a flat wash. */
+.codegraph-host::before,
+.codegraph-host::after {
+  content: '';
+  position: absolute;
+  inset: -25%;
+  pointer-events: none;
+}
+
+.codegraph-host::before {
+  background:
+    radial-gradient(ellipse 42% 40% at 18% 24%, rgba(139, 92, 246, 0.34), transparent 70%),
+    radial-gradient(ellipse 38% 36% at 82% 62%, rgba(14, 165, 233, 0.27), transparent 70%),
+    radial-gradient(ellipse 24% 22% at 50% 50%, rgba(255, 214, 150, 0.16), transparent 72%),
+    radial-gradient(ellipse 30% 28% at 64% 12%, rgba(251, 191, 36, 0.13), transparent 72%),
+    radial-gradient(ellipse 55% 44% at 50% 104%, rgba(109, 40, 217, 0.22), transparent 72%),
+    /* diagonal shafts of volumetric light */
+    linear-gradient(118deg, transparent 30%, rgba(148, 163, 255, 0.05) 43%, transparent 55%),
+    linear-gradient(62deg, transparent 40%, rgba(255, 190, 130, 0.04) 50%, transparent 60%);
+  animation: codegraph-nebula 52s ease-in-out infinite alternate;
+}
+
+.codegraph-host::after {
+  background:
+    radial-gradient(ellipse 46% 42% at 78% 22%, rgba(244, 114, 182, 0.17), transparent 70%),
+    radial-gradient(ellipse 36% 34% at 22% 76%, rgba(34, 211, 238, 0.15), transparent 72%),
+    radial-gradient(circle at 30% 40%, rgba(255, 255, 255, 0.55) 0.6px, transparent 1px),
+    radial-gradient(circle at 70% 65%, rgba(255, 255, 255, 0.5) 0.6px, transparent 1px),
+    radial-gradient(circle at 52% 18%, rgba(255, 224, 168, 0.6) 0.6px, transparent 1px);
+  background-size: auto, auto, 92px 92px, 137px 137px, 64px 64px;
+  opacity: 0.85;
+  animation: codegraph-nebula-alt 68s ease-in-out infinite alternate;
+}
+
+@keyframes codegraph-nebula {
+  from { transform: translate3d(-3%, 1%, 0) scale(1); }
+  to { transform: translate3d(4%, -2%, 0) scale(1.09); }
+}
+
+@keyframes codegraph-nebula-alt {
+  from { transform: translate3d(2%, -2%, 0) scale(1.05); }
+  to { transform: translate3d(-3%, 3%, 0) scale(1); }
+}
+
+.codegraph-host canvas { outline: none; }
+
+.codegraph-labels {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.codegraph-label {
+  position: absolute;
+  top: 0;
+  left: 0;
+  padding: 4px 8px;
+  border: 1px solid rgba(148, 163, 184, 0.28);
+  border-radius: 5px;
+  background: rgba(3, 6, 14, 0.92);
+  font-family: var(--font-mono);
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.3;
+  white-space: nowrap;
+  text-shadow: 0 0 8px currentColor;
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.5);
+  will-change: transform, opacity;
+}
+
+/* Name tags appear/disappear with a short blur-fade. Transforms are left to
+   the per-frame JS positioning; only opacity + filter are animated, so the
+   labels still track the camera without lag. The exit rule omits a `from`
+   frame so it starts from the label's current opacity for a seamless fade. */
+.codegraph-label-in {
+  animation: codegraph-label-in 190ms var(--ease-out) backwards;
+}
+
+.codegraph-label-out {
+  animation: codegraph-label-out 230ms cubic-bezier(0.4, 0, 1, 1) both;
+}
+
+@keyframes codegraph-label-in {
+  from { opacity: 0; filter: blur(4px); }
+  to { opacity: 1; filter: blur(0); }
+}
+
+@keyframes codegraph-label-out {
+  to { opacity: 0; filter: blur(4px); }
+}
+
+/* Selection + its direct neighbours: always shown, visually emphasised. */
+.codegraph-label-pinned {
+  border-color: color-mix(in srgb, var(--color-accent) 55%, transparent);
+  background: rgba(8, 14, 28, 0.96);
+  font-size: 14px;
+  box-shadow: 0 0 14px -2px var(--color-accent), 0 3px 12px rgba(0, 0, 0, 0.6);
+  z-index: 1;
+}
+
+.codegraph-loading {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  display: grid;
+  place-items: center;
+  color: #94a3b8;
+  font-size: 13px;
+  pointer-events: none;
+}
+
+.codegraph-legend {
+  position: absolute;
+  z-index: 4;
+  top: var(--space-4);
+  left: var(--space-5);
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  padding: 12px 14px;
+  border: 1px solid rgba(148, 163, 184, 0.1);
+  border-radius: 8px;
+  background: rgba(6, 11, 22, 0.5);
+  backdrop-filter: blur(8px);
+  pointer-events: none;
+  animation: codegraph-hud-in 700ms 200ms var(--ease-out) both;
+}
+
+.codegraph-legend::before {
+  content: 'INDEX';
+  display: block;
+  margin-bottom: 4px;
+  color: #55637d;
+  font-family: var(--font-mono);
+  font-size: 9px;
+  letter-spacing: 0.16em;
+}
+
+.codegraph-legend-item {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  color: #a8b5cc;
+  font-family: var(--font-mono);
+  font-size: 11px;
+}
+
+.codegraph-legend-item i {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  box-shadow: 0 0 9px currentColor;
+}
+
+.codegraph-legend-item small {
+  margin-left: auto;
+  padding-left: 14px;
+  color: #4a5871;
+  font-size: 10px;
+}
+
+@keyframes codegraph-hud-in {
+  from { opacity: 0; transform: translateY(-8px); }
+  to { opacity: 1; transform: none; }
+}
+
+.codegraph-hint {
+  position: absolute;
+  z-index: 4;
+  bottom: 14px;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 6px 12px;
+  border: 1px solid rgba(148, 163, 184, 0.12);
+  border-radius: 6px;
+  background: rgba(9, 14, 26, 0.78);
+  color: #64748b;
+  font-size: 11.5px;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+/* Above the canvas, the name labels, the legend and the bottom hints. */
+.codegraph-panel {
+  position: absolute;
+  z-index: 10;
+  top: var(--space-4);
+  right: var(--space-4);
+  /* Floating card: height fits content instead of stretching full height. */
+  width: min(360px, 34vw);
+  max-height: calc(100% - var(--space-4) * 2);
+  padding: var(--space-5);
+  overflow-y: auto;
+  border: 1px solid rgba(148, 163, 184, 0.22);
+  border-left: 2px solid var(--color-accent);
+  border-radius: 14px;
+  background: linear-gradient(160deg, rgba(13, 21, 40, 0.93), rgba(6, 10, 20, 0.9));
+  backdrop-filter: blur(20px);
+  box-shadow:
+    0 26px 60px rgba(0, 0, 0, 0.6),
+    0 4px 16px rgba(0, 0, 0, 0.4),
+    inset 0 1px 0 rgba(255, 255, 255, 0.06),
+    -10px 0 36px -20px var(--color-accent);
+  /* Levitation cue via a breathing shadow — no transform, so it never
+     fights the entry animation's transform. The component defers selection
+     reset by 220ms so the exit animation can complete. */
+  animation:
+    codegraph-panel-in 520ms var(--ease-out) both,
+    codegraph-hover 6s ease-in-out 520ms infinite;
+}
+
+/* Exit: slide back toward the right edge and dissolve. Overrides the entry
+   and levitation animations entirely for the duration of the close. */
+.codegraph-panel.codegraph-panel-out {
+  animation: codegraph-panel-out 220ms cubic-bezier(0.4, 0, 1, 1) both;
+  pointer-events: none;
+}
+
+@keyframes codegraph-hover {
+  0%, 100% { box-shadow: 0 26px 60px rgba(0, 0, 0, 0.6), 0 4px 16px rgba(0, 0, 0, 0.4), inset 0 1px 0 rgba(255, 255, 255, 0.06), -10px 0 36px -20px var(--color-accent); }
+  50% { box-shadow: 0 34px 72px rgba(0, 0, 0, 0.66), 0 6px 22px rgba(0, 0, 0, 0.44), inset 0 1px 0 rgba(255, 255, 255, 0.08), -10px 0 44px -18px var(--color-accent); }
+}
+
+/* A thin scanning line at the top of the terminal. */
+.codegraph-panel::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 14px;
+  right: 14px;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, var(--color-accent), transparent);
+  opacity: 0.6;
+  pointer-events: none;
+}
+
+@keyframes codegraph-panel-in {
+  from { opacity: 0; transform: translateX(34px) scale(0.94); filter: blur(4px); }
+  60% { opacity: 1; }
+  to { opacity: 1; transform: none; filter: blur(0); }
+}
+
+@keyframes codegraph-panel-out {
+  from { opacity: 1; transform: none; filter: blur(0); }
+  to { opacity: 0; transform: translateX(26px) scale(0.96); filter: blur(3px); }
+}
+
+.codegraph-expand-hint {
+  position: absolute;
+  z-index: 4;
+  right: var(--space-4);
+  bottom: 14px;
+  color: #475569;
+  font-size: 11px;
+  pointer-events: none;
+}
+
+.codegraph-collapse {
+  flex: 0 0 auto;
+  padding: 6px 10px;
+  border: 1px solid rgba(148, 163, 184, 0.22);
+  border-radius: 6px;
+  background: rgba(148, 163, 184, 0.08);
+  color: #cbd5e1;
+  font-family: var(--font-family);
+  font-size: 12px;
+  cursor: pointer;
+  transition: background var(--transition-fast), color var(--transition-fast);
+}
+
+.codegraph-collapse:hover {
+  background: color-mix(in srgb, var(--color-accent) 18%, transparent);
+  color: #fff;
+}
+
+.codegraph-panel-close {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  width: 24px;
+  height: 24px;
+}
+
+.codegraph-panel-name {
+  padding-right: 28px;
+  color: #f8fafc;
+  font-family: var(--font-mono);
+  font-size: 18px;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+  text-shadow: 0 0 16px rgba(129, 140, 248, 0.35);
+  overflow-wrap: anywhere;
+}
+
+.codegraph-panel-meta {
+  margin-top: 5px;
+  color: #7c8aa5;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+
+.codegraph-panel-count {
+  margin-top: 14px;
+  padding: 10px 12px;
+  border: 1px solid color-mix(in srgb, var(--color-accent) 22%, transparent);
+  border-radius: 7px;
+  background: linear-gradient(90deg, color-mix(in srgb, var(--color-accent) 15%, transparent), transparent);
+  color: var(--color-accent);
+  font-family: var(--font-mono);
+  font-size: 12.5px;
+  line-height: 1.5;
+}
+
+.codegraph-panel-group { margin-top: 18px; }
+
+.codegraph-panel-group h4 {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin: 0 0 9px;
+  color: #a7b4cc;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+.codegraph-panel-group h4::before {
+  content: '';
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--color-accent);
+  box-shadow: 0 0 8px var(--color-accent);
+}
+
+.codegraph-panel-group button {
+  position: relative;
+  display: flex;
+  align-items: center;
+  width: 100%;
+  margin-bottom: 2px;
+  padding: 8px 26px 8px 11px;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  background: rgba(148, 163, 184, 0.05);
+  color: #d6deeb;
+  font-family: var(--font-mono);
+  font-size: 13px;
+  text-align: left;
+  cursor: pointer;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  transition: background var(--transition-fast), color var(--transition-fast), border-color var(--transition-fast), transform var(--transition-fast);
+}
+
+/* A jump glyph makes the click-to-navigate affordance unmistakable. */
+.codegraph-panel-group button::after {
+  content: '↗';
+  position: absolute;
+  right: 9px;
+  color: var(--color-accent);
+  font-size: 13px;
+  opacity: 0;
+  transform: translate(-3px, 3px);
+  transition: opacity var(--transition-fast), transform var(--transition-fast);
+}
+
+.codegraph-panel-group button:hover {
+  border-color: color-mix(in srgb, var(--color-accent) 32%, transparent);
+  background: color-mix(in srgb, var(--color-accent) 12%, rgba(148, 163, 184, 0.08));
+  color: #fff;
+  transform: translateX(3px);
+}
+
+.codegraph-panel-group button:hover::after {
+  opacity: 1;
+  transform: translate(0, 0);
+}
+
+.codegraph-panel-group button:active { transform: translateX(3px) scale(0.98); }
+
+.codegraph-panel-empty { color: #475569; font-size: 12px; }
+
+/* Quiet entry point at the foot of the About card — visible enough to find,
+   unobtrusive enough not to compete with the citation and team sections. */
+.about-constellation-trigger {
+  align-self: flex-start;
+  margin-top: var(--space-1);
+  padding: 0 0 2px;
+  border: 0;
+  border-bottom: 1px dotted var(--color-text-tertiary);
+  background: transparent;
+  color: var(--color-text-tertiary);
+  font-family: var(--font-family);
+  font-size: 12px;
+  cursor: pointer;
+  transition: color var(--transition-fast), border-color var(--transition-fast);
+}
+
+.about-constellation-trigger:hover {
+  color: var(--color-accent);
+  border-color: var(--color-accent);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .codegraph-overlay,
+  .codegraph-overlay::after,
+  .codegraph-header::after,
+  .codegraph-title::before,
+  .codegraph-host::before,
+  .codegraph-host::after,
+  .codegraph-legend,
+  .codegraph-panel,
+  .codegraph-panel.codegraph-panel-out,
+  .codegraph-overlay.codegraph-closing,
+  .codegraph-label-in,
+  .codegraph-label-out,
+  .codegraph-panel::before { animation: none; }
+}
+
+html[data-motion='off'] .codegraph-overlay,
+html[data-motion='reduced'] .codegraph-overlay,
+html[data-motion='off'] .codegraph-overlay::after,
+html[data-motion='reduced'] .codegraph-overlay::after,
+html[data-motion='off'] .codegraph-title::before,
+html[data-motion='reduced'] .codegraph-title::before,
+html[data-motion='off'] .codegraph-host::before,
+html[data-motion='reduced'] .codegraph-host::before,
+html[data-motion='off'] .codegraph-host::after,
+html[data-motion='reduced'] .codegraph-host::after,
+html[data-motion='off'] .codegraph-legend,
+html[data-motion='reduced'] .codegraph-legend,
+html[data-motion='off'] .codegraph-panel,
+html[data-motion='reduced'] .codegraph-panel,
+html[data-motion='off'] .codegraph-panel.codegraph-panel-out,
+html[data-motion='reduced'] .codegraph-panel.codegraph-panel-out,
+html[data-motion='off'] .codegraph-overlay.codegraph-closing,
+html[data-motion='reduced'] .codegraph-overlay.codegraph-closing,
+html[data-motion='off'] .codegraph-label-in,
+html[data-motion='reduced'] .codegraph-label-in,
+html[data-motion='off'] .codegraph-label-out,
+html[data-motion='reduced'] .codegraph-label-out {
+  animation: none;
+}
+
+@media (max-width: 760px) {
+  .codegraph-header { gap: var(--space-2); padding: 0 var(--space-3); }
+  .codegraph-stats { display: none; }
+  .codegraph-search-wrap { width: min(200px, 46vw); }
+  .codegraph-panel { width: min(280px, 72vw); }
+  .codegraph-hint,
+  .codegraph-expand-hint { display: none; }
+  .codegraph-legend { display: none; }
+}

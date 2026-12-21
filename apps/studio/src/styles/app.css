@@ -9,6 +9,7 @@
 @import './app/welcome.css';
 @import './app/workbench.css';
 @import './app/dialogs.css';
+@import './app/code-graph.css';
 @import './app/share-and-inference.css';
 @import './app/guided-tour.css';
 @import './app/research.css';

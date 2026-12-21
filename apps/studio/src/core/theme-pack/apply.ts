@@ -23,6 +23,7 @@
 // ==========================================================================
 
 import type { CsTheme } from './schema';
+import { runThemeTransition } from '../../theme';
 
 export const THEME_STYLE_ELEMENT_ID = 'cs-theme-style';
 
@@ -172,18 +173,28 @@ function clearStyleElement(): void {
 
 /** Apply a theme pack as the `:root` override layer. Idempotent: re-applying
  *  the same theme rewrites the style element in place. Safe in non-DOM
- *  environments (state + chart palette still update). */
-export function applyTheme(theme: CsTheme): void {
+ *  environments (state + chart palette still update). `animate: false` is
+ *  used only for boot-time restore, where there is nothing to transition
+ *  from. */
+export function applyTheme(theme: CsTheme, animate = true): void {
   activeTheme = theme;
-  writeStyleElement(buildThemeStyle(theme));
-  emit();
+  const commit = () => {
+    writeStyleElement(buildThemeStyle(theme));
+    emit();
+  };
+  if (animate) runThemeTransition(commit);
+  else commit();
 }
 
 /** Remove the override layer and restore the stock appearance. */
-export function removeTheme(): void {
+export function removeTheme(animate = true): void {
   activeTheme = null;
-  clearStyleElement();
-  emit();
+  const commit = () => {
+    clearStyleElement();
+    emit();
+  };
+  if (animate) runThemeTransition(commit);
+  else commit();
 }
 
 /**
