@@ -101,6 +101,8 @@ function inline(src) {
   t = t.replace(/\[([^\]]+)\]\(([^)]+)\)/g, '<a href="$2">$1</a>');
   t = t.replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>');
   t = t.replace(/(^|[\s（(、])\*([^*\s][^*]*?)\*/g, '$1<em>$2</em>');
+  // NUL sentinels are the internal placeholder for fenced code spans.
+  // eslint-disable-next-line no-control-regex
   return t.replace(/\u0000(\d+)\u0000/g, (_, i) => `<code>${esc(codes[Number(i)])}</code>`);
 }
 
@@ -701,9 +703,8 @@ async function renderMermaid(page, blocks) {
   const diagrams = blocks.filter((b) => b.kind === 'mermaid');
   if (!diagrams.length) return;
   await page.addScriptTag({ path: MERMAID_JS });
-  await page.evaluate((cfg) => {
-    // eslint-disable-next-line no-undef
-    window.mermaid.initialize(cfg);
+  await page.evaluate((mermaidCfg) => {
+    window.mermaid.initialize(mermaidCfg);
   }, MERMAID_CONFIG);
 
   let n = 0;
@@ -711,12 +712,11 @@ async function renderMermaid(page, blocks) {
     n++;
     try {
       const svg = await page.evaluate(
-        async ([id, code, cfg]) => {
-          // eslint-disable-next-line no-undef
+        async ([id, code]) => {
           const { svg } = await window.mermaid.render(id, code);
           return svg;
         },
-        [`mmd-${n}-${Math.random().toString(36).slice(2, 8)}`, d.mermaid, MERMAID_CONFIG],
+        [`mmd-${n}-${Math.random().toString(36).slice(2, 8)}`, d.mermaid],
       );
       d.html = `<div class="svgbox">${svg}<div class="svgcap">图 ${n}</div></div>`;
     } catch (err) {
@@ -1756,7 +1756,6 @@ async function buildDoc(browser, page, base, opts = {}) {
     const splitChapters = chapters.filter((c) => c.length).map(splitParagraphBlocks);
     pages = [];
     for (const ch of splitChapters) {
-      const hasFig = ch.some((b) => b.kind === 'figure');
       const cands = [];
       for (const scale of [1]) {
         const scaled = ch;

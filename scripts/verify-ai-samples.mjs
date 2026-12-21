@@ -32,7 +32,7 @@ let browser;
     });
     await sleep(300);
 
-    let found = false;
+    let found;
     try {
       await loadSampleFromDialog(page, name);
       found = true;

@@ -121,7 +121,6 @@ function renderDigit(label, rng) {
 
 function genMnist() {
   const rng = mulberry32(404);
-  const size = 28;
   const n = 200;
   const header = 'label,' + Array.from({ length: 784 }, (_, i) => `p${i}`).join(',');
   const lines = [header];

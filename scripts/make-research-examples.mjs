@@ -71,7 +71,7 @@ async function main() {
     const table = sampleTable(spec, SEED);
     const file = join(outDir, `research-${id}.csv`);
     const csv = toCsv(table.header, table.rows);
-    let previous = null;
+    let previous;
     try {
       previous = readFileSync(file, 'utf8');
     } catch {

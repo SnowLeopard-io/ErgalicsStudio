@@ -23,7 +23,7 @@
 //   node scripts/build-budget.mjs [--dir dist] [--update-budget-baseline]
 // ==========================================================================
 
-import { readFileSync, writeFileSync, readdirSync, existsSync, statSync, mkdirSync } from 'node:fs';
+import { readFileSync, writeFileSync, readdirSync, existsSync, statSync } from 'node:fs';
 import { gzipSync } from 'node:zlib';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';

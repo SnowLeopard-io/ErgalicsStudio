@@ -32,7 +32,7 @@ export default tseslint.config(
       // wasm-bindgen glue emitted by scripts/build-wasm.mjs (gitignored, not source)
       'apps/studio/src/native/ergalics_core.js',
       'apps/studio/src/native/ergalics_core_bg.js',
-      'scripts/', // 一次性 mjs 脚本，不做 lint
+      // scripts/ is linted with the base JS rules below (no type-aware rules).
       '**/*.min.*',
       'tmp/', // 临时实验产物（py/json/cjs 抓取物），非源码
       'industrial-capability-benchmark/', // 生成的工业能力对标报告（gitignored 产物）

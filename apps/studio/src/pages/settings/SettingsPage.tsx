@@ -41,8 +41,8 @@ import { CodeGraph3D } from '@/components/CodeGraph3D';
 /**
  * Settings taxonomy, grouped by what the user is trying to do rather than
  * by which subsystem owns a control. Each page holds one concern:
- * - 偏好: app-wide behaviour, visual personalisation, editor display
- * - 工作区: identity and progress
+ * - 偏好: app-wide behaviour, visual personalisation, editor display, experience & ambience
+ * - 工作区: identity and achievements (separate pages)
  * - 系统与环境: compute knobs, everything on disk, and language/offline runtimes
  * - 关于: project metadata, team and citation
  *
@@ -54,7 +54,9 @@ const CATEGORIES = [
   { id: 'general', labelKey: 'settings.general' },
   { id: 'appearance', labelKey: 'settings.appearance' },
   { id: 'editor', labelKey: 'settings.editor' },
+  { id: 'ambience', labelKey: 'settings.ambience' },
   { id: 'account', labelKey: 'settings.account' },
+  { id: 'achievements', labelKey: 'settings.achievements' },
   { id: 'system', labelKey: 'settings.system' },
   { id: 'runtime', labelKey: 'settings.runtime' },
   { id: 'about', labelKey: 'settings.about' },
@@ -64,8 +66,8 @@ type CategoryId = (typeof CATEGORIES)[number]['id'];
 /** Sidebar grouping. Defined once here so the nav and the category list can
  *  never drift apart. */
 const NAV_GROUPS: ReadonlyArray<{ labelKey: string; ids: readonly CategoryId[] }> = [
-  { labelKey: 'settings.group_preferences', ids: ['general', 'appearance', 'editor'] },
-  { labelKey: 'settings.group_workspace', ids: ['account'] },
+  { labelKey: 'settings.group_preferences', ids: ['general', 'appearance', 'editor', 'ambience'] },
+  { labelKey: 'settings.group_workspace', ids: ['account', 'achievements'] },
   { labelKey: 'settings.group_system', ids: ['system', 'runtime'] },
   { labelKey: 'settings.group_about', ids: ['about'] },
 ];
@@ -73,9 +75,7 @@ const NAV_GROUPS: ReadonlyArray<{ labelKey: string; ids: readonly CategoryId[] }
 /** Old ids stay reachable from bookmarks and welcome-page deep links. */
 const CATEGORY_ALIASES: Record<string, CategoryId> = {
   theme: 'appearance',
-  ambience: 'appearance',
   profile: 'account',
-  achievements: 'account',
   performance: 'system',
   store: 'system',
   data: 'system',
@@ -592,14 +592,11 @@ export default function SettingsPage({ embedded = false }: { embedded?: boolean 
 
             {active === 'appearance' && <ThemeMarketPanel />}
 
-            {active === 'appearance' && <AmbienceSettingsPanel />}
+            {active === 'ambience' && <AmbienceSettingsPanel />}
 
-            {active === 'account' && (
-              <>
-                <UserProfilePanel />
-                <AchievementsPanel />
-              </>
-            )}
+            {active === 'account' && <UserProfilePanel />}
+
+            {active === 'achievements' && <AchievementsPanel />}
 
             {active === 'system' && (
               <section className="card settings-section">

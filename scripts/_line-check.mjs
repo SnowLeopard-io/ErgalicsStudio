@@ -24,10 +24,9 @@ try {
   const info = await page.evaluate(() => {
     // Collect every Monaco-generated theme rule mentioning common colors to
     // identify which theme is active.
-    const want = ['current-line', 'background-color: rgb(30, 136, 229', 'editor-background', 'background-color: #0a0e13', 'background-color: #1E1E1E'];
     const hits = [];
     for (const sheet of document.styleSheets) {
-      let rules = [];
+      let rules;
       try {
         rules = sheet.cssRules ?? [];
       } catch {

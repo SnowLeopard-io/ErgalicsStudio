@@ -283,7 +283,7 @@ const IW = 256;
 const IH = 256;
 const irand = mulberry32(20261011);
 const nextNormal = () => {
-  let u = 0;
+  let u;
   do {
     u = irand();
   } while (u <= 1e-9);

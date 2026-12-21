@@ -70,10 +70,6 @@ function snapshot(results) {
   };
 }
 
-function fmt(n) {
-  return Number(n).toLocaleString('en-US', { maximumFractionDigits: 2 });
-}
-
 if (updateBaseline) {
   const results = await readJson(resultsFile);
   const baseline = snapshot(results);

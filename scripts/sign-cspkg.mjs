@@ -18,7 +18,6 @@ import {
   signPackage,
   verifyPackageSignature,
   computeFingerprint,
-  getPublicKey,
   generateKeyPair,
   bytesToHex,
   hexToBytes,

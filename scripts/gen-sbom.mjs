@@ -100,7 +100,7 @@ for (const line of lines) {
   if (!inPackages) continue;
 
   // Package key line: exactly 2 spaces indent followed by `<key>:`
-  const pkgMatch = /^  ([^:\s][^:]*):$/.exec(line);
+  const pkgMatch = /^ {2}([^:\s][^:]*):$/.exec(line);
   if (pkgMatch) {
     flush();
     const parsed = parsePkgKey(pkgMatch[1].trim());
