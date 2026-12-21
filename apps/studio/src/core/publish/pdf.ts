@@ -24,6 +24,7 @@ import {
 import { notebookToMarkdown, type CollabNote } from './collab';
 import { CJK_FONT_FAMILY, NON_LATIN1, registerFont, winAnsiSafe } from '../pdf/font';
 import { fitSvgBox, svgAspectRatio } from '../pdf/svg';
+import { loadJsPdf } from '../pdf/jspdf-adapter';
 import { rasterizePNG } from '@ergalics/plugin-sdk/plot';
 
 interface FlowSeg {
@@ -42,62 +43,6 @@ function scriptRuns(text: string): FlowSeg[] {
     else runs.push({ text: char, cjk });
   }
   return runs;
-}
-
-interface JsPdfDoc {
-  setFont(family: string, style?: string): void;
-  setFontSize(size: number): void;
-  setTextColor(r: number, g: number, b: number): void;
-  text(
-    text: string,
-    x: number,
-    y: number,
-    options?: { align?: 'left' | 'center' | 'right'; baseline?: string },
-  ): void;
-  setFillColor(r: number, g: number, b: number): void;
-  setDrawColor(r: number, g: number, b: number): void;
-  rect(x: number, y: number, w: number, h: number, style?: string): void;
-  getTextWidth(text: string): number;
-  splitTextToSize(text: string, maxWidth: number): string[];
-  addPage(): void;
-  addImage(
-    imageData: string,
-    format: string,
-    x: number,
-    y: number,
-    width: number,
-    height: number,
-  ): void;
-  addFileToVFS(filename: string, data: string): void;
-  addFont(filename: string, family: string, style?: string): void;
-  setDrawColor(r: number, g: number, b: number): void;
-  setFillColor(r: number, g: number, b: number): void;
-  setLineWidth(width: number): void;
-  line(x1: number, y1: number, x2: number, y2: number): void;
-  roundedRect(
-    x: number,
-    y: number,
-    width: number,
-    height: number,
-    rx: number,
-    ry: number,
-    style?: string,
-  ): void;
-  internal: {
-    pageSize: {
-      getWidth(): number;
-      getHeight(): number;
-    };
-  };
-  output(type: 'arraybuffer'): ArrayBuffer;
-}
-
-interface JsPdfModule {
-  jsPDF: new (opts: {
-    orientation?: 'portrait' | 'landscape';
-    unit?: string;
-    format?: string;
-  }) => JsPdfDoc;
 }
 
 const MARGIN_MM = 18;
@@ -325,7 +270,7 @@ export async function buildManuscriptPdf(
   container.querySelectorAll('.katex-mathml').forEach((el) => el.remove());
 
   const layout = templateMetrics(options.templateId);
-  const jspdfMod = (await import('jspdf' as any)) as JsPdfModule;
+  const jspdfMod = await loadJsPdf();
   const doc = new jspdfMod.jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
   const needsCjk = NON_LATIN1.test(container.textContent ?? '');
   const cjkReady = await registerFont(doc, needsCjk);
@@ -826,7 +771,7 @@ export async function buildTextPdf(
   if (typeof document === 'undefined') {
     throw new Error('buildTextPdf is only available in a browser environment');
   }
-  const jspdfMod = (await import('jspdf' as any)) as JsPdfModule;
+  const jspdfMod = await loadJsPdf();
   const doc = new jspdfMod.jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
   const needsCjk = NON_LATIN1.test(title)
     || blocks.some((block) =>

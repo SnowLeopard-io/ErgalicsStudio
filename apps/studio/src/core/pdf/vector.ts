@@ -7,6 +7,7 @@
 // ==========================================================================
 
 import { svgAspectRatio, fitSvgBox } from './svg';
+import { loadJsPdf, loadSvg2Pdf } from './jspdf-adapter';
 
 export async function buildVectorPDF(
   svg: string,
@@ -16,18 +17,8 @@ export async function buildVectorPDF(
   if (typeof document === 'undefined') {
     throw new Error('buildVectorPDF is only available in a browser environment');
   }
-  const jspdfMod = (await import('jspdf' as any)) as {
-    jsPDF: new (opts: { orientation: string; unit: string; format: [number, number] }) => {
-      output: (type: string) => ArrayBuffer;
-    };
-  };
-  const svg2pdfMod = (await import('svg2pdf.js' as any)) as {
-    svg2pdf: (
-      el: Element,
-      doc: unknown,
-      opts: { x: number; y: number; width: number; height: number },
-    ) => Promise<void>;
-  };
+  const jspdfMod = await loadJsPdf();
+  const svg2pdfMod = await loadSvg2Pdf();
 
   const parsed = new DOMParser().parseFromString(svg, 'image/svg+xml');
   const svgEl = parsed.querySelector('svg');
