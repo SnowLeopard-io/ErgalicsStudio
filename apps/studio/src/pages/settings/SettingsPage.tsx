@@ -1,4 +1,5 @@
 import { Button, Checkbox, Select } from '@ergalics/ui';
+import { GITHUB_REPO, GITEE_REPO } from '@/config/links';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { td, useT } from '@/i18n';
@@ -89,9 +90,6 @@ function resolveCategory(id: string | null): CategoryId | null {
   if (CATEGORIES.some((c) => c.id === id)) return id as CategoryId;
   return CATEGORY_ALIASES[id] ?? null;
 }
-
-const GITHUB_REPO = 'https://github.com/SnowLeopard-io/ErgalicsStudio';
-const GITEE_REPO = 'https://gitee.com/cnt-code/ergalics-studio';
 
 /** Development team roster shown in the About card. GitHub/Gitee mirror the
  *  same person; role & intro copy come from the i18n catalogs `about.*`.
@@ -230,7 +228,7 @@ export default function SettingsPage({ embedded = false }: { embedded?: boolean 
       rememberScroll(active);
       setActive(resolved);
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- intentional dep subset: other captured values are read-only snapshots and must not retrigger this effect
   }, [paramCat]);
 
   // Apply the saved offset after the new page's DOM is in place, before the
@@ -391,7 +389,7 @@ export default function SettingsPage({ embedded = false }: { embedded?: boolean 
     void storageUsage().then(setUsage);
     void refreshChunkUsage();
     void refreshBuildCache();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- intentional dep subset: other captured values are read-only snapshots and must not retrigger this effect
   }, []);
 
   const doClearCache = async () => {

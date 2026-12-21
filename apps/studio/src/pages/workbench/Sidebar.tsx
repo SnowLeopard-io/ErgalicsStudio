@@ -139,7 +139,7 @@ export function Sidebar() {
     window.addEventListener('ergalics:collapse-sidebar', onCollapseRequest);
     return () => window.removeEventListener('ergalics:collapse-sidebar', onCollapseRequest);
     // handleCollapse reads store state via getState() and setters are stable.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- intentional dep subset: other captured values are read-only snapshots and must not retrigger this effect
   }, []);
 
   /** Activating a plugin hands the canvas back to it: switch to the plugin

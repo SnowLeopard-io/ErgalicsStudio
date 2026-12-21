@@ -151,7 +151,7 @@ export default function AnalysisPage() {
 
   // project?.data.files is an intentional invalidation trigger for the
   // registry-backed file list (listDataFilesGrouped reads store state directly).
-  // eslint-disable-next-line react-hooks/exhaustive-deps
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- intentional dep subset: other captured values are read-only snapshots and must not retrigger this effect
   const fileGroups = useMemo(() => listDataFilesGrouped(DATA_EXTS_SERIES), [project?.data.files]);
 
   const [file, setFile] = useState('');

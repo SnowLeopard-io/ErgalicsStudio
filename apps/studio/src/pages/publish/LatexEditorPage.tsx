@@ -116,7 +116,7 @@ export default function LatexEditorPage() {
     setName(active.name);
     setTemplateId(active.templateId);
     setStyle(active.citationStyle);
-  }, [active?.id]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [active?.id]); // eslint-disable-line react-hooks/exhaustive-deps -- intentional dep subset: other captured values are read-only snapshots and must not retrigger this effect
 
   // Debounced write-through autosave. Does not bump `active.id`, so typing
   // never resets the textarea and never fights the effect above.

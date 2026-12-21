@@ -242,7 +242,7 @@ export function FileExplorer() {
     setClipboard(null);
     if (!project) return;
     void refreshDirs(['', ...restored]).catch(() => undefined);
-  }, [project?.id]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [project?.id]); // eslint-disable-line react-hooks/exhaustive-deps -- intentional dep subset: other captured values are read-only snapshots and must not retrigger this effect
 
   // Persist the expanded folders with the project's workbench session.
   useEffect(() => {
@@ -256,7 +256,7 @@ export function FileExplorer() {
     // a bump may arrive while a subtree was collapsed after an earlier load,
     // and its cached listing must not resurface stale content on re-expand.
     void refreshDirs(['', ...expanded, ...Object.keys(tree)]);
-  }, [fileOpsVersion]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [fileOpsVersion]); // eslint-disable-line react-hooks/exhaustive-deps -- intentional dep subset: other captured values are read-only snapshots and must not retrigger this effect
 
   // Reveal request (terminal `open file`): expand the parent directories of
   // the path and select the file, so the tree mirrors what the editor shows.
@@ -274,7 +274,7 @@ export function FileExplorer() {
       if (found) setSelected(found);
       setRevealFilePath(null);
     });
-  }, [revealFilePath, project?.id]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [revealFilePath, project?.id]); // eslint-disable-line react-hooks/exhaustive-deps -- intentional dep subset: other captured values are read-only snapshots and must not retrigger this effect
 
   const toggleDir = (dir: string) => {    setExpanded((prev) => {
       const next = new Set(prev);

@@ -99,7 +99,7 @@ export function PreviewOverlay({ preview }: { preview: FilePreviewState }) {
   useEffect(() => {
     setMdText(preview.content ?? '');
     setView('preview');
-  }, [preview.path, preview.kind]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [preview.path, preview.kind]); // eslint-disable-line react-hooks/exhaustive-deps -- intentional dep subset: other captured values are read-only snapshots and must not retrigger this effect
 
   // Enhance the rendered markdown (mermaid → SVG, TeX → KaTeX) whenever the
   // preview text or the visible pane changes.
@@ -182,7 +182,7 @@ export function PreviewOverlay({ preview }: { preview: FilePreviewState }) {
         }
       }
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- intentional dep subset: other captured values are read-only snapshots and must not retrigger this effect
   }, []);
 
   const saveMarkdown = async () => {

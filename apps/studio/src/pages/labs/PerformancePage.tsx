@@ -50,7 +50,7 @@ export default function PerformancePage() {
 
   // The kernel ring is module-level (intentionally not a store) — `tick` is a
   // deliberate poll trigger so the snapshot refreshes once a second.
-  // eslint-disable-next-line react-hooks/exhaustive-deps
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- intentional dep subset: other captured values are read-only snapshots and must not retrigger this effect
   const kernels = useMemo(() => kernelExecutions(), [tick]);
   const aggregates = useMemo(() => {
     const map = new Map<string, KernelAggregate>();

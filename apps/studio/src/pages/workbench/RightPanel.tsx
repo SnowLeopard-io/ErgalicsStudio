@@ -1,4 +1,5 @@
 import { Button } from '@ergalics/ui';
+import { GITEE_REPO } from '@/config/links';
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties, type AnimationEvent } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { td, useT, useLocale } from '@/i18n';
@@ -164,7 +165,7 @@ function EngineeringPanel({ toolId }: { toolId: string }) {
 }
 
 /** Gitee mirror (kept identical to the Settings → About card). */
-const GITEE_REPO_URL = 'https://gitee.com/cnt-code/ergalics-studio';
+const GITEE_REPO_URL = GITEE_REPO;
 const CHANGELOG_URL = `${CITATION_META.repoUrl}/blob/main/CHANGELOG.md`;
 
 /** Welcome / info panel shown instead of plugin parameters when no plugin is

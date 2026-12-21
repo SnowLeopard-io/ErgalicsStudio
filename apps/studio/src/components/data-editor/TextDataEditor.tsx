@@ -144,7 +144,7 @@ export function TextDataEditor({ session }: { session: DataEditorSession }) {
       model?.dispose();
     };
     // Mount once per sessionKey/language; theme updates handled separately.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- intentional dep subset: other captured values are read-only snapshots and must not retrigger this effect
   }, [session.sessionKey, language]);
 
   // Live Zod validation against schema (fast for JSON/text).

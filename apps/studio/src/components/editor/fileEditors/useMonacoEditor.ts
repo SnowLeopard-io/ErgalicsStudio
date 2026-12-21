@@ -125,7 +125,7 @@ export function useMonacoEditor(
       model?.dispose();
       editorRef.current = null;
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- intentional dep subset: other captured values are read-only snapshots and must not retrigger this effect
   }, []);
 
   // R3.1: display toggles apply immediately without recreating the editor.

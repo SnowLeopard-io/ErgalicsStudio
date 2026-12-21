@@ -132,7 +132,7 @@ export function SearchPanel() {
       })();
     }, SEARCH_DEBOUNCE_MS);
     return () => window.clearTimeout(timer);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- intentional dep subset: other captured values are read-only snapshots and must not retrigger this effect
   }, [query, caseSensitive, wholeWord, regex, include, exclude, projectId, fileOpsVersion, refreshNonce]);
 
   const openFile = (file: SearchFileResult, match?: SearchMatch) => {
@@ -175,7 +175,7 @@ export function SearchPanel() {
       ...scanOptions,
       preserveCase,
     }, dirty);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- intentional dep subset: other captured values are read-only snapshots and must not retrigger this effect
   }, [query, replacement, result, editorFiles, caseSensitive, wholeWord, regex, include, exclude, preserveCase]);
 
   const previewReplace = () => {

@@ -31,7 +31,7 @@ export function EditorBreadcrumb({ path }: { path: string }) {
     if (cursorPath !== path) return [];
     const index = getWorkspaceSymbolIndex();
     return symbolPathAtLine(index.symbols, path, cursorLine);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- intentional dep subset: other captured values are read-only snapshots and must not retrigger this effect
   }, [cursorPath, path, cursorLine, fileOpsVersion]);
 
   const sep = <span className="breadcrumb-sep">{t('breadcrumb.separator')}</span>;

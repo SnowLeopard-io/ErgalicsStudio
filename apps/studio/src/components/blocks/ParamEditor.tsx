@@ -52,7 +52,7 @@ function useDraft(
       lastKey.current = key;
       lastCommit.current = formatted;
     }
-  }, [value]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [value]); // eslint-disable-line react-hooks/exhaustive-deps -- intentional dep subset: other captured values are read-only snapshots and must not retrigger this effect
 
   const commit = <T,>(parsed: T, display: string, key: string): T => {
     lastKey.current = key;

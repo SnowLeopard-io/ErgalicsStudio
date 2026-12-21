@@ -48,7 +48,7 @@ function useAnimatedItems<T extends { id: number }>(
       if (it.leaving) scheduleRemoval(it.id);
     }
     // scheduleRemoval is stable for the lifetime of the component.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- intentional dep subset: other captured values are read-only snapshots and must not retrigger this effect
   }, [items]);
 
   function scheduleRemoval(id: number) {

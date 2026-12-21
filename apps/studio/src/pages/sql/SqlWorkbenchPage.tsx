@@ -51,7 +51,7 @@ export default function SqlWorkbenchPage() {
 
   // project?.data.files is an intentional invalidation trigger for the
   // registry-backed file list (listDataFilesGrouped reads store state directly).
-  // eslint-disable-next-line react-hooks/exhaustive-deps
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- intentional dep subset: other captured values are read-only snapshots and must not retrigger this effect
   const groups = useMemo(() => listDataFilesGrouped(DATA_EXTS_SERIES), [project?.data.files]);
   const allFileNames = useMemo(
     () => [...groups.project, ...groups.examples],
@@ -150,7 +150,7 @@ export default function SqlWorkbenchPage() {
   useEffect(() => {
     if (project) void prepareEngine();
     return () => abortRef.current?.abort();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- intentional dep subset: other captured values are read-only snapshots and must not retrigger this effect
   }, [project, filesKey]);
 
   /** File name → table name, as registered by the engine. */

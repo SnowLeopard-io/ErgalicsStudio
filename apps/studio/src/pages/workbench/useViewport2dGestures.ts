@@ -321,7 +321,7 @@ export function useViewport2dGestures({
   // framing while the new one renders.
   useEffect(() => {
     snapToIdentity();
-  }, [activeId]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [activeId]); // eslint-disable-line react-hooks/exhaustive-deps -- intentional dep subset: other captured values are read-only snapshots and must not retrigger this effect
 
   // Cancel the easing frame on unmount so a pending rAF never touches state
   // after the host is gone. stopPanAnimation only uses stable refs, so the

@@ -399,7 +399,7 @@ export function CodeEditor() {
       setREngine(null);
       setRLoadPercent(null);
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- intentional dep subset: other captured values are read-only snapshots and must not retrigger this effect
   }, [language]);
 
   // Ensure a code session exists; when the session OR its language changes,
@@ -496,7 +496,7 @@ export function CodeEditor() {
         },
       },
     ]);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- intentional dep subset: other captured values are read-only snapshots and must not retrigger this effect
   }, [revealNonce]);
 
   // Show verbatim source handed over by the explorer (opening another file in

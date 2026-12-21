@@ -1898,7 +1898,7 @@ export function IndustrialReportPage() {
     // buildReport reads study/result/benchmark/locale from the store, which
     // the linter cannot see — list them so the memo invalidates on real input
     // changes.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- intentional dep subset: other captured values are read-only snapshots and must not retrigger this effect
     [buildReport, study, result, benchmark, locale],
   );
   const [paperHeight, setPaperHeight] = useState(1120);

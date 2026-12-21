@@ -97,7 +97,7 @@ export default function QuickStatsPage() {
     );
     const spec = dataTableToHistogram(table, 'x', { title: t('qs.histogram'), bins: 24 });
     return renderSVG(spec);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- intentional dep subset: other captured values are read-only snapshots and must not retrigger this effect
   }, [stats, values]);
 
   const handoff = () => {

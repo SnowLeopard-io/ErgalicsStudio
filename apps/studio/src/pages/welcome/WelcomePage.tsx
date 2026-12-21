@@ -1,4 +1,5 @@
 import { Button } from '@ergalics/ui';
+import { GITHUB_REPO, GITEE_REPO } from '@/config/links';
 import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { useLocale, useT } from '@/i18n';
@@ -195,7 +196,7 @@ export default function WelcomePage() {
         navigate('/workbench');
       }
     })();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- intentional dep subset: other captured values are read-only snapshots and must not retrigger this effect
   }, [searchParams]);
 
   useEffect(() => {
@@ -417,13 +418,13 @@ export default function WelcomePage() {
       <footer className="welcome-footer">
         <nav aria-label={t('welcome.title')}>
           <a
-            href="https://github.com/SnowLeopard-io/ErgalicsStudio"
+            href={GITHUB_REPO}
             target="_blank"
             rel="noreferrer"
           >
             <ToolIcon kind="notebook" size={15} /> {t('welcome.footer.github')}
           </a>
-          <a href="https://gitee.com/cnt-code/ergalics-studio" target="_blank" rel="noreferrer">
+          <a href={GITEE_REPO} target="_blank" rel="noreferrer">
             <GitBranchIcon size={15} /> {t('welcome.footer.gitee')}
           </a>
           <a href={siteUrl()} target="_blank" rel="noreferrer">

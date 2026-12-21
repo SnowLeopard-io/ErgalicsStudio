@@ -8,6 +8,7 @@
 // ==========================================================================
 
 import { Button } from '@ergalics/ui';
+import { RELEASES_API, RELEASES_PAGE } from '@/config/links';
 import { useEffect, useState } from 'react';
 import { td, useT } from '@/i18n';
 import {
@@ -31,10 +32,8 @@ interface PwaPanelProps {
 // links when offline or API-limited. The fallback intentionally stays at the
 // last released version until matching 2.5.0 assets exist. No auth needed for
 // public releases.
-const RELEASES_API = 'https://api.github.com/repos/SnowLeopard-io/ErgalicsStudio/releases/latest';
-const RELEASES_PAGE = 'https://github.com/SnowLeopard-io/ErgalicsStudio/releases';
 const FALLBACK_TAG = 'v2.4.0';
-const RELEASE_DOWNLOAD = `https://github.com/SnowLeopard-io/ErgalicsStudio/releases/download/${FALLBACK_TAG}`;
+const RELEASE_DOWNLOAD = `${RELEASES_PAGE}/download/${FALLBACK_TAG}`;
 
 type BuildKind = 'web' | 'windows' | 'appimage' | 'deb' | 'android';
 

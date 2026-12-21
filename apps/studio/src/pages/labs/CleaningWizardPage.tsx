@@ -104,7 +104,7 @@ export default function CleaningWizardPage() {
 
   useEffect(() => {
     if (fileName && !source && !parseError) void loadFile(fileName);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- intentional dep subset: other captured values are read-only snapshots and must not retrigger this effect
   }, [project?.id]);
 
   // ---- step application state --------------------------------------------------

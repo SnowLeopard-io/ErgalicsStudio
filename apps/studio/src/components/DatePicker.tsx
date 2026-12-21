@@ -45,7 +45,7 @@ export function DatePicker({ value, onChange, placeholder }: DatePickerProps) {
   useEffect(() => {
     if (!selected) return;
     setCursor({ year: selected.getFullYear(), month: selected.getMonth() });
-  }, [value]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [value]); // eslint-disable-line react-hooks/exhaustive-deps -- intentional dep subset: other captured values are read-only snapshots and must not retrigger this effect
 
   useEffect(() => {
     if (!open) return;

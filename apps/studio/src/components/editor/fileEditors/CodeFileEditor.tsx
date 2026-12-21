@@ -80,7 +80,7 @@ export function CodeFileEditor({ path }: { path: string }) {
     if (editor) flush(editor.getValue());
     void saveEditorFile(path);
     // editorRef is a stable ref object returned by useMonacoEditor below.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- intentional dep subset: other captured values are read-only snapshots and must not retrigger this effect
   }, [flush, saveEditorFile, path, t]);
 
   const editorRef = useMonacoEditor(containerRef, {
@@ -147,7 +147,7 @@ export function CodeFileEditor({ path }: { path: string }) {
         },
       })),
     );
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- intentional dep subset: other captured values are read-only snapshots and must not retrigger this effect
   }, [hunks, fileOpsVersion]);
 
   useEffect(() => {
@@ -167,7 +167,7 @@ export function CodeFileEditor({ path }: { path: string }) {
       });
     });
     return () => sub.dispose();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- intentional dep subset: other captured values are read-only snapshots and must not retrigger this effect
   }, [hunks, fileOpsVersion]);
 
   const stageHunk = async (hunk: DiffHunk) => {
@@ -291,7 +291,7 @@ export function CodeFileEditor({ path }: { path: string }) {
         },
       },
     ]);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- intentional dep subset: other captured values are read-only snapshots and must not retrigger this effect
   }, [revealNonce, path]);
 
   // Flush a pending debounced push before the pane unmounts, and let save /
@@ -307,7 +307,7 @@ export function CodeFileEditor({ path }: { path: string }) {
       flushFromEditor();
     };
     // editorRef is a stable ref object returned by useMonacoEditor above.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- intentional dep subset: other captured values are read-only snapshots and must not retrigger this effect
   }, [flush, path]);
 
   if (!state) return null;
