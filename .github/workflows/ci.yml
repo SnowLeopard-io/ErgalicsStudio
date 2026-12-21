@@ -25,6 +25,9 @@ jobs:
       - name: Check citation metadata (FR-10)
         run: node scripts/check-citation.mjs
 
+      - name: Check i18n key alignment (zh/en)
+        run: node scripts/check-i18n.mjs
+
       - name: Typecheck (Turborepo across all apps & packages)
         run: pnpm run typecheck
 
