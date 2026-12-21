@@ -4,7 +4,7 @@ Ergalics Studio 是一款完全运行在浏览器中的科学计算工作站：�
 
 > 本文由 `scripts/build-tech-summary.mjs` 从各分篇自动汇编，请勿手改；修订请改分篇后重新运行脚本。
 >
-> 本文是 Ergalics Studio 的完整技术总结，覆盖系统架构、插件体系、四种工作模式、科研工具集、GPU 计算引擎与测试质量保障，另附使用指南与文档索引。数字基线为 245 个内置插件、63 个流程区块、33 个科研工具、54 个领域子系统、263 个测试文件 / 4078 个单元测试（4076 通过 + 2 跳过）、14 套端到端套件（1 冒烟 + 13 verify）、5 条 CI 工作流。
+> 本文是 Ergalics Studio 的完整技术总结，覆盖系统架构、插件体系、四种工作模式、科研工具集、GPU 计算引擎与测试质量保障，另附使用指南与文档索引。当前数字以各分篇为准；请修改分篇后重新汇编，不要在这里维护第二套基线。
 
 ## 第一章 项目概览
 
@@ -12,17 +12,17 @@ Ergalics Studio 是一款完全运行在浏览器中的科学计算工作站：�
 
 - **浏览器内零安装的全栈科学计算工作台。** 从拖入 CSV 看图、搭数据流管线、拼积木到写 Python / R / JavaScript，全链路在网页内完成，支持离线使用。
 - **本地优先，数据不出本机。** 项目与数据存于浏览器 IndexedDB / OPFS，可导出 .clproj 文件离线流转，不存在云端副本；项目同时是 Git 仓库，版本历史留在本机。
-- **MIT 开源。** 全部源码、263 个测试文件与 5 条 CI 工作流公开可查，发版经 Zenodo 归档并铸造 DOI。
+- **MIT 开源。** 全部源码、483 个测试文件与 8 条 CI 工作流公开可查，发版经 Zenodo 归档并铸造 DOI。
 
 | 领域 | 现状 |
 | --- | --- |
-| 内置插件 | 245 个（235 个科学/分析类插件随启动自动加载，10 个趣味工具按需加载），按 19 个学科分组 |
+| 内置插件 | 245 个（234 个科学/分析类插件随启动自动加载，11 个趣味工具按需加载），按 19 个学科分组 |
 | 科研工具 | 33 个，按测量与评估、建模与推断、数据与谱系、信号与记录、报告与复现、写作与发表、工具箱七组组织 |
 | 流程区块 | 63 个，覆盖数据源、变换、过滤、数学、统计、单位、可视化与绘图 |
 | 工作模式 | 标准 / 流程 / 积木 / 代码四模式；三种脚本模式共享同一中间表示（IR） |
 | GPU 内核 | 14 个可复用 WGSL 计算内核，每个都配数学一致的 CPU 实现 |
 | 竞赛级求解器 | 2 个：十万阶稀疏厄密特征值求解器、1D 管网–3D 场双向耦合求解器 |
-| 测试与 CI | 263 个测试文件中的 4076 个单元测试（另有 2 个在无 GPU 环境跳过）、14 套端到端套件、5 条 CI 工作流 |
+| 测试与 CI | 483 个测试文件中的 5862 个单元测试（另有 2 个在无 GPU 环境跳过）、14 套端到端套件、8 条 CI 工作流 |
 
 ![电磁谐振特征值求解器：微波腔体 3D 模式场](../../assets/screenshots/plugins/em-eigensolver/mode3d-cavity.png)
 
@@ -34,7 +34,7 @@ Ergalics Studio 是一款完全运行在浏览器中的科学计算工作站：�
 
 ### 1.2 功能全景
 
-245 个内置插件按学科分 19 组（235 个科学/分析类插件随启动加载，10 个趣味工具按需加载）；逐插件清单见自动生成的《[12 插件全表](./12-插件全表.md)》。
+245 个内置插件按学科分 19 组（234 个科学/分析类插件随启动加载，11 个趣味工具按需加载）；逐插件清单见自动生成的《[12 插件全表](./12-插件全表.md)》。
 
 | 学科 | 数量 | 代表插件 |
 | --- | --- | --- |
@@ -76,7 +76,7 @@ Ergalics Studio 是一款完全运行在浏览器中的科学计算工作站：�
 
 ### 2.1 总体分层
 
-整个应用是单页应用（Vite 6 构建，React 18 加 TypeScript 5.7 严格模式），自上而下分为四层，低层从不反向导入高层。核心原则是：**领域核心保持纯 TypeScript 且可单测，UI 层保持薄，第三方代码仅可进入沙箱**。
+整个应用是单页应用（Vite 8 构建，React 19 加 TypeScript 5.7 严格模式），自上而下分为四层，低层从不反向导入高层。核心原则是：**领域核心保持纯 TypeScript 且可单测，UI 层保持薄，第三方代码仅可进入沙箱**。
 
 ```mermaid
 flowchart TB
@@ -84,7 +84,7 @@ flowchart TB
         A1["欢迎页：硬件自检 · 模式卡片 · 科研启动网格"]
         A2["工作台：顶栏 · 活动栏 · 多视图侧栏 · 中央标签区 · 右侧面板 · 状态栏"]
         A3["流程画布 · 积木画布 · Monaco 代码编辑器"]
-        A4["33 个科研工具整页（ToolShell 统一外壳）"]
+        A4["37 个科研工具整页（ToolShell 统一外壳）"]
     end
     subgraph L2["状态层（src/stores）"]
         B1["19 个 Zustand 状态文件（含流程同步钩子）"]
@@ -128,7 +128,7 @@ flowchart TB
 
 | 层 | 职责 | 主要技术 |
 | --- | --- | --- |
-| 界面层 | 路由、工作台模块化外壳（多视图侧栏 + 中央标签区 + 按文件分派的编辑器）、三种编辑器、科研工具整页、对话框与引导 | React 18、react-router-dom 7（HashRouter） |
+| 界面层 | 路由、工作台模块化外壳（多视图侧栏 + 中央标签区 + 按文件分派的编辑器）、三种编辑器、科研工具整页、对话框与引导 | React 19、react-router-dom 7（HashRouter） |
 | 状态层 | 19 个领域状态文件与跨界面事件 | Zustand 5 |
 | 核心服务层 | 横切服务（存储、i18n、主题、性能、沙箱、签名等） | 纯 TypeScript、IndexedDB、Web Workers、WebCrypto 之外的纯 TS 密码学实现 |
 | 领域核心层 | 科学计算、科研工作流与可靠性内核，全部纯 TS 可 Node 单测 | 纯 TypeScript |
@@ -155,7 +155,7 @@ flowchart TB
 
 `src/pages/research/toolRegistry.ts` 是科研界面的唯一事实来源：每个工具声明一次 `id`、`path`、`legacyPath`、图标、i18n 标题与描述键、分组、是否进入启动网格、是否要求项目上下文与懒加载组件，由 `/studio` 路由、顶栏启动器与欢迎页启动网格共同消费。
 
-当前共 **33 个科研工具**，分七组：
+当前共 **37 个科研工具**，分七组：
 
 | 分组 | 工具 |
 | --- | --- |
@@ -181,7 +181,7 @@ sequenceDiagram
     participant S as 项目存储
     U->>W: 打开应用
     W->>W: 硬件自检（WebGPU · WASM · IndexedDB）
-    W->>P: 进入工作台，自动加载 235 个核心插件
+    W->>P: 进入工作台，自动加载 234 个核心插件
     P-->>W: 注册表就绪，市场目录呈现全部 245 个
     W->>S: 恢复上次项目或自动保存
     S-->>U: 工作台外壳就位，等待拖入数据
@@ -251,7 +251,7 @@ flowchart TD
 | src/editor | 积木与代码模式：ir（types、validate、hash、serialize）、flow 与 block 的互转、block（Blockly 引擎、积木定义、工具箱、主题、示例）、code（解析与示例）、codegen（Python、R、JS 三个生成器）、runtime（解释器与 Studio API） |
 | src/components | 工作台外壳组件（TopBar / ActivityBar / Sidebar / CentralArea / RightPanel / StatusBar / GitPanel）、按文件分派的编辑器（editor/fileEditors）、流程模式画布组件、积木与代码模式的编辑器面板组件、ScienceOutputStrip 科学输出条带、反馈与错误边界、图标集 |
 | src/pages | welcome、workbench、studio、research（toolRegistry）、labs（16 个科研工具页组件）、figures、gallery、notebook、signal、sql、report、sweeps、utils、publish、settings、share、plugin、plugin-dialog |
-| src/plugins | 内置插件（builtin，245 个：235 个随启动自动加载 + 10 个趣味工具）、市场目录（marketplace.ts）、示例包（marketplace-demo-packages.ts）、分类表（categories.ts） |
+| packages/plugins/src | 内置插件（builtin，245 个：234 个随启动自动加载 + 11 个趣味工具）、市场目录（marketplace.ts）、示例包（marketplace-demo-packages.ts）、分类表（categories.ts） |
 | src/stores | Zustand 状态库（19 个文件） |
 | src/hooks / src/i18n / src/styles / src/theme | 跨组件复用钩子（CPU 信息、模式同步、面板宽度）、中英双语词典与类型、全局样式表、主题基座 |
 | src/types | 插件、项目、区块、编辑器与 DataTable 契约类型 |
@@ -259,7 +259,7 @@ flowchart TD
 | native/ergalics-core | Rust 原生核心（lib、device、buffer、compute、utils），以源码交付 |
 | examples | 示例数据（data）、示例项目（projects，11 个 .clproj：8 个流程示例 + 3 个插件演示）、代码模式示例（code，9 个 Python 程序） |
 | scripts | 约 50 个工程脚本：WASM 构建与占位桩生成、示例数据生成、签名 CLI、SBOM / CITATION 生成、部署合并，以及 1 个冒烟 + 13 个 verify 端到端脚本 |
-| tests | Vitest 单元测试（263 个测试文件、4078 个用例，其中 4076 通过、2 个在无 GPU 环境跳过） |
+| tests | Vitest 单元测试（483 个测试文件、5864 个用例，其中 5862 通过、2 个在无 GPU 环境跳过） |
 | docs | VitePress 文档站与本技术文档目录（technical） |
 | website | 官方站点（作品长廊 · 主题市场 · 插件市场），部署到 Pages 根路径 |
 
@@ -295,7 +295,7 @@ flowchart TD
 | activate / deactivate | 激活与去激活，驱动 2D/3D 视口切换与残留帧清理 |
 | render / updateParams | 绘制与参数更新（右侧面板响应式表单） |
 | getParams / compute | 参数定义读取与计算（`compute` 带进度回调） |
-| loadData / getSupportedFormats | 接收宿主分发的数据；声明支持的文件格式 |
+| loadData / loadValidatedData / getSupportedFormats | 接收宿主分发的数据（`loadValidatedData` 直接接收经 Zod 校验与列映射后的结构化载荷）；声明支持的文件格式 |
 | renderToScene | 3D 能力声明，激活时获得宿主 Three.js 场景句柄 |
 | onProjectSave / onProjectLoad | 项目保存与加载后的生命周期钩子 |
 
@@ -336,6 +336,16 @@ flowchart TD
 
 参数可声明 `group` 与 `inline`，同一组控件并排自动换行布局。
 
+#### 3.1.1 数据契约（`dataSchema`）、预检列映射与在线数据编辑
+
+为避免"用户不知道插件期望何种列结构、导错 CSV 直接抛异常、只能切到外部软件造表"的割裂体验，插件系统引入基于 **JSON Schema（Draft 2020-12）↔ Zod v4 双向生成** 的声明式数据契约（`src/types/dataSchema.ts`、`src/core/data-schema/`）：
+
+- **纯 JSON 契约 + 共享语义预设**：内置 22 套高频共享预设（覆盖全部 22 个图表插件、全部 7 个统计学插件及 30+ 学科插件），支持通过 `PluginManifest.dataSchema` 或内置绑定表声明，不向首屏 bundle 引入 `zod`。
+- **右侧面板契约卡片**：激活数据型插件后直接在参数上方呈现必填/可选列、数据类型、单位与范围约束，提供 **在线编辑 / 项目数据 / 上传文件 / 载入模板** 四个直达入口。
+- **预检与智能列映射**：导入 CSV/TSV/JSON 时先由 Zod v4 执行严格校验（空值与 `NA` 绝不静默转 `0`）；表头不一致时通过 4 级打分自动映射或弹出交互式列映射窗口，违规时呈现精确定位到 `行号 · 列` 的错误诊断面板并可一键跳入修复。
+- **双态在线数据编辑器**：插件内默认以画布底部可拖拽抽屉打开，支持 **300ms 防抖实时联动**（改数即时看画布与 `ScienceOutputStrip` 指标刷新），右上角可一键切换大浮窗且保留草稿。表格类支持 Excel/CSV 块粘贴（`Ctrl+V`）、撤销/重做与单元格级实时 Zod 校验；JSON 类内置 Monaco JSON Schema 补全与诊断。保存后自动同步全局项目数据（`project.data.files` + VFS `data/`），并广播给关联插件。
+- **全局数据兼容感知**：顶栏「数据」弹窗根据当前激活插件自动标注项目文件的 `✓ 兼容` / `⇄ 需映射` / `✕ 不匹配` 徽章，并支持行内直达在线编辑。
+
 #### 3.1.4 生命周期与懒加载
 
 插件运行时统一编排生命周期；模块本身是懒加载的——注册表中先登记 manifest，模块代码只在加载该插件时经动态 `import()` 实例化，未加载的插件不占运行时资源：
@@ -357,7 +367,7 @@ flowchart LR
 
 ### 3.2 245 个内置插件（19 个学科分组）
 
-`BUILTIN_PLUGINS` 当前登记 245 个插件：235 个科学/分析类插件随启动自动加载，10 个趣味工具声明 `autoload: false` 按需手动加载。侧栏通过 `DISCIPLINE_BY_PLUGIN` 把注册表分成 19 个学科分组，未映射的第三方插件 ID 回落到"图表可视化"。
+`BUILTIN_PLUGINS` 当前登记 245 个插件：234 个科学/分析类插件随启动自动加载，11 个趣味工具声明 `autoload: false` 按需手动加载。侧栏通过 `DISCIPLINE_BY_PLUGIN` 把注册表分成 19 个学科分组，未映射的第三方插件 ID 回落到"图表可视化"。
 
 完整的逐插件清单——插件 ID、中英文名、一句话说明与自动加载标记——由 `docs/scripts/gen-plugin-catalog.mjs` 从各插件清单自动生成，见《[12 插件全表](./12-插件全表.md)》。本节只给出注册表总览与运行截图。
 
@@ -384,7 +394,7 @@ flowchart LR
 | 数据与智能 | `data` | 12 | 12 | 0 |
 | 特效渲染 | `fx` | 7 | 7 | 0 |
 | 趣味工具 | `fun` | 10 | 10 | 10 |
-| **合计** | 19 组 | **245** | **235** | **10** |
+| **合计** | 19 组 | **245** | **234** | **11** |
 
 #### 3.2.2 运行截图集
 
@@ -791,16 +801,16 @@ flowchart LR
 
 #### 3.3.3 发送到 Figure Studio
 
-科研级套件插件（化学、物理、工程、生物与环境、地学、数学、统计、经济与心理、天文与数据九个套件共 32 个）与 8 个地理插件均提供"发送到 Figure Studio"按钮动作：把当前分析组装为多面板科研图组（含中英双语标题与图注、公式标注）一键送入图表工作台；两个求解器插件（电磁谐振特征值求解器、1D-3D 双向耦合求解器）亦支持。集中桥接在 `src/core/figure/sheet.ts` 的 `pushPanelsToFigure`：创建图组表 → 逐面板加入（336×252 标准面板、三列行优先、a/b/c 面板标签）→ 附加双语 caption → 通知用户；无数据或无打开项目时给出明确提示而不是静默失败。
+科研级套件插件（化学、物理、工程、生物与环境、地学、数学、统计、经济与心理、天文与数据九个套件共 32 个）与 8 个地理插件均提供"发送到 Figure Studio"按钮动作：把当前分析组装为多面板科研图组（含中英双语标题与图注、公式标注）一键送入图表工作台；两个求解器插件（电磁谐振特征值求解器、1D-3D 双向耦合求解器）亦支持。可视化插件组（散点、时间序列、直方图、柱状图、热力图、等值线图、误差带图、QQ 图、箱线图、小提琴图、气泡图、平行坐标、矩形树图、网络图）同样提供该动作，发送由当前数据生成的矢量 `PlotSpec`；Figure Studio 无法表达的编码（气泡尺寸、误差带填充、树图嵌套布局、节点旁文本）会在双语图注中明确说明。集中桥接在 `packages/plugin-sdk/src/bridges/figureSheet.ts` 的 `pushPanelsToFigure`：创建图组表 → 逐面板加入（336×252 标准面板、三列行优先、a/b/c 面板标签）→ 附加双语 caption → 通知用户；无数据或无打开项目时给出明确提示而不是静默失败。
 
 ### 3.4 市场目录与两级加载
 
-市场目录（`src/plugins/marketplace.ts`）把每个内置插件以精选标签、流行度与分类筛选（科学、趣味、工具）的形式呈现，社区"敬请期待"条目以占位符列出；`marketplace-demo-packages.ts` 提供可真正安装的签名示例包，使"签名 → 信任 → 沙箱安装"全流程可在界面中演练。加载策略分两级：
+市场目录（`packages/plugins/src/marketplace.ts`）把每个内置插件以精选标签、流行度与分类筛选（科学、趣味、工具）的形式呈现，社区"敬请期待"条目以占位符列出；`marketplace-demo-packages.ts` 提供可真正安装的签名示例包，使"签名 → 信任 → 沙箱安装"全流程可在界面中演练。加载策略分两级：
 
 ```mermaid
 flowchart LR
-    A["应用启动"] --> B["自动加载 235 个插件"]
-    A --> C["10 个趣味工具插件保持未加载"]
+    A["应用启动"] --> B["自动加载 234 个插件"]
+    A --> C["11 个趣味工具插件保持未加载"]
     C --> D["用户从插件面板或市场标签页手动加载"]
     B --> E["注册表就绪<br/>首屏保持轻量"]
     D --> E
@@ -1058,14 +1068,14 @@ flowchart TD
 
 ### 5.1 统一注册表
 
-`src/pages/research/toolRegistry.ts` 是工具集的**唯一事实来源**：每个独立科研界面在这里声明一次，由 `/studio` 路由、顶栏启动器与欢迎页启动网格三处共同消费。新增一个工具的成本是"注册表加一条记录 + i18n 加标题与描述两个键"，不需要改动路由、导航或启动器。
+`src/core/capabilities/builtins.ts` 是工具集的**唯一事实来源**：每个套件在这里声明一个带 `ui` 面的能力，`src/pages/research/toolRegistry.ts` 现在只是 `capabilityRegistry` 的视图，由 `/studio` 路由、顶栏启动器、欢迎页启动网格与智能体工具共同消费。新增一个工具的成本是"一条 `suite(...)` 描述 + i18n 加标题与描述两个键"，不需要改动路由、导航或启动器。
 
 ```mermaid
 flowchart TD
-    R["toolRegistry.ts<br/>RESEARCH_TOOLS（33 条）"]
-    R --> A["App.tsx：/studio/:toolId 单条路由<br/>+ 33 条旧路径重定向"]
+    R["capabilities/builtins.ts<br/>SUITE_CAPABILITIES（51 条）"]
+    R --> A["toolRegistry.ts：RESEARCH_TOOLS 视图<br/>37 科研 + 14 工业"]
     R --> B["顶栏启动器 ResearchLauncher<br/>最近使用 + 分组 + 搜索"]
-    R --> C["欢迎页启动网格 ToolGrid<br/>GRID_TOOLS（32 个）"]
+    R --> C["欢迎页启动网格 ToolGrid<br/>GRID_TOOLS（36 个）"]
     A --> D["StudioToolPage<br/>Suspense 骨架 · 项目门禁"]
     D --> E["ToolShell 统一外壳<br/>返回 · 图标名称 · 语言主题 · StatusBar"]
     E --> F["lazy 加载的工具页面"]
@@ -1086,27 +1096,29 @@ flowchart TD
 | `requireProject` | 无激活项目时是否渲染 `EmptyProject` 门禁页（默认否） |
 | `component` | `React.lazy` 包装的页面组件，每个工具一个独立分包 |
 
-配套导出：`GRID_GROUPS`（七个分组的显示顺序）、`GRID_TOOLS`（入网格的子集，33 减 1 为 **32** 个）、`getTool(id)`、`TOOLS_BY_LEGACY_PATH` 与 `openToolEmbedded`（把工具嵌入工作台标准模式中央画布打开：切换到标准模式、在 appStore 记录嵌入工具 id，再视需要导航到 `/workbench`）。
+配套导出：`GRID_GROUPS`（七个分组的显示顺序）、`GRID_TOOLS`（入网格的子集，37 减 1 为 **36** 个）、`getTool(id)`、`TOOLS_BY_LEGACY_PATH` 与 `openToolEmbedded`（把工具嵌入工作台标准模式中央画布打开：切换到标准模式、在 appStore 记录嵌入工具 id，再视需要导航到 `/workbench`）。
 
-**路由**。`App.tsx` 只声明 6 条显式路由：`/`（欢迎页）、`/workbench`（工作台）、`/studio/:toolId`（全部科研工具）、`/settings`、`/plugin/:pluginId`、`/share/:payload`，其余一律回落到欢迎页。33 条旧路径的重定向由 `RESEARCH_TOOLS` 在模块加载时**自动生成**，因此数量永远与注册表一致，不存在手工维护的重定向表。应用使用 `HashRouter`，因此深度链接形如 `#/studio/uncertainty`。
+**路由**。`App.tsx` 只声明 6 条显式路由：`/`（欢迎页）、`/workbench`（工作台）、`/studio/:toolId`（全部科研工具）、`/settings`、`/plugin/:pluginId`、`/share/:payload`，其余一律回落到欢迎页。51 条旧路径的重定向由 `RESEARCH_TOOLS` 在模块加载时**自动生成**，因此数量永远与注册表一致，不存在手工维护的重定向表。应用使用 `HashRouter`，因此深度链接形如 `#/studio/uncertainty`。
 
 **项目门禁**。`StudioToolPage` 承担三件事：为懒加载页面提供 `Suspense` 骨架；深度链接或冷启动时**一次性**恢复最近项目（与工作台行为一致）；对声明了 `requireProject` 的工具，在项目未激活时渲染 `EmptyProject`（明示的"新建 / 打开"动作）而不是自动创建一个空项目——避免用户在深链接进入时莫名其妙多出一个空项目。未知的 `toolId` 渲染 `EmptyState`（"工具不存在"），而不是白屏或抛错。
 
 **外壳**。所有工具页共用 `ToolShell`：顶部是返回工作台、工具图标与名称（右侧可挂工具自己的动作区），以及设置、语言与主题切换；主体是工具自己的内容区（居中列、页面级滚动）；底部是工作台同一个 `StatusBar`，常驻显示 GPU / WASM / 存储状态与帧率。嵌入工作台中央区的标签页由路由判定，只渲染工具主体与一条精简动作栏（顶栏与状态栏由工作台提供），体验一致。访问工具页本身会计入"最近使用"，供启动器排序。
 
-### 5.2 七个分组的 33 个工具
+### 5.2 七个分组的 37 个工具
 
 分组按学科划分，互斥且穷尽。下表是注册表中的完整清单（名称与用途取自实际发布的中文 i18n 文案）：
 
 | 分组 | 工具 id | 名称 | 路由 | 用途 | 需项目 |
 | --- | --- | --- | --- | --- | --- |
-| **测量与评估**（2） | `uncertainty` | 不确定性套件 | `/studio/uncertainty` | Bootstrap / 蒙特卡洛传播 / MCMC 置信区间与收敛诊断 | |
+| **测量与评估**（3） | `uncertainty` | 不确定性套件 | `/studio/uncertainty` | Bootstrap / 蒙特卡洛传播 / MCMC 置信区间与收敛诊断 | |
 | | `profiler` | 数据画像 | `/studio/profiler` | 列剖析、相关矩阵、质量分与问题清单 | |
-| **建模与推断**（4） | `model-lab` | 模型工作台 | `/studio/model-lab` | OLS / 逻辑 / 岭 / 多项式回归 + 系数表 + 残差诊断 | |
+| | `performance` | 性能剖析 | `/studio/performance` | 帧率 / GPU / 内存 / 数据规模监控与告警 | |
+| **建模与推断**（5） | `model-lab` | 模型工作台 | `/studio/model-lab` | OLS / 逻辑 / 岭 / 多项式回归 + 系数表 + 残差诊断 | |
 | | `inference` | 贝叶斯推断 | `/studio/inference` | HMC/NUTS 贝叶斯推断 + WAIC/LOO/PPC | |
 | | `model-inference` | 模型推理 | `/studio/model-inference` | ONNX 模型浏览器内 WebGPU 推理 | |
 | | `sweeps` | 参数扫描 | `/studio/sweeps` | 网格 / 列表 / 拉丁超立方扫描 + 响应面 | ● |
-| **数据与谱系**（9） | `sql` | SQL 数据工作台 | `/studio/sql` | 直接对项目数据文件运行 DuckDB-WASM SQL | ● |
+| | `causal-lab` | 因果实验室 | `/studio/causal-lab` | 因果图识别、do 演算查询与效应估计 | |
+| **数据与谱系**（8） | `sql` | SQL 数据工作台 | `/studio/sql` | 直接对项目数据文件运行 DuckDB-WASM SQL | ● |
 | | `lineage` | 数据血缘 | `/studio/lineage` | 文件 → 运行的 DAG 血缘图谱 | |
 | | `etl` | ETL 管线 | `/studio/etl` | 不可变的过滤 / 映射 / 连接 / 分组 / 透视步骤，逐步统计并可导出 pandas、dplyr 或 SQL | |
 | | `schema` | 模式检查 | `/studio/schema` | 列类型推断、正则指纹、主键与函数依赖候选、JSON Schema 导出与漂移比对 | |
@@ -1114,7 +1126,6 @@ flowchart TD
 | | `figures` | 图表工作台 | `/studio/figures` | Figure Studio 多面板出版级图组 | ● |
 | | `analysis` | 数据分析 | `/studio/analysis` | 快速图表 + 描述统计 + t / Mann–Whitney 检验 | |
 | | `cleaning` | 数据清洗向导 | `/studio/cleaning` | 分步引导完成表格数据的转换、清洗与去重 | ● |
-| | `files` | 文件资源管理器 | `/studio/files` | 浏览项目工作区 VFS 的目录与文件内容 | ● |
 | **信号与记录**（3） | `signal` | 信号实验室 | `/studio/signal` | FFT / Welch PSD / 窗函数 / Savitzky–Golay / ACF-PACF / 季节分解 | ● |
 | | `notebook` | Notebook | `/studio/notebook` | Markdown + Python 单元的可复现实验记录 | ● |
 | | `runs` | 实验记录 | `/studio/runs` | 运行历史台账、自动记录与 A/B 对比 | |
@@ -1127,14 +1138,17 @@ flowchart TD
 | | `citation-manager` | 文献管理器 | `/studio/citation-manager` | BibTeX 解析去重、DOI 元数据抓取、引用样式与 CITATION.cff | ● |
 | | `collab-notebook` | 协作 Notebook | `/studio/collab-notebook` | 无服务端 RGA CRDT 文本，经 BroadcastChannel 跨标签页同步 | ● |
 | | `preprint` | 预印本打包 | `/studio/preprint` | arXiv 就绪 ZIP：main.tex、参考文献、图、repro.lock、徽章与 CITATION.cff | ● |
-| **工具箱**（6） | `unit-convert` | 单位换算 | `/studio/unit-convert` | 常见物理量纲的单位换算 | |
+| **工具箱**（9） | `unit-convert` | 单位换算 | `/studio/unit-convert` | 常见物理量纲的单位换算 | |
 | | `calc` | 计算器 | `/studio/calc` | 科学计算器 | |
 | | `format-convert` | 格式转换 | `/studio/format-convert` | 数据文件格式互转 | |
 | | `sigfig` | 有效数字 | `/studio/sigfig` | 有效数字修约与表示 | |
 | | `molar-mass` | 摩尔质量 | `/studio/molar-mass` | 化学式摩尔质量计算 | |
 | | `quick-stats` | 快速统计 | `/studio/quick-stats` | 粘贴即算的描述统计 | |
+| | `base-convert` | 进制转换器 | `/studio/base-convert` | 二进制、十进制、十六进制与任意进制互转 | |
+| | `periodic-table` | 元素周期表 | `/studio/periodic-table` | 浏览元素数据与性质 | |
+| | `world-clock` | 国际标准时间 | `/studio/world-clock` | 跨时区对比当前时间 | |
 
-合计：测量与评估 2 + 建模与推断 4 + 数据与谱系 9 + 信号与记录 3 + 报告与复现 5 + 写作与发表 4 + 工具箱 6 = **33**。其中 13 个绑定项目（`sweeps`、`sql`、`figures`、`signal`、`notebook`、`report`、`course`、`cleaning`、`files`、`latex-editor`、`citation-manager`、`collab-notebook`、`preprint`），`analysis` 不进入启动网格（`inGrid: false`），因为它同时由工作台顶栏的独立按钮发起，避免同一入口出现两次，因此启动网格实际展示 32 个。工具箱 6 个均无需项目。
+合计：测量与评估 3 + 建模与推断 5 + 数据与谱系 8 + 信号与记录 3 + 报告与复现 5 + 写作与发表 4 + 工具箱 9 = **37**。其中 12 个绑定项目（`sweeps`、`sql`、`figures`、`signal`、`notebook`、`report`、`course`、`cleaning`、`latex-editor`、`citation-manager`、`collab-notebook`、`preprint`），`analysis` 不进入启动网格（`inGrid: false`），因为它同时由工作台顶栏的独立按钮发起，避免同一入口出现两次，因此启动网格实际展示 36 个。工具箱 9 个均无需项目；另有 14 个工业能力套件注册在同一能力目录中，由工业侧栏呈现。
 
 #### 5.2.1 测量与评估
 
@@ -1149,6 +1163,8 @@ flowchart TD
 ![数据画像：相关矩阵与列统计质量报告](../../assets/screenshots/platform/laboratory/data-profiler.png)
 
 *数据画像对一份 CSV 生成相关矩阵、列级直方图与缺失统计，并综合成 0–100 的确定性质量分与问题清单。*
+
+- **性能剖析（`performance`）**——把帧率、帧耗时、GPU、内存与数据规模监控做成独立工具页，便于完整查看工作台状态栏中的同类告警。
 
 #### 5.2.2 建模与推断
 
@@ -1175,6 +1191,8 @@ flowchart TD
 ![参数扫描：扫描计划配置](../../assets/screenshots/platform/laboratory/parameter-sweeps.png)
 
 *参数扫描把扫描计划展开为确定性设计点（全网格 / 拉丁超立方按维度分层抽样），执行后可查看响应面。*
+
+- **因果实验室（`causal-lab`）**——在同一项目上下文中构建因果图、执行识别查询并估计效应。
 
 #### 5.2.3 数据与谱系
 
@@ -1289,13 +1307,17 @@ flowchart TD
 
 *快速统计对粘贴的一列数据即得均值、SD 与置信区间。*
 
+- **进制转换器（`base-convert`）**——在二进制、十进制、十六进制与任意进制之间转换。
+- **元素周期表（`periodic-table`）**——浏览元素数据与派生性质。
+- **国际标准时间（`world-clock`）**——跨时区对比当前时间。
+
 ### 5.3 入口与导航
 
 同一份注册表驱动多个入口，行为统一：
 
 | 入口 | 行为 |
 | --- | --- |
-| 欢迎页启动网格（`/`，`ToolGrid`） | 按七个分组陈列 32 个工具卡片，附过滤框；搜索时分组被打平成一列。卡片点击即记录使用，并经 `openToolEmbedded` 嵌入工作台中央区打开 |
+| 欢迎页启动网格（`/`，`ToolGrid`） | 按七个分组陈列 36 个工具卡片，附过滤框；搜索时分组被打平成一列。卡片点击即记录使用，并经 `openToolEmbedded` 嵌入工作台中央区打开 |
 | 顶栏科研启动器（工作台顶栏的"科研▾"，`ResearchLauncher`） | 顶部是"最近使用"分组（最近 3 个，带角标），其下按学科分组列出全部工具；每项显示图标、名称与一行描述，使工具在打开前就能被识别；支持过滤输入与完整键盘导航。选择工具默认嵌入工作台中央区打开 |
 | 命令面板与侧栏 | 命令面板与工作台侧栏同样消费注册表，选择后嵌入打开 |
 | 旧路径重定向 | 改造前形如 `#/uncertainty` 的书签会被自动生成的重定向送到 `#/studio/uncertainty` |
@@ -1305,7 +1327,7 @@ flowchart TD
 
 ### 5.4 工具之间的流转
 
-工具是分立的页面，但**不是孤岛**。它们通过三条共享通道协作，这也是把 33 项能力放在同一注册表下的实际意义：
+工具是分立的页面，但**不是孤岛**。它们通过四条共享通道协作，这也是把 51 个能力套件放在同一注册表下的实际意义：
 
 ```mermaid
 flowchart LR
@@ -1328,8 +1350,39 @@ flowchart LR
 | 共享数据文件注册表 | `src/core/dataFiles.ts` 让项目自有文件、内置示例与代码模式的 `_FILES` 走同一套解析逻辑；`src/pages/research/researchUi.ts` 是这一层之上的薄胶水（无 React 依赖），负责"装载表格并识别数值列""把 PlotSpec 送进图表工作台""把派生输出组装成 CSV 存回项目"。因此数据清洗的结果能被信号实验室直接读取，滤波后的列又能被模型工作台拟合 |
 | PlotSpec 交接 | 任何工具画出的图都是同一个 `PlotSpec` 数据结构，可以被图表工作台接收为组图的一个面板，从而复用期刊模板、面板标签与矢量导出；工作台里的科研级插件同样经"发送到 Figure Studio"把多面板图组推入图表工作台（见 03 篇） |
 | 实验记录作为主干 | 每一次执行都进入 `experiment` 台账，血缘图据此把文件与运行连成 DAG，报告生成器再从中取运行摘要。科研工具集的"可复现"因此不是某几个功能，而是贯穿全部工具的一条数据流 |
+| 科研对象交接（artifact handoff） | 插件与工具产出的是**带语义的研究对象**，而不再只是一张图或一段 CSV。`ResearchArtifact`（`packages/plugin-sdk/src/types/artifact.ts`）是一个自描述信封：类型化载荷（表 / 序列 / 矩阵 / 模型 / 诊断 / 测量 / 工作流）、列角色（x / y / group / weight / error …）、单位，以及完整的来源信息（产出工具、结果记录 id、数据指纹、随机种子、全部参数、上游链路）。宿主按对象而非按粗粒度类型匹配目标：`checkArtifactCompatibility` 会说明某个工具**为什么**可用或不可用（类型不符、缺少列角色、行数不足），不可用的目标直接隐藏而不是给出一个注定失败的动作。图表工作台只是其中一个下游 |
 
-### 5.5 配套内核
+#### 5.4.1 研究对象交接的形状
+
+```mermaid
+flowchart LR
+    P["科研插件<br/>（表格 + 序列 + 指标）"] --> A["ResearchArtifact<br/>载荷 / 列角色 / 来源"]
+    A --> FS["图表工作台"]
+    A --> ML["模型工作台"]
+    A --> AN["数据分析"]
+    A --> SIG["信号实验室"]
+    A --> UNC["不确定性套件"]
+    A --> CLN["数据清洗"]
+    A --> RPT["报告生成器"]
+```
+
+交接时对象与 CSV 传输并行：接收方既拿到数据，也拿到**列角色与来源**，因此模型工作台能直接按角色选出因变量与预测变量，而不是靠列序猜测。
+
+### 5.5 四点五、插件侧的科研能力
+
+科研插件（`packages/plugins/src/builtin/*/specs.ts`）不再只是"能算能画"，而是共享一套科研能力层：
+
+- **共享数据预处理参数**（`dataPrep.ts`）：缺失值策略（保留 / 删行 / 填零 / 填均值 / 填中位数 / 插值）、离群值策略（MAD 缩尾 / σ 区间截断）、标准化方式（无 / Z 分数 / Min–Max / 稳健 MAD Z）。这些参数在**核函数之前**作用于输入表，改变的是被测量的量，而不只是画法；时间轴、分组、类别等结构列永不被重标定。每一处改动都被计数并作为科学输出发布：参与分析行数、丢弃行数、插补单元格数、截断数值数、标准化列数。
+- **数值守卫**（`numericGuards.ts`）：安全除法、截断、分位数、MAD、稳健 σ（在 MAD 退化为零时回退到 IQR 与标准差，否则离群检测会悄悄失效）、Winsorize、插补、完整行筛选。
+- **统计推断内核**（`inference.ts`）：最小二乘连同标准误、t 统计量、p 值与置信区间，协方差可选经典 / HC1 / HC3 / HAC（Newey–West，Bartlett 核）；杠杆值、条件数、Durbin–Watson、AIC/BIC。正规方程奇异时回退到最小范数伪逆并**明确说明系数不可单独识别**。
+- **自助法**（`bootstrap.ts`）：按行重抽样给出百分位区间；失败的重复被计数而不是悄悄丢弃。
+- **Paramboot**：研究外壳把核函数当作黑盒，在重抽样行上重复运行，得到头部指标的百分位区间——相当于 R 的 `paramboot`，因此**每个插件**都有可辩护的不确定度陈述，而不是只有两个插件有。
+- **求解器收敛报告**（`solvers.ts`）：梯度下降、二分法、带保护的牛顿法与 RK4 都返回迭代次数、最终残差、容差与**停止原因**；到达迭代上限与真正收敛不再长得一样。
+- **比例与诊断指标区间**（`proportions.ts`）：Wilson 得分区间、Hanley–McNeil 的 AUC 标准误、预测值。
+
+所有这些参数都受同一份"死参数审计"约束：任何参数若不能改变任何输出，就会被测试拦下。
+
+### 5.6 配套内核
 
 工具页之下是一组与具体工具解耦的领域内核（`src/core/`），供多个工具与插件复用：
 
@@ -1337,10 +1390,12 @@ flowchart LR
 - **分块读取（`chunked`）**——大文件的行窗口读取与内容指纹，为数据画像、清洗向导与文件路由提供不占满内存的摄取路径。
 - **组图引擎（`figure`）**——`FigureSpec` 多面板容器挂在期刊模板网格上（`JOURNAL_TEMPLATES`：IEEE / Elsevier 单双栏尺寸、Okabe-Ito 色盲友好调色板、毫米级栏宽换算）；`composeFigure` 输出单张独立 SVG（嵌套逐面板 viewport + a/b/c 面板标签），`exportFigure` 处理 SVG / PDF / 600dpi PNG 下载；图表工作台另提供投稿前检查、双语 caption 起草与 3D 场图面板。组图只重新定尺寸，绝不修改原 `PlotSpec`。
 - **运行 → 血缘 → 附件链条**——`experiment` 台账记录每次执行的参数、指标与耗时；`lineage` 以文件 id 把源与变换连成 DAG；`supplement` 把 manifest、运行记录、血缘、数据与代码打成论文附件 ZIP；`repro.lock` 漂移检查与一键复现贯穿其中。
+- **结果记录携带完整参数**——科学输出总线随指标一起传递**实际生效的参数与随机种子**（包括用户从未触碰过的默认值），结果记录因此能说明这些数字是在什么条件下算出来的。
+- **报告的方法段**——报告生成器新增"方法与参数"章节：插件与版本、输入 SHA-256、随机种子、结果标识、完整参数快照与所报告的指标。没有方法的报告无法复现，因此这一段与图、表同等重要。
 
-### 5.6 小结
+### 5.7 小结
 
-33 个工具覆盖了从数据入库到论文交付的完整链路：**测量与评估**回答"结果有多确定"，**建模与推断**回答"数据支持什么结论"，**数据与谱系**回答"数据从哪来、改过什么"，**信号与记录**回答"过程是否被完整记录"，**报告与复现**回答"别人能否原样重跑"，**写作与发表**把结果变成稿件与 arXiv 就绪的投稿包，**工具箱**承接单位换算、修约与快查等高频小操作。它们共享同一个项目、同一批数据文件、同一组 `src/core` 内核与同一条插件渲染通路，因此从工作台切换到工具集（或反向）时，上下文零损耗。
+37 个工具覆盖了从数据入库到论文交付的完整链路：**测量与评估**回答"结果有多确定"，**建模与推断**回答"数据支持什么结论"，**数据与谱系**回答"数据从哪来、改过什么"，**信号与记录**回答"过程是否被完整记录"，**报告与复现**回答"别人能否原样重跑"，**写作与发表**把结果变成稿件与 arXiv 就绪的投稿包，**工具箱**承接单位换算、修约与快查等高频小操作。它们共享同一个项目、同一批数据文件、同一组 `src/core` 内核与同一条插件渲染通路，因此从工作台切换到工具集（或反向）时，上下文零损耗。
 
 每个工具背后的算法内核、依赖库与导出格式，见 07 篇《科学计算子系统》；工具的运行记录、血缘与复现链条如何被测试与门禁约束，见 08 篇《测试与质量保障》。
 
@@ -1382,7 +1437,7 @@ flowchart TD
 
 ### 6.3 可复用 WGSL 内核
 
-`src/core/wgsl.ts` 收纳可复用的 WGSL 计算内核，并配套与内核数学一致的宿主侧打包 / 解包辅助函数供 CPU 回退使用（如 `packParticles` / `unpackParticles` / `advanceParticleCPU`、`packBodies` / `unpackBodies` / `advanceNBodyCPU` 与 `nbodyTotalEnergy`、`histogramCPU` 等）。当前共 **14 个内核**：
+`packages/sci-kernels/src/gpu/wgsl.ts` 收纳可复用的 WGSL 计算内核，并配套与内核数学一致的宿主侧打包 / 解包辅助函数供 CPU 回退使用（如 `packParticles` / `unpackParticles` / `advanceParticleCPU`、`packBodies` / `unpackBodies` / `advanceNBodyCPU` 与 `nbodyTotalEnergy`、`histogramCPU` 等）。当前共 **14 个内核**：
 
 | 内核 | 数学内容 | 主要使用方 |
 | --- | --- | --- |
@@ -1451,11 +1506,11 @@ GPU 的收益来自算力，但上传与回读有固定开销，小规模数据�
 
 ### 6.4 端到端数值验证
 
-GPU 路径不是摆设：`verify-webgpu` 端到端套件在无头 Edge（SwiftShader 软件适配器）中驱动真实 WebGPU 通路，分两阶段验证。阶段 A 经 `tests/e2e/webgpu.html` 申请真实 WebGPU 设备，用 `src/core/wgsl.ts` 的真实 WGSL 内核驱动原生核心模块接口（缓冲创建、内核编译、dispatch、mapAsync 回读），对严格场景与边界场景分别比较 GPU 结果与 CPU 积分器（容差 5e-3 与 0.02）；阶段 B 在工作台加载粒子插件与星系样例，点击"GPU 计算"按钮，断言成功提示上报了真实引擎与实测 GPU 时间。单元测试层覆盖每个 WGSL 模板的生成、参数打包、输出尺寸与 CPU 回退的一致性，以及 GPU 与 CPU 两条路径的数值一致性比对（内核级与领域级两层）。
+GPU 路径不是摆设：`verify-webgpu` 端到端套件在无头 Edge（SwiftShader 软件适配器）中驱动真实 WebGPU 通路，分两阶段验证。阶段 A 经 `tests/e2e/webgpu.html` 申请真实 WebGPU 设备，用 `packages/sci-kernels/src/gpu/wgsl.ts` 的真实 WGSL 内核驱动原生核心模块接口（缓冲创建、内核编译、dispatch、mapAsync 回读），对严格场景与边界场景分别比较 GPU 结果与 CPU 积分器（容差 5e-3 与 0.02）；阶段 B 在工作台加载粒子插件与星系样例，点击"GPU 计算"按钮，断言成功提示上报了真实引擎与实测 GPU 时间。单元测试层覆盖每个 WGSL 模板的生成、参数打包、输出尺寸与 CPU 回退的一致性，以及 GPU 与 CPU 两条路径的数值一致性比对（内核级与领域级两层）。
 
 ### 6.5 构建与降级说明
 
-构建命令链为：`npm run build` 依次执行 `build:wasm`（本地 Rust 工具链编译进 `src/native`）→ `tsc --noEmit` → Vite 生产构建 → 文档构建；只构建前端可用 `npm run build:web`，它以 `make-wasm-stub.mjs` 开头——当真实构建产物缺失时，该脚本生成一个功能占位模块（`core_version` 返回 `'wasm-stub'`，`detect_file_kind` 回退扩展名检测，不携带任何 GPU 绑定），使动态导入的分块在打包期存在。CI 环境一律不安装 Rust 工具链（deploy 工作流除外），因此**交付构建运行的是占位模块**。
+构建命令链为：`pnpm run build` 依次执行 `build:wasm`（本地 Rust 工具链编译进 `src/native`）→ Turbo typecheck → 工作台 Vite 构建 → 文档构建；只构建前端可用 `pnpm run build:web`，它以 `make-wasm-stub.mjs` 开头——当真实构建产物缺失时，该脚本生成一个功能占位模块（`core_version` 返回 `'wasm-stub'`，`detect_file_kind` 回退扩展名检测，不携带任何 GPU 绑定），使动态导入的分块在打包期存在。CI 环境一律不安装 Rust 工具链（deploy 工作流除外），因此**交付构建运行的是占位模块**。
 
 运行时降级由 `src/core/wasm.ts` 的加载器兜底：动态导入失败时重试 3 次（间隔 1 秒），最终把模块标记为不可用。三级路径总结：
 
@@ -1475,7 +1530,7 @@ GPU 路径不是摆设：`verify-webgpu` 端到端套件在无头 Edge（SwiftSh
 
 ### 7.1 内核总览
 
-#### 7.1.1 子系统目录（54 个，按领域分组）
+#### 7.1.1 子系统目录（56 个，按领域分组）
 
 | 领域 | 子系统 | 一句话事实 |
 | --- | --- | --- |
@@ -1493,7 +1548,8 @@ GPU 路径不是摆设：`verify-webgpu` 端到端套件在无头 Edge（SwiftSh
 | 数据 I/O 与质量 | sanitize | 外部产出 SVG 的允许列表净化器（sanitizeSvg.ts） |
 | 数据 I/O 与质量 | validation | 可组合校验器 `(value, path) => issues[]`，schema 即普通数据 |
 | 数据 I/O 与质量 | sql | DuckDB-WASM SQL 工作台引擎（懒加载、超时与 AbortSignal 中止） |
-| 数据 I/O 与质量 | dataeng | 可复用 ETL 步骤、模式检查与确定性合成数据生成（etl.ts、schema.ts、synth.ts） |
+| 数据 I/O 与质量 | dataeng | 可复用 ETL 步骤、模式检查、确定性合成数据生成与 `DataTable` 级长宽表重塑（etl.ts、schema.ts、synth.ts、reshape.ts） |
+| 数据 I/O 与质量 | bigdata | GB 级流式 CSV 解析、O(1) 内存统计内核与 Apache Arrow 批次导入（csv-stream、stream-stats、arrow-batch） |
 | 绘图与交付 | plot | 纯 TS 矢量绘图引擎：DataTable → 出版级 SVG，可导出 SVG / PDF |
 | 绘图与交付 | figure | 期刊模板网格上的多面板组图（compose 单张 SVG、export 含 PNG-600dpi） |
 | 绘图与交付 | report | ReportSpec → 单一自包含 HTML 交互报告（内联 CSS / SVG / JSON） |
@@ -1503,6 +1559,7 @@ GPU 路径不是摆设：`verify-webgpu` 端到端套件在无头 Edge（SwiftSh
 | 绘图与交付 | package | 论文补充材料 ZIP 打包（manifest + 数据 + 代码会话，fflate 压缩） |
 | 绘图与交付 | pdf | 纯 TypeScript PDF 输出：字体子集化（font.ts）与 SVG → PDF 转换（svg.ts） |
 | 可复现性与实验 | repro | 种子化随机数、稳定哈希、运行清单、DAG→Python 导出、repro.lock 锁文件、环境快照 |
+| 可复现性与实验 | build | 内容寻址增量构建系统：纯节点 DAG、内容哈希缓存键、IndexedDB 持久缓存、并行波次调度、溯源解释与部分重算 |
 | 可复现性与实验 | experiment | 运行记录模型与 A/B 参数对比（IndexedDB `runs` 存储，不写入 .clproj） |
 | 可复现性与实验 | lineage | 文件 → 运行 DAG 血缘图与 Sugiyama 式分层布局 |
 | 可复现性与实验 | sweep | SweepPlan 展开为确定性设计点（全网格 / 列表 / 拉丁超立方）与扫描运行 |
@@ -1554,12 +1611,16 @@ GPU 路径不是摆设：`verify-webgpu` 端到端套件在无头 Edge（SwiftSh
 | descriptive | 均值、方差、标准差、中位数、分位数、摘要统计、均值置信区间（t 分布临界值经 studentTInv 求得） |
 | special | 特殊函数：不完全伽马与贝塔函数、正态与 t 分布等累积分布及其逆函数（供检验与功效计算复用） |
 | tests | 单样本 t 检验、双样本 t 检验（Welch 校正自由度）、配对 t 检验、单因素方差分析、Mann-Whitney U 检验、卡方独立性检验，返回含统计量、p 值与自由度的结构化结果 |
+| posthoc | Tukey HSD（含不等样本量的 Tukey–Kramer 区间）与 Dunnett 对照检验；Studentized range 分布与 Dunnett 联合分布均用数值积分求 p 值与临界值，不依赖查表 |
+| nonparametric | Kruskal–Wallis H 检验（含 tie 校正与 ε² 效应量）与 Dunn 事后两两比较（Bonferroni / BH 校正） |
+| survival | Kaplan–Meier 估计器（Greenwood 标准误、log–log 95% CI、中位生存时间、风险表字段）与两样本 log-rank 检验（χ²、p 值、风险比及置信区间） |
+| psychometrics | Cronbach's α（含删除该题后的 α、题总相关与平均题间相关）、KMO 取样适切性（总体与逐题）、Bartlett 球形检验 |
 | effect | Cohen's d 效应量、Pearson 与 Spearman 相关 |
 | correction | Bonferroni 与 Benjamini-Hochberg 多重比较校正，p 值先经清洗（非有限值剔除）再校正 |
 | power | 双样本 t 检验的功效分析 |
 | narrative | 把五类主要检验族（t 检验、方差分析、卡方、相关、线性回归）的结构化结果转写成中英双语的出版级句子；按期刊惯例渲染 p 值（`p < .001` 用不等式，其余三位小数省略前导零），不显著结果使用中性措辞 |
 
-边界输入一律显式抛错而不是静默给出错误数字：Welch 自由度除零、方差分析组数不足、配对检验长度不等都会得到结构化错误。统计能力向用户的呈现方式有三种：流程模式的 14 个 `stats.*` 区块、积木与代码模式 Studio API 中的 `summary` 等调用，以及报告构建器与 Figure Studio 的图注草稿——底层都指向同一实现。
+边界输入一律显式抛错而不是静默给出错误数字：Welch 自由度除零、方差分析组数不足、配对检验长度不等都会得到结构化错误。统计能力向用户的呈现方式有四种：流程模式的 23 个 `stats.*` 区块、**数据分析实验室**（Tukey/Dunnett、Kruskal–Wallis + Dunn、Kaplan–Meier + Log-rank、Cronbach α / KMO / Bartlett、长宽表转换）、积木与代码模式 Studio API 中的 `summary` 等调用，以及报告构建器与 Figure Studio 的图注草稿——底层都指向同一实现。积木模式另提供 11 个高级统计区块（Tukey、Dunnett、Kruskal–Wallis、非线性拟合、Kaplan–Meier、Log-rank、Cronbach α、KMO、Bartlett、宽转长、长转宽），分别映射到 `studio.tukeyHSD`、`studio.kaplanMeier` 等同名 Studio API 方法，返回值都是可直接继续参与绘图的 `DataTable`。
 
 ### 7.3 科研二进制 I/O（src/core/io）
 
@@ -1689,8 +1750,11 @@ flowchart LR
 | logistic | 逻辑回归（IRLS 迭代重加权最小二乘） |
 | ridge | 岭回归，K 折交叉验证选参 |
 | poly | 多项式拟合 |
+| nonlinear | 非线性最小二乘（Levenberg–Marquardt + 数值 Jacobian），内置 Michaelis–Menten、四参数剂量反应、指数衰减、幂律、Gaussian 峰与 Arrhenius 模型，返回参数 SE、95% CI、协方差、R²/AIC/BIC 与残差 |
 | diagnostics | 2×2 残差诊断图（残差-拟合、QQ、尺度-位置、残差-杠杆） |
 | index | 统一拟合入口与结果类型 |
+
+回归能力在**模型工作台**（`/studio/model-lab`）中直接可选：OLS、逻辑回归、岭回归、多项式与非线性最小二乘共用同一套目标列 / 自变量列选择、系数表、诊断图与实验历史记录；非线性拟合的曲线与残差图可一键送入 Figure Studio。
 
 **贝叶斯推断 · Inference Forge（src/core/inference）**
 
@@ -1721,7 +1785,8 @@ flowchart LR
 | cleaning | 数据清洗向导的步骤模型与引擎：类型转换、缺失值策略（删除 / 均值 / 中位数 / 零 / 前向填充）、离群标注（IQR / z 分数）、去重、列重命名五类可序列化步骤；步骤永不改写输入表，支持逐步前进 / 回退 / 跳转与"撤销该步" |
 | profiler | 流式单遍列画像：数值列用 Welford 精确均值方差加蓄水池采样求分位数与 MAD，修正 z 分数（\|0.6745(x−median)/MAD\| > 3.5）计离群；文本列用 HyperLogLog 估基数与 Space-Saving 求 Top-K；表级给出 Pearson / Spearman 联合采样与重复率估计，综合成 0–100 确定性质量分与问题清单，按内容指纹缓存 |
 | chunked | 大分隔文件的按行窗口读取（csv / tsv / dat / xyz / txt），工作集保持在一个分块而非整文件；其余格式仍走整文件 io |
-| sql | DuckDB-WASM 引擎，首次使用时懒加载；项目文件注册进 DuckDB 虚拟文件系统并暴露为表；查询支持超时与 AbortSignal，中止或超时会终止 Worker 并丢弃单例，下次调用重建实例 |
+| sql | DuckDB-WASM 引擎，首次使用时懒加载；项目文件注册进 DuckDB 虚拟文件系统并暴露为表；查询支持超时与 AbortSignal，中止或超时会终止 Worker 并丢弃单例，下次调用重建实例；GB 级大文件走流式导入双通道（见下节） |
+| bigdata | GB 级流式管道：`csv-stream.ts` 增量 CSV 解析器（RFC-4180 引号 / 跨块续行 / 流式 UTF-8 / 分隔符检测）、`stream-stats.ts` 单遍 O(1) 内存统计内核（Welford 四阶矩 + Chan 并行合并、t-digest 分位数、HyperLogLog 基数、在线直方图、逐列画像 ProfileBuilder）、`arrow-batch.ts` CSV 行批 → Apache Arrow 列式批次 → DuckDB IPC 批量插入 |
 | sanitize | 外部产出的 SVG 先经允许列表净化（sanitizeSvg.ts）再进入渲染，剥离脚本与事件属性 |
 | validation | 可组合校验器 `(value, path) => issues[]`：组合即普通函数组合，schema 是普通数据，可复用、可部分应用、可无 React 单测；类型校验器跳过 null / undefined，需要必填时用 `required()` 组合 |
 | errors | 结构化错误分类法与原因链、`Result<T, E>` 显式错误值通道、退避加抖动的重试与中止、断言守卫、去重错误注册表与有界诊断环，以及全局 `error` / `unhandledrejection` 捕获 |
@@ -1737,6 +1802,39 @@ flowchart LR
 ![数据清洗 — 可回退的步骤向导](../../assets/screenshots/platform/laboratory/data-cleaning.png)
 
 *数据清洗向导由本小节 cleaning 内核驱动：类型转换、缺失值策略、IQR / z 离群标注、去重与列重命名五类步骤均可前进 / 回退 / 撤销，且永不改写输入表。*
+
+#### GB 级数据处理（src/core/bigdata + SQL 工作台流式导入）
+
+浏览器侧的内存边界决定了数据规模的天花板：WASM32 堆上限约 4 GB、标签页内存配额有限。本项目把可突破区（约 2–10 GB）做成一条"数据永不整体进内存"的流式管道，50 GB 以上超出浏览器能力（属 selfhost / 原生端范畴）。
+
+**SQL 工作台大文件导入（双通道）**：超过 `LARGE_FILE_THRESHOLD_BYTES`（24 MB）的 CSV/TSV 文件不再走"全文读入 JS → 注册文本"的小文件路径，改由 `SqlEngine.registerLargeFile` 接管：
+
+1. **文件句柄直读（Chromium 快路径）**——`showOpenFilePicker` 取得 `FileSystemFileHandle` 后经 `registerFileHandle(name, handle, BROWSER_FSACCESS, directIO)` 交给 DuckDB-WASM，由它在 WASM 内部以自身内存预算直接读盘并自动向磁盘溢出（`SET memory_limit='2GB'`），JS 侧零拷贝，`read_csv_auto` 一条语句建表。
+2. **流式 Arrow 回退路径**——无句柄能力时 `file.stream()` 分块喂给增量 CSV 解析器；先取前 500 行（`TYPE_SAMPLE_ROWS`）多数投票定列型并 `CREATE TABLE`，此后每凑满 32768 行（`LARGE_FILE_BATCH_ROWS`）用 Apache Arrow 构造 Float64/Bool/Utf8 列式批次，经 `insertArrowFromIPCStream` 直插 DuckDB。全程 JS 峰值内存只有一个批次，UI 不冻结，进度按 `{phase, rows, bytes}` 回调上报。
+
+**流式统计内核（O(1) 内存 / 列）**：导入的同时 `ProfileBuilder` 单遍扫描逐列画像——数值列用 Welford 精确算均值 / 方差 / 偏度 / 峰度（合并遵循 Chan 并行组合公式，可任意分批并行后再合并），分位数用 t-digest（rank 误差 ≤ 1/(2δ)，尾部保持单点质心），基数用 HyperLogLog（p=10 时约 1 KiB / 列），并在线聚合成直方图。这些内核与具体数据规模无关，理论上可处理无限行。
+
+**边界与错误语义**：JSON 不支持流式导入（提示先转 CSV）；导入中途失败会清理半成品表，若引擎实例被终止则下次调用自动重建。大文件不写入项目 `FileEntry` 文本存储（那是全文寄存器），只作为 DuckDB 表存在。
+
+#### 科学构建系统（src/core/build）
+
+传统 DAG 执行器只回答"这次运行里哪些节点脏了"，脏集随运行结束消失。构建系统把命题换成**内容寻址**：每个节点都是纯函数，缓存键 = `H(代码指纹, 参数, 上游内容键, 环境指纹)`；只要内容相同，上一周、另一台设备、另一个项目算出的结果都可以直接复用；只要有一项不同，键就不同，陈旧值在结构上不可达。
+
+| 模块 | 职责 |
+| --- | --- |
+| `hash.ts` | 双通道 32-bit FNV-1a 流式混合器（有效 64-bit 摘要）；数值一律显式小端 `DataView` 编码，跨平台一致；`canonicalize` 处理 NaN / ±Infinity / -0、Map / Set 顺序无关；`hashTable` / `hashDataset` 只覆盖内容与列名 / 类型 / 单位，忽略表 id、tags、provenance |
+| `plan.ts` | 可序列化 `BuildPlan`（id、kind、params、inputs、实现指纹）；Kahn 分层拓扑、带真实环路径的环检测、悬空 / 重复 id 校验、下游影响闭包 `affectedBy` 与上游溯源 `upstreamOf` |
+| `key.ts` | 四分量键（kind / params / 上游键 / 环境）与 `StepKeyBreakdown`；环境 = 应用版本 + 键模式版本 + 能力指纹；`volatileStepKey` 用于不可持久化的运行局部结果 |
+| `codec.ts` | `DataValue` ↔ JSON 安全结构：f32 / f64 / i32 / u32 按类型写小端字节、纯 TS base64、字符串 / 布尔列、Dataset 轴坐标与 attrs；解码恢复真实 TypedArray，内容哈希逐位不变；`RenderedView` 视为运行时句柄，直接拒绝持久化 |
+| `cache.ts` | 统一 `BuildCache` 接口：有界 LRU 内存实现 + **独立** IndexedDB 库 `ergalics-build-cache`（不触碰主库 schema / 迁移）；按 `lastUsed` 淘汰、单条大小上限、持久化失败自动降级内存 |
+| `engine.ts` | 分层并行波次调度（同层并发、跨层依赖）、命中解码 / 未命中重算、`markDirty` 运行局部化、失败阻断下游（可配置 `stopOnError`）、`AbortSignal` 协作取消、逐步决策报告（命中 / 重算 / 阻断 / 失败与原因） |
+| `blockAdapter.ts` | `CompiledRegion` → `BuildPlan`，保留 `getInput` / `getParam` / GPU / storage / 进度与节点状态语义；执行器源码哈希作为"代码"分量，会话内函数对象身份防止同源不同闭包误命中 |
+
+**接入方式**：`blockStore.run()` 不再每次新建 `DagExecutor`，而是复用同一 `BuildEngine`（其缓存跨运行、跨会话存活）。画布节点状态、`stop()` 取消、编译诊断与 `FLOW_RUN_FINISHED` 事件保持原语义；事件载荷新增 `build` 统计（总节点、命中、重算、阻断、失败、命中率、计划指纹、环境指纹），并随运行记录写入 `RunRecord.params`。
+
+**有意的语义修正**：`markDirty()` 过去依赖"执行前先从脏集移除"才不被吞掉，且运行结束即失效。构建系统把它解释为"该结果含隐藏 / 非确定输入"，因此本次运行不落盘，并删除同键旧条目，下游改用运行局部键强制重算——严格强于旧行为。`RenderedView` 不持久化；Node 测试环境没有 `window`，`blockStore` 选内存缓存，避免 IndexedDB 垫片在假定时器下挂起。
+
+**验收**（`tests/build/`，59 个测试）：10,000 节点 DAG 全量计算与二次全命中；参数改动只重算受影响子图；25 组确定性随机 DAG 属性测试，增量结果与冷缓存 / 直接求值逐节点一致且无陈旧值；TypedArray 编解码后内容哈希不变；损坏缓存条目按未命中处理；取消、失败阻断、并发上限与运行局部分支均有覆盖。
 
 ### 7.11 科研工作流与交付
 
@@ -1794,26 +1892,26 @@ flowchart LR
 - **引用与归档**：`citation.ts` 生成软件引用与归档元数据，由 `gen-citation-cff.mjs` 与 `check-citation.mjs` 维护 CITATION.cff。
 - **性能基准**：`bench/` 的 `runAllBenchmarks()` 执行导入 / 计算 / 渲染 / 内存四类关键路径套件，返回含环境信息（Node 版本、平台、架构、CPU 型号、日期）的结构化结果，由 `scripts/bench-run.mjs` 在 Node 中无头运行并写入 `bench-results.json`，再与 `bench/baseline.json` 对比（详见 08 篇）。
 
-这 54 个子系统与 42 个根级模块共同构成产品的"科学"底座：统计、建模与推断保证结果的专业性，I/O 与数据工程保证数据入口的开放性与可信度，绘图与组图保证输出的出版级质量，可复现性与交付管线保证结论可以被别人原样重放并随论文一起交付。
+这 59 个子系统与 45 个根级模块共同构成产品的"科学"底座：统计、建模与推断保证结果的专业性，I/O 与数据工程保证数据入口的开放性与可信度，绘图与组图保证输出的出版级质量，可复现性与交付管线保证结论可以被别人原样重放并随论文一起交付。
 
 ## 第八章 测试与质量保障
 
 ### 8.1 单元测试（Vitest）
 
-运行方式：`npm test`（即 `vitest run`）执行全部单测；`npm run verify` 先做类型检查再跑单测，是贡献指引中要求保持绿色的组合检查。
+运行方式：`pnpm test`（即 `vitest run`）执行全部单测；`pnpm run verify` 先做类型检查再跑单测，是贡献指引中要求保持绿色的组合检查。
 
 测试文件按主题组织在 `tests/` 下：147 个位于根目录（插件运行时与横切关注点），116 个按子系统分入各自子目录：
 
 | 主题 | 文件数 | 覆盖内容 |
 | --- | --- | --- |
-| 插件运行时与插件族（根目录） | 147 | 内置插件、科研 / 地理物理 / 环境 / 生物 / 数据插件、结构与化学插件、电磁特征值与流体耦合、三维可视化、插件增强与缺陷回归、沙箱与 cspkg、文件格式路由、Git 适配器、GPU 服务与 WASM、主题包、i18n、可访问性与对比度、引用元数据、PWA、画廊、课程、清洗、投稿、存储与运行记录、应用状态库；以及科研级插件套件 32 个插件的内核单测（化学：滴定 / 反应级数 / 图灵斑图，物理：量子求解器 / 伊辛 / 热机 / 扩散 / 衍射 / 轨迹，工程：电路 / 桁架 / 控制，生物与环境：药代 / 孟德尔 / 神经元 / 捕食者-猎物，地学：碳定年 / 土壤水 / 水文，数学：傅里叶 / 域着色 / ODE 场，统计：CLT / 马尔可夫 / Zipf，经济与心理：期权 / 演化博弈 / 信号检测论 / 反应时，天文与数据：凌星 / 赫罗图 / 图像处理） |
-| 编辑器与 IR（editor/） | 16 | 共享 IR 校验与往返、Blockly JSON 与 IR 互转、解释器、JS 与 Python 代码生成、三模式 sync-threeway、积木 i18n、编辑器状态库、Studio API、代码示例，以及 `roundtrip-all-langs.test.ts` 固化的三语言自由往返 |
+| 插件运行时与插件族（根目录） | 223 | 内置插件、科研 / 地理物理 / 环境 / 生物 / 数据插件、结构与化学插件、电磁特征值与流体耦合、三维可视化、插件增强与缺陷回归、沙箱与 cspkg、文件格式路由、Git 适配器、GPU 服务与 WASM、主题包、i18n、可访问性与对比度、引用元数据、PWA、画廊、课程、清洗、投稿、存储与运行记录、应用状态库；以及科研级插件套件 32 个插件的内核单测（化学：滴定 / 反应级数 / 图灵斑图，物理：量子求解器 / 伊辛 / 热机 / 扩散 / 衍射 / 轨迹，工程：电路 / 桁架 / 控制，生物与环境：药代 / 孟德尔 / 神经元 / 捕食者-猎物，地学：碳定年 / 土壤水 / 水文，数学：傅里叶 / 域着色 / ODE 场，统计：CLT / 马尔可夫 / Zipf，经济与心理：期权 / 演化博弈 / 信号检测论 / 反应时，天文与数据：凌星 / 赫罗图 / 图像处理） |
+| 编辑器与 IR（editor/） | 17 | 共享 IR 校验与往返、Blockly JSON 与 IR 互转、解释器、JS 与 Python 代码生成、三模式 sync-threeway、积木 i18n、编辑器状态库、Studio API、代码示例，以及 `roundtrip-all-langs.test.ts` 固化的三语言自由往返 |
 | 区块系统（blocks/） | 13 | 数据表运算、区块目录与注册表、编译器、执行器、几何、统计区块、文件数据、操作符、可视化桥接、单位 |
-| 统计内核（stats/） | 7 | 描述统计、假设检验、多重比较校正、效应量、功效分析、特殊函数、结果叙述转写 |
-| 平台核心（core/） | 11 | 计算服务与 WGSL 内核、OPFS 与迁移、分隔文本解析、VFS 路径、Worker 池、工作区搜索 |
+| 统计内核（stats/） | 13 | 描述统计、假设检验、多重比较校正、效应量、功效分析、特殊函数、结果叙述转写 |
+| 平台核心（core/） | 31 | 计算服务与 WGSL 内核、OPFS 与迁移、分隔文本解析、VFS 路径、Worker 池、工作区搜索 |
 | 状态库（stores/） | 9 | project / notebook / experiment / chunk / block / aiPanel、项目隔离、状态编排、工作台会话 |
 | 数值内核（numerics/） | 5 | 插值、ODE 积分器、优化、求根、稀疏线性代数 |
-| 有限元（fem/） | 4 | Delaunay 网格、Poisson、传热、弹性 |
+| 有限元（fem/） | 31 | Delaunay 网格、Poisson、传热、弹性 |
 | Python 运行时（pyodide/） | 4 | REPL 命令、Studio 变量、Worker 代码片段、工作区文件 |
 | 终端（terminal/） | 3 | 命令续行、终端状态、窗口几何 |
 | I/O（io/） | 4 | HDF5 / NetCDF / FITS / Zarr 加载器与辅助 |
@@ -1834,6 +1932,17 @@ flowchart LR
 | 严格模式的陷阱有专门说明 | `new Function` 在严格模式下无法同时使用 `"use strict"` 指令与默认参数值，遗留沙箱为此改用普通参数并显式传 `undefined`——这类"看起来是风格问题、实则是正确性问题"的点都沉淀在测试注释里 |
 | 回归用例制度化 | 已修复的插件缺陷沉淀为 `pluginBugfixes` 等回归用例，i18n 键值在测试中校验齐备，避免复发 |
 
+#### 8.1.1 科研插件的质量门禁
+
+科研插件除了功能正确，还必须**数值可信**。为此有四道专门的门禁，全部覆盖全部学科插件：
+
+| 门禁 | 文件 | 断言 |
+| --- | --- | --- |
+| 死参数审计 | `tests/research-params.test.ts` | 每个参数都必须改变输出；改变不了它的参数等于面板上的谎言。布尔控件按两个状态探测，警告文本也计入"可观察效果" |
+| 数值健壮性审计 | `tests/research-numerical-audit.test.ts` | 用真实链路（载入表格 → 计算 → 发布）驱动每个插件，输入退化表、常量表、极端量级、重复行、近零离散度：不得抛异常、不得发布 ±∞、问题必须被披露（NaN 或警告）、相同输入必须给出相同输出 |
+| 参考值对照 | `tests/research-inference.test.ts`、`research-factors.test.ts`、`research-reliability.test.ts`、`research-timeseries.test.ts`、`research-proportions.test.ts` 等 | t 分布临界值、Wilson 区间、Weibull 极大似然、因子分析、时序趋势等与理论解逐一对照 |
+| 确定性 | `tests/research-specs.test.ts` | 同一输入两次运行必须给出完全相同的指标 |
+
 ### 8.2 端到端测试（Playwright-core）
 
 每套脚本各自启动 `vite preview` 生产预览（个别套件例外），驱动无头浏览器，断言真实像素与零控制台错误：
@@ -1845,7 +1954,7 @@ flowchart LR
 | verify-fixes | 4177 | 自动适配、统一等宽字体、Run 控件开关、顶栏分簇 |
 | verify-3d | 4199 | 宿主 Three.js 场景中的三维点云 |
 | verify-plugins | 4198 | 三维与二维视口可见性互斥、等值线渲染涡旋场、散点与龙卷风示例 |
-| verify-webgpu | 4289（dev server） | 两阶段：`tests/e2e/webgpu.html` 在无头 Edge（SwiftShader 软件适配器）中申请真实 WebGPU 设备，用 `src/core/wgsl.ts` 的真实 WGSL 内核驱动原生核心模块接口（缓冲、内核编译、dispatch、mapAsync 回读），对严格场景与边界场景分别比较 GPU 与 CPU 积分器（容差 5e-3 与 0.02）；再在应用内加载粒子插件与星系样例、点击"GPU 计算"，断言成功提示上报真实引擎与实测 GPU 时间 |
+| verify-webgpu | 4289（dev server） | 两阶段：`tests/e2e/webgpu.html` 在无头 Edge（SwiftShader 软件适配器）中申请真实 WebGPU 设备，用 `packages/sci-kernels/src/gpu/wgsl.ts` 的真实 WGSL 内核驱动原生核心模块接口（缓冲、内核编译、dispatch、mapAsync 回读），对严格场景与边界场景分别比较 GPU 与 CPU 积分器（容差 5e-3 与 0.02）；再在应用内加载粒子插件与星系样例、点击"GPU 计算"，断言成功提示上报真实引擎与实测 GPU 时间 |
 | verify-block-mode | 4174 | 积木模式：模式切换、编译、运行、积木到代码同步 |
 | verify-code-mode | 4175 | Monaco 加 Pyodide：运行 Python、变量面板、控制台、绘图画布 |
 | verify-lang-modes | 4176 | R / JS 代码模式与跨模式切换、R→JS 互译、Flow ⇄ Block ⇄ Code 无损循环 |
@@ -1855,9 +1964,9 @@ flowchart LR
 | verify-r-runtime | 自定 | webR 完整运行时检查：进入代码模式切换 R 语言后引擎徽标须翻转为完整 R 标签，真实 R 程序打印到控制台；回落时捕获原始导入错误供回落提示展示 |
 | verify-site | — | 合并部署产物完整性：本地静态服务器逐路径探测，8 条规范路径全部返回 200 且非空 |
 
-**运行器**。`npm run test:e2e` 即 `node scripts/e2e-run.mjs`，串联 **11 套**：`smoke-test`、`verify-ui`、`verify-fixes`、`verify-3d`、`verify-plugins`、`verify-webgpu`、`verify-block-mode`、`verify-code-mode`、`verify-ai-samples`、`verify-ai-training`、`verify-research`。运行器带 `--continue` 语义——某个套件失败后继续跑完其余套件，最后打印 pass / fail 汇总表并在任一失败时以非零码退出，替代了旧 npm 链"首个失败即停"的行为；也支持按名筛选（`node scripts/e2e-run.mjs smoke ui`）与 `--parallel <n>` 并发（端口冲突由 harness 自动让位）。
+**运行器**。`pnpm run test:e2e` 即 `node scripts/e2e-run.mjs`，串联 **11 套**：`smoke-test`、`verify-ui`、`verify-fixes`、`verify-3d`、`verify-plugins`、`verify-webgpu`、`verify-block-mode`、`verify-code-mode`、`verify-ai-samples`、`verify-ai-training`、`verify-research`。运行器带 `--continue` 语义——某个套件失败后继续跑完其余套件，最后打印 pass / fail 汇总表并在任一失败时以非零码退出，替代了旧 npm 链"首个失败即停"的行为；也支持按名筛选（`node scripts/e2e-run.mjs smoke ui`）与 `--parallel <n>` 并发（端口冲突由 harness 自动让位）。
 
-**链路与链外**。不在上述链内的三个脚本各有独立入口：`verify-lang-modes` 依赖 Monaco 与 Pyodide 的完整加载（耗时较长），`verify-r-runtime` 需要 webR vendor 产物在场，`npm run verify:site` 校验的是合并部署产物而非开发预览（`--merge` 时先跑 `merge-deploy.mjs`，再对 `pages-out` 起本地静态服务器，逐路径断言 8 条规范路径——站点根、favicon、`/app/` 工作台、`/app/docs/` 文档站与其深页——全部 200 且非空）。
+**链路与链外**。不在上述链内的三个脚本各有独立入口：`verify-lang-modes` 依赖 Monaco 与 Pyodide 的完整加载（耗时较长），`verify-r-runtime` 需要 webR vendor 产物在场，`pnpm run verify:site` 校验的是合并部署产物而非开发预览（`--merge` 时先跑 `merge-deploy.mjs`，再对 `pages-out` 起本地静态服务器，逐路径断言 8 条规范路径——站点根、favicon、`/app/` 工作台、`/app/docs/` 文档站与其深页——全部 200 且非空）。
 
 **共享 harness**。所有套件都走 `scripts/_harness.mjs`，把过去散落在各脚本里、只在某台机器上成立的三件事统一为"从环境解析并带合理默认值"：浏览器可执行路径（按平台列出候选，Edge 优先、Chrome 兜底，CI 可用 `CHROME_PATH` 钉住）、截图目录（系统临时目录）、预览端口（被占用时自动另取）。harness 同时保证清理，断言失败不会泄漏预览服务或浏览器进程。
 
@@ -1868,27 +1977,30 @@ flowchart LR
 性能回归靠**基线对比**而非绝对阈值，且基线按环境分文件：
 
 - `src/core/bench/` 的 `runAllBenchmarks()` 执行导入 / GPU 内核 / 渲染帧率 / 内存四类关键路径套件，返回含环境信息（Node 版本、平台、架构、CPU 型号、日期）的结构化结果。
-- `npm run bench`（`node --expose-gc scripts/bench-run.mjs && node scripts/bench-compare.mjs && node scripts/bench-report.mjs`）在 Node 中无头运行并写入 `bench-results.json`；`scripts/bench-compare.mjs` 与基线逐指标比对——`bench/baseline.json` 面向开发机，`bench/baseline.<platform>-<arch>.json`（仓库中已有 `baseline.linux-x64.json` 与 `baseline.win32-x64.json`）面向 CI，因为共享 Runner 上的数字与开发桌面没有可比性；`scripts/bench-report.mjs` 产出单文件 HTML 报告。CI 场景用 `bench:ci`（比对与报告均带 `--env-baseline`）。
+- `pnpm run bench`（`node --expose-gc scripts/bench-run.mjs && node scripts/bench-compare.mjs && node scripts/bench-report.mjs`）在 Node 中无头运行并写入 `bench-results.json`；`scripts/bench-compare.mjs` 与基线逐指标比对——`bench/baseline.json` 面向开发机，`bench/baseline.<platform>-<arch>.json`（仓库中已有 `baseline.linux-x64.json` 与 `baseline.win32-x64.json`）面向 CI，因为共享 Runner 上的数字与开发桌面没有可比性；`scripts/bench-report.mjs` 产出单文件 HTML 报告。CI 场景用 `bench:ci`（比对与报告均带 `--env-baseline`）。
 - 新环境首次运行没有基线时，`bench-compare.mjs` 记录一份并以 0 退出，由 bench 工作流把该文件提交回仓库，供后续运行真正设门禁。另有两类**硬件噪声守卫**会重录基线而非误报失败（重录文件**故意不提交**，避免"每次运行都产生一次提交"的噪声）：① Runner 报告的 CPU 型号或 Node 版本与基线不一致；② CPU/Node 字符串相同、但吞吐指标中 ≥75% 同向回归且内存指标全部持平——这是同型号 CPU 被换到不同宿主机（微码/固件/负载不同）的典型签名；选择性或混合方向的真实代码回归不会命中该守卫，仍会正常失败。
 - 体积侧由 `scripts/build-budget.mjs` 分析构建产物（`dist/`，合并部署后为 `pages-out/app/`），对照仓库根的 `budget-baseline.json` 做门禁（FR-06）。
 
-### 8.4 持续集成（5 条工作流）
+### 8.4 持续集成（8 条工作流）
 
 | 工作流 | 触发 | 关键步骤与门禁 |
 | --- | --- | --- |
-| **ci** | push 到 main、所有 PR | 两个 job。`verify`：引用元数据检查（FR-10）→ `tsc --noEmit` → ESLint → `npm test` → 生成 WASM 存根 → `build:web` → 性能预算（FR-06）。`e2e-smoke`：构建后跑 `e2e-run smoke ui` 两套最快端到端（Runner 自带 Chrome 经 `CHROME_PATH` 钉住），全套件留在本地。任一步失败即红 |
-| **bench** | push 到 main、发布 Release | `npm run bench:ci`（跑基准 + 按环境基线比对）→ 首次运行提交环境基线（该 job 持 `contents: write`）→ 结果写入 job summary 并上传 artifact；发布时作为附件挂到 Release（FR-23） |
+| **ci** | push 到 main、所有 PR | 两个 job。`verify`：引用元数据与 i18n 键检查 → Turbo typecheck → ESLint → `pnpm test` → 生成 WASM 存根 → `build:web` → 性能预算（FR-06）。`e2e-smoke`：构建后跑 `e2e-run smoke ui` 两套最快端到端（Runner 自带 Chrome 经 `CHROME_PATH` 钉住），全套件留在本地。任一步失败即红 |
+| **bench** | push 到 main、发布 Release | `pnpm run bench:ci`（跑基准 + 按环境基线比对）→ 首次运行提交环境基线（该 job 持 `contents: write`）→ 结果写入 job summary 并上传 artifact；发布时作为附件挂到 Release（FR-23） |
 | **security** | push 到 main、PR、每周一 03:00 UTC、手动 | 三个并行 job：OSSF Scorecards（v2.4.4，SARIF 产物留存 30 天）、SBOM 生成（CycloneDX 1.5，由无依赖 Node 脚本从 `package-lock.json` 生成，留存 90 天）、`npm audit`（**high / critical 阻断合并**，带需写明理由与后续 issue 的 `AUDIT_ALLOWLIST` 豁免机制，豁免项降级为警告） |
 | **release** | 推送 `v*` 标签 | build：生成 WASM 存根 → `build:web` → 生成 `CITATION.cff` → 打包 dist zip；archive：Zenodo 存缴并铸造 DOI，**未配置 `ZENODO_TOKEN` 时显式报错并给出三步配置指引**，而不是静默跳过归档；release：发布 GitHub Release，附 zip、`CITATION.cff` 与 DOI |
 | **deploy** | push 到 main、手动 | 装 Rust（`wasm32-unknown-unknown` 目标，带缓存）与 `wasm-bindgen-cli 0.2.127` → `build:wasm` 编译真实 WASM → 构建工作台 `app/` 与官网根站 → `deploy:merge` 合并产物 → `verify-site` 校验 8 条规范路径 → 发布 GitHub Pages |
+| **windows** | push 到 main、手动、由 release 调用 | 复用已构建的 Web 渲染层 → 安装 `deploy/windows` 依赖 → `windows-build.mjs --from-dist` → 上传未签名 NSIS 安装器 |
+| **linux** | push 到 main、手动、由 release 调用 | 复用已构建的 Web 渲染层 → 安装 `deploy/linux` 依赖 → `linux-build.mjs --from-dist` → 上传 AppImage + deb |
+| **android** | push 到 main、手动、由 release 调用 | 复用已构建的 Web 渲染层 → JDK 21 + Android SDK → `android-build.mjs --from-dist` → 上传未签名 APK |
 
 **CI 里没有 Rust 工具链**（deploy 除外）：其余工作流的 `dist` 由 `scripts/make-wasm-stub.mjs` 生成模块存根，因为 `vite build` 会把 `src/core/wasm.ts` 中的动态导入切成独立 chunk，构建期只需要该 chunk 存在、不需要真实内核。
 
-**构建链自带门禁**：`npm run build` = `build:wasm` && `tsc --noEmit` && `vite build` && `build-docs`，任一步失败即中止；纯前端场景可用 `npm run build:web`（跳过 WASM 编译，以存根开头）。
+**构建链自带门禁**：`pnpm run build` = `build:wasm` → `turbo run typecheck` → `turbo run build --filter=@ergalics/studio` → `build-docs`，任一步失败即中止；纯前端场景可用 `pnpm run build:web`（跳过 WASM 编译，以存根开头）。
 
 ### 8.5 工程脚本
 
-`scripts/` 下 41 个工程脚本（40 个 `.mjs` + 1 个 `.py`，另有共享类型声明与基准运行日志）按用途分为七类：
+`scripts/` 下 57 个工程源文件（51 个 `.mjs` + 1 个 `.py` + 5 个 `.d.mts` 类型声明，另有基准运行日志与 CSP 策略）按用途分为七类：
 
 | 类别 | 脚本 |
 | --- | --- |
@@ -1920,12 +2032,12 @@ Ergalics Studio 是纯前端的单页应用，唯一的强依赖是一个现代�
 
 | 层级 | 选型 |
 | --- | --- |
-| 界面 | React 18、react-router-dom 7、Zustand 5 |
+| 界面 | React 19、react-router-dom 7、Zustand 5 |
 | 语言 | TypeScript 5.7（strict 模式） |
-| 构建 | Vite 6 + Vitest |
+| 构建 | Vite 8 + Vitest |
 | 可视化 | 原生 Canvas/WebGL、Three.js、WGSL 计算着色器 |
 | 编辑器 | Monaco Editor、Blockly 13 |
-| 运行时 | Pyodide（CPython）、DuckDB-WASM、TensorFlow.js |
+| 运行时 | Pyodide（CPython）、webR、DuckDB-WASM、TensorFlow.js |
 | 科研 I/O | h5wasm、netcdfjs、fitsjs、zarrita、parquet-wasm（配 apache-arrow） |
 | 打包与压缩 | fflate、lz-string |
 | 原生核心 | Rust（wasm32-unknown-unknown）+ wasm-bindgen 0.2 |
@@ -1937,23 +2049,23 @@ Ergalics Studio 是纯前端的单页应用，唯一的强依赖是一个现代�
 ### 9.2 安装、运行与构建
 
 ```bash
-npm install          # 安装依赖
-npm run dev          # 启动开发服务器
-npm run build        # 完整构建：WASM 核心 → 类型检查 → 打包 → 文档站
-npm run build:web    # 只构建前端（跳过 Rust 步骤）
-npm run preview      # 预览生产构建
+pnpm install          # 安装依赖
+pnpm run dev          # 启动开发服务器
+pnpm run build        # 完整构建：WASM 核心 → 类型检查 → 工作台 → 嵌入文档
+pnpm run build:web    # 只构建前端（跳过 Rust 步骤）
+pnpm run preview      # 预览生产构建
 ```
 
 质量检查：
 
 ```bash
-npm test             # Vitest 单元测试
-npm run verify       # 类型检查（tsc --noEmit）+ 单元测试
-npm run test:e2e     # Playwright 端到端套件（需本机浏览器）
-npm run bench        # 性能基准并对基线
+pnpm test             # Vitest 单元测试
+pnpm run verify       # Turbo typecheck + Vitest 单元测试
+pnpm run test:e2e     # Playwright 端到端套件（需本机浏览器）
+pnpm run bench        # 性能基准并对基线
 ```
 
-`npm run build` 自带门禁：WASM 编译、类型检查、打包、文档站拷贝任一步失败即中止。类型检查同时充当 lint——代码库不引入额外的 lint 规则集，而是把约束交给 TypeScript 严格模式。
+`pnpm run build` 自带门禁：WASM 编译、Turbo typecheck、打包、文档站构建任一步失败即中止。`pnpm run lint` 会先跑 ESLint，再跑 `turbo run typecheck`；各工作区均启用 TypeScript 严格模式。
 
 ### 9.3 数据格式支持
 
@@ -1986,12 +2098,11 @@ npm run bench        # 性能基准并对基线
 
 ### 9.5 参与贡献
 
-贡献流程要求：改动前先阅读仓库根目录的 ARCHITECTURE.md 与 REQUIREMENTS.md；新增插件或功能需附带端到端检查；提交前保持 `npm run verify` 绿色。已修复的缺陷应沉淀为回归用例，而不是只改代码。
+贡献流程要求：改动前先阅读根目录 README、`CONTRIBUTING.md`、`AGENT-REQUIREMENTS.md` 与对应的 `PLUGIN-*-REQUIREMENTS.md`；新增插件或功能需附带端到端检查；提交前保持 `pnpm run verify` 绿色。已修复的缺陷应沉淀为回归用例，而不是只改代码。
 
 ### 9.6 许可证
 
 MIT。软件引用与归档元数据由 `CITATION.cff` 维护（由脚本从 package.json 生成并在 CI 中校验），打标签发版时会自动归档到 Zenodo 并铸造 DOI。
-
 ## 第十章 技术创新
 
 ### 10.1 技术创新
@@ -2010,17 +2121,18 @@ MIT。软件引用与归档元数据由 `CITATION.cff` 维护（由脚本从 pac
 | --- | --- |
 | 01-产品介绍 | 面向评审的总述：项目概览、技术创新、功能全景、场景落地、开源治理与长期发展 |
 | 02-系统架构 | 分层架构、路由与页面组织、启动时序、状态管理、渲染管线、目录结构与依赖规则 |
-| 03-插件系统 | 插件契约、245 个内置插件总览（含 32 个科研级插件套件，逐插件清单见 12 篇）、市场目录与两级加载、cspkg 沙箱与 Ed25519 签名、文件路由 |
+| 03-插件系统 | 插件契约、内置插件与科研级套件总览、市场目录与两级加载、cspkg 沙箱与 Ed25519 签名、文件路由 |
 | 04-四大工作模式 | 标准、流程、积木、代码四种模式的设计与三模式互转（共享 IR） |
-| 05-科研工具集 | 33 个科研工具的统一注册表、七个分组与逐项职责、入口导航与工具间流转 |
-| 06-GPU计算与原生核心 | 原生核心源码交付与运行时 WebGPU/CPU 回退口径、WebGPU 计算管线、14 个可复用 WGSL 内核 |
-| 07-科学计算子系统 | 统计内核、科研二进制 I/O、出版级绘图与组图、可复现性、不确定度、建模与推断等 54 个子系统 |
-| 08-测试与质量保障 | 单元测试、端到端测试、性能基准与体积预算、五条 CI 工作流与工程脚本 |
+| 05-科研工具集 | 七组科研工具与工业能力套件的统一能力目录、逐项职责、入口导航与工具间流转 |
+| 06-GPU计算与原生核心 | 原生核心源码交付与运行时 WebGPU/CPU 回退口径、WebGPU 计算管线、可复用 WGSL 内核 |
+| 07-科学计算子系统 | 统计内核、科研二进制 I/O、出版级绘图与组图、可复现性、不确定度、建模与推断 |
+| 08-测试与质量保障 | 单元测试、端到端测试、性能基准与体积预算、CI 工作流与工程脚本 |
 | 电磁谐振特征值求解器（独立专题） | 稀疏厄密特征值求解：Lanczos / LOBPCG / Jacobi-Davidson 内核、MINRES 位移反演、真实残差认证、3D 模式场、Pyodide Worker 运行时 |
 | 流体双向耦合求解器（独立专题） | 1D 管网-3D 场双向耦合：多速率时间步协调、粗-细子循环、正反向边界耦合、毫秒级阀门控制、守恒性与精度-效率权衡 |
-| 流体双向耦合求解器-容器化部署手册（独立专题） | Docker 一键编排与 CLI 复现：容器内复现 26 项验证断言与基准，生产静态模式与故障排查 |
-| 应用场景库（独立专题） | 81 条细粒度应用场景（79 条详解 + 2 条速查索引，硬核→基础）：每条对应真实插件或科研工具并附实截图，与 03 / 05 篇对照检索 |
-| 12-插件全表 | 由脚本从插件清单自动生成的逐插件清单：ID、中英文名、说明、学科与自动加载标记（245 个） |
+| 流体双向耦合求解器-容器化部署手册（独立专题） | Docker 一键编排与 CLI 复现：容器内复现验证断言与基准，生产静态模式与故障排查 |
+| 应用场景库（独立专题） | 细粒度应用场景：每条对应真实插件或科研工具并附实截图，与 03 / 05 篇对照检索 |
+| 12-插件全表 | 由脚本从插件清单自动生成的逐插件清单：ID、中英文名、说明、学科与自动加载标记 |
+| 13-合辑使用指南与索引 | 本文：技术栈、命令、数据格式、示例资源、贡献流程与文档索引 |
 | Ergalics Studio（本文） | 完整技术总结：由本目录各分篇与独立专题汇编而成，含目录导航、正文与本文档索引 |
 | docs/guide（VitePress 站点） | 面向使用者的在线文档：导言、架构、各模式指南、测试、路线图、插件等 |
 

@@ -2,7 +2,7 @@
 // ==========================================================================
 // Ergalics Studio — technical-docs typesetting pipeline
 //
-// md → paged HTML → A4 PDF for docs/technical/*.md
+// md → paged HTML → A4 PDF for apps/docs/technical/*.md
 //
 // Why this exists: the previous md → HTML → PDF chain lived in an untracked
 // scratch directory and was lost, leaving 9 hand-authored HTML files with a
@@ -44,6 +44,24 @@ const PRODUCT_DOCS = {
     foot: `版本 ${APP_VERSION} · MIT License · SnowLeopard-io`,
     brand: 'ERGALICS STUDIO',
   },
+};
+// Chinese chapter names are the document ids; their English sources use
+// language-appropriate slugs. Keep the two in one place so the source check in
+// main() and the Chinese-source lookup in buildDoc() cannot disagree.
+const EN_BASES = {
+  '01-产品介绍': '01-product-introduction',
+  '02-系统架构': '02-system-architecture',
+  '03-插件系统': '03-plugin-system',
+  '04-四大工作模式': '04-four-working-modes',
+  '05-科研工具集': '05-research-toolset',
+  '06-GPU计算与原生核心': '06-gpu-computing-and-native-core',
+  '07-科学计算子系统': '07-scientific-computing-subsystems',
+  '08-测试与质量保障': '08-testing-and-quality-assurance',
+  '09-电磁谐振特征值求解器': '09-electromagnetic-resonance-eigensolver',
+  '10-流体双向耦合求解器': '10-fluid-bidirectional-coupling-solver',
+  '10-流体双向耦合求解器-容器化部署手册': '10-fluid-bidirectional-coupling-solver-container-deployment',
+  '11-应用场景库': '11-application-scenario-library',
+  'Ergalics Studio': 'ergalics-studio',
 };
 // Solver submission volumes are standalone deliverables: they carry their own
 // repo address instead of the studio brand — no studio QR codes, no studio
@@ -1664,10 +1682,10 @@ async function buildDoc(browser, page, base, opts = {}) {
   await page.goto('about:blank');
   await page.addStyleTag({ content: CSS });
 
-  const localized = path.join(ROOT, 'docs', 'zh-CN', PRODUCT_DOCS[base] ? 'product' : 'technical', `${base}.md`);
+  const localized = path.join(ROOT, 'apps', 'docs', 'zh-CN', PRODUCT_DOCS[base] ? 'product' : 'technical', `${base}.md`);
   const mdPath = existsSync(localized)
     ? localized
-    : path.join(docDir(base), `${base}.md`);
+    : path.join(docDir(base), `${EN_BASES[base] ?? base}.md`);
   // HTML is still written in its original directory, so resolve image links
   // as if the Chinese source lived alongside that output.
   const md = readFileSync(mdPath, 'utf8')
@@ -1935,7 +1953,7 @@ async function main() {
   const results = [];
   for (const base of list) {
     const srcDir = docDir(base);
-    const mdPath = path.join(srcDir, `${base}.md`);
+    const mdPath = path.join(srcDir, `${EN_BASES[base] ?? base}.md`);
     if (!existsSync(mdPath)) {
       console.log(`skip (missing): ${mdPath}`);
       continue;

@@ -4,7 +4,7 @@ Ergalics Studio is a scientific computing workstation that runs entirely in the 
 
 > This document is assembled from the chapter files by `scripts/build-tech-summary.mjs`; do not edit it by hand. Edit the chapter and rerun the script.
 >
-> It is the complete technical summary of Ergalics Studio, covering system architecture, the plugin system, the four working modes, the research toolset, GPU computing and quality assurance, plus a usage guide and document index. Baseline: 245 built-in plugins, 63 flow blocks, 33 research tools, 54 core subsystems, 263 test files / 4,078 unit tests (4,076 passing + 2 skipped), 14 end-to-end suites (1 smoke + 13 verify) and 5 CI workflows.
+> It is the complete technical summary of Ergalics Studio, covering system architecture, the plugin system, the four working modes, the research toolset, GPU computing and quality assurance, plus a usage guide and document index. Current figures live in the chapter documents; edit there and regenerate rather than maintaining a second baseline here.
 
 ## Chapter 1 Project Overview
 
@@ -12,17 +12,17 @@ Ergalics Studio is a scientific computing workstation that runs entirely in the 
 
 - **A full-stack scientific computing workbench with zero browser-side installation.** From dragging in a CSV to view a plot, building dataflow pipelines, and assembling blocks to writing Python / R / JavaScript, the entire workflow runs in the web page and supports offline use.
 - **Local-first; data stays on the machine.** Projects and data live in browser IndexedDB / OPFS and can be exported as `.clproj` files for offline exchange; there is no cloud copy. A project is also a Git repository, with its version history kept locally.
-- **MIT open source.** All source code, 263 test files, and 5 CI workflows are publicly accessible; releases are archived through Zenodo and assigned a DOI.
+- **MIT open source.** All source code, 483 test files, and 8 CI workflows are publicly accessible; releases are archived through Zenodo and assigned a DOI.
 
 | Area | Current state |
 | --- | --- |
-| Built-in plugins | 245 (235 scientific and analysis plugins automatically loaded at startup, 10 fun tools loaded on demand), grouped into 19 disciplines |
+| Built-in plugins | 245 (234 scientific and analysis plugins automatically loaded at startup, 11 fun tools loaded on demand), grouped into 19 disciplines |
 | Research tools | 33, organized into seven groups: measurement and evaluation, modeling and inference, data and lineage, signals and records, reporting and reproduction, writing and publication, and toolbox |
 | Flow blocks | 63, covering data sources, transforms, filters, math, statistics, units, visualization and plotting |
 | Working modes | Four modes: Standard / Flow / Block / Code; the three scripted modes share one intermediate representation (IR) |
 | GPU kernels | 14 reusable WGSL compute kernels, each with a mathematically consistent CPU implementation |
 | Competition-grade solvers | 2: a sparse Hermitian eigensolver for matrices of order 100,000, and a 1D pipe-network–3D field bidirectional coupling solver |
-| Tests and CI | 4,076 passing unit tests (2 skipped without a GPU) in 263 test files, 14 end-to-end suites, and 5 CI workflows |
+| Tests and CI | 5,862 passing unit tests (2 skipped without a GPU) in 483 test files, 14 end-to-end suites, and 8 CI workflows |
 
 ![Electromagnetic resonance eigensolver: 3D mode field of a microwave cavity](../assets/screenshots/plugins/em-eigensolver/mode3d-cavity.png)
 
@@ -34,7 +34,7 @@ Ergalics Studio is a scientific computing workstation that runs entirely in the 
 
 ### 1.2 Functional overview {#三、功能全景}
 
-The 245 built-in plugins are divided into 19 discipline groups (235 loaded at startup and 10 fun tools on demand); the complete per-plugin table is the generated [12 Plugin Catalog](./12-plugin-catalog):
+The 245 built-in plugins are divided into 19 discipline groups (234 loaded at startup and 11 fun tools on demand); the complete per-plugin table is the generated [12 Plugin Catalog](./12-plugin-catalog):
 
 | Discipline | Count | Representative plugins |
 | --- | --- | --- |
@@ -76,7 +76,7 @@ Flow mode uses 63 built-in blocks (data sources / transforms / filters / math / 
 
 ### 2.1 Overall layering {#一、总体分层}
 
-The entire application is a single-page application (built with Vite 6, React 18 and TypeScript 5.7 strict mode), divided into four layers from top to bottom; lower layers never import higher ones in reverse. The core principle is: **keep the domain core pure TypeScript and unit-testable, keep the UI layer thin, and allow third-party code only in the sandbox**.
+The entire application is a single-page application (built with Vite 8, React 19 and TypeScript 5.7 strict mode), divided into four layers from top to bottom; lower layers never import higher ones in reverse. The core principle is: **keep the domain core pure TypeScript and unit-testable, keep the UI layer thin, and allow third-party code only in the sandbox**.
 
 ```mermaid
 flowchart TB
@@ -84,7 +84,7 @@ flowchart TB
         A1["欢迎页：硬件自检 · 模式卡片 · 科研启动网格"]
         A2["工作台：顶栏 · 活动栏 · 多视图侧栏 · 中央标签区 · 右侧面板 · 状态栏"]
         A3["流程画布 · 积木画布 · Monaco 代码编辑器"]
-        A4["33 个科研工具整页（ToolShell 统一外壳）"]
+        A4["37 个科研工具整页（ToolShell 统一外壳）"]
     end
     subgraph L2["状态层（src/stores）"]
         B1["19 个 Zustand 状态文件（含流程同步钩子）"]
@@ -128,7 +128,7 @@ Responsibilities and technology choices:
 
 | Layer | Responsibilities | Main technologies |
 | --- | --- | --- |
-| UI | Routing, modular workbench shell (multi-view sidebar + central tabs + editors dispatched by file), three editors, full research-tool pages, dialogs and onboarding | React 18, react-router-dom 7 (HashRouter) |
+| UI | Routing, modular workbench shell (multi-view sidebar + central tabs + editors dispatched by file), three editors, full research-tool pages, dialogs and onboarding | React 19, react-router-dom 7 (HashRouter) |
 | State | 19 domain state files and cross-interface events | Zustand 5 |
 | Core services | Cross-cutting services (storage, i18n, themes, performance, sandboxing, signing, etc.) | Pure TypeScript, IndexedDB, Web Workers, pure-TS cryptography independent of WebCrypto |
 | Domain core | Scientific computing, research workflows, and reliability kernels, all pure TS and unit-testable in Node | Pure TypeScript |
@@ -155,7 +155,7 @@ The app uses HashRouter for static deployment compatibility. All routes are lazy
 
 `src/pages/research/toolRegistry.ts` is the single source of truth for the research interface: each tool declares its `id`, `path`, `legacyPath`, icon, i18n title and description keys, group, whether it appears in the launch grid, whether it requires project context, and its lazy-loaded component once. The `/studio` route, top-bar launcher, and welcome-page launch grid all consume this registry.
 
-There are currently **33 research tools** in seven groups:
+There are currently **37 research tools** in seven groups:
 
 | Group | Tools |
 | --- | --- |
@@ -181,7 +181,7 @@ sequenceDiagram
     participant S as 项目存储
     U->>W: 打开应用
     W->>W: 硬件自检（WebGPU · WASM · IndexedDB）
-    W->>P: 进入工作台，自动加载 235 个核心插件
+    W->>P: 进入工作台，自动加载 234 个核心插件
     P-->>W: 注册表就绪，市场目录呈现全部 245 个
     W->>S: 恢复上次项目或自动保存
     S-->>U: 工作台外壳就位，等待拖入数据
@@ -251,7 +251,7 @@ Top-level directories under `src/` are blocks, components, core, editor, hooks, 
 | src/editor | Block and Code modes: ir (types, validate, hash, serialize), Flow and Block conversions, block (Blockly engine, definitions, toolbox, theme, samples), code (parsing and samples), codegen (Python, R, JS generators), runtime (interpreter and Studio API) |
 | src/components | Workbench shell components (TopBar / ActivityBar / Sidebar / CentralArea / RightPanel / StatusBar / GitPanel), file-dispatched editors (editor/fileEditors), Flow canvas components, Block and Code editor panels, ScienceOutputStrip, feedback and error boundaries, icon set |
 | src/pages | welcome, workbench, studio, research (toolRegistry), labs (16 research-tool page components), figures, gallery, notebook, signal, sql, report, sweeps, utils, publish, settings, share, plugin, plugin-dialog |
-| src/plugins | Built-in plugins (builtin, 245: 235 autoloaded at startup + 10 fun tools), marketplace catalog (marketplace.ts), sample packages (marketplace-demo-packages.ts), category table (categories.ts) |
+| packages/plugins/src | Built-in plugins (builtin, 245: 234 autoloaded at startup + 11 fun tools), marketplace catalog (marketplace.ts), sample packages (marketplace-demo-packages.ts), category table (categories.ts) |
 | src/stores | Zustand stores (19 files) |
 | src/hooks / src/i18n / src/styles / src/theme | Cross-component hooks (CPU information, mode synchronization, panel width), Chinese/English dictionaries and types, global stylesheets, theme foundation |
 | src/types | Contract types for plugins, projects, blocks, editors, and DataTable |
@@ -259,7 +259,7 @@ Top-level directories under `src/` are blocks, components, core, editor, hooks, 
 | native/ergalics-core | Rust native core (lib, device, buffer, compute, utils), delivered as source |
 | examples | Sample data (data), sample projects (projects, 11 .clproj files: 8 Flow examples + 3 plugin demos), Code-mode samples (code, 9 Python programs) |
 | scripts | About 50 engineering scripts: WASM build and stub generation, example data generation, signing CLI, SBOM / CITATION generation, deployment merging, and 1 smoke + 13 verify end-to-end scripts |
-| tests | Vitest unit tests (263 test files, 4,078 cases: 4,076 passing, 2 skipped without a GPU) |
+| tests | Vitest unit tests (483 test files, 5,864 cases: 5,862 passing, 2 skipped without a GPU) |
 | docs | VitePress documentation site and this technical documentation directory (technical) |
 | website | Official website (project gallery · theme marketplace · plugin marketplace), deployed to the Pages root path |
 
@@ -295,7 +295,7 @@ Every plugin implements the common `Plugin` interface (`src/types/plugin.ts`). `
 | activate / deactivate | Activation and deactivation, driving 2D/3D viewport switching and stale-frame cleanup |
 | render / updateParams | Rendering and parameter updates (reactive form in the right panel) |
 | getParams / compute | Read parameter definitions and compute (`compute` has a progress callback) |
-| loadData / getSupportedFormats | Receive data dispatched by the host; declare supported file formats |
+| loadData / loadValidatedData / getSupportedFormats | Receive data dispatched by the host (`loadValidatedData` receives Zod-validated, column-mapped structured payloads); declare supported file formats |
 | renderToScene | Declare 3D capability and receive a host Three.js scene handle when activated |
 | onProjectSave / onProjectLoad | Lifecycle hooks after project save and load |
 
@@ -336,6 +336,16 @@ Plugins declare a parameter table in the manifest; the host generates a localize
 
 Parameters can declare `group` and `inline`, placing controls in the same group side by side with automatic wrapping.
 
+#### 3.1.1 Data Contracts (`dataSchema`), Pre-Validation, Column Mapping & Online Data Editor
+
+To eliminate guesswork around plugin input formats and avoid forcing users out to external spreadsheets, the plugin system introduces declarative **JSON Schema (Draft 2020-12) ↔ Zod v4** data contracts (`src/types/dataSchema.ts`, `src/core/data-schema/`):
+
+- **Pure-JSON Contracts & Shared Semantic Presets**: 22 reusable presets (covering all 22 chart plugins, all 7 statistics plugins, and 30+ discipline plugins) are declared via `PluginManifest.dataSchema` or the built-in binding registry with zero first-screen `zod` bundle overhead.
+- **Right-Panel Data Contract Card**: Displays required/optional columns, types, units, and value ranges right above parameters, with direct **Edit Data / Project Data / Upload / Template** buttons.
+- **Pre-Validation & Smart Column Mapping**: CSV/TSV/JSON inputs are validated via Zod v4 with strict scientific coercion (blank/`NA` cells never become `0`). Mismatched headers trigger a 4-tier column-mapping scorer and interactive mapping modal; invalid rows open a pinpointed diagnostics table with one-click repair.
+- **Dual-Mode Online Data Editor**: Opens as a drag-resizable bottom drawer inside the workbench with **300ms debounced Live Sync** to the canvas and `ScienceOutputStrip`, plus a one-click expand-to-modal toggle preserving drafts. Tabular datasets support Excel/CSV `Ctrl+V` block paste, undo/redo, and per-cell Zod highlighting; JSON datasets use Monaco with JSON Schema autocomplete and diagnostics. Edits save back to global project data (`project.data.files` + VFS `data/`) and broadcast updates to linked plugins.
+- **Schema-Aware Global Data Modal**: Annotates project files with `✓ Compatible` / `⇄ Map Cols` / `✕ Mismatch` badges for the active plugin and provides an inline `✎` edit action.
+
 #### 3.1.4 Lifecycle and lazy loading {#_1-4-生命周期与懒加载}
 
 The plugin runtime orchestrates lifecycle centrally. Modules themselves are lazy-loaded: manifests are registered first, while module code is instantiated through dynamic `import()` only when the plugin is loaded; unloaded plugins consume no runtime resources:
@@ -357,7 +367,7 @@ Export has two levels: **canvas-level** export is provided by the central area's
 
 ### 3.2 245 built-in plugins across 19 disciplines {#二、245-个内置插件-19-个学科分组}
 
-`BUILTIN_PLUGINS` currently registers 245 plugins: 235 scientific and analysis plugins load automatically at startup, while 10 fun tools declare `autoload: false` and are loaded on demand. The sidebar groups the registry into 19 disciplines through `DISCIPLINE_BY_PLUGIN`; unmapped third-party plugin ids fall back to chart visualization.
+`BUILTIN_PLUGINS` currently registers 245 plugins: 234 scientific and analysis plugins load automatically at startup, while 11 fun tools declare `autoload: false` and are loaded on demand. The sidebar groups the registry into 19 disciplines through `DISCIPLINE_BY_PLUGIN`; unmapped third-party plugin ids fall back to chart visualization.
 
 The complete per-plugin table — id, Chinese and English names, a one-line description and the autoload flag — is generated from the manifests by `docs/scripts/gen-plugin-catalog.mjs` and published as [12 Plugin Catalog](./12-plugin-catalog). This section keeps only the registry overview and the runtime screenshots.
 
@@ -384,7 +394,7 @@ The complete per-plugin table — id, Chinese and English names, a one-line desc
 | Data & AI | `data` | 12 | 12 | 0 |
 | Visual FX | `fx` | 7 | 7 | 0 |
 | Fun & Utility | `fun` | 10 | 10 | 10 |
-| **Total** | 19 groups | **245** | **235** | **10** |
+| **Total** | 19 groups | **245** | **234** | **11** |
 
 #### 3.2.2 Runtime screenshot gallery
 
@@ -791,16 +801,16 @@ Fields include `tier` (one of the four), `units` (physical units of key quantiti
 
 #### 3.3.3 Send to Figure Studio {#_3-3-发送到-figure-studio}
 
-Research-grade suite plugins (32 total across nine suites: chemistry, physics, engineering, biology and environment, earth science, math, statistics, economics and psychology, astronomy and data) and 8 geography plugins provide a “Send to Figure Studio” button: assemble the current analysis into a multi-panel scientific figure (Chinese/English titles and captions, formula annotations) and send it to the figure workbench in one click. The two solver plugins (electromagnetic resonance eigensolver and 1D-3D bidirectional coupling solver) also support it. The central bridge is `pushPanelsToFigure` in `src/core/figure/sheet.ts`: create a figure sheet → add each panel (336×252 standard panels, three columns in row-major order, a/b/c labels) → attach bilingual caption → notify the user. If data or an open project is missing, an explicit notice is shown rather than silent failure.
+Research-grade suite plugins (32 total across nine suites: chemistry, physics, engineering, biology and environment, earth science, math, statistics, economics and psychology, astronomy and data) and 8 geography plugins provide a “Send to Figure Studio” button: assemble the current analysis into a multi-panel scientific figure (Chinese/English titles and captions, formula annotations) and send it to the figure workbench in one click. The two solver plugins (electromagnetic resonance eigensolver and 1D-3D bidirectional coupling solver) also support it. The visualisation plugin group (scatter, time series, histogram, bar chart, heatmap, contour, error band, Q–Q, box plot, violin plot, bubble chart, parallel coordinates, treemap and network graph) exposes the same action, sending a vector `PlotSpec` generated from the current data; encodings Figure Studio cannot express (bubble size, error-band fill, treemap nesting, labels beside nodes) are stated explicitly in the bilingual caption. The central bridge is `pushPanelsToFigure` in `packages/plugin-sdk/src/bridges/figureSheet.ts`: create a figure sheet → add each panel (336×252 standard panels, three columns in row-major order, a/b/c labels) → attach bilingual caption → notify the user. If data or an open project is missing, an explicit notice is shown rather than silent failure.
 
 ### 3.4 Marketplace catalog and two-level loading {#四、市场目录与两级加载}
 
-The marketplace catalog (`src/plugins/marketplace.ts`) presents each built-in with featured labels, popularity and category filters (scientific, fun, utility); community “coming soon” entries are placeholders. `marketplace-demo-packages.ts` provides signed sample packages that can actually be installed, allowing the full “sign → trust → sandbox install” flow to be practiced in the UI. Loading has two levels:
+The marketplace catalog (`packages/plugins/src/marketplace.ts`) presents each built-in with featured labels, popularity and category filters (scientific, fun, utility); community “coming soon” entries are placeholders. `marketplace-demo-packages.ts` provides signed sample packages that can actually be installed, allowing the full “sign → trust → sandbox install” flow to be practiced in the UI. Loading has two levels:
 
 ```mermaid
 flowchart LR
-    A["应用启动"] --> B["自动加载 235 个插件"]
-    A --> C["10 个趣味工具插件保持未加载"]
+    A["应用启动"] --> B["自动加载 234 个插件"]
+    A --> C["11 个趣味工具插件保持未加载"]
     C --> D["用户从插件面板或市场标签页手动加载"]
     B --> E["注册表就绪<br/>首屏保持轻量"]
     D --> E
@@ -1058,14 +1068,14 @@ Round-trip consistency is pinned by unit tests including `sync-threeway`, `flow-
 
 ### 5.1 Unified registry {#一、统一注册表}
 
-`src/pages/research/toolRegistry.ts` is the toolset's **single source of truth**: each standalone research interface is declared once and consumed by the `/studio` route, top-bar launcher, and welcome-page launch grid. Adding a tool costs “one registry record + two i18n keys for title and description”; no routing, navigation, or launcher changes are required.
+`src/core/capabilities/builtins.ts` is the **single source of truth**: every suite declares a capability with a `ui` facet, and `src/pages/research/toolRegistry.ts` is now a view over `capabilityRegistry`, consumed by the `/studio` route, top-bar launcher, welcome-page grid and agent tools. Adding a tool costs “one `suite(...)` descriptor + two i18n keys for title and description”; no routing, navigation, or launcher changes are required.
 
 ```mermaid
 flowchart TD
-    R["toolRegistry.ts<br/>RESEARCH_TOOLS（33 条）"]
-    R --> A["App.tsx：/studio/:toolId 单条路由<br/>+ 33 条旧路径重定向"]
+    R["capabilities/builtins.ts<br/>SUITE_CAPABILITIES（51 条）"]
+    R --> A["toolRegistry.ts：RESEARCH_TOOLS 视图<br/>37 科研 + 14 工业"]
     R --> B["顶栏启动器 ResearchLauncher<br/>最近使用 + 分组 + 搜索"]
-    R --> C["欢迎页启动网格 ToolGrid<br/>GRID_TOOLS（32 个）"]
+    R --> C["欢迎页启动网格 ToolGrid<br/>GRID_TOOLS（36 个）"]
     A --> D["StudioToolPage<br/>Suspense 骨架 · 项目门禁"]
     D --> E["ToolShell 统一外壳<br/>返回 · 图标名称 · 语言主题 · StatusBar"]
     E --> F["lazy 加载的工具页面"]
@@ -1086,27 +1096,29 @@ Fields of a `ResearchTool` record:
 | `requireProject` | Whether to render the `EmptyProject` gate when no project is active (default no) |
 | `component` | Page component wrapped in `React.lazy`, one separate chunk per tool |
 
-Related exports: `GRID_GROUPS` (display order of seven groups), `GRID_TOOLS` (the grid subset, 33 minus 1 = **32**), `getTool(id)`, `TOOLS_BY_LEGACY_PATH`, and `openToolEmbedded` (open the tool in the central canvas of Standard mode: switch to Standard, record the embedded tool id in appStore, and navigate to `/workbench` if needed).
+Related exports: `GRID_GROUPS` (display order of seven groups), `GRID_TOOLS` (the grid subset, 37 minus 1 = **36**), `getTool(id)`, `TOOLS_BY_LEGACY_PATH`, and `openToolEmbedded` (open the tool in the central canvas of Standard mode: switch to Standard, record the embedded tool id in appStore, and navigate to `/workbench` if needed).
 
-**Routing.** `App.tsx` declares only six explicit routes: `/` (welcome), `/workbench`, `/studio/:toolId` (all research tools), `/settings`, `/plugin/:pluginId`, and `/share/:payload`; everything else falls back to welcome. Redirects for 33 legacy paths are **generated automatically** from `RESEARCH_TOOLS` at module load, so their number always matches the registry and no manually maintained redirect table exists. The app uses `HashRouter`, so deep links look like `#/studio/uncertainty`.
+**Routing.** `App.tsx` declares only six explicit routes: `/` (welcome), `/workbench`, `/studio/:toolId` (all research tools), `/settings`, `/plugin/:pluginId`, and `/share/:payload`; everything else falls back to welcome. Redirects for 51 legacy paths are **generated automatically** from `RESEARCH_TOOLS` at module load, so their number always matches the registry and no manually maintained redirect table exists. The app uses `HashRouter`, so deep links look like `#/studio/uncertainty`.
 
 **Project gate.** `StudioToolPage` does three things: provide a `Suspense` skeleton for lazy pages; restore the most recent project **once** on deep links or cold starts (matching the workbench); and, for tools declaring `requireProject`, render `EmptyProject` with explicit “new / open” actions when no project is active, instead of automatically creating an empty project and surprising users arriving through deep links. An unknown `toolId` renders `EmptyState` (“tool does not exist”), rather than a blank page or error.
 
 **Shell.** All tool pages share `ToolShell`: the top has a return-to-workbench action, tool icon and name (with an optional tool-specific action area on the right), plus settings, language, and theme controls; the body contains the tool's content (centered column, page-level scrolling); the bottom uses the same persistent `StatusBar` as the workbench, showing GPU / WASM / storage status and frame rate. Tabs embedded in the workbench central area are determined by route and render only the tool body and a compact action bar (the workbench supplies the top and status bars), for a consistent experience. Visiting a tool page itself counts as recent use for launcher ordering.
 
-### 5.2 33 tools in seven groups {#二、七个分组的-33-个工具}
+### 5.2 37 tools in seven groups {#二、七个分组的-37-个工具}
 
 The discipline groups are mutually exclusive and exhaustive. The following is the complete registry list (names and purposes are taken from the actually published Chinese i18n text):
 
 | Group | Tool id | Name | Route | Purpose | Requires project |
 | --- | --- | --- | --- | --- | --- |
-| **Measurement and evaluation** (2) | `uncertainty` | Uncertainty suite | `/studio/uncertainty` | Bootstrap / Monte Carlo propagation / MCMC confidence intervals and convergence diagnostics | |
+| **Measurement and evaluation** (3) | `uncertainty` | Uncertainty suite | `/studio/uncertainty` | Bootstrap / Monte Carlo propagation / MCMC confidence intervals and convergence diagnostics | |
 | | `profiler` | Data profiler | `/studio/profiler` | Column profiling, correlation matrix, quality score and issue list | |
-| **Modeling and inference** (4) | `model-lab` | Model workbench | `/studio/model-lab` | OLS / logistic / ridge / polynomial regression + coefficient tables + residual diagnostics | |
+| | `performance` | Performance | `/studio/performance` | Frame / GPU / memory / data-scale monitoring with warnings | |
+| **Modeling and inference** (5) | `model-lab` | Model workbench | `/studio/model-lab` | OLS / logistic / ridge / polynomial regression + coefficient tables + residual diagnostics | |
 | | `inference` | Bayesian inference | `/studio/inference` | HMC/NUTS Bayesian inference + WAIC/LOO/PPC | |
 | | `model-inference` | Model inference | `/studio/model-inference` | In-browser WebGPU inference for ONNX models | |
 | | `sweeps` | Parameter sweeps | `/studio/sweeps` | Grid / list / Latin hypercube sweeps + response surface | ● |
-| **Data and lineage** (9) | `sql` | SQL data workbench | `/studio/sql` | Run DuckDB-WASM SQL directly against project data files | ● |
+| | `causal-lab` | Causal lab | `/studio/causal-lab` | Causal graph identification, do-calculus queries and effect estimation | |
+| **Data and lineage** (8) | `sql` | SQL data workbench | `/studio/sql` | Run DuckDB-WASM SQL directly against project data files | ● |
 | | `lineage` | Data lineage | `/studio/lineage` | File → run DAG lineage graph | |
 | | `etl` | ETL pipeline | `/studio/etl` | Immutable filter / map / join / group / pivot steps with per-step statistics, exporting pandas, dplyr or SQL | |
 | | `schema` | Schema inspector | `/studio/schema` | Column typing, regex fingerprints, key and dependency candidates, JSON Schema export and drift checks | |
@@ -1114,7 +1126,6 @@ The discipline groups are mutually exclusive and exhaustive. The following is th
 | | `figures` | Figure workbench | `/studio/figures` | Figure Studio publication-grade multi-panel figures | ● |
 | | `analysis` | Data analysis | `/studio/analysis` | Quick plots + descriptive statistics + t / Mann–Whitney tests | |
 | | `cleaning` | Data cleaning wizard | `/studio/cleaning` | Guided table transformation, cleaning, and deduplication | ● |
-| | `files` | File explorer | `/studio/files` | Browse directories and file contents in the project workspace VFS | ● |
 | **Signals and records** (3) | `signal` | Signal lab | `/studio/signal` | FFT / Welch PSD / window functions / Savitzky–Golay / ACF-PACF / seasonal decomposition | ● |
 | | `notebook` | Notebook | `/studio/notebook` | Reproducible experiment records with Markdown + Python cells | ● |
 | | `runs` | Experiment records | `/studio/runs` | Run history ledger, automatic recording, and A/B comparison | |
@@ -1127,14 +1138,17 @@ The discipline groups are mutually exclusive and exhaustive. The following is th
 | | `citation-manager` | Citation manager | `/studio/citation-manager` | BibTeX parsing and deduplication, DOI metadata resolution, citation styles and CITATION.cff | ● |
 | | `collab-notebook` | Collaborative notebook | `/studio/collab-notebook` | Serverless RGA CRDT text with BroadcastChannel sync between tabs | ● |
 | | `preprint` | Preprint packaging | `/studio/preprint` | arXiv-ready ZIP: main .tex, bibliography, figures, repro.lock, badge and CITATION.cff | ● |
-| **Toolbox** (6) | `unit-convert` | Unit conversion | `/studio/unit-convert` | Convert units for common physical dimensions | |
+| **Toolbox** (9) | `unit-convert` | Unit conversion | `/studio/unit-convert` | Convert units for common physical dimensions | |
 | | `calc` | Calculator | `/studio/calc` | Scientific calculator | |
 | | `format-convert` | Format conversion | `/studio/format-convert` | Convert data file formats | |
 | | `sigfig` | Significant figures | `/studio/sigfig` | Round and represent significant figures | |
 | | `molar-mass` | Molar mass | `/studio/molar-mass` | Calculate molar mass from chemical formulas | |
 | | `quick-stats` | Quick statistics | `/studio/quick-stats` | Paste-and-calculate descriptive statistics | |
+| | `base-convert` | Base converter | `/studio/base-convert` | Convert between binary, decimal, hexadecimal and arbitrary bases | |
+| | `periodic-table` | Periodic table | `/studio/periodic-table` | Browse element data and properties | |
+| | `world-clock` | World clock | `/studio/world-clock` | Compare current time across time zones | |
 
-Total: measurement and evaluation 2 + modeling and inference 4 + data and lineage 9 + signals and records 3 + reporting and reproduction 5 + writing and publication 4 + toolbox 6 = **33**. Thirteen require a project (`sweeps`, `sql`, `figures`, `signal`, `notebook`, `report`, `course`, `cleaning`, `files`, `latex-editor`, `citation-manager`, `collab-notebook`, `preprint`). `analysis` is excluded from the launch grid (`inGrid: false`) because it also has a separate workbench top-bar button, avoiding duplicate entries, so the grid shows 32 tools. All six toolbox tools work without a project.
+Total: measurement and evaluation 3 + modeling and inference 5 + data and lineage 8 + signals and records 3 + reporting and reproduction 5 + writing and publication 4 + toolbox 9 = **37**. Twelve require a project (`sweeps`, `sql`, `figures`, `signal`, `notebook`, `report`, `course`, `cleaning`, `latex-editor`, `citation-manager`, `collab-notebook`, `preprint`). `analysis` is excluded from the launch grid (`inGrid: false`) because it also has a separate workbench top-bar button, avoiding duplicate entries, so the grid shows 36 tools. All nine toolbox tools work without a project. The 14 industrial suites are registered in the same capability registry but surfaced in the industrial sidebar.
 
 #### 5.2.1 Measurement and evaluation {#_2-1-测量与评估}
 
@@ -1149,6 +1163,8 @@ Total: measurement and evaluation 2 + modeling and inference 4 + data and lineag
 ![Data profiler: correlation matrix and column quality report](../assets/screenshots/platform/laboratory/data-profiler.png)
 
 *The data profiler produces a correlation matrix, column histograms and missing-value statistics for a CSV, combining them into a deterministic 0–100 quality score and issue list.*
+
+- **Performance (`performance`)** keeps the FPS / frame-time / GPU / memory / data-scale monitor available as a full tool page, so the same warnings seen in the workbench status bar can be inspected in detail.
 
 #### 5.2.2 Modeling and inference {#_2-2-建模与推断}
 
@@ -1175,6 +1191,8 @@ Total: measurement and evaluation 2 + modeling and inference 4 + data and lineag
 ![Parameter sweeps: sweep plan configuration](../assets/screenshots/platform/laboratory/parameter-sweeps.png)
 
 *Parameter sweeps expand plans into deterministic design points (full grid / Latin hypercube stratified sampling by dimension); the response surface can be viewed after execution.*
+
+- **Causal lab (`causal-lab`)** builds causal graphs, runs identification queries and estimates effects inside the same project context as the statistical tools.
 
 #### 5.2.3 Data and lineage {#_2-3-数据与谱系}
 
@@ -1289,6 +1307,10 @@ Six lightweight tools, none requiring an open project, cover common small resear
 
 *Quick statistics computes mean, SD and confidence intervals from a pasted column.*
 
+- **Base converter (`base-convert`)** converts between binary, decimal, hexadecimal and arbitrary bases.
+- **Periodic table (`periodic-table`)** browses element data and derived properties.
+- **World clock (`world-clock`)** compares the current time across time zones.
+
 ### 5.3 Entry points and navigation {#三、入口与导航}
 
 The same registry drives several entry points with consistent behavior:
@@ -1305,7 +1327,7 @@ Recent use is maintained by `src/core/recentTools.ts` in localStorage (key `erga
 
 ### 5.4 Flow between tools {#四、工具之间的流转}
 
-Tools are separate pages, but **not islands**. They collaborate through three shared channels, which is the practical reason for placing all 33 capabilities under one registry:
+Tools are separate pages, but **not islands**. They collaborate through four shared channels, which is the practical reason for placing all 51 capability suites under one registry:
 
 ```mermaid
 flowchart LR
@@ -1328,8 +1350,39 @@ flowchart LR
 | Shared data-file registry | `src/core/dataFiles.ts` gives project-owned files, built-in examples and Code mode `_FILES` the same resolution logic. `src/pages/research/researchUi.ts` is thin glue above this layer (no React dependency), responsible for “load a table and identify numeric columns,” “send a PlotSpec to the figure workbench,” and “assemble derived output as CSV and save it back to the project.” Thus cleaning results can be read directly in the signal lab, and filtered columns can then be fitted in the model workbench. |
 | PlotSpec handoff | Every tool's plot uses the same `PlotSpec` structure and can be received by the figure workbench as one panel, reusing journal templates, panel labels and vector export. Research-grade workbench plugins likewise use “Send to Figure Studio” to push multi-panel figures into the figure workbench (see article 03). |
 | Experiment records as backbone | Every execution enters the `experiment` ledger; lineage uses it to connect files and runs into a DAG; the report builder then takes run summaries from it. Reproducibility in the toolset is therefore not a few isolated features, but a data flow spanning every tool. |
+| Research-artifact handoff | Plugins and tools produce **semantic research objects**, not just a picture or a CSV. `ResearchArtifact` (`packages/plugin-sdk/src/types/artifact.ts`) is a self-describing envelope: a typed payload (table / series / matrix / model / diagnostics / measurement / workflow), the column roles (x / y / group / weight / error …), units, and the full provenance (producing tool, result record id, data fingerprint, random seed, every parameter, upstream chain). The host matches targets by object rather than by a coarse kind: `checkArtifactCompatibility` explains **why** a tool is offered or skipped (kind mismatch, missing column role, too few rows), and an incompatible target is hidden instead of offered as an action that cannot work. The figure workbench is one destination among many. |
 
-### 5.5 Supporting kernels {#五、配套内核}
+#### 5.4.1 The shape of a research-artifact handoff {#_4-1-研究对象交接的形状}
+
+```mermaid
+flowchart LR
+    P["Research plugin<br/>(table + series + metrics)"] --> A["ResearchArtifact<br/>payload / roles / provenance"]
+    A --> FS["Figure workbench"]
+    A --> ML["Model lab"]
+    A --> AN["Analysis"]
+    A --> SIG["Signal lab"]
+    A --> UNC["Uncertainty suite"]
+    A --> CLN["Data cleaning"]
+    A --> RPT["Report builder"]
+```
+
+The object travels next to the CSV transport: the receiver gets the data **and** the column roles and provenance, so the model lab can pick the response and the predictors by role instead of guessing from column order.
+
+### 5.5 IV.5 Research capability in the plugins {#四点五、插件侧的科研能力}
+
+The research plugins (`packages/plugins/src/builtin/*/specs.ts`) are no longer “compute and plot”; they share a research-capability layer:
+
+- **Shared data preparation** (`dataPrep.ts`): missing-value policy (keep / drop rows / zero / mean / median / interpolate), outlier policy (MAD winsorise / σ-band clip) and normalisation (none / z-score / min–max / robust MAD z). These run **before the kernel**, so they change what is measured rather than how it is drawn; time axes, groups and categories are never rescaled. Every change is counted and published as scientific output: rows analysed, rows dropped, cells imputed, values clipped, columns normalised.
+- **Numeric guards** (`numericGuards.ts`): safe division, clamping, quantiles, MAD, a robust σ that falls back from MAD to IQR to the standard deviation (otherwise an outlier check silently disables itself), winsorising, imputation and complete-row filtering.
+- **Inference kernel** (`inference.ts`): least squares with standard errors, t-statistics, p-values and confidence intervals, with classical / HC1 / HC3 / HAC (Newey–West, Bartlett kernel) covariance; leverage, condition number, Durbin–Watson, AIC and BIC. A singular normal matrix falls back to a minimum-norm pseudo-inverse **and says so**, because the coefficients of a collinear design are not individually identifiable.
+- **Bootstrap** (`bootstrap.ts`): percentile intervals over resampled rows; failed replicates are counted, not silently dropped.
+- **Paramboot**: the research shell treats the kernel as a black box and re-runs it on resampled rows to put a percentile interval on the headline statistic — the same idea as R's `paramboot`, so **every** plugin has a defensible uncertainty statement instead of only two.
+- **Solver convergence** (`solvers.ts`): gradient descent, bisection, safeguarded Newton and RK4 all return the iteration count, the final residual, the tolerance and **why they stopped**. Running out of iterations no longer looks like success.
+- **Proportion and diagnostic intervals** (`proportions.ts`): the Wilson score interval, the Hanley–McNeil AUC standard error and the predictive values.
+
+Every one of these parameters is held to the same dead-parameter audit: a control that cannot move any output fails the test suite.
+
+### 5.6 Supporting kernels {#五、配套内核}
 
 Under the tool pages is a set of domain kernels (`src/core/`) decoupled from specific tools and reused by multiple tools and plugins:
 
@@ -1337,10 +1390,12 @@ Under the tool pages is a set of domain kernels (`src/core/`) decoupled from spe
 - **Chunked reading (`chunked`)**: row-window reading and content fingerprints for large files, providing a memory-conscious ingestion path for profiling, cleaning and file routing.
 - **Figure engine (`figure`)**: a `FigureSpec` multi-panel container on journal-template grids (`JOURNAL_TEMPLATES`: IEEE / Elsevier single- and double-column sizes, Okabe-Ito colorblind-friendly palette, millimeter column-width conversion); `composeFigure` outputs one standalone SVG (nested per-panel viewports + a/b/c labels), and `exportFigure` handles SVG / PDF / 600dpi PNG downloads. The figure workbench also supplies pre-submission checks, bilingual caption drafting and 3D field panels. Composition only resizes and never modifies the original `PlotSpec`.
 - **Run → lineage → attachment chain**: the `experiment` ledger records parameters, metrics and duration for every execution; `lineage` connects sources and transformations into a DAG by file id; `supplement` packages manifest, run records, lineage, data and code into a paper-attachment ZIP; `repro.lock` drift checking and one-click reproduction run throughout.
+- **Records carry the full parameters**: the scientific-output bus passes the **parameters actually in force** and the random seed next to the metrics — including the defaults the user never touched — so a record can state the conditions the numbers were produced under.
+- **The method section of a report**: the report builder gained a “Method & parameters” section with the plugin and version, the input SHA-256, the seed, the result id, the canonical parameter snapshot and the reported metrics. A report without its method cannot be reproduced, so this section matters as much as its figures and tables.
 
-### 5.6 Summary {#六、小结}
+### 5.7 Summary {#六、小结}
 
-The 33 tools cover the entire path from data ingestion to paper delivery: **measurement and evaluation** answers “how certain is the result”; **modeling and inference** asks “what conclusion does the data support”; **data and lineage** asks “where did the data come from and what changed”; **signals and records** asks “was the process fully recorded”; **reporting and reproduction** asks “can someone else rerun it unchanged”; **writing and publication** turns results into a manuscript and an arXiv-ready package; and the **toolbox** handles common small tasks such as unit conversion, rounding and quick lookup. They share the same project, data files, `src/core` kernels and plugin rendering path, so context is preserved when moving from workbench to toolset or back.
+The 37 tools cover the entire path from data ingestion to paper delivery: **measurement and evaluation** answers “how certain is the result”; **modeling and inference** asks “what conclusion does the data support”; **data and lineage** asks “where did the data come from and what changed”; **signals and records** asks “was the process fully recorded”; **reporting and reproduction** asks “can someone else rerun it unchanged”; **writing and publication** turns results into a manuscript and an arXiv-ready package; and the **toolbox** handles common small tasks such as unit conversion, rounding and quick lookup. They share the same project, data files, `src/core` kernels and plugin rendering path, so context is preserved when moving from workbench to toolset or back.
 
 For the algorithmic kernels, dependencies and export formats behind each tool, see article 07, *Scientific Computing Subsystems*. For how testing and gates constrain the run-record, lineage and reproduction chain, see article 08, *Testing and Quality Assurance*.
 
@@ -1382,7 +1437,7 @@ This design makes accelerated computing available in both development and produc
 
 ### 6.3 Reusable WGSL kernels {#三、可复用-wgsl-内核}
 
-`src/core/wgsl.ts` contains reusable WGSL compute kernels and host-side packing / unpacking helpers mathematically consistent with the kernels for CPU fallback (such as `packParticles` / `unpackParticles` / `advanceParticleCPU`, `packBodies` / `unpackBodies` / `advanceNBodyCPU` and `nbodyTotalEnergy`, and `histogramCPU`). There are currently **14 kernels**:
+`packages/sci-kernels/src/gpu/wgsl.ts` contains reusable WGSL compute kernels and host-side packing / unpacking helpers mathematically consistent with the kernels for CPU fallback (such as `packParticles` / `unpackParticles` / `advanceParticleCPU`, `packBodies` / `unpackBodies` / `advanceNBodyCPU` and `nbodyTotalEnergy`, and `histogramCPU`). There are currently **14 kernels**:
 
 | Kernel | Mathematics | Primary users |
 | --- | --- | --- |
@@ -1451,11 +1506,11 @@ Engine selection (`auto` / `gpu` / `cpu`) follows the device availability rules 
 
 ### 6.4 End-to-end numerical verification {#四、端到端数值验证}
 
-The GPU path is not decorative: the `verify-webgpu` end-to-end suite drives a real WebGPU path in headless Edge (the SwiftShader software adapter), validating in two stages. Stage A requests a real WebGPU device via `tests/e2e/webgpu.html`, drives the native core module interface (buffer creation, kernel compilation, dispatch, `mapAsync` readback) using real WGSL kernels from `src/core/wgsl.ts`, and compares GPU results with the CPU integrator for strict and boundary scenarios respectively (tolerances 5e-3 and 0.02). Stage B loads the particles plugin and galaxy sample in the workbench, clicks “GPU 计算,” and asserts that the success notice reports the actual engine and measured GPU time. Unit tests cover each WGSL template's generation, parameter packing, output size and CPU fallback consistency, as well as numerical comparisons between GPU and CPU paths at both kernel and domain levels.
+The GPU path is not decorative: the `verify-webgpu` end-to-end suite drives a real WebGPU path in headless Edge (the SwiftShader software adapter), validating in two stages. Stage A requests a real WebGPU device via `tests/e2e/webgpu.html`, drives the native core module interface (buffer creation, kernel compilation, dispatch, `mapAsync` readback) using real WGSL kernels from `packages/sci-kernels/src/gpu/wgsl.ts`, and compares GPU results with the CPU integrator for strict and boundary scenarios respectively (tolerances 5e-3 and 0.02). Stage B loads the particles plugin and galaxy sample in the workbench, clicks “GPU 计算,” and asserts that the success notice reports the actual engine and measured GPU time. Unit tests cover each WGSL template's generation, parameter packing, output size and CPU fallback consistency, as well as numerical comparisons between GPU and CPU paths at both kernel and domain levels.
 
 ### 6.5 Build and fallback {#五、构建与降级说明}
 
-The build command chain is: `npm run build` runs `build:wasm` (local Rust toolchain compiles into `src/native`) → `tsc --noEmit` → Vite production build → docs build. For frontend-only builds, use `npm run build:web`, which starts with `make-wasm-stub.mjs`: when real build artifacts are absent, this script creates a functional placeholder module (`core_version` returns `'wasm-stub'`, `detect_file_kind` falls back to extension detection, and no GPU bindings are included), ensuring the dynamically imported chunk exists at bundle time. CI environments do not install the Rust toolchain (except the deploy workflow), so **release builds run the placeholder module**.
+The build command chain is: `pnpm run build` runs `build:wasm` (local Rust toolchain compiles into `src/native`) → Turbo typecheck → Studio Vite build → docs build. For frontend-only builds, use `pnpm run build:web`, which starts with `make-wasm-stub.mjs`: when real build artifacts are absent, this script creates a functional placeholder module (`core_version` returns `'wasm-stub'`, `detect_file_kind` falls back to extension detection, and no GPU bindings are included), ensuring the dynamically imported chunk exists at bundle time. CI environments do not install the Rust toolchain (except the deploy workflow), so **release builds run the placeholder module**.
 
 Runtime fallback is handled by the loader in `src/core/wasm.ts`: if dynamic import fails, it retries 3 times (1 second apart) and eventually marks the module unavailable. Summary of the three paths:
 
@@ -1475,7 +1530,7 @@ At every tier, the welcome page's hardware self-check reports WebGPU, WASM, and 
 
 ### 7.1 Kernel overview {#一、内核总览}
 
-#### 7.1.1 Subsystem directories (54, grouped by domain) {#_1-1-子系统目录-54-个-按领域分组}
+#### 7.1.1 Subsystem directories (56, grouped by domain) {#_1-1-子系统目录-54-个-按领域分组}
 
 | Domain | Subsystem | One-line facts |
 | --- | --- | --- |
@@ -1493,7 +1548,8 @@ At every tier, the welcome page's hardware self-check reports WebGPU, WASM, and 
 | Data I/O and quality | sanitize | Allowlist sanitizer for externally produced SVG (sanitizeSvg.ts) |
 | Data I/O and quality | validation | Composable validators `(value, path) => issues[]`; schemas are ordinary data |
 | Data I/O and quality | sql | DuckDB-WASM SQL workbench engine (lazy loading, timeouts and AbortSignal cancellation) |
-| Data I/O and quality | dataeng | Reusable ETL steps, schema inspection and deterministic synthetic-data generation (etl.ts, schema.ts, synth.ts) |
+| Data I/O and quality | dataeng | Reusable ETL steps, schema inspection, deterministic synthetic-data generation and `DataTable`-level long/wide reshaping (etl.ts, schema.ts, synth.ts, reshape.ts) |
+| Data I/O and quality | bigdata | GB-scale streaming CSV parsing, O(1)-memory statistics kernels and Apache Arrow batch ingestion (csv-stream, stream-stats, arrow-batch) |
 | Plotting and delivery | plot | Pure-TS vector plotting: DataTable → publication-grade SVG, exportable as SVG / PDF |
 | Plotting and delivery | figure | Multi-panel figures on journal-template grids (compose one SVG, export including PNG-600dpi) |
 | Plotting and delivery | report | ReportSpec → one self-contained interactive HTML report (inline CSS / SVG / JSON) |
@@ -1503,6 +1559,7 @@ At every tier, the welcome page's hardware self-check reports WebGPU, WASM, and 
 | Plotting and delivery | package | Paper supplement ZIP packaging (manifest + data + code sessions, fflate compression) |
 | Plotting and delivery | pdf | Pure-TypeScript PDF output: font subsetting (font.ts) and SVG → PDF conversion (svg.ts) |
 | Reproducibility and experiments | repro | Seeded random numbers, stable hashes, run manifests, DAG→Python export, repro.lock, environment snapshots |
+| Reproducibility and experiments | build | Content-addressed incremental build system: pure-node DAG, content-hash cache keys, IndexedDB persistence, parallel wavefront scheduling, provenance and partial recompute |
 | Reproducibility and experiments | experiment | Run-record model and A/B parameter comparison (IndexedDB `runs` store, not written into .clproj) |
 | Reproducibility and experiments | lineage | File → run DAG lineage graph and Sugiyama-style layered layout |
 | Reproducibility and experiments | sweep | Expand SweepPlan into deterministic design points (full grid / list / Latin hypercube) and run sweeps |
@@ -1554,12 +1611,16 @@ The statistics kernel consumes ordinary numeric arrays, DataTable or Dataset and
 | descriptive | Mean, variance, standard deviation, median, quantiles, summary statistics, confidence interval for the mean (t-distribution critical value obtained with studentTInv) |
 | special | Special functions: incomplete gamma and beta functions, cumulative normal and t distributions and their inverses (reused by tests and power calculations) |
 | tests | One-sample, two-sample (Welch-corrected degrees of freedom) and paired t-tests, one-way ANOVA, Mann-Whitney U, chi-square independence test; structured results include statistic, p-value and degrees of freedom |
+| posthoc | Tukey HSD (Tukey–Kramer intervals for unequal group sizes) and Dunnett comparisons against a control; Studentized-range and Dunnett joint probabilities are evaluated by numerical integration rather than table look-ups |
+| nonparametric | Kruskal–Wallis H (tie correction and ε² effect size) with Dunn pairwise post-hoc comparisons (Bonferroni / BH) |
+| survival | Kaplan–Meier estimator (Greenwood SE, log–log 95% CI, median survival, risk-table fields) and the two-sample log-rank test (χ², p-value, hazard ratio with CI) |
+| psychometrics | Cronbach's α (with α-if-item-deleted, item–total and mean inter-item correlations), KMO sampling adequacy (overall and per item) and Bartlett's test of sphericity |
 | effect | Cohen's d effect size, Pearson and Spearman correlations |
 | correction | Bonferroni and Benjamini-Hochberg multiple-comparison corrections; p-values are cleaned first (non-finite values removed) |
 | power | Power analysis for two-sample t-tests |
 | narrative | Converts structured results from five major test families (t-tests, ANOVA, chi-square, correlation, linear regression) into publication-grade Chinese and English sentences; formats p-values by journal convention (`p < .001` as an inequality, others to three decimals without a leading zero), using neutral wording for nonsignificant results |
 
-Boundary inputs explicitly throw errors rather than silently returning wrong numbers: division by zero in Welch degrees of freedom, too few ANOVA groups, and unequal paired-test lengths produce structured errors. Statistics reach users through 14 `stats.*` Flow blocks, calls such as `summary` in the Block and Code Studio API, and report-builder and Figure Studio caption drafts—all point to the same implementation.
+Boundary inputs explicitly throw errors rather than silently returning wrong numbers: division by zero in Welch degrees of freedom, too few ANOVA groups, and unequal paired-test lengths produce structured errors. Statistics reach users through 23 `stats.*` Flow blocks, the **Data Analysis lab** (Tukey/Dunnett, Kruskal–Wallis + Dunn, Kaplan–Meier + log-rank, Cronbach's α / KMO / Bartlett, long/wide reshaping), calls such as `summary` in the Block and Code Studio API, and report-builder and Figure Studio caption drafts—all point to the same implementation. Block mode additionally ships 11 advanced-statistics blocks (Tukey, Dunnett, Kruskal–Wallis, nonlinear fit, Kaplan–Meier, log-rank, Cronbach's α, KMO, Bartlett, wide→long, long→wide) mapped onto `studio.tukeyHSD`, `studio.kaplanMeier` and the other Studio API methods; every block returns a `DataTable` that can flow straight into plotting.
 
 ### 7.3 Scientific binary I/O (src/core/io) {#三、科研二进制-i-o-src-core-io}
 
@@ -1689,8 +1750,11 @@ Signal capabilities in the signal-lab interface:
 | logistic | Logistic regression (IRLS iteratively reweighted least squares) |
 | ridge | Ridge regression, with K-fold cross-validation for parameter selection |
 | poly | Polynomial fitting |
+| nonlinear | Nonlinear least squares (Levenberg–Marquardt with a numerical Jacobian); built-in Michaelis–Menten, four-parameter dose–response, exponential decay, power, Gaussian peak and Arrhenius models, returning parameter SEs, 95% CIs, covariance, R²/AIC/BIC and residuals |
 | diagnostics | 2×2 residual diagnostics (residuals–fitted, QQ, scale–location, residuals–leverage) |
 | index | Unified fitting entry and result types |
+
+Fitting is available directly in the **Model Lab** (`/studio/model-lab`): OLS, logistic regression, ridge, polynomial and nonlinear least squares share the same target/predictor pickers, coefficient table, diagnostic plots and experiment-history recording; nonlinear curves and residual plots can be sent to Figure Studio in one click.
 
 **Bayesian inference · Inference Forge (src/core/inference)**
 
@@ -1721,7 +1785,8 @@ Modeling and inference in the research-tool interface:
 | cleaning | Cleaning wizard step model and engine: five serializable steps—type conversion, missing-value policy (delete / mean / median / zero / forward fill), outlier marking (IQR / z-score), deduplication, column renaming. Steps never rewrite input tables and support forward / backward / jump and “undo this step.” |
 | profiler | Single-pass streaming column profiles: numeric columns use Welford exact mean and variance plus reservoir sampling for quantiles and MAD; modified z-score (\|0.6745(x−median)/MAD\| > 3.5) counts outliers. Text columns use HyperLogLog for cardinality and Space-Saving for Top-K. Table-level Pearson / Spearman joint sampling and duplicate-rate estimates combine into a deterministic 0–100 quality score and issue list cached by content fingerprint. |
 | chunked | Row-window reading of large delimited files (csv / tsv / dat / xyz / txt), keeping one chunk rather than the whole file in the working set; other formats still use whole-file I/O |
-| sql | DuckDB-WASM engine lazy-loaded on first use; project files registered in DuckDB's virtual file system and exposed as tables; queries support timeout and AbortSignal, terminating the Worker and discarding the singleton on abort/timeout, then rebuilding on the next call |
+| sql | DuckDB-WASM engine lazy-loaded on first use; project files registered in DuckDB's virtual file system and exposed as tables; queries support timeout and AbortSignal, terminating the Worker and discarding the singleton on abort/timeout, then rebuilding on the next call; GB-scale files take the streaming dual-path import (see below) |
+| bigdata | GB-scale streaming pipeline: `csv-stream.ts` incremental CSV parser (RFC-4180 quoting / rows across chunks / streaming UTF-8 / delimiter detection), `stream-stats.ts` single-pass O(1)-memory statistics kernels (Welford fourth moments + Chan parallel merge, t-digest quantiles, HyperLogLog cardinality, online histogram, per-column ProfileBuilder), `arrow-batch.ts` CSV row batches → Apache Arrow columnar batches → DuckDB IPC bulk insert |
 | sanitize | Externally produced SVG is allowlist-sanitized (sanitizeSvg.ts) before rendering, removing scripts and event attributes |
 | validation | Composable validators `(value, path) => issues[]`: composition is ordinary function composition and schema is ordinary data; reusable, partially applicable and testable without React. Type validators skip null / undefined; combine with `required()` when required. |
 | errors | Structured error taxonomy and cause chains, `Result<T, E>` explicit error-value channel, retries with backoff and jitter plus cancellation, assertion guards, deduplicated error registry and bounded diagnostic ring, and global `error` / `unhandledrejection` capture |
@@ -1737,6 +1802,39 @@ Data profiling and cleaning in the research-tool interface:
 ![Data cleaning — reversible step wizard](../assets/screenshots/platform/laboratory/data-cleaning.png)
 
 *The cleaning wizard is driven by this section's cleaning kernel: type conversion, missing-value policy, IQR / z outlier marking, deduplication and column renaming can all advance / go back / be undone, and never rewrite the input table.*
+
+#### GB-scale data processing (src/core/bigdata + SQL workbench streaming import)
+
+The browser's memory boundary caps data scale: a ~4 GB WASM32 heap and finite tab memory quotas. This project turns the breakthrough zone (~2–10 GB) into a streaming pipeline where the data never enters memory as a whole; 50 GB+ exceeds browser capability (the domain of selfhost / native builds).
+
+**SQL workbench large-file import (dual path)**: CSV/TSV files above `LARGE_FILE_THRESHOLD_BYTES` (24 MB) no longer take the small-file path of reading full text into JS; `SqlEngine.registerLargeFile` takes over:
+
+1. **File-handle direct read (Chromium fast path)** — a `FileSystemFileHandle` from `showOpenFilePicker` is handed to DuckDB-WASM via `registerFileHandle(name, handle, BROWSER_FSACCESS, directIO)`; DuckDB reads the file directly inside WASM with its own memory budget and automatic disk spilling (`SET memory_limit='2GB'`), zero JS copies, one `read_csv_auto` statement to create the table.
+2. **Streaming Arrow fallback** — without handle support, `file.stream()` feeds chunks to the incremental CSV parser; the first 500 rows (`TYPE_SAMPLE_ROWS`) vote column types by majority and issue `CREATE TABLE`; every 32768 rows (`LARGE_FILE_BATCH_ROWS`) are built into an Apache Arrow columnar batch (Float64/Bool/Utf8 vectors) and pushed into DuckDB via `insertArrowFromIPCStream`. Peak JS memory holds one batch at a time, the UI never freezes, and progress is reported as `{phase, rows, bytes}`.
+
+**Streaming statistics kernels (O(1) memory / column)**: while importing, `ProfileBuilder` profiles each column in a single pass — numeric columns use Welford exact mean / variance / skewness / kurtosis (merging follows the Chan parallel-combination formulas, so batches computed in parallel combine exactly), quantiles use a t-digest (rank error ≤ 1/(2δ), tails kept as singleton centroids), cardinality uses HyperLogLog (~1 KiB / column at p=10), and an online histogram is accumulated. These kernels are data-scale independent and can in principle process unbounded rows.
+
+**Boundaries and error semantics**: JSON streaming import is unsupported (the user is asked to convert to CSV first); a failed import cleans up the half-built table, and a terminated engine instance is rebuilt automatically on the next call. Large files never enter the project `FileEntry` text store (that is the full-text registry); they exist only as DuckDB tables.
+
+#### Science build system (src/core/build)
+
+A classic DAG executor only answers “which nodes are dirty in this run?”, and that dirty set dies with the run. The build system switches to **content addressing**: every node is a pure function, and its cache key is `H(code fingerprint, params, upstream content keys, environment fingerprint)`. Identical content can be reused from last week, another device, or another project; any difference yields a different key, so a stale value is structurally unreachable.
+
+| Module | Responsibility |
+| --- | --- |
+| `hash.ts` | Streaming two-lane 32-bit FNV-1a mixer (effective 64-bit digest); numbers are always encoded explicitly little-endian via `DataView`, so digests match across platforms; `canonicalize` handles NaN / ±Infinity / -0 and order-insensitive Map / Set; `hashTable` / `hashDataset` cover content plus column names / types / units while ignoring table id, tags and provenance |
+| `plan.ts` | Serializable `BuildPlan` (id, kind, params, inputs, implementation fingerprint); Kahn layered topology, cycle detection with the real cycle path, duplicate / dangling-id validation, downstream impact closure `affectedBy` and upstream provenance `upstreamOf` |
+| `key.ts` | Four-component key (kind / params / upstream keys / environment) with `StepKeyBreakdown`; environment = app version + key-schema version + capability fingerprint; `volatileStepKey` for run-local results that must not be persisted |
+| `codec.ts` | `DataValue` ↔ JSON-safe structures: f32 / f64 / i32 / u32 written as typed little-endian bytes, pure-TS base64, string / boolean columns, Dataset axes and attrs; decoding restores real TypedArrays with a bit-identical content hash; `RenderedView` is a live runtime handle and is never persisted |
+| `cache.ts` | One `BuildCache` interface: bounded LRU memory store plus a **separate** IndexedDB database `ergalics-build-cache` (never touches the project schema or its migrations); `lastUsed` eviction, per-entry size cap, and automatic degradation to memory when persistence fails |
+| `engine.ts` | Layered parallel wavefront (concurrent within a layer, dependency-ordered across layers), hit decode / miss recompute, `markDirty` as run-local, downstream blocking on failure (configurable `stopOnError`), `AbortSignal` cancellation, and a per-step decision report (hit / computed / blocked / failed with the reason) |
+| `blockAdapter.ts` | `CompiledRegion` → `BuildPlan`, preserving `getInput` / `getParam` / GPU / storage / progress and node-status semantics; the executor source hash is the “code” component, while same-session function identity prevents a same-source/different-closure false hit |
+
+**Integration**: `blockStore.run()` no longer constructs a fresh `DagExecutor` per run; it reuses one `BuildEngine` whose cache survives runs and reloads. Canvas node status, `stop()` cancellation, compile diagnostics and the `FLOW_RUN_FINISHED` event keep their old semantics; the payload gains a `build` summary (total, cached, computed, blocked, failed, hit rate, plan fingerprint, environment fingerprint) that is also written into `RunRecord.params`.
+
+**Deliberate semantic fixes**: `markDirty()` used to rely on removing a node from the dirty set before execution, and its effect ended with the run. The build system interprets it as “this result has hidden / non-deterministic inputs”: the value is not persisted this run, any same-key entry is deleted, and consumers switch to a volatile key and recompute — strictly stronger than the old behaviour. `RenderedView` is never persisted. In Node test environments there is no `window`, so `blockStore` selects the memory cache, avoiding IndexedDB shims hanging under fake timers.
+
+**Acceptance** (`tests/build/`, 59 tests): a 10,000-node DAG computes fully and hits entirely on the second run; a parameter change recomputes only the affected sub-graph; 25 deterministic random-DAG property tests agree node-for-node with a cold cache and direct evaluation with zero stale values; TypedArray codec round-trips preserve the content hash; corrupt entries are treated as misses; cancellation, failure blocking, the concurrency limit and run-local branches are all covered.
 
 ### 7.11 Research workflows and delivery {#十一、科研工作流与交付}
 
@@ -1794,26 +1892,26 @@ Delivery and collaboration interfaces:
 - **Citation and archival**: `citation.ts` generates software citation and archival metadata; `gen-citation-cff.mjs` and `check-citation.mjs` maintain CITATION.cff.
 - **Performance benchmarks**: `runAllBenchmarks()` in `bench/` runs import / compute / render / memory key-path suites and returns structured results with environment information (Node version, platform, architecture, CPU model, date). `scripts/bench-run.mjs` runs them headlessly in Node, writes `bench-results.json`, and compares with `bench/baseline.json` (see article 08).
 
-These 54 subsystems and 42 root-level modules together form the product's scientific foundation: statistics, modeling and inference ensure professional results; I/O and data engineering provide open and trustworthy inputs; plots and multi-panel figures ensure publication-quality output; and reproducibility and delivery pipelines allow others to replay conclusions unchanged and receive them with a paper.
+These 59 subsystems and 45 root-level modules together form the product's scientific foundation: statistics, modeling and inference ensure professional results; I/O and data engineering provide open and trustworthy inputs; plots and multi-panel figures ensure publication-quality output; and reproducibility and delivery pipelines allow others to replay conclusions unchanged and receive them with a paper.
 
 ## Chapter 8 Testing and Quality Assurance
 
 ### 8.1 Unit tests (Vitest) {#一、单元测试-vitest}
 
-Run `npm test` (i.e. `vitest run`) for all unit tests. `npm run verify` runs type checking followed by unit tests and is the combined check the contribution guide requires to remain green.
+Run `pnpm test` (i.e. `vitest run`) for all unit tests. `pnpm run verify` runs type checking followed by unit tests and is the combined check the contribution guide requires to remain green.
 
-Test files are organized by topic under `tests/`: 147 sit in the root (plugin runtime and cross-cutting concerns) and 116 are grouped into one subdirectory per subsystem:
+Test files are organized by topic under `tests/`: 223 sit in the root (plugin runtime and cross-cutting concerns) and 260 are grouped into one subdirectory per subsystem:
 
 | Topic | File count | Coverage |
 | --- | --- | --- |
-| Plugin runtime and plugin families (root) | 147 | Built-in plugins; research / geophysics / environmental / biology / data plugins; structure and chemistry plugins; electromagnetic eigenvalues and fluid coupling; 3D visualization; plugin enhancements and defect regressions; sandbox and cspkg; file-format routing; Git adapter; GPU services and WASM; theme packs; i18n; accessibility and contrast; citation metadata; PWA, gallery, courses, cleaning, submission, storage and run records, app state stores. Also kernel unit tests for 32 plugins in the research-grade suite (chemistry: titration / reaction order / Turing patterns; physics: quantum solver / Ising / heat engine / diffusion / diffraction / trajectories; engineering: circuits / trusses / control; biology and environment: pharmacokinetics / Mendelian genetics / neurons / predator–prey; earth science: carbon dating / soil water / hydrology; math: Fourier / domain coloring / ODE fields; statistics: CLT / Markov / Zipf; economics and psychology: options / evolutionary games / signal detection theory / reaction time; astronomy and data: transit / Hertzsprung–Russell diagram / image processing). |
-| Editor and IR (editor/) | 16 | Shared IR validation and round trips, Blockly JSON ↔ IR, interpreter, JS and Python code generation, three-mode sync-threeway, block i18n, editor store, Studio API, code samples, and free three-language round trips pinned by `roundtrip-all-langs.test.ts` |
-| Block system (blocks/) | 13 | DataTable operations, block catalog and registry, compiler, executor, geometry, statistics blocks, file data, operators, visualization bridge, units |
-| Statistics kernel (stats/) | 7 | Descriptive statistics, hypothesis tests, multiple-comparison correction, effect sizes, power analysis, special functions, narrative rendering of results |
-| Platform core (core/) | 11 | Compute service and WGSL kernels, OPFS and migration, delimited-text parsing, VFS paths, Worker pool, workspace search |
+| Plugin runtime and plugin families (root) | 223 | Built-in plugins; research / geophysics / environmental / biology / data plugins; structure and chemistry plugins; electromagnetic eigenvalues and fluid coupling; 3D visualization; plugin enhancements and defect regressions; sandbox and cspkg; file-format routing; Git adapter; GPU services and WASM; theme packs; i18n; accessibility and contrast; citation metadata; PWA, gallery, courses, cleaning, submission, storage and run records, app state stores. Also kernel unit tests for 32 plugins in the research-grade suite (chemistry: titration / reaction order / Turing patterns; physics: quantum solver / Ising / heat engine / diffusion / diffraction / trajectories; engineering: circuits / trusses / control; biology and environment: pharmacokinetics / Mendelian genetics / neurons / predator–prey; earth science: carbon dating / soil water / hydrology; math: Fourier / domain coloring / ODE fields; statistics: CLT / Markov / Zipf; economics and psychology: options / evolutionary games / signal detection theory / reaction time; astronomy and data: transit / Hertzsprung–Russell diagram / image processing). |
+| Editor and IR (editor/) | 17 | Shared IR validation and round trips, Blockly JSON ↔ IR, interpreter, JS and Python code generation, three-mode sync-threeway, block i18n, editor store, Studio API, code samples, and free three-language round trips pinned by `roundtrip-all-langs.test.ts` |
+| Block system (blocks/) | 15 | DataTable operations, block catalog and registry, compiler, executor, geometry, statistics blocks, file data, operators, visualization bridge, units |
+| Statistics kernel (stats/) | 13 | Descriptive statistics, hypothesis tests, multiple-comparison correction, effect sizes, power analysis, special functions, narrative rendering of results |
+| Platform core (core/) | 31 | Compute service and WGSL kernels, OPFS and migration, delimited-text parsing, VFS paths, Worker pool, workspace search |
 | Stores (stores/) | 9 | project / notebook / experiment / chunk / block / aiPanel, project isolation, store orchestration, workbench session |
 | Numerical kernels (numerics/) | 5 | Interpolation, ODE integrators, optimization, root finding, sparse linear algebra |
-| Finite element (fem/) | 4 | Delaunay meshing, Poisson, heat conduction, elasticity |
+| Finite element (fem/) | 31 | Delaunay meshing, Poisson, heat conduction, elasticity |
 | Python runtime (pyodide/) | 4 | REPL commands, Studio variables, worker snippets, workspace files |
 | Terminal (terminal/) | 3 | Command continuation, terminal store, window geometry |
 | I/O (io/) | 4 | HDF5 / NetCDF / FITS / Zarr loaders and helpers |
@@ -1834,6 +1932,17 @@ Notable testing techniques:
 | Strict-mode pitfalls documented | `new Function` in strict mode cannot combine a `"use strict"` directive with default parameter values; the legacy sandbox therefore uses plain parameters and passes `undefined` explicitly. Such points that “look like style issues but are actually correctness issues” are recorded in test comments. |
 | Institutionalized regression cases | Fixed plugin defects become regression cases such as `pluginBugfixes`, and tests verify i18n keys are complete to avoid recurrence. |
 
+#### 8.1.1 Quality gates for the research plugins {#_1-1-research-plugin-quality-gates}
+
+A research plugin must not only work — it must be **numerically trustworthy**. Four dedicated gates cover every discipline:
+
+| Gate | File | Assertion |
+| --- | --- | --- |
+| Dead-parameter audit | `tests/research-params.test.ts` | Every parameter must move the output. A control that cannot move a number is a lie in the panel. Boolean controls are probed in both states, and a change in the warning text counts as an observable effect. |
+| Numerical robustness audit | `tests/research-numerical-audit.test.ts` | Every plugin is driven through its real path (load a table → compute → publish) with degenerate tables, constant columns, extreme magnitudes, duplicate rows and near-zero spread: it never throws, it never publishes ±∞, a problem is always disclosed (a NaN metric or a warning), and the same input always yields the same output. |
+| Reference-value checks | `tests/research-inference.test.ts`, `research-factors.test.ts`, `research-reliability.test.ts`, `research-timeseries.test.ts`, `research-proportions.test.ts` and others | t-distribution critical values, Wilson intervals, the Weibull maximum likelihood, factor analysis, time-series trends and more are compared against the theoretical result. |
+| Determinism | `tests/research-specs.test.ts` | Two runs on the same input must produce identical metrics. |
+
 ### 8.2 End-to-end tests (Playwright-core) {#二、端到端测试-playwright-core}
 
 Each script starts its own `vite preview` production preview (with exceptions for a few suites), drives a headless browser, and asserts real pixels and zero console errors:
@@ -1845,7 +1954,7 @@ Each script starts its own `vite preview` production preview (with exceptions fo
 | verify-fixes | 4177 | Auto-fit, unified monospace font, Run control switch, top-bar grouping |
 | verify-3d | 4199 | 3D point cloud in the host Three.js scene |
 | verify-plugins | 4198 | Mutual exclusion of 3D and 2D viewport visibility, contour rendering of a vortex field, scatter and tornado examples |
-| verify-webgpu | 4289 (dev server) | Two stages: `tests/e2e/webgpu.html` requests a real WebGPU device in headless Edge (SwiftShader software adapter), drives the native-core module interface (buffers, kernel compilation, dispatch, mapAsync readback) with real WGSL kernels from `src/core/wgsl.ts`, and compares GPU and CPU integrators for strict and boundary scenarios (tolerances 5e-3 and 0.02). It then loads the particles plugin and galaxy sample in the app, clicks “GPU 计算,” and asserts that the success notice reports the real engine and measured GPU time. |
+| verify-webgpu | 4289 (dev server) | Two stages: `tests/e2e/webgpu.html` requests a real WebGPU device in headless Edge (SwiftShader software adapter), drives the native-core module interface (buffers, kernel compilation, dispatch, mapAsync readback) with real WGSL kernels from `packages/sci-kernels/src/gpu/wgsl.ts`, and compares GPU and CPU integrators for strict and boundary scenarios (tolerances 5e-3 and 0.02). It then loads the particles plugin and galaxy sample in the app, clicks “GPU 计算,” and asserts that the success notice reports the real engine and measured GPU time. |
 | verify-block-mode | 4174 | Block mode: mode switching, compilation, execution, block-to-code synchronization |
 | verify-code-mode | 4175 | Monaco plus Pyodide: run Python, variable panel, console, plot canvas |
 | verify-lang-modes | 4176 | R / JS Code mode and cross-mode switching, R→JS translation, lossless Flow ⇄ Block ⇄ Code cycle |
@@ -1855,9 +1964,9 @@ Each script starts its own `vite preview` production preview (with exceptions fo
 | verify-r-runtime | Custom | Full webR runtime check: after entering Code mode and switching to R, the engine badge must change to the full-R label and a real R program must print to the console; on fallback, capture the original import error for the fallback notice |
 | verify-site | — | Merged deployment artifact integrity: a local static server probes each path; all 8 canonical paths return 200 and nonempty content |
 
-**Runner.** `npm run test:e2e` is `node scripts/e2e-run.mjs` and chains **11 suites**: `smoke-test`, `verify-ui`, `verify-fixes`, `verify-3d`, `verify-plugins`, `verify-webgpu`, `verify-block-mode`, `verify-code-mode`, `verify-ai-samples`, `verify-ai-training`, and `verify-research`. The runner has `--continue` semantics: if a suite fails it continues through the others, prints a pass / fail summary, and exits nonzero if any failed, replacing the old npm chain's stop-on-first-failure behavior. It also supports filtering by name (`node scripts/e2e-run.mjs smoke ui`) and `--parallel <n>` concurrency (the harness automatically yields to another port on conflicts).
+**Runner.** `pnpm run test:e2e` is `node scripts/e2e-run.mjs` and chains **11 suites**: `smoke-test`, `verify-ui`, `verify-fixes`, `verify-3d`, `verify-plugins`, `verify-webgpu`, `verify-block-mode`, `verify-code-mode`, `verify-ai-samples`, `verify-ai-training`, and `verify-research`. The runner has `--continue` semantics: if a suite fails it continues through the others, prints a pass / fail summary, and exits nonzero if any failed, replacing the old npm chain's stop-on-first-failure behavior. It also supports filtering by name (`node scripts/e2e-run.mjs smoke ui`) and `--parallel <n>` concurrency (the harness automatically yields to another port on conflicts).
 
-**Inside and outside the chain.** The three scripts not in the chain have separate entry points: `verify-lang-modes` depends on fully loading Monaco and Pyodide (slower); `verify-r-runtime` requires vendored webR artifacts; `npm run verify:site` checks merged deployment artifacts rather than a development preview (with `--merge`, it first runs `merge-deploy.mjs`, then serves `pages-out` locally and asserts that all 8 canonical paths—including the site root, favicon, `/app/` workbench, `/app/docs/` documentation site, and its deep pages—return 200 and nonempty content).
+**Inside and outside the chain.** The three scripts not in the chain have separate entry points: `verify-lang-modes` depends on fully loading Monaco and Pyodide (slower); `verify-r-runtime` requires vendored webR artifacts; `pnpm run verify:site` checks merged deployment artifacts rather than a development preview (with `--merge`, it first runs `merge-deploy.mjs`, then serves `pages-out` locally and asserts that all 8 canonical paths—including the site root, favicon, `/app/` workbench, `/app/docs/` documentation site, and its deep pages—return 200 and nonempty content).
 
 **Shared harness.** All suites use `scripts/_harness.mjs`, unifying three things formerly scattered in scripts and valid on only one machine as “resolve from the environment with reasonable defaults”: browser executable path (platform-specific candidates, Edge preferred and Chrome as fallback, with CI able to pin `CHROME_PATH`), screenshot directory (system temporary directory), and preview port (automatically select another if occupied). The harness also guarantees cleanup so failed assertions do not leak preview servers or browser processes.
 
@@ -1868,27 +1977,30 @@ The contribution guide requires new plugins or features to include an end-to-end
 Performance regressions use **baseline comparisons** rather than absolute thresholds, with separate baseline files per environment:
 
 - `runAllBenchmarks()` in `src/core/bench/` runs four key-path suites—import / GPU kernels / rendering frame rate / memory—and returns structured results with environment information (Node version, platform, architecture, CPU model, date).
-- `npm run bench` (`node --expose-gc scripts/bench-run.mjs && node scripts/bench-compare.mjs && node scripts/bench-report.mjs`) runs headlessly in Node and writes `bench-results.json`. `scripts/bench-compare.mjs` compares each metric to a baseline: `bench/baseline.json` targets developer machines, while `bench/baseline.<platform>-<arch>.json` (the repository already has `baseline.linux-x64.json` and `baseline.win32-x64.json`) targets CI because numbers on shared runners are not comparable to developer desktops. `scripts/bench-report.mjs` generates a single-file HTML report. CI uses `bench:ci` (both comparison and reporting include `--env-baseline`).
+- `pnpm run bench` (`node --expose-gc scripts/bench-run.mjs && node scripts/bench-compare.mjs && node scripts/bench-report.mjs`) runs headlessly in Node and writes `bench-results.json`. `scripts/bench-compare.mjs` compares each metric to a baseline: `bench/baseline.json` targets developer machines, while `bench/baseline.<platform>-<arch>.json` (the repository already has `baseline.linux-x64.json` and `baseline.win32-x64.json`) targets CI because numbers on shared runners are not comparable to developer desktops. `scripts/bench-report.mjs` generates a single-file HTML report. CI uses `bench:ci` (both comparison and reporting include `--env-baseline`).
 - On the first run in a new environment with no baseline, `bench-compare.mjs` records one and exits 0; the bench workflow commits that file back to the repository for future runs to enforce a real gate. Two **hardware-noise guards** re-record rather than falsely fail (the re-recorded file is **deliberately not committed** to avoid a commit on every run): ① the CPU model or Node version reported by the runner differs from the baseline; ② CPU/Node strings match, but ≥75% of throughput metrics regress in the same direction and all memory metrics remain level—a typical signature of the same CPU model moved to a different host (different microcode/firmware/load). Selective or mixed-direction real code regressions do not trigger the guard and still fail normally.
 - For size, `scripts/build-budget.mjs` analyzes build artifacts (`dist/`, or `pages-out/app/` after merged deployment) and gates against the root `budget-baseline.json` (FR-06).
 
-### 8.4 Continuous integration (5 workflows) {#四、持续集成-5-条工作流}
+### 8.4 Continuous integration (8 workflows) {#四、持续集成-8-条工作流}
 
 | Workflow | Trigger | Key steps and gates |
 | --- | --- | --- |
-| **ci** | Push to main, all PRs | Two jobs. `verify`: citation metadata check (FR-10) → `tsc --noEmit` → ESLint → `npm test` → generate WASM stub → `build:web` → performance budget (FR-06). `e2e-smoke`: after building, run the two fastest end-to-end suites with `e2e-run smoke ui` (runner-provided Chrome pinned through `CHROME_PATH`); the full suite remains local. Any failure makes CI red. |
-| **bench** | Push to main, Release publication | `npm run bench:ci` (run benchmarks + compare against environment baseline) → commit the environment baseline on first run (job has `contents: write`) → write results to job summary and upload an artifact; attach to the Release on publication (FR-23). |
+| **ci** | Push to main, all PRs | Two jobs. `verify`: citation metadata + i18n key checks → Turbo typecheck → ESLint → `pnpm test` → generate WASM stub → `build:web` → performance budget (FR-06). `e2e-smoke`: after building, run the two fastest end-to-end suites with `e2e-run smoke ui` (runner-provided Chrome pinned through `CHROME_PATH`); the full suite remains local. Any failure makes CI red. |
+| **bench** | Push to main, Release publication | `pnpm run bench:ci` (run benchmarks + compare against environment baseline) → commit the environment baseline on first run (job has `contents: write`) → write results to job summary and upload an artifact; attach to the Release on publication (FR-23). |
 | **security** | Push to main, PR, every Monday 03:00 UTC, manual | Three parallel jobs: OSSF Scorecards (v2.4.4, SARIF retained 30 days), SBOM generation (CycloneDX 1.5, generated from `package-lock.json` by a dependency-free Node script, retained 90 days), `npm audit` (**high / critical block merging**, with an `AUDIT_ALLOWLIST` exception mechanism requiring a reason and follow-up issue; exceptions become warnings). |
 | **release** | Push `v*` tag | build: generate WASM stub → `build:web` → generate `CITATION.cff` → package dist zip; archive: deposit with Zenodo and mint a DOI, **explicitly erroring with three configuration steps if `ZENODO_TOKEN` is missing** rather than silently skipping archival; release: publish a GitHub Release with zip, `CITATION.cff`, and DOI. |
 | **deploy** | Push to main, manual | Install Rust (`wasm32-unknown-unknown` target, cached) and `wasm-bindgen-cli 0.2.127` → `build:wasm` compiles real WASM → build workbench `app/` and official root site → `deploy:merge` combines artifacts → `verify-site` checks 8 canonical paths → publish GitHub Pages. |
+| **windows** | Push to main, manual, `workflow_call` from release | Reuse the built Web renderer → install `deploy/windows` dependencies → `windows-build.mjs --from-dist` → upload the unsigned NSIS installer. |
+| **linux** | Push to main, manual, `workflow_call` from release | Reuse the built Web renderer → install `deploy/linux` dependencies → `linux-build.mjs --from-dist` → upload AppImage + deb. |
+| **android** | Push to main, manual, `workflow_call` from release | Reuse the built Web renderer → JDK 21 + Android SDK → `android-build.mjs --from-dist` → upload the unsigned APK. |
 
 **CI has no Rust toolchain** (except deploy): other workflows' `dist` uses a module stub generated by `scripts/make-wasm-stub.mjs`, because `vite build` splits the dynamic import in `src/core/wasm.ts` into a separate chunk; only the chunk's existence is needed at build time, not the real kernel.
 
-**The build chain has built-in gates**: `npm run build` = `build:wasm` && `tsc --noEmit` && `vite build` && `build-docs`, stopping if any step fails. For frontend-only scenarios use `npm run build:web` (skips WASM compilation and starts with a stub).
+**The build chain has built-in gates**: `pnpm run build` = `build:wasm` → `turbo run typecheck` → `turbo run build --filter=@ergalics/studio` → `build-docs`, stopping if any step fails. For frontend-only scenarios use `pnpm run build:web` (skips WASM compilation and starts with a stub).
 
 ### 8.5 Engineering scripts {#五、工程脚本}
 
-The 41 engineering scripts under `scripts/` (40 `.mjs` + 1 `.py`, plus shared type declarations and benchmark run logs) fall into seven categories:
+The 57 engineering source files under `scripts/` (51 `.mjs` + 1 `.py` + 5 `.d.mts` declarations, plus benchmark run logs and a CSP policy) fall into seven categories:
 
 | Category | Scripts |
 | --- | --- |
@@ -1920,12 +2032,12 @@ Ergalics Studio is a pure front-end single-page application. Its only hard depen
 
 | Layer | Choice |
 | --- | --- |
-| UI | React 18, react-router-dom 7, Zustand 5 |
+| UI | React 19, react-router-dom 7, Zustand 5 |
 | Language | TypeScript 5.7 (strict) |
-| Build | Vite 6 + Vitest |
+| Build | Vite 8 + Vitest |
 | Visualization | Canvas / WebGL, Three.js, WGSL compute shaders |
 | Editors | Monaco Editor, Blockly 13 |
-| Runtimes | Pyodide (CPython), DuckDB-WASM, TensorFlow.js |
+| Runtimes | Pyodide (CPython), webR, DuckDB-WASM, TensorFlow.js |
 | Scientific I/O | h5wasm, netcdfjs, fitsjs, zarrita, parquet-wasm (with apache-arrow) |
 | Packaging | fflate, lz-string |
 | Native core | Rust (wasm32-unknown-unknown) + wasm-bindgen 0.2 |
@@ -1937,23 +2049,23 @@ Browsers need WebGPU / WebAssembly / Web Workers / IndexedDB. WebGPU and WASM ar
 ### 9.2 Install, run and build
 
 ```bash
-npm install          # dependencies
-npm run dev          # development server
-npm run build        # full build: WASM core → type check → bundle → docs site
-npm run build:web    # front-end only (skips Rust)
-npm run preview      # preview the production build
+pnpm install          # dependencies
+pnpm run dev          # development server
+pnpm run build        # full build: WASM core → typecheck → Studio → embed docs
+pnpm run build:web    # front-end only (skips Rust)
+pnpm run preview      # preview the production build
 ```
 
 Quality gates:
 
 ```bash
-npm test             # Vitest unit tests
-npm run verify       # tsc --noEmit + unit tests
-npm run test:e2e     # Playwright E2E suites (needs a local browser)
-npm run bench        # benchmarks against baselines
+pnpm test             # Vitest unit tests
+pnpm run verify       # Turbo typecheck + Vitest unit tests
+pnpm run test:e2e     # Playwright E2E suites (needs a local browser)
+pnpm run bench        # benchmarks against baselines
 ```
 
-`npm run build` is itself a gate: any failing step (WASM compile, type check, bundling, docs copy) aborts it. Type checking doubles as lint — the repository ships no extra lint rule set and relies on TypeScript strict mode instead.
+`pnpm run build` is itself a gate: any failing step (WASM compile, Turbo typecheck, bundling, docs build) aborts it. `pnpm run lint` runs ESLint followed by `turbo run typecheck`; TypeScript strict mode is enforced in every workspace.
 
 ### 9.3 Data formats
 
@@ -1971,12 +2083,11 @@ CSV / TSV / DAT / TXT / MD; XY and XYE spectra; JSON grids and XYZ point clouds;
 
 ### 9.5 Contributing
 
-Read ARCHITECTURE.md and REQUIREMENTS.md before changing code; new plugins or features need an end-to-end check; keep `npm run verify` green before committing. Fixed defects should become regression cases rather than one-off code edits.
+Read the root README, `CONTRIBUTING.md`, `AGENT-REQUIREMENTS.md` and the relevant `PLUGIN-*-REQUIREMENTS.md` before changing code; new plugins or features need an end-to-end check; keep `pnpm run verify` green before committing. Fixed defects should become regression cases rather than one-off code edits.
 
 ### 9.6 License
 
 MIT. Citation and archival metadata live in `CITATION.cff` (generated from package.json and checked in CI); tagged releases are archived to Zenodo with a DOI.
-
 ## Chapter 10 Technical Innovation
 
 ### 10.1 Technical innovations {#二、技术创新}
@@ -1995,17 +2106,18 @@ MIT. Citation and archival metadata live in `CITATION.cff` (generated from packa
 | --- | --- |
 | 01 Product Introduction | Review-oriented overview: positioning, innovation, feature map, application scenarios, open-source governance and long-term plan |
 | 02 System Architecture | Layered architecture, routing and page organisation, startup sequence, state management, rendering pipeline, directory and dependency rules |
-| 03 Plugin System | Plugin contract, the 245 built-in plugins (including 32 research-grade suite plugins), marketplace and two-level loading, cspkg sandbox and Ed25519 signing, file routing |
+| 03 Plugin System | Plugin contract, built-in plugins and research-grade suite plugins, marketplace and two-level loading, cspkg sandbox and Ed25519 signing, file routing |
 | 04 Four Working Modes | Standard, Flow, Block and Code, and lossless round trips through one shared IR |
-| 05 Research Toolset | One registry for 33 tools in seven groups, per-tool responsibilities, entry points and inter-tool flow |
-| 06 GPU Computing and Native Core | Native-core delivery and WebGPU / CPU fallback, the compute pipeline, 14 reusable WGSL kernels |
-| 07 Scientific Computing Subsystems | 54 subsystems: statistics, scientific binary I/O, publication plotting and figure composition, reproducibility, uncertainty, modeling and inference |
-| 08 Testing and Quality Assurance | Unit tests, E2E tests, performance baselines and size budgets, five CI workflows and engineering scripts |
+| 05 Research Toolset | One capability registry for research tools in seven groups plus industrial suites, per-tool responsibilities, entry points and inter-tool flow |
+| 06 GPU Computing and Native Core | Native-core delivery and WebGPU / CPU fallback, the compute pipeline, reusable WGSL kernels |
+| 07 Scientific Computing Subsystems | Statistics, scientific binary I/O, publication plotting and figure composition, reproducibility, uncertainty, modeling and inference |
+| 08 Testing and Quality Assurance | Unit tests, E2E tests, performance baselines and size budgets, CI workflows and engineering scripts |
 | Electromagnetic Resonance Eigensolver | Sparse Hermitian eigenvalues: Lanczos / LOBPCG / Jacobi-Davidson, MINRES shift-invert, certified residuals, 3D mode fields, Pyodide worker |
 | Fluid Bidirectional Coupling Solver | 1D pipe network ↔ 3D field coupling: multirate stepping, coarse–fine subcycling, forward and reverse boundary coupling, millisecond valve control |
-| Container Deployment Manual | One-command Docker orchestration and CLI reproduction of 26 verification assertions and benchmarks |
-| Application Scenario Library | 81 scenarios (79 detailed entries plus two screenshot indexes), each mapped to a real plugin or research tool |
-| 12 Plugin Catalog | Generated per-plugin table: id, Chinese and English names, description, discipline and autoload flag for all 245 plugins |
+| Container Deployment Manual | One-command Docker orchestration and CLI reproduction of verification assertions and benchmarks |
+| Application Scenario Library | Fine-grained scenarios, each mapped to a real plugin or research tool |
+| 12 Plugin Catalog | Generated per-plugin table: id, Chinese and English names, description, discipline and autoload flag |
+| 13 Usage Guide and Document Index | This page: stack, commands, data formats, sample assets, contributing and the document index |
 | Ergalics Studio (this document) | Complete technical summary assembled from the chapters above |
 | docs/guide (VitePress site) | User-facing documentation: introduction, architecture, mode guides, testing, roadmap, plugin development |
 
