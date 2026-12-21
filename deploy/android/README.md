@@ -1,6 +1,6 @@
 # Ergalics Studio — Android 打包
 
-本目录是 Android 端完整打包工程（不再是占位）。方案为 **Capacitor 8 + Android WebView**：
+本目录是 Android 端完整打包工程（不再是占位）。方案为 **Capacitor 9 + Android WebView**：
 把仓库根目录 `dist/` 里的同一份 Web 渲染层装进原生壳，出可安装的 APK。
 
 ## 为什么是 Capacitor
@@ -32,7 +32,7 @@ deploy/android/
 
 ## 前置条件
 
-- Node.js 22、npm 10
+- Node.js 24、npm 10（Capacitor 9 CLI 要求 Node ≥ 24；CI 在打包步骤单独切换）
 - JDK 21（`capacitor.build.gradle` 指定 Java 21 兼容级别）
 - Android SDK Platform 36 + Build Tools（`ANDROID_HOME` 或 `ANDROID_SDK_ROOT`）
 - 仅在本机打包时：进入本目录执行一次 `npm install`

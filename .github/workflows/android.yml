@@ -54,6 +54,13 @@ jobs:
       - name: Cache Gradle
         uses: gradle/actions/setup-gradle@v6
 
+      # Capacitor 9's CLI hard-fails on Node < 24. The shared web-build setup
+      # pins Node 22 for the renderer; override it only for the packaging steps.
+      - name: Setup Node 24 for Capacitor
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+
       - name: Install Android packaging deps
         run: npm ci --prefix deploy/android
 
