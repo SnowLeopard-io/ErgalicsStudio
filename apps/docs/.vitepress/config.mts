@@ -27,6 +27,7 @@ const TECHNICAL_TRANSLATIONS: Record<string, string> = {
   '10-fluid-bidirectional-coupling-solver-container-deployment.md': '10-流体双向耦合求解器-容器化部署手册.md',
   '11-application-scenario-library.md': '11-应用场景库.md',
   '12-plugin-catalog.md': '12-插件全表.md',
+  '13-compendium-usage-and-index.md': '13-合辑使用指南与索引.md',
   'ergalics-studio.md': 'Ergalics Studio.md',
 };
 const ZH_TO_EN_TRANSLATIONS = Object.fromEntries(
@@ -164,6 +165,7 @@ export default defineConfig({
               { text: '08 · 测试与质量保障', link: '/zh-CN/technical/08-测试与质量保障' },
               { text: '11 · 应用场景库', link: '/zh-CN/technical/11-应用场景库' },
               { text: '12 · 插件全表', link: '/zh-CN/technical/12-插件全表' },
+              { text: '13 · 使用指南与索引', link: '/zh-CN/technical/13-合辑使用指南与索引' },
             ],
           },
           {
@@ -252,6 +254,7 @@ export default defineConfig({
           { text: '08 · Testing and Quality Assurance', link: '/technical/08-testing-and-quality-assurance' },
           { text: '11 · Application Scenario Library', link: '/technical/11-application-scenario-library' },
           { text: '12 · Plugin Catalog', link: '/technical/12-plugin-catalog' },
+          { text: '13 · Usage Guide and Index', link: '/technical/13-compendium-usage-and-index' },
         ],
       },
       {
