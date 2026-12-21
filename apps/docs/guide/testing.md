@@ -7,11 +7,11 @@ afterthought: **unit tests** cover the core logic in a node environment, and
 ## Unit tests (Vitest)
 
 ```bash
-npm test           # vitest run
-npm run test:watch
+pnpm test           # vitest run
+pnpm run test:watch
 ```
 
-Environment: `node`. 263 test files, 4,078 tests (4,076 passing, 2 skipped):
+Environment: `node`. 483 test files, 5,864 tests (5,862 passing, 2 skipped):
 
 | Suite                  | Covers                                                     |
 | ---------------------- | ---------------------------------------------------------- |
@@ -46,7 +46,7 @@ Notable techniques:
 ## E2E suites (Playwright-core)
 
 ```bash
-npm run test:e2e
+pnpm run test:e2e
 ```
 
 Each suite boots a local server (`vite preview`, or the dev server for
@@ -70,7 +70,7 @@ and asserts real pixels + zero console errors:
 | `verify-research`| 4176 | research suite: runs / uncertainty / profiler / figures / supplement / notebook / lineage |
 
 `verify-lang-modes` (R/JS on the IR engine and mode round-trips),
-`verify-r-runtime` (webR runtime integrity) and `npm run verify:site`
+`verify-r-runtime` (webR runtime integrity) and `pnpm run verify:site`
 (merged-deploy path integrity) run separately.
 
 > If Edge or Chrome is not at a default path, point `BROWSER_PATH` (or
@@ -81,6 +81,6 @@ and asserts real pixels + zero console errors:
 ## Combined checks
 
 ```bash
-npm run verify       # typecheck + unit tests
-npm run build        # wasm + typecheck + production build
+pnpm run verify       # typecheck + unit tests
+pnpm run build        # wasm + typecheck + production build
 ```

@@ -55,7 +55,7 @@ These quirks cost real time when working on the crate — write them down:
 ## Rebuilding
 
 ```bash
-npm run build:wasm
+pnpm run build:wasm
 ```
 
 Requirements: the `wasm32-unknown-unknown` target and `wasm-bindgen-cli`
@@ -90,7 +90,7 @@ paths expose the same primitives:
 
 Plugins reach it as `api.gpu` and must check `available` — when WebGPU is
 absent, `api.gpu` is `undefined` and plugins fall back to CPU. Reusable WGSL
-templates live in `src/core/wgsl.ts` (particle integration, 3-D all-pairs
+templates live in `packages/sci-kernels/src/gpu/wgsl.ts` (particle integration, 3-D all-pairs
 N-body gravity, histogram, heatmap, point-cloud projection,
 lattice-Boltzmann collide/stream, wave leapfrog, matmul, FFT and k-means
 kernels, each with host-side pack/unpack helpers that mirror the kernel

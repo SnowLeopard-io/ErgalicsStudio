@@ -4,7 +4,7 @@
 
 *3D mode field after solving `cavity_small` (30 × 30) with block LOBPCG: spatial displacement surface for mode λ = 8.42e+0, with an Okabe-Ito diverging scale using vermilion for positive peaks and blue for negative troughs, on the rendering path described in 8.3.*
 
-The EM Eigensolver is a built-in plugin (`src/plugins/builtin/em-eigensolver/`, registered id `example.em-eigensolver`, category “physics simulation physics,” sandbox level `trusted`) solving **large sparse indefinite Hermitian matrix eigenvalue problems** `A x = λ x` obtained by FEM or MoM discretization in microwave devices, antennas, electromagnetic compatibility and photonic crystals. The host provides a parameter panel and solve report; an independent Web Worker runs the accompanying pure Python package `em_eigensolver` in Pyodide and renders spectra, true residuals, outer-iteration convergence traces and resonance mode fields to the canvas or a Three.js scene.
+The EM Eigensolver is a built-in plugin (`packages/plugins/src/builtin/em-eigensolver/`, registered id `example.em-eigensolver`, category “physics simulation physics,” sandbox level `trusted`) solving **large sparse indefinite Hermitian matrix eigenvalue problems** `A x = λ x` obtained by FEM or MoM discretization in microwave devices, antennas, electromagnetic compatibility and photonic crystals. The host provides a parameter panel and solve report; an independent Web Worker runs the accompanying pure Python package `em_eigensolver` in Pyodide and renders spectra, true residuals, outer-iteration convergence traces and resonance mode fields to the canvas or a Three.js scene.
 
 The solver uses no closed-source components: core algorithms are pure Python + NumPy; SciPy, when present, is used only for more mature sparse storage and vector kernels. The flow never constructs or densifies an `n × n` operator; the only dense decomposition acts on a projected matrix no larger than `basis_dim`.
 
@@ -184,7 +184,7 @@ The parallelism boundary must be stated accurately: **there is no MPI path**. Mu
 
 **Another independent MatVec optimization is block sparse multiplication** (`lobpcg.py::_mat_cols`): for operators accepting a 2D right-hand side, one `A @ X` (`X` is an `n × B` block) traverses CSR indices once, combining `B` single-column calls and avoiding repeated Python column extraction, stack frames and memory traffic. On CPython + SciPy with block width `B = 10`, measured pre-convergence speedup over per-column calls is 1.2–3.8× (about 2.4× at n = 1e4, 3.8× at n = 1e5; section 9.4). It does not change computational work, only matvec wall time per iteration. In the pure NumPy degraded backend (with scipy never loaded, such as tests deliberately blocking imports), a 2D `reduceat` block kernel was measured 1.1–1.8× slower than per-column, so that backend retains the per-column path; results are numerically identical.
 
-WebGPU: the host platform (`src/core/wgsl.ts` + `src/core/gpu-kernels.ts`) provides a CSR SpMV compute kernel (one thread per row, 6-binding layout, automatic CPU fallback) as a platform GPU asset alongside matmul/FFT/k-means/binning, fully covered by Vitest. The accurate public statement is: **the GPU SpMV kernel is implemented and exposed as an independent API, while the main solver loop remains on the CPU f64 precision path**. Python solving in Pyodide is synchronous and blocks the event loop, whereas WebGPU readback is asynchronous, making synchronous GPU delegation per matvec infeasible in the present architecture; the browser solve loop cannot currently use it. Python retains a general synchronous bridge hook (`csr.set_gpu_spmv`) for a future synchronous host; `SolverConfig.gpu_spmv` diagnostics report this boundary when enabled. Accordingly, there is no “fallback due to missing specific GPU hardware”: GPU is not a prerequisite and behavior is consistent across environments.
+WebGPU: the host platform (`packages/sci-kernels/src/gpu/wgsl.ts` + `src/core/gpu-kernels.ts`) provides a CSR SpMV compute kernel (one thread per row, 6-binding layout, automatic CPU fallback) as a platform GPU asset alongside matmul/FFT/k-means/binning, fully covered by Vitest. The accurate public statement is: **the GPU SpMV kernel is implemented and exposed as an independent API, while the main solver loop remains on the CPU f64 precision path**. Python solving in Pyodide is synchronous and blocks the event loop, whereas WebGPU readback is asynchronous, making synchronous GPU delegation per matvec infeasible in the present architecture; the browser solve loop cannot currently use it. Python retains a general synchronous bridge hook (`csr.set_gpu_spmv`) for a future synchronous host; `SolverConfig.gpu_spmv` diagnostics report this boundary when enabled. Accordingly, there is no “fallback due to missing specific GPU hardware”: GPU is not a prerequisite and behavior is consistent across environments.
 
 Online solving uses Pyodide (single-threaded WASM), subject to browser memory limits and network loading of kernel packages, and suits small/medium demonstrations; large solves around order 100,000 are recommended via local CLI.
 
@@ -368,7 +368,7 @@ Three environments use the same sample construction code, making benchmarks comp
 
 ```bash
 # 本地 CPython（SciPy 后端）
-cd src/plugins/builtin/em-eigensolver/python
+cd packages/plugins/src/builtin/em-eigensolver/python
 python -m em_eigensolver.cli --sample cluster_zero --sigma 0 --k 8 --verbose --out eigen.npz
 python -m em_eigensolver.cli --sample cavity_large --k 6 --config config.example.json --out large.npz
 
@@ -576,7 +576,7 @@ For the plugin the script runs, in order: `env` (locate usable python and read n
 Manual reproduction can also be performed step by step:
 
 ```bash
-cd src/plugins/builtin/em-eigensolver/python
+cd packages/plugins/src/builtin/em-eigensolver/python
 
 python -m em_eigensolver.cli --sample cavity_large --k 6 --out ./large.npz   # 样例矩阵单次求解（推荐极值路径，约 25 s；位移逆路径约 13 min，见 bench 归档）
 python tests/test_all.py                                                                    # 期望 ALL PASS
@@ -637,8 +637,8 @@ RESULT: PASS — em-eigensolver reproduces and match committed baselines
 | Deliverable | Location |
 | --- | --- |
 | One-command reproduction script | `scripts/repro-plugins.mjs` (`--only=em`) |
-| Numerical kernels + validation | `src/plugins/builtin/em-eigensolver/python/` |
-| Solution description | `src/plugins/builtin/em-eigensolver/SOLUTION.md` |
+| Numerical kernels + validation | `packages/plugins/src/builtin/em-eigensolver/python/` |
+| Solution description | `packages/plugins/src/builtin/em-eigensolver/SOLUTION.md` |
 | Reproduction baselines | `bench/em-eigensolver-validate.json` (validation), `bench/em-eigensolver-results.json` (performance), `bench/em-eigensolver-stress.json` (adversarial cases) |
 
 ## XII. Security and Compliance Design {#十二、安全与合规设计}

@@ -6,17 +6,17 @@ Ergalics Studio is a professional scientific computing workstation that runs ent
 
 - **A full-stack scientific computing workbench with zero browser-side installation.** From dragging in a CSV to view a plot, building dataflow pipelines, and assembling blocks to writing Python / R / JavaScript, the entire workflow runs in the web page and supports offline use.
 - **Local-first; data stays on the machine.** Projects and data live in browser IndexedDB / OPFS and can be exported as `.clproj` files for offline exchange; there is no cloud copy. A project is also a Git repository, with its version history kept locally.
-- **MIT open source.** All source code, 263 test files, and 5 CI workflows are publicly accessible; releases are archived through Zenodo and assigned a DOI.
+- **MIT open source.** All source code, 483 test files, and 8 CI workflows are publicly accessible; releases are archived through Zenodo and assigned a DOI.
 
 | Area | Current state |
 | --- | --- |
-| Built-in plugins | 245 (235 scientific and analysis plugins automatically loaded at startup, 10 fun tools loaded on demand), grouped into 19 disciplines |
+| Built-in plugins | 245 (234 scientific and analysis plugins automatically loaded at startup, 11 fun tools loaded on demand), grouped into 19 disciplines |
 | Research tools | 33, organized into seven groups: measurement and evaluation, modeling and inference, data and lineage, signals and records, reporting and reproduction, writing and publication, and toolbox |
 | Flow blocks | 63, covering data sources, transforms, filters, math, statistics, units, visualization and plotting |
 | Working modes | Four modes: Standard / Flow / Block / Code; the three scripted modes share one intermediate representation (IR) |
 | GPU kernels | 14 reusable WGSL compute kernels, each with a mathematically consistent CPU implementation |
 | Competition-grade solvers | 2: a sparse Hermitian eigensolver for matrices of order 100,000, and a 1D pipe-network–3D field bidirectional coupling solver |
-| Tests and CI | 4,076 passing unit tests (2 skipped without a GPU) in 263 test files, 14 end-to-end suites, and 5 CI workflows |
+| Tests and CI | 5,862 passing unit tests (2 skipped without a GPU) in 483 test files, 14 end-to-end suites, and 8 CI workflows |
 
 ![Electromagnetic resonance eigensolver: 3D mode field of a microwave cavity](../assets/screenshots/plugins/em-eigensolver/mode3d-cavity.png)
 
@@ -36,7 +36,7 @@ Ergalics Studio is a professional scientific computing workstation that runs ent
 
 ## III. Functional overview {#三、功能全景}
 
-The 245 built-in plugins are divided into 19 discipline groups (235 loaded at startup and 10 fun tools on demand); the complete per-plugin table is the generated [12 Plugin Catalog](./12-plugin-catalog):
+The 245 built-in plugins are divided into 19 discipline groups (234 loaded at startup and 11 fun tools on demand); the complete per-plugin table is the generated [12 Plugin Catalog](./12-plugin-catalog):
 
 | Discipline | Count | Representative plugins |
 | --- | --- | --- |
@@ -121,7 +121,7 @@ Scenario validation follows the principle that “each scenario corresponds to a
 ## V. Open-source governance and quality {#五、开源治理与质量}
 
 - **License and compliance.** MIT license; the security workflow scans dependencies for security issues and produces an SBOM. A script compares CITATION.cff author/license metadata with `package.json`; drift causes a nonzero exit and fails CI.
-- **Unit test coverage.** 263 test files and 4,078 unit tests (4,076 pass, 2 are skipped without a GPU); `npm run verify` combines strict `tsc --noEmit` type checking and all unit tests, and the contribution guide requires this combined check to remain green.
+- **Unit test coverage.** 483 test files and 5,864 unit tests (5,862 pass, 2 are skipped without a GPU); `pnpm run verify` runs Turbo typecheck (`tsc --noEmit`) and all unit tests, and the contribution guide requires this combined check to remain green.
 - **End-to-end.** Fourteen Playwright suites (1 smoke + 13 verify scripts) drive a real headless browser against a production preview, asserting real pixels and zero console errors.
 - **Five CI workflows.** ci (citation metadata, types, ESLint, unit tests, build, performance budget), bench (performance baselines), security (dependency security + SBOM), release (release archive, Zenodo DOI), deploy (build/deployment and site integrity checks).
 - **Environment-specific performance baseline files.** Performance and size are compared with baselines rather than fixed thresholds; baselines are stored in separate files by execution environment so noise on shared runners is not mistaken for a regression.
@@ -139,6 +139,6 @@ Scenario validation follows the principle that “each scenario corresponds to a
 ## VII. Running and obtaining the project {#七、运行与获取}
 
 - Online demo: GitHub Pages (see the badge link in the repository README); open and use.
-- Local development: run `npm install`, then `npm run dev`; `npm run build:web` performs a web-only build (the native core is delivered as Rust source, the browser build artifact is a placeholder stub, and runtime computation is entirely handled by WebGPU / CPU); `npm run build` is the full build.
-- Quality checks: `npm test` runs unit tests, `npm run verify` runs strict `tsc --noEmit` type checking followed by unit tests, and `npm run test:e2e` runs the end-to-end suites.
+- Local development: run `pnpm install`, then `pnpm run dev`; `pnpm run build:web` performs a web-only build (the native core is delivered as Rust source, the browser build artifact is a placeholder stub, and runtime computation is entirely handled by WebGPU / CPU); `pnpm run build` is the full build.
+- Quality checks: `pnpm test` runs unit tests, `pnpm run verify` runs Turbo typecheck followed by unit tests, and `pnpm run test:e2e` runs the end-to-end suites.
 - Open-source license: MIT; contributions through Issues and Pull Requests are welcome.

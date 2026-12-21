@@ -8,7 +8,7 @@ This section is the engineering reference for Ergalics Studio. Each chapter is m
 | [02 · System Architecture](./02-system-architecture) | Layering, routing, startup sequence, state, rendering pipeline and directory rules |
 | [03 · Plugin System](./03-plugin-system) | Plugin contract, lifecycle, packaging and sandbox; registry overview with screenshots |
 | [04 · Four Working Modes](./04-four-working-modes) | Standard, Flow, Block and Code, and lossless conversion through one IR |
-| [05 · Research Toolset](./05-research-toolset) | 33 tools in seven groups, their responsibilities and entry points |
+| [05 · Research Toolset](./05-research-toolset) | 37 research tools in seven groups, plus 14 industrial capability suites |
 | [06 · GPU Computing and Native Core](./06-gpu-computing-and-native-core) | WebGPU / CPU fallback, compute pipeline and the 14 WGSL kernels |
 | [07 · Scientific Computing Subsystems](./07-scientific-computing-subsystems) | The 56 `src/core` subsystems and 42 root modules |
 | [08 · Testing and Quality Assurance](./08-testing-and-quality-assurance) | Unit and E2E tests, benchmarks, size budgets and CI |

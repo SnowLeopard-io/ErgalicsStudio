@@ -4,7 +4,7 @@
 
 *3D field voxels in steady choked Case A: the 1D pipe network injects outflow into the 3D field through the x0 face (forward coupling), and the plume develops along +x toward the outflow face; the outflow face feeds mean back pressure back to the network (reverse coupling)—the spatial form of bidirectional coupling.*
 
-The Fluid-CFD Coupler is a built-in plugin (`src/plugins/builtin/fluid-cfd-coupler/`, registered id `example.fluid-cfd-coupler`, category “physics simulation physics,” sandbox level `trusted`) coupling a **coarse-timescale 1D pipe/nozzle network** with a **fine-timescale 3D incompressible Navier–Stokes field solver**. Under millisecond valve control, the network injects outflow into the 3D field as mass, momentum and enthalpy sources; the field solver feeds the physically derived mean outlet back pressure back to the network nozzle, forming genuine **bidirectional coupling**. The host provides a parameter panel and four views (coupling time series, validation + tradeoff curves, 3D field voxels with two-channel temperature/velocity playback, and export to Figure Studio). A separate Web Worker runs the accompanying pure Python package `fluid_cfd` in Pyodide; deterministic scientific fields from the same solver core agree with the local CLI (wall-clock quantities such as latency depend on the machine and use soft tolerances across environments).
+The Fluid-CFD Coupler is a built-in plugin (`packages/plugins/src/builtin/fluid-cfd-coupler/`, registered id `example.fluid-cfd-coupler`, category “physics simulation physics,” sandbox level `trusted`) coupling a **coarse-timescale 1D pipe/nozzle network** with a **fine-timescale 3D incompressible Navier–Stokes field solver**. Under millisecond valve control, the network injects outflow into the 3D field as mass, momentum and enthalpy sources; the field solver feeds the physically derived mean outlet back pressure back to the network nozzle, forming genuine **bidirectional coupling**. The host provides a parameter panel and four views (coupling time series, validation + tradeoff curves, 3D field voxels with two-channel temperature/velocity playback, and export to Figure Studio). A separate Web Worker runs the accompanying pure Python package `fluid_cfd` in Pyodide; deterministic scientific fields from the same solver core agree with the local CLI (wall-clock quantities such as latency depend on the machine and use soft tolerances across environments).
 
 The solver needs no closed-source components: the core is pure Python + NumPy without network calls; no dense matrices are constructed during coupling, and both solvers advance vectorized NumPy arrays.
 
@@ -428,7 +428,7 @@ Deviation is nearly invariant to nozzle parameters and increases monotonically w
 
 ```bash
 # 本地 CPython（同一求解核心）
-cd src/plugins/builtin/fluid-cfd-coupler/python
+cd packages/plugins/src/builtin/fluid-cfd-coupler/python
 python -m pytest 2>/dev/null || python run_tests.py          # 运行测试套件
 python benchmarks/bench_coupling.py ../../../../../bench/fluid-cfd-results.json
 
@@ -475,7 +475,7 @@ The script executes `env` (locate Python, read numpy / scipy versions) → `test
 Manual reproduction can also be done step by step:
 
 ```bash
-cd src/plugins/builtin/fluid-cfd-coupler/python
+cd packages/plugins/src/builtin/fluid-cfd-coupler/python
 
 python -m fluid_cfd.driver verify              # Case A/B/C/D + 亚临界曲线 + 权衡 + 敏感性
 python run_tests.py                            # 期望 26 passed, 0 failed
@@ -534,8 +534,8 @@ RESULT: PASS — fluid-cfd-coupler reproduces and match committed baselines
 | Deliverable | Location |
 | --- | --- |
 | One-command reproduction script | `scripts/repro-plugins.mjs` (`--only=fluid`) |
-| Numerical kernel + validation | `src/plugins/builtin/fluid-cfd-coupler/python/` (26 tests) |
-| Solution description | `src/plugins/builtin/fluid-cfd-coupler/SOLUTION.md` |
+| Numerical kernel + validation | `packages/plugins/src/builtin/fluid-cfd-coupler/python/` (26 tests) |
+| Solution description | `packages/plugins/src/builtin/fluid-cfd-coupler/SOLUTION.md` |
 | Reproduction baseline | `bench/fluid-cfd-results.json` |
 
 ## XII. Security and compliance design {#十二、安全与合规设计}

@@ -1,6 +1,6 @@
 # 05 Research Toolset
 
-The workbench (article 04) solves the problem of “turning data into a plot,” but a complete research workflow goes much further: data must first be examined and cleaned, models fitted and compared, and results delivered in a package that locks the environment and can be rerun by someone else. Ergalics Studio provides these stages as the **research toolset**: 33 standalone tools, organized into seven groups under the `/studio/:toolId` route. When selected from the launcher they open **embedded in the workbench central area** by default through `openToolEmbedded` (the right panel introduces the suite); standalone full pages remain accessible through the right panel's “独立页面打开” action and `/studio/<id>` deep links.
+The workbench (article 04) solves the problem of “turning data into a plot,” but a complete research workflow goes much further: data must first be examined and cleaned, models fitted and compared, and results delivered in a package that locks the environment and can be rerun by someone else. Ergalics Studio provides these stages as the **research toolset**: 37 standalone research tools in seven groups, plus 14 industrial capability suites, under the `/studio/:toolId` route. When selected from the launcher they open **embedded in the workbench central area** by default through `openToolEmbedded` (the right panel introduces the suite); standalone full pages remain accessible through the right panel's “独立页面打开” action and `/studio/<id>` deep links.
 
 The toolset and workbench share the same foundation: the same `.clproj` project, data files, `src/core` kernels, and plugin rendering path. They differ only in interface: the workbench is a general-purpose plugin canvas (modular shell plus parameter panel), while the toolset provides **task-oriented tool pages**, each taking one research task through to completion.
 
@@ -8,21 +8,21 @@ The toolset and workbench share the same foundation: the same `.clproj` project,
 | --- | --- | --- |
 | Entry | `/workbench` | `/studio/<toolId>` or an embedded workbench tab |
 | Form | Modular shell + parameter panel, with freely switchable plugins | Task-oriented pages, each with a clear research goal |
-| Organization | By plugin (245; see article 03) | By discipline (7 groups, 33 tools) |
+| Organization | By plugin (245; see article 03) | By discipline (7 research groups, 37 tools; 14 industrial suites) |
 | Data | Project data files + drag-to-route | Reuses the same project data files |
 | Modes | Standard / Flow / Block / Code (see article 04) | No mode switching; pages have their own interactions |
 | Suitable for | Exploration, “which plugin should I use?” | Delivery, “which step must I complete?” |
 
 ## I. Unified registry {#一、统一注册表}
 
-`src/pages/research/toolRegistry.ts` is the toolset's **single source of truth**: each standalone research interface is declared once and consumed by the `/studio` route, top-bar launcher, and welcome-page launch grid. Adding a tool costs “one registry record + two i18n keys for title and description”; no routing, navigation, or launcher changes are required.
+`src/core/capabilities/builtins.ts` is the **single source of truth**: every suite declares a capability with a `ui` facet, and `src/pages/research/toolRegistry.ts` is now a view over `capabilityRegistry`, consumed by the `/studio` route, top-bar launcher, welcome-page grid and agent tools. Adding a tool costs “one `suite(...)` descriptor + two i18n keys for title and description”; no routing, navigation, or launcher changes are required.
 
 ```mermaid
 flowchart TD
-    R["toolRegistry.ts<br/>RESEARCH_TOOLS（33 条）"]
-    R --> A["App.tsx：/studio/:toolId 单条路由<br/>+ 33 条旧路径重定向"]
+    R["capabilities/builtins.ts<br/>SUITE_CAPABILITIES（51 条）"]
+    R --> A["toolRegistry.ts：RESEARCH_TOOLS 视图<br/>37 科研 + 14 工业"]
     R --> B["顶栏启动器 ResearchLauncher<br/>最近使用 + 分组 + 搜索"]
-    R --> C["欢迎页启动网格 ToolGrid<br/>GRID_TOOLS（32 个）"]
+    R --> C["欢迎页启动网格 ToolGrid<br/>GRID_TOOLS（36 个）"]
     A --> D["StudioToolPage<br/>Suspense 骨架 · 项目门禁"]
     D --> E["ToolShell 统一外壳<br/>返回 · 图标名称 · 语言主题 · StatusBar"]
     E --> F["lazy 加载的工具页面"]
@@ -43,27 +43,29 @@ Fields of a `ResearchTool` record:
 | `requireProject` | Whether to render the `EmptyProject` gate when no project is active (default no) |
 | `component` | Page component wrapped in `React.lazy`, one separate chunk per tool |
 
-Related exports: `GRID_GROUPS` (display order of seven groups), `GRID_TOOLS` (the grid subset, 33 minus 1 = **32**), `getTool(id)`, `TOOLS_BY_LEGACY_PATH`, and `openToolEmbedded` (open the tool in the central canvas of Standard mode: switch to Standard, record the embedded tool id in appStore, and navigate to `/workbench` if needed).
+Related exports: `GRID_GROUPS` (display order of seven groups), `GRID_TOOLS` (the grid subset, 37 minus 1 = **36**), `getTool(id)`, `TOOLS_BY_LEGACY_PATH`, and `openToolEmbedded` (open the tool in the central canvas of Standard mode: switch to Standard, record the embedded tool id in appStore, and navigate to `/workbench` if needed).
 
-**Routing.** `App.tsx` declares only six explicit routes: `/` (welcome), `/workbench`, `/studio/:toolId` (all research tools), `/settings`, `/plugin/:pluginId`, and `/share/:payload`; everything else falls back to welcome. Redirects for 33 legacy paths are **generated automatically** from `RESEARCH_TOOLS` at module load, so their number always matches the registry and no manually maintained redirect table exists. The app uses `HashRouter`, so deep links look like `#/studio/uncertainty`.
+**Routing.** `App.tsx` declares only six explicit routes: `/` (welcome), `/workbench`, `/studio/:toolId` (all research tools), `/settings`, `/plugin/:pluginId`, and `/share/:payload`; everything else falls back to welcome. Redirects for 51 legacy paths are **generated automatically** from `RESEARCH_TOOLS` at module load, so their number always matches the registry and no manually maintained redirect table exists. The app uses `HashRouter`, so deep links look like `#/studio/uncertainty`.
 
 **Project gate.** `StudioToolPage` does three things: provide a `Suspense` skeleton for lazy pages; restore the most recent project **once** on deep links or cold starts (matching the workbench); and, for tools declaring `requireProject`, render `EmptyProject` with explicit “new / open” actions when no project is active, instead of automatically creating an empty project and surprising users arriving through deep links. An unknown `toolId` renders `EmptyState` (“tool does not exist”), rather than a blank page or error.
 
 **Shell.** All tool pages share `ToolShell`: the top has a return-to-workbench action, tool icon and name (with an optional tool-specific action area on the right), plus settings, language, and theme controls; the body contains the tool's content (centered column, page-level scrolling); the bottom uses the same persistent `StatusBar` as the workbench, showing GPU / WASM / storage status and frame rate. Tabs embedded in the workbench central area are determined by route and render only the tool body and a compact action bar (the workbench supplies the top and status bars), for a consistent experience. Visiting a tool page itself counts as recent use for launcher ordering.
 
-## II. 33 tools in seven groups {#二、七个分组的-33-个工具}
+## II. 37 tools in seven groups {#二、七个分组的-37-个工具}
 
 The discipline groups are mutually exclusive and exhaustive. The following is the complete registry list (names and purposes are taken from the actually published Chinese i18n text):
 
 | Group | Tool id | Name | Route | Purpose | Requires project |
 | --- | --- | --- | --- | --- | --- |
-| **Measurement and evaluation** (2) | `uncertainty` | Uncertainty suite | `/studio/uncertainty` | Bootstrap / Monte Carlo propagation / MCMC confidence intervals and convergence diagnostics | |
+| **Measurement and evaluation** (3) | `uncertainty` | Uncertainty suite | `/studio/uncertainty` | Bootstrap / Monte Carlo propagation / MCMC confidence intervals and convergence diagnostics | |
 | | `profiler` | Data profiler | `/studio/profiler` | Column profiling, correlation matrix, quality score and issue list | |
-| **Modeling and inference** (4) | `model-lab` | Model workbench | `/studio/model-lab` | OLS / logistic / ridge / polynomial regression + coefficient tables + residual diagnostics | |
+| | `performance` | Performance | `/studio/performance` | Frame / GPU / memory / data-scale monitoring with warnings | |
+| **Modeling and inference** (5) | `model-lab` | Model workbench | `/studio/model-lab` | OLS / logistic / ridge / polynomial regression + coefficient tables + residual diagnostics | |
 | | `inference` | Bayesian inference | `/studio/inference` | HMC/NUTS Bayesian inference + WAIC/LOO/PPC | |
 | | `model-inference` | Model inference | `/studio/model-inference` | In-browser WebGPU inference for ONNX models | |
 | | `sweeps` | Parameter sweeps | `/studio/sweeps` | Grid / list / Latin hypercube sweeps + response surface | ● |
-| **Data and lineage** (9) | `sql` | SQL data workbench | `/studio/sql` | Run DuckDB-WASM SQL directly against project data files | ● |
+| | `causal-lab` | Causal lab | `/studio/causal-lab` | Causal graph identification, do-calculus queries and effect estimation | |
+| **Data and lineage** (8) | `sql` | SQL data workbench | `/studio/sql` | Run DuckDB-WASM SQL directly against project data files | ● |
 | | `lineage` | Data lineage | `/studio/lineage` | File → run DAG lineage graph | |
 | | `etl` | ETL pipeline | `/studio/etl` | Immutable filter / map / join / group / pivot steps with per-step statistics, exporting pandas, dplyr or SQL | |
 | | `schema` | Schema inspector | `/studio/schema` | Column typing, regex fingerprints, key and dependency candidates, JSON Schema export and drift checks | |
@@ -71,7 +73,6 @@ The discipline groups are mutually exclusive and exhaustive. The following is th
 | | `figures` | Figure workbench | `/studio/figures` | Figure Studio publication-grade multi-panel figures | ● |
 | | `analysis` | Data analysis | `/studio/analysis` | Quick plots + descriptive statistics + t / Mann–Whitney tests | |
 | | `cleaning` | Data cleaning wizard | `/studio/cleaning` | Guided table transformation, cleaning, and deduplication | ● |
-| | `files` | File explorer | `/studio/files` | Browse directories and file contents in the project workspace VFS | ● |
 | **Signals and records** (3) | `signal` | Signal lab | `/studio/signal` | FFT / Welch PSD / window functions / Savitzky–Golay / ACF-PACF / seasonal decomposition | ● |
 | | `notebook` | Notebook | `/studio/notebook` | Reproducible experiment records with Markdown + Python cells | ● |
 | | `runs` | Experiment records | `/studio/runs` | Run history ledger, automatic recording, and A/B comparison | |
@@ -84,14 +85,17 @@ The discipline groups are mutually exclusive and exhaustive. The following is th
 | | `citation-manager` | Citation manager | `/studio/citation-manager` | BibTeX parsing and deduplication, DOI metadata resolution, citation styles and CITATION.cff | ● |
 | | `collab-notebook` | Collaborative notebook | `/studio/collab-notebook` | Serverless RGA CRDT text with BroadcastChannel sync between tabs | ● |
 | | `preprint` | Preprint packaging | `/studio/preprint` | arXiv-ready ZIP: main .tex, bibliography, figures, repro.lock, badge and CITATION.cff | ● |
-| **Toolbox** (6) | `unit-convert` | Unit conversion | `/studio/unit-convert` | Convert units for common physical dimensions | |
+| **Toolbox** (9) | `unit-convert` | Unit conversion | `/studio/unit-convert` | Convert units for common physical dimensions | |
 | | `calc` | Calculator | `/studio/calc` | Scientific calculator | |
 | | `format-convert` | Format conversion | `/studio/format-convert` | Convert data file formats | |
 | | `sigfig` | Significant figures | `/studio/sigfig` | Round and represent significant figures | |
 | | `molar-mass` | Molar mass | `/studio/molar-mass` | Calculate molar mass from chemical formulas | |
 | | `quick-stats` | Quick statistics | `/studio/quick-stats` | Paste-and-calculate descriptive statistics | |
+| | `base-convert` | Base converter | `/studio/base-convert` | Convert between binary, decimal, hexadecimal and arbitrary bases | |
+| | `periodic-table` | Periodic table | `/studio/periodic-table` | Browse element data and properties | |
+| | `world-clock` | World clock | `/studio/world-clock` | Compare current time across time zones | |
 
-Total: measurement and evaluation 2 + modeling and inference 4 + data and lineage 9 + signals and records 3 + reporting and reproduction 5 + writing and publication 4 + toolbox 6 = **33**. Thirteen require a project (`sweeps`, `sql`, `figures`, `signal`, `notebook`, `report`, `course`, `cleaning`, `files`, `latex-editor`, `citation-manager`, `collab-notebook`, `preprint`). `analysis` is excluded from the launch grid (`inGrid: false`) because it also has a separate workbench top-bar button, avoiding duplicate entries, so the grid shows 32 tools. All six toolbox tools work without a project.
+Total: measurement and evaluation 3 + modeling and inference 5 + data and lineage 8 + signals and records 3 + reporting and reproduction 5 + writing and publication 4 + toolbox 9 = **37**. Twelve require a project (`sweeps`, `sql`, `figures`, `signal`, `notebook`, `report`, `course`, `cleaning`, `latex-editor`, `citation-manager`, `collab-notebook`, `preprint`). `analysis` is excluded from the launch grid (`inGrid: false`) because it also has a separate workbench top-bar button, avoiding duplicate entries, so the grid shows 36 tools. All nine toolbox tools work without a project. The 14 industrial suites are registered in the same capability registry but surfaced in the industrial sidebar.
 
 ### 2.1 Measurement and evaluation {#_2-1-测量与评估}
 
@@ -106,6 +110,8 @@ Total: measurement and evaluation 2 + modeling and inference 4 + data and lineag
 ![Data profiler: correlation matrix and column quality report](../assets/screenshots/platform/laboratory/data-profiler.png)
 
 *The data profiler produces a correlation matrix, column histograms and missing-value statistics for a CSV, combining them into a deterministic 0–100 quality score and issue list.*
+
+- **Performance (`performance`)** keeps the FPS / frame-time / GPU / memory / data-scale monitor available as a full tool page, so the same warnings seen in the workbench status bar can be inspected in detail.
 
 ### 2.2 Modeling and inference {#_2-2-建模与推断}
 
@@ -132,6 +138,8 @@ Total: measurement and evaluation 2 + modeling and inference 4 + data and lineag
 ![Parameter sweeps: sweep plan configuration](../assets/screenshots/platform/laboratory/parameter-sweeps.png)
 
 *Parameter sweeps expand plans into deterministic design points (full grid / Latin hypercube stratified sampling by dimension); the response surface can be viewed after execution.*
+
+- **Causal lab (`causal-lab`)** builds causal graphs, runs identification queries and estimates effects inside the same project context as the statistical tools.
 
 ### 2.3 Data and lineage {#_2-3-数据与谱系}
 
@@ -246,6 +254,10 @@ Six lightweight tools, none requiring an open project, cover common small resear
 
 *Quick statistics computes mean, SD and confidence intervals from a pasted column.*
 
+- **Base converter (`base-convert`)** converts between binary, decimal, hexadecimal and arbitrary bases.
+- **Periodic table (`periodic-table`)** browses element data and derived properties.
+- **World clock (`world-clock`)** compares the current time across time zones.
+
 ## III. Entry points and navigation {#三、入口与导航}
 
 The same registry drives several entry points with consistent behavior:
@@ -262,7 +274,7 @@ Recent use is maintained by `src/core/recentTools.ts` in localStorage (key `erga
 
 ## IV. Flow between tools {#四、工具之间的流转}
 
-Tools are separate pages, but **not islands**. They collaborate through four shared channels, which is the practical reason for placing all 33 capabilities under one registry:
+Tools are separate pages, but **not islands**. They collaborate through four shared channels, which is the practical reason for placing all 51 capability suites under one registry:
 
 ```mermaid
 flowchart LR
@@ -330,6 +342,6 @@ Under the tool pages is a set of domain kernels (`src/core/`) decoupled from spe
 
 ## VI. Summary {#六、小结}
 
-The 33 tools cover the entire path from data ingestion to paper delivery: **measurement and evaluation** answers “how certain is the result”; **modeling and inference** asks “what conclusion does the data support”; **data and lineage** asks “where did the data come from and what changed”; **signals and records** asks “was the process fully recorded”; **reporting and reproduction** asks “can someone else rerun it unchanged”; **writing and publication** turns results into a manuscript and an arXiv-ready package; and the **toolbox** handles common small tasks such as unit conversion, rounding and quick lookup. They share the same project, data files, `src/core` kernels and plugin rendering path, so context is preserved when moving from workbench to toolset or back.
+The 37 tools cover the entire path from data ingestion to paper delivery: **measurement and evaluation** answers “how certain is the result”; **modeling and inference** asks “what conclusion does the data support”; **data and lineage** asks “where did the data come from and what changed”; **signals and records** asks “was the process fully recorded”; **reporting and reproduction** asks “can someone else rerun it unchanged”; **writing and publication** turns results into a manuscript and an arXiv-ready package; and the **toolbox** handles common small tasks such as unit conversion, rounding and quick lookup. They share the same project, data files, `src/core` kernels and plugin rendering path, so context is preserved when moving from workbench to toolset or back.
 
 For the algorithmic kernels, dependencies and export formats behind each tool, see article 07, *Scientific Computing Subsystems*. For how testing and gates constrain the run-record, lineage and reproduction chain, see article 08, *Testing and Quality Assurance*.

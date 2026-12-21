@@ -40,13 +40,13 @@ features:
     details: "Rust 核心使用实际的绑定组布局编译 WGSL 内核、调度工作组并报告着色器诊断信息。"
   - icon: { svg: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M9 3h6l1 4-3.5 3.5L9 7z"/><path d="M10 8.5V5"/><path d="M5.5 21 10 15.5l2-3.4 2 3.4L18.5 21z"/></svg>' }
     title: 为测试而设计
-    details: "263 个测试文件中的 4078 个单元测试（Vitest；4076 通过、2 个跳过），以及 Playwright 端到端测试套件，均已接入 npm 脚本和 CI。"
+    details: "483 个测试文件中的 5864 个单元测试（Vitest；5862 通过、2 个跳过），以及 Playwright 端到端测试套件，均已接入 pnpm 脚本和 CI。"
   - icon: { svg: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.5 2.6 3.8 5.8 3.8 9S14.5 18.4 12 21M12 3c-2.5 2.6-3.8 5.8-3.8 9S9.5 18.4 12 21"/></svg>' }
     title: 国际化与主题
-    details: "支持响应式中英文切换（积木模式使用 Blockly BKY_* 键），以及由 CSS 变量驱动的深色/浅色主题。"
+    details: "支持响应式中英文切换（积木模式使用 Blockly BKY_* 键），以及 13 套 JSON 配置主题，含昼夜氛围、动效等级与沉浸式切换动画。"
   - icon: { svg: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M7 15l3-3 2 2 4-5"/><path d="M12 3v18"/></svg>' }
     title: 科研工具集
-    details: "七个分组（测量、建模、数据、信号、交付、出版、实用工具）共 33 个独立科研工具，可作为工作台标签页嵌入；提供 Figure Studio 出版绘图和可复现性锁文件。"
+    details: "七个分组（测量、建模、数据、信号、交付、出版、实用工具）共 37 个独立科研工具，可作为工作台标签页嵌入；提供 Figure Studio 出版绘图和可复现性锁文件。"
   - icon: { svg: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>' }
     title: 科学求解器
     details: "稀疏厄密特征值求解器（Lanczos / LOBPCG / Jacobi-Davidson）和 1D–3D 双向流体网络耦合器——两者均由 GPU/WASM 支持，并使用 Pyodide Worker 运行时。"

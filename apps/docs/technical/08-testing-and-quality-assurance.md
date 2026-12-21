@@ -2,32 +2,32 @@
 
 Testing is treated as a first-class part of the codebase: pure logic is unit-tested with Vitest in Node, product behavior is verified end-to-end against a production preview by Playwright-core driving a headless browser, and performance and size are guarded by baselines and budgets in CI.
 
-Current baseline (measured by a full `vitest run` on 2026-11-16):
+Current baseline (measured by a full `vitest run` on 2026-12-21):
 
 | Metric | Value |
 | --- | --- |
-| Unit test files | 263 (`tests/` contains 267 `.ts` files in total; 4 are shared helpers / type declarations: vitest.setup.ts, blocks/fixtures.ts, core/opfs-helpers.ts, fixtures/native-esm.d.ts) |
-| Unit test cases | 4,076 passed + 2 skipped (4,078 total; the skipped cases require GPU conditions unavailable in the headless environment) |
-| End-to-end scripts | 14 (1 smoke script + 13 `verify-*` scripts); `npm run test:e2e` chains 11 suites, while 3 have separate entry points |
-| CI workflows | 5 (ci, bench, security, release, deploy) |
-| Type checking | `tsc --noEmit` strict mode, no output emitted; `npm run lint` actually runs the `eslint .` code-style check followed by `tsc --noEmit` (lint is not equivalent to typecheck) |
+| Unit test files | 483 (`tests/` contains 488 `.ts` / `.tsx` files in total; 5 are shared helpers / type declarations: vitest.setup.ts, blocks/fixtures.ts, core/opfs-helpers.ts, fixtures/native-esm.d.ts, helpers/deferred.ts) |
+| Unit test cases | 5,862 passed + 2 skipped (5,864 total; the skipped cases require GPU conditions unavailable in the headless environment) |
+| End-to-end scripts | 14 (1 smoke script + 13 `verify-*` scripts); `pnpm run test:e2e` chains 11 suites, while 3 have separate entry points |
+| CI workflows | 8 (ci, bench, deploy, release, security, windows, linux, android) |
+| Type checking | Turbo `typecheck` tasks run `tsc --noEmit` in strict mode, no output emitted; `pnpm run lint` runs `eslint .` followed by `turbo run typecheck` (lint is not equivalent to typecheck) |
 
 ## I. Unit tests (Vitest) {#一、单元测试-vitest}
 
-Run `npm test` (i.e. `vitest run`) for all unit tests. `npm run verify` runs type checking followed by unit tests and is the combined check the contribution guide requires to remain green.
+Run `pnpm test` (i.e. `vitest run`) for all unit tests. `pnpm run verify` runs type checking followed by unit tests and is the combined check the contribution guide requires to remain green.
 
-Test files are organized by topic under `tests/`: 147 sit in the root (plugin runtime and cross-cutting concerns) and 116 are grouped into one subdirectory per subsystem:
+Test files are organized by topic under `tests/`: 223 sit in the root (plugin runtime and cross-cutting concerns) and 260 are grouped into one subdirectory per subsystem:
 
 | Topic | File count | Coverage |
 | --- | --- | --- |
-| Plugin runtime and plugin families (root) | 147 | Built-in plugins; research / geophysics / environmental / biology / data plugins; structure and chemistry plugins; electromagnetic eigenvalues and fluid coupling; 3D visualization; plugin enhancements and defect regressions; sandbox and cspkg; file-format routing; Git adapter; GPU services and WASM; theme packs; i18n; accessibility and contrast; citation metadata; PWA, gallery, courses, cleaning, submission, storage and run records, app state stores. Also kernel unit tests for 32 plugins in the research-grade suite (chemistry: titration / reaction order / Turing patterns; physics: quantum solver / Ising / heat engine / diffusion / diffraction / trajectories; engineering: circuits / trusses / control; biology and environment: pharmacokinetics / Mendelian genetics / neurons / predator–prey; earth science: carbon dating / soil water / hydrology; math: Fourier / domain coloring / ODE fields; statistics: CLT / Markov / Zipf; economics and psychology: options / evolutionary games / signal detection theory / reaction time; astronomy and data: transit / Hertzsprung–Russell diagram / image processing). |
-| Editor and IR (editor/) | 16 | Shared IR validation and round trips, Blockly JSON ↔ IR, interpreter, JS and Python code generation, three-mode sync-threeway, block i18n, editor store, Studio API, code samples, and free three-language round trips pinned by `roundtrip-all-langs.test.ts` |
-| Block system (blocks/) | 13 | DataTable operations, block catalog and registry, compiler, executor, geometry, statistics blocks, file data, operators, visualization bridge, units |
-| Statistics kernel (stats/) | 7 | Descriptive statistics, hypothesis tests, multiple-comparison correction, effect sizes, power analysis, special functions, narrative rendering of results |
-| Platform core (core/) | 11 | Compute service and WGSL kernels, OPFS and migration, delimited-text parsing, VFS paths, Worker pool, workspace search |
+| Plugin runtime and plugin families (root) | 223 | Built-in plugins; research / geophysics / environmental / biology / data plugins; structure and chemistry plugins; electromagnetic eigenvalues and fluid coupling; 3D visualization; plugin enhancements and defect regressions; sandbox and cspkg; file-format routing; Git adapter; GPU services and WASM; theme packs; i18n; accessibility and contrast; citation metadata; PWA, gallery, courses, cleaning, submission, storage and run records, app state stores. Also kernel unit tests for 32 plugins in the research-grade suite (chemistry: titration / reaction order / Turing patterns; physics: quantum solver / Ising / heat engine / diffusion / diffraction / trajectories; engineering: circuits / trusses / control; biology and environment: pharmacokinetics / Mendelian genetics / neurons / predator–prey; earth science: carbon dating / soil water / hydrology; math: Fourier / domain coloring / ODE fields; statistics: CLT / Markov / Zipf; economics and psychology: options / evolutionary games / signal detection theory / reaction time; astronomy and data: transit / Hertzsprung–Russell diagram / image processing). |
+| Editor and IR (editor/) | 17 | Shared IR validation and round trips, Blockly JSON ↔ IR, interpreter, JS and Python code generation, three-mode sync-threeway, block i18n, editor store, Studio API, code samples, and free three-language round trips pinned by `roundtrip-all-langs.test.ts` |
+| Block system (blocks/) | 15 | DataTable operations, block catalog and registry, compiler, executor, geometry, statistics blocks, file data, operators, visualization bridge, units |
+| Statistics kernel (stats/) | 13 | Descriptive statistics, hypothesis tests, multiple-comparison correction, effect sizes, power analysis, special functions, narrative rendering of results |
+| Platform core (core/) | 31 | Compute service and WGSL kernels, OPFS and migration, delimited-text parsing, VFS paths, Worker pool, workspace search |
 | Stores (stores/) | 9 | project / notebook / experiment / chunk / block / aiPanel, project isolation, store orchestration, workbench session |
 | Numerical kernels (numerics/) | 5 | Interpolation, ODE integrators, optimization, root finding, sparse linear algebra |
-| Finite element (fem/) | 4 | Delaunay meshing, Poisson, heat conduction, elasticity |
+| Finite element (fem/) | 31 | Delaunay meshing, Poisson, heat conduction, elasticity |
 | Python runtime (pyodide/) | 4 | REPL commands, Studio variables, worker snippets, workspace files |
 | Terminal (terminal/) | 3 | Command continuation, terminal store, window geometry |
 | I/O (io/) | 4 | HDF5 / NetCDF / FITS / Zarr loaders and helpers |
@@ -70,7 +70,7 @@ Each script starts its own `vite preview` production preview (with exceptions fo
 | verify-fixes | 4177 | Auto-fit, unified monospace font, Run control switch, top-bar grouping |
 | verify-3d | 4199 | 3D point cloud in the host Three.js scene |
 | verify-plugins | 4198 | Mutual exclusion of 3D and 2D viewport visibility, contour rendering of a vortex field, scatter and tornado examples |
-| verify-webgpu | 4289 (dev server) | Two stages: `tests/e2e/webgpu.html` requests a real WebGPU device in headless Edge (SwiftShader software adapter), drives the native-core module interface (buffers, kernel compilation, dispatch, mapAsync readback) with real WGSL kernels from `src/core/wgsl.ts`, and compares GPU and CPU integrators for strict and boundary scenarios (tolerances 5e-3 and 0.02). It then loads the particles plugin and galaxy sample in the app, clicks “GPU 计算,” and asserts that the success notice reports the real engine and measured GPU time. |
+| verify-webgpu | 4289 (dev server) | Two stages: `tests/e2e/webgpu.html` requests a real WebGPU device in headless Edge (SwiftShader software adapter), drives the native-core module interface (buffers, kernel compilation, dispatch, mapAsync readback) with real WGSL kernels from `packages/sci-kernels/src/gpu/wgsl.ts`, and compares GPU and CPU integrators for strict and boundary scenarios (tolerances 5e-3 and 0.02). It then loads the particles plugin and galaxy sample in the app, clicks “GPU 计算,” and asserts that the success notice reports the real engine and measured GPU time. |
 | verify-block-mode | 4174 | Block mode: mode switching, compilation, execution, block-to-code synchronization |
 | verify-code-mode | 4175 | Monaco plus Pyodide: run Python, variable panel, console, plot canvas |
 | verify-lang-modes | 4176 | R / JS Code mode and cross-mode switching, R→JS translation, lossless Flow ⇄ Block ⇄ Code cycle |
@@ -80,9 +80,9 @@ Each script starts its own `vite preview` production preview (with exceptions fo
 | verify-r-runtime | Custom | Full webR runtime check: after entering Code mode and switching to R, the engine badge must change to the full-R label and a real R program must print to the console; on fallback, capture the original import error for the fallback notice |
 | verify-site | — | Merged deployment artifact integrity: a local static server probes each path; all 8 canonical paths return 200 and nonempty content |
 
-**Runner.** `npm run test:e2e` is `node scripts/e2e-run.mjs` and chains **11 suites**: `smoke-test`, `verify-ui`, `verify-fixes`, `verify-3d`, `verify-plugins`, `verify-webgpu`, `verify-block-mode`, `verify-code-mode`, `verify-ai-samples`, `verify-ai-training`, and `verify-research`. The runner has `--continue` semantics: if a suite fails it continues through the others, prints a pass / fail summary, and exits nonzero if any failed, replacing the old npm chain's stop-on-first-failure behavior. It also supports filtering by name (`node scripts/e2e-run.mjs smoke ui`) and `--parallel <n>` concurrency (the harness automatically yields to another port on conflicts).
+**Runner.** `pnpm run test:e2e` is `node scripts/e2e-run.mjs` and chains **11 suites**: `smoke-test`, `verify-ui`, `verify-fixes`, `verify-3d`, `verify-plugins`, `verify-webgpu`, `verify-block-mode`, `verify-code-mode`, `verify-ai-samples`, `verify-ai-training`, and `verify-research`. The runner has `--continue` semantics: if a suite fails it continues through the others, prints a pass / fail summary, and exits nonzero if any failed, replacing the old npm chain's stop-on-first-failure behavior. It also supports filtering by name (`node scripts/e2e-run.mjs smoke ui`) and `--parallel <n>` concurrency (the harness automatically yields to another port on conflicts).
 
-**Inside and outside the chain.** The three scripts not in the chain have separate entry points: `verify-lang-modes` depends on fully loading Monaco and Pyodide (slower); `verify-r-runtime` requires vendored webR artifacts; `npm run verify:site` checks merged deployment artifacts rather than a development preview (with `--merge`, it first runs `merge-deploy.mjs`, then serves `pages-out` locally and asserts that all 8 canonical paths—including the site root, favicon, `/app/` workbench, `/app/docs/` documentation site, and its deep pages—return 200 and nonempty content).
+**Inside and outside the chain.** The three scripts not in the chain have separate entry points: `verify-lang-modes` depends on fully loading Monaco and Pyodide (slower); `verify-r-runtime` requires vendored webR artifacts; `pnpm run verify:site` checks merged deployment artifacts rather than a development preview (with `--merge`, it first runs `merge-deploy.mjs`, then serves `pages-out` locally and asserts that all 8 canonical paths—including the site root, favicon, `/app/` workbench, `/app/docs/` documentation site, and its deep pages—return 200 and nonempty content).
 
 **Shared harness.** All suites use `scripts/_harness.mjs`, unifying three things formerly scattered in scripts and valid on only one machine as “resolve from the environment with reasonable defaults”: browser executable path (platform-specific candidates, Edge preferred and Chrome as fallback, with CI able to pin `CHROME_PATH`), screenshot directory (system temporary directory), and preview port (automatically select another if occupied). The harness also guarantees cleanup so failed assertions do not leak preview servers or browser processes.
 
@@ -93,27 +93,30 @@ The contribution guide requires new plugins or features to include an end-to-end
 Performance regressions use **baseline comparisons** rather than absolute thresholds, with separate baseline files per environment:
 
 - `runAllBenchmarks()` in `src/core/bench/` runs four key-path suites—import / GPU kernels / rendering frame rate / memory—and returns structured results with environment information (Node version, platform, architecture, CPU model, date).
-- `npm run bench` (`node --expose-gc scripts/bench-run.mjs && node scripts/bench-compare.mjs && node scripts/bench-report.mjs`) runs headlessly in Node and writes `bench-results.json`. `scripts/bench-compare.mjs` compares each metric to a baseline: `bench/baseline.json` targets developer machines, while `bench/baseline.<platform>-<arch>.json` (the repository already has `baseline.linux-x64.json` and `baseline.win32-x64.json`) targets CI because numbers on shared runners are not comparable to developer desktops. `scripts/bench-report.mjs` generates a single-file HTML report. CI uses `bench:ci` (both comparison and reporting include `--env-baseline`).
+- `pnpm run bench` (`node --expose-gc scripts/bench-run.mjs && node scripts/bench-compare.mjs && node scripts/bench-report.mjs`) runs headlessly in Node and writes `bench-results.json`. `scripts/bench-compare.mjs` compares each metric to a baseline: `bench/baseline.json` targets developer machines, while `bench/baseline.<platform>-<arch>.json` (the repository already has `baseline.linux-x64.json` and `baseline.win32-x64.json`) targets CI because numbers on shared runners are not comparable to developer desktops. `scripts/bench-report.mjs` generates a single-file HTML report. CI uses `bench:ci` (both comparison and reporting include `--env-baseline`).
 - On the first run in a new environment with no baseline, `bench-compare.mjs` records one and exits 0; the bench workflow commits that file back to the repository for future runs to enforce a real gate. Two **hardware-noise guards** re-record rather than falsely fail (the re-recorded file is **deliberately not committed** to avoid a commit on every run): ① the CPU model or Node version reported by the runner differs from the baseline; ② CPU/Node strings match, but ≥75% of throughput metrics regress in the same direction and all memory metrics remain level—a typical signature of the same CPU model moved to a different host (different microcode/firmware/load). Selective or mixed-direction real code regressions do not trigger the guard and still fail normally.
 - For size, `scripts/build-budget.mjs` analyzes build artifacts (`dist/`, or `pages-out/app/` after merged deployment) and gates against the root `budget-baseline.json` (FR-06).
 
-## IV. Continuous integration (5 workflows) {#四、持续集成-5-条工作流}
+## IV. Continuous integration (8 workflows) {#四、持续集成-8-条工作流}
 
 | Workflow | Trigger | Key steps and gates |
 | --- | --- | --- |
-| **ci** | Push to main, all PRs | Two jobs. `verify`: citation metadata check (FR-10) → `tsc --noEmit` → ESLint → `npm test` → generate WASM stub → `build:web` → performance budget (FR-06). `e2e-smoke`: after building, run the two fastest end-to-end suites with `e2e-run smoke ui` (runner-provided Chrome pinned through `CHROME_PATH`); the full suite remains local. Any failure makes CI red. |
-| **bench** | Push to main, Release publication | `npm run bench:ci` (run benchmarks + compare against environment baseline) → commit the environment baseline on first run (job has `contents: write`) → write results to job summary and upload an artifact; attach to the Release on publication (FR-23). |
+| **ci** | Push to main, all PRs | Two jobs. `verify`: citation metadata + i18n key checks → Turbo typecheck → ESLint → `pnpm test` → generate WASM stub → `build:web` → performance budget (FR-06). `e2e-smoke`: after building, run the two fastest end-to-end suites with `e2e-run smoke ui` (runner-provided Chrome pinned through `CHROME_PATH`); the full suite remains local. Any failure makes CI red. |
+| **bench** | Push to main, Release publication | `pnpm run bench:ci` (run benchmarks + compare against environment baseline) → commit the environment baseline on first run (job has `contents: write`) → write results to job summary and upload an artifact; attach to the Release on publication (FR-23). |
 | **security** | Push to main, PR, every Monday 03:00 UTC, manual | Three parallel jobs: OSSF Scorecards (v2.4.4, SARIF retained 30 days), SBOM generation (CycloneDX 1.5, generated from `package-lock.json` by a dependency-free Node script, retained 90 days), `npm audit` (**high / critical block merging**, with an `AUDIT_ALLOWLIST` exception mechanism requiring a reason and follow-up issue; exceptions become warnings). |
 | **release** | Push `v*` tag | build: generate WASM stub → `build:web` → generate `CITATION.cff` → package dist zip; archive: deposit with Zenodo and mint a DOI, **explicitly erroring with three configuration steps if `ZENODO_TOKEN` is missing** rather than silently skipping archival; release: publish a GitHub Release with zip, `CITATION.cff`, and DOI. |
 | **deploy** | Push to main, manual | Install Rust (`wasm32-unknown-unknown` target, cached) and `wasm-bindgen-cli 0.2.127` → `build:wasm` compiles real WASM → build workbench `app/` and official root site → `deploy:merge` combines artifacts → `verify-site` checks 8 canonical paths → publish GitHub Pages. |
+| **windows** | Push to main, manual, `workflow_call` from release | Reuse the built Web renderer → install `deploy/windows` dependencies → `windows-build.mjs --from-dist` → upload the unsigned NSIS installer. |
+| **linux** | Push to main, manual, `workflow_call` from release | Reuse the built Web renderer → install `deploy/linux` dependencies → `linux-build.mjs --from-dist` → upload AppImage + deb. |
+| **android** | Push to main, manual, `workflow_call` from release | Reuse the built Web renderer → JDK 21 + Android SDK → `android-build.mjs --from-dist` → upload the unsigned APK. |
 
 **CI has no Rust toolchain** (except deploy): other workflows' `dist` uses a module stub generated by `scripts/make-wasm-stub.mjs`, because `vite build` splits the dynamic import in `src/core/wasm.ts` into a separate chunk; only the chunk's existence is needed at build time, not the real kernel.
 
-**The build chain has built-in gates**: `npm run build` = `build:wasm` && `tsc --noEmit` && `vite build` && `build-docs`, stopping if any step fails. For frontend-only scenarios use `npm run build:web` (skips WASM compilation and starts with a stub).
+**The build chain has built-in gates**: `pnpm run build` = `build:wasm` → `turbo run typecheck` → `turbo run build --filter=@ergalics/studio` → `build-docs`, stopping if any step fails. For frontend-only scenarios use `pnpm run build:web` (skips WASM compilation and starts with a stub).
 
 ## V. Engineering scripts {#五、工程脚本}
 
-The 41 engineering scripts under `scripts/` (40 `.mjs` + 1 `.py`, plus shared type declarations and benchmark run logs) fall into seven categories:
+The 57 engineering source files under `scripts/` (51 `.mjs` + 1 `.py` + 5 `.d.mts` declarations, plus benchmark run logs and a CSP policy) fall into seven categories:
 
 | Category | Scripts |
 | --- | --- |

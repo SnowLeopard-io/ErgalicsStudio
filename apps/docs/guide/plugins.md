@@ -250,7 +250,7 @@ const data = gpu.createBuffer(
 );
 const kernel = gpu.compileKernel({
   label: 'my.kernel',
-  wgsl: myWgsl,                    // or a template from src/core/wgsl.ts
+  wgsl: myWgsl,                    // or a template from packages/sci-kernels/src/gpu/wgsl.ts
   workgroupSize: [64, 1, 1],
   bindings: [{ binding: 0, bufferType: 'storage' }],
 });
@@ -297,18 +297,18 @@ Built-in plugins share framework-level helpers through `src/core/` only:
 | Convention | Rule |
 | --- | --- |
 | **Shared tooling** | Button factories, notifications, PNG/CSV export and the empty-state canvas live in `@/core/plugin-tools/` (`enhance.ts`, `table.ts`, `locale.ts`). Data-driven parsing helpers (`parseDelimited`, `stripHeaderIfNonNumeric`) are in `@/core/plugin-tools/table.ts`. |
-| **No plugin-to-plugin imports** | A built-in must never import another built-in's module. Shared logic that several plugins need belongs in `src/core/` first; if it is plugin-specific enough to stay in `src/plugins/`, put it in a shared file inside the plugin's own suite directory and have the suite's plugins import it there. |
+| **No plugin-to-plugin imports** | A built-in must never import another built-in's module. Shared logic that several plugins need belongs in `src/core/` first; if it is plugin-specific enough to stay in `packages/plugins/src/`, put it in a shared file inside the plugin's own suite directory and have the suite's plugins import it there. |
 | **Manifest naming** | Each plugin's manifest file is named after the plugin entry file (`scatter.ts` → `scatterManifest.ts`), and the entry imports it once without re-exporting it. |
 
 ## Built-in example plugins
 
-One hundred fifty-five scientific/core plugins (plus a further ten `fun.*` toys
-declaring `autoload: false` — 165 built-ins in total) ship in
-`src/plugins/builtin/` and cover the full plugin contract surface — 2D
+234 scientific/core plugins (plus a further 11 `fun.*` toys
+declaring `autoload: false` — 245 built-ins in total) ship in
+`packages/plugins/src/builtin/` and cover the full plugin contract surface — 2D
 canvas, host Three.js scene, `loadData`, `compute`, and the `api.gpu`
 accelerated path. The table below is a representative cross-section; the
-complete registry is `BUILTIN_PLUGINS` in `src/plugins/builtin/index.ts`
-(and the sidebar discipline mapping in `src/plugins/categories.ts`); a generated
+complete registry is `BUILTIN_PLUGINS` in `packages/plugins/src/builtin/index.ts`
+(and the sidebar discipline mapping in `packages/plugins/src/categories.ts`); a generated
 per-plugin table is published in [12 · Plugin Catalog](../technical/12-plugin-catalog):
 
 | Plugin id           | Data                 | Capability                                        |
@@ -442,7 +442,7 @@ as `THREE.Points` (colored by speed, camera auto-fit).
   dispatches a WGSL all-pairs kernel. Two buffers are used in **ping-pong** so
   every integration step stays on the device with no per-step read-back. On
   CPUs (or when `api.gpu` is absent) the identical integrator
-  (`advanceNBodyCPU` in `src/core/wgsl.ts`) runs as a fallback.
+  (`advanceNBodyCPU` in `packages/sci-kernels/src/gpu/wgsl.ts`) runs as a fallback.
 - **Parameters** — `Bodies` (resample count), `Gravity G`, `Softening`,
   `Timestep`, `Compute steps`, a `Run` toggle (live animation), and the GPU
   compute button.
@@ -547,7 +547,7 @@ feature by a chosen property (choropleth) — no tile server, no network.
 - `parseGeoJSON` — geometry and property extraction — is unit-tested in
   `geoPhysicsPlugins.test.ts` alongside the fluid / wave / pendulum logic.
 
-All built-ins register via `BUILTIN_PLUGINS` in `src/plugins/builtin/index.ts`
+All built-ins register via `BUILTIN_PLUGINS` in `packages/plugins/src/builtin/index.ts`
 and their sample data via `BUILTIN_EXAMPLES` in `src/core/examples.ts`.
 
 ## Building a `.cspkg` package

@@ -19,8 +19,8 @@
 | 构建系统 | 内容寻址步骤键（代码 + 输入 + 参数 + 环境）、IndexedDB + 内存缓存、并行波次调度、部分重算、逐节点溯源、10,000 节点 DAG 规模测试（`src/core/build/`） | 已完成 |
 | 积木模式 | 共享 IR + Blockly 13（惰性加载）+ 解释器 + JS / Python 代码生成 + 40 个内置积木 + 5 个示例程序 + 复用流程操作的 `studio.*` API + 通过 `BKY_*` 实现国际化 | 已完成 |
 | 国际化 | zh-CN / en-US、检测、响应式切换、Blockly `BKY_*` | 已完成 |
-| 主题 | 深色/浅色、跟随系统、CSS 变量 | 已完成 |
-| 设置 | 常规 / GPU / 数据 / 关于 | 已完成 |
+| 主题 | 13 套 JSON 主题、昼夜氛围、CSS 变量、动效偏好与沉浸式切换 | 已完成 |
+| 设置 | 通用 / 偏好 / 工作区 / 系统 / 关于；账户、成就、体验与氛围分设独立页面 | 已完成 |
 | 性能监控 | FPS / 帧 / GPU / 内存 / 数据规模及警告 | 已完成 |
 | 分享 | 链接生成、项目导出 | 已完成 |
 | 原生核心 | 设备管理、`GpuBuffer`、计算内核（编译/绑定组/调度/运行/诊断） | 核心已完成 |
@@ -51,7 +51,7 @@
 | 里程碑 | 状态 | 已交付 / 剩余工作 |
 | --- | --- | --- |
 | **M1 — 巩固基础** | 已完成 | 插件生命周期、沙箱和签名门禁、测试套件以及文档站均已落地。 |
-| **M2 — 真实 GPU 计算** | 已完成 | 原生核心暴露 `GpuBuffer` + `ComputeKernel::run`，插件 API 提供 `api.gpu` 计算接口，可复用的 WGSL 模板位于 `src/core/wgsl.ts`。GPU 加速现已覆盖 Particles（单缓冲区积分）、N-Body Gravity（三维全对全，使用乒乓缓冲区）、D2Q9 LBM 流体（碰撞 + 迁移）、波动方程蛙跳、直方图 / 热力图 / 点云内核、matmul / FFT / k-means / binning 计算内核，以及稀疏矩阵–向量乘法（SpMV）内核——每个都有相应 CPU 回退。`gpu.*` 积木族在积木模式提供矩阵乘 / FFT / K 均值 / 分箱 / SpMV，带引擎选择器（自动 / GPU / CPU）与 CPU 回退，性能面板记录逐内核的引擎、耗时与内存。`npm run test:e2e` 在无头 Edge（SwiftShader）中驱动真实 WebGPU 路径：数值测试程序将 GPU 结果与 CPU 积分器比较（误差约在 2e-6 以内），应用集成步骤点击操作 Particles 插件并断言出现 `wasm` 引擎 GPU 提示。 |
+| **M2 — 真实 GPU 计算** | 已完成 | 原生核心暴露 `GpuBuffer` + `ComputeKernel::run`，插件 API 提供 `api.gpu` 计算接口，可复用的 WGSL 模板位于 `packages/sci-kernels/src/gpu/wgsl.ts`。GPU 加速现已覆盖 Particles（单缓冲区积分）、N-Body Gravity（三维全对全，使用乒乓缓冲区）、D2Q9 LBM 流体（碰撞 + 迁移）、波动方程蛙跳、直方图 / 热力图 / 点云内核、matmul / FFT / k-means / binning 计算内核，以及稀疏矩阵–向量乘法（SpMV）内核——每个都有相应 CPU 回退。`gpu.*` 积木族在积木模式提供矩阵乘 / FFT / K 均值 / 分箱 / SpMV，带引擎选择器（自动 / GPU / CPU）与 CPU 回退，性能面板记录逐内核的引擎、耗时与内存。`pnpm run test:e2e` 在无头 Edge（SwiftShader）中驱动真实 WebGPU 路径：数值测试程序将 GPU 结果与 CPU 积分器比较（误差约在 2e-6 以内），应用集成步骤点击操作 Particles 插件并断言出现 `wasm` 引擎 GPU 提示。 |
 | **M3 — 代码模式** | 已完成 | Python（Pyodide）已完成——Monaco 编辑器、具有可导入 `studio` 模块的 CPython Worker 运行时、REPL + 变量快照、Worker 中断，以及 `examples/code/` 下的 9 个示例程序。R 也已完成——完整的 webR 运行时已放入 `public/webr/`（由 `scripts/copy-webr.mjs` 自动复制，并由 `verify-r-runtime.mjs` 验证），缺少该包时回退到 IR 引擎。三模式转换（积木 ↔ 流程 ↔ 代码通过共享 IR 往返）已完成，并由 `sync-threeway` 单元测试保证。 |
 | **M4 — 插件市场** | 签名门禁已完成 · 注册表/安装为下一步 | 包注册表、版本管理和应用内安装/更新流程。`.cspkg` 包签名门禁（ed25519，FR-05）已随安全工作交付——见 `SECURITY.md`。 |
 | **M5 — CI + 发布** | 全部完成 | GitHub Actions 流水线、产物发布，以及部署到 Pages 的文档站（见 `.github/workflows/`）。 |

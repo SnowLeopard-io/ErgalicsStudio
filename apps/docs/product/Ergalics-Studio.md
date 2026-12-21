@@ -10,7 +10,7 @@ Practical scientific computing is often slowed by three kinds of cost:
 - **Data:** Cloud platforms require no installation, but data must be uploaded to a provider, which may be impossible for unpublished data or restricted samples.
 - **Delivery:** Completing the analysis is only the beginning: figures must be arranged for journals and conclusions written into reports; months later, the original parameters and data versions may no longer be available for a rerun.
 
-Ergalics Studio puts the entire analysis in one browser tab. Its response to these costs rests on three facts: no installation is required, and it can be started with `npm run dev` or on GitHub Pages; data stays in browser-local storage (IndexedDB / OPFS), with no account or upload; each analysis automatically records parameters, seeds, code and data fingerprints, and its reproducibility status can be checked explicitly.
+Ergalics Studio puts the entire analysis in one browser tab. Its response to these costs rests on three facts: no installation is required, and it can be started with `pnpm run dev` or on GitHub Pages; data stays in browser-local storage (IndexedDB / OPFS), with no account or upload; each analysis automatically records parameters, seeds, code and data fingerprints, and its reproducibility status can be checked explicitly.
 
 | Dimension | Desktop scientific software (typical) | Cloud computing platform (typical) | Ergalics Studio |
 | --- | --- | --- | --- |
@@ -26,21 +26,21 @@ The “typical” columns describe common characteristics of each kind of soluti
 The product has four parts:
 
 1. **Four-mode workbench**, from dragging in data to see results, through flow pipelines, block programming and real scripts; the three scripting modes share one intermediate representation.
-2. **165 built-in plugins** covering visualization, simulation and data analysis across 19 disciplines.
-3. **33 research tools** for profiling, cleaning, inference, figure composition, reporting and reproducibility.
+2. **245 built-in plugins** covering visualization, simulation and data analysis across 19 disciplines.
+3. **37 research tools** for profiling, cleaning, inference, figure composition, reporting and reproducibility.
 4. **Browser runtimes**, including CPython (Pyodide), webR, DuckDB-WASM and 14 WGSL compute kernels.
 
 The core figures cited in this document can all be checked in the public repository:
 
 | Dimension | Current state |
 | --- | --- |
-| Built-in plugins | 165 across 19 disciplines (155 loaded at startup, 10 on demand) |
+| Built-in plugins | 245 across 19 disciplines (234 loaded at startup, 11 on demand) |
 | Research tools | 33 in seven groups, all embeddable in the workbench canvas |
 | Flow blocks | 38 covering sources, transforms, filters, mathematics, statistics, units, visualization and plotting |
 | Compute kernels | 14 WGSL kernels, each with a mathematically consistent CPU implementation |
 | Script runtimes | CPython (Pyodide), webR 0.6.0 and DuckDB-WASM, self-hosted with the application |
 | Data formats | Unified import of CSV / JSON / HDF5 / NetCDF / FITS / Zarr / Parquet and more |
-| Quality assurance | 4,078 unit tests (4,076 passing, 2 skipped) in 263 files, 14 end-to-end suites and five CI workflows |
+| Quality assurance | 5,864 unit tests (5,862 passing, 2 skipped) in 483 files, 14 end-to-end suites and eight CI workflows |
 | Open-source governance | MIT license; releases archived and assigned DOIs through Zenodo; SBOM and citation metadata provided |
 
 Three established technical conditions underlie these figures:
@@ -605,13 +605,13 @@ Every step takes place in one browser tab and all functions continue offline. Th
 
 **Plugin contract:** Each plugin declares parameter controls, sample data and research-readiness badges in its manifest; the host automatically generates localized forms. Key plugin readings enter the strip through the scientific output bus and each run enters the experiment ledger. Built-in and third-party `.cspkg` packages use the same contract and loading path, with no privileged host channel for built-ins.
 
-**Tests and regression:** 4,078 unit tests (4,076 passing, 2 skipped) across 263 files and 14 end-to-end suites cover key user paths; type checking and all unit tests run in CI on every commit. Dedicated tests secure GPU/CPU kernel consistency, three-language round trips, report escaping, signature gates and more; a separate benchmark workflow guards performance baselines. Compliance issues such as citation-metadata drift and dependency vulnerabilities fail CI rather than relying on memory.
+**Tests and regression:** 5,864 unit tests (5,862 passing, 2 skipped) across 483 files and 14 end-to-end suites cover key user paths; type checking and all unit tests run in CI on every commit. Dedicated tests secure GPU/CPU kernel consistency, three-language round trips, report escaping, signature gates and more; a separate benchmark workflow guards performance baselines. Compliance issues such as citation-metadata drift and dependency vulnerabilities fail CI rather than relying on memory.
 
 **Performance budgets and threading:** CI performance budgets expose bundle-size and critical-path regressions before merging. File parsing and computation run in Workers, leaving the main thread responsive; rendering uses WebGPU or a Canvas fallback. The thread boundary is also a security boundary: sandboxed plugins and host run in different Workers.
 
 ## VI. Built-in Capabilities {#六、内置能力全景}
 
-The 165 built-in plugins are organized into 19 disciplines: 155 load at startup and 10 fun tools load on demand. The table lists all plugins (Chinese and English names come from their manifests); numbers in parentheses are counts per discipline:
+The 245 built-in plugins are organized into 19 disciplines: 234 load at startup and 11 fun tools load on demand. The table lists all plugins (Chinese and English names come from their manifests); numbers in parentheses are counts per discipline:
 
 | Discipline (count) | Plugins |
 | --- | --- |
@@ -637,7 +637,7 @@ The 165 built-in plugins are organized into 19 disciplines: 155 load at startup 
 
 Simulation plugins start empty and run only after data is loaded; Reset only replays loaded data. The 189 sample datasets (`examples/data/`) can be loaded in one click through the sample-data dialog. Research-grade plugins declare research-readiness badges, physical units and validation benchmarks in their manifests, and key metrics enter the strip at the top of the canvas through the scientific output bus.
 
-The 33 research tools are organized into seven groups, all embeddable in the workbench canvas: measurement and uncertainty (Data Profiler, Bootstrap / Monte Carlo propagation / MCMC); modeling and inference (regression workbench, NUTS Bayesian inference, ONNX inference, parameter sweeps); data and graphs (DuckDB SQL, data lineage, Figure Studio, Cleaning Wizard, quick analysis, schema inspection, synthetic data, workspace file browser); signals and records (Signal Lab, Notebook, experiment ledger); reporting and reproduction (report generation, reproducibility lock, supplementary materials package, reproducible works gallery, course mode); writing and publication (LaTeX editor, citation manager, collaborative notebook, preprint); toolbox (unit conversion, calculator, format conversion, significant figures, molar mass, Quick Stats). Formats include CSV / JSON / GeoJSON / GPX / HDF5 / NetCDF / FITS / Zarr / Parquet / CIF / POSCAR / DEM and others, dispatched by a unified importer.
+The 37 research tools are organized into seven groups, all embeddable in the workbench canvas: measurement and uncertainty (Data Profiler, Bootstrap / Monte Carlo propagation / MCMC); modeling and inference (regression workbench, NUTS Bayesian inference, ONNX inference, parameter sweeps); data and graphs (DuckDB SQL, data lineage, Figure Studio, Cleaning Wizard, quick analysis, schema inspection, synthetic data, workspace file browser); signals and records (Signal Lab, Notebook, experiment ledger); reporting and reproduction (report generation, reproducibility lock, supplementary materials package, reproducible works gallery, course mode); writing and publication (LaTeX editor, citation manager, collaborative notebook, preprint); toolbox (unit conversion, calculator, format conversion, significant figures, molar mass, Quick Stats). Formats include CSV / JSON / GeoJSON / GPX / HDF5 / NetCDF / FITS / Zarr / Parquet / CIF / POSCAR / DEM and others, dispatched by a unified importer.
 
 Plugins and tools share the same data path: plugin readings enter the strip via the scientific output bus, tool runs enter the experiment ledger, and file I/O uses one virtual filesystem under Git version control. They differ in interface, not data ownership: results on plugin canvases, scripts, reports and reproducibility locks all see the same project.
 
@@ -693,7 +693,7 @@ The following eight figures show plugins from eight different disciplines after 
 
 ## VII. Governance and Roadmap {#七、治理与路线图}
 
-The project is released under MIT, with source, 263 test files and five CI workflows publicly available. Releases are archived and assigned DOIs through Zenodo; software citations are maintained in `CITATION.cff` and checked in CI; SECURITY, CONDUCT, CHANGELOG and bilingual README files are provided. Third-party and built-in plugins use the same contract and loading path, so extensions do not require host changes.
+The project is released under MIT, with source, 483 test files and eight CI workflows publicly available. Releases are archived and assigned DOIs through Zenodo; software citations are maintained in `CITATION.cff` and checked in CI; SECURITY, CONDUCT, CHANGELOG and bilingual README files are provided. Third-party and built-in plugins use the same contract and loading path, so extensions do not require host changes.
 
 **Sustainability rests on several designs:** Every compute kernel has a mathematically consistent CPU implementation, maintaining full functionality without WebGPU; data moves freely in open formats and projects can be exported for offline transfer; repro.lock's five fingerprint categories allow historical analyses to be checked for drift and rerun long afterwards.
 
@@ -711,7 +711,7 @@ The project is released under MIT, with source, 263 test files and five CI workf
 | Long term (vision) | **Analysis as artifact:** headless repro.lock projects rerun in CI, automatically regenerating reports and figures | Tests already run the same code path outside the browser |
 | Long term (vision) | **Citable analysis:** archive each analysis as a DOI citation object, allowing mutual references between paper conclusions and the analyses that produced them | Release pipeline already archives Zenodo DOIs and maintains citations via CITATION.cff |
 | Long term (vision) | Real-time collaboration and project sharing (a synchronization layer over local-first architecture) | Projects are standard Git repositories with an exchange format |
-| Long term (vision) | **Disciplinary depth:** more fields gain complete workflows from data import to paper submission under one contract | 165 built-in plugins across 19 disciplines are existing examples of the contract |
+| Long term (vision) | **Disciplinary depth:** more fields gain complete workflows from data import to paper submission under one contract | 245 built-in plugins across 19 disciplines are existing examples of the contract |
 | Long term (vision) | **Real-world adoption:** offline bulk deployment for universities and labs, with adoption in actual teaching underway | Complete single-machine offline capability delivered |
 | Long term (vision) | **Full submission-standard coverage:** more journal templates and export formats | IEEE / Elsevier templates and submission checks delivered |
 
@@ -719,14 +719,14 @@ The project is released under MIT, with source, 263 test files and five CI workf
 
 **Mitigations are layered:** The sandbox isolates runtime behavior, the signature gate determines what enters it, and error boundaries limit the impact of crashes from code that has entered. All three layers have test coverage; failure of any single layer does not directly expose host data. CPU and GPU paths are constrained by the same unit tests for numerical consistency, and fallback engine choice is recorded so performance differences can be attributed afterwards.
 
-**CI carries out daily governance:** Five workflows cover 4,078 unit tests (4,076 passing, 2 skipped), 14 end-to-end suites, builds and documentation generation. Two classes of test fix key semantics in the pipeline: GPU/CPU consistency tests bind 14 WGSL kernels and their CPU implementations to the same numerical tolerance, and three-mode translation tests bind Block, Flow and Code to one intermediate representation. Commits breaking consistency or translation semantics fail in the pipeline rather than relying on human discovery.
+**CI carries out daily governance:** Eight workflows cover 5,864 unit tests (5,862 passing, 2 skipped), 14 end-to-end suites, builds and documentation generation. Two classes of test fix key semantics in the pipeline: GPU/CPU consistency tests bind 14 WGSL kernels and their CPU implementations to the same numerical tolerance, and three-mode translation tests bind Block, Flow and Code to one intermediate representation. Commits breaking consistency or translation semantics fail in the pipeline rather than relying on human discovery.
 
 **Supply chain and compliance also enter the pipeline:** An SBOM is generated in CycloneDX 1.5 format; the security workflow rescans weekly, high and critical vulnerabilities block merging, and exemptions require reasons and follow-up records. A script compares citation metadata with `package.json`, and drift fails CI.
 
 ## VIII. Getting and Running {#八、获取与运行}
 
 - **Online:** Open the GitHub Pages version (see the repository README badge), with no installation or registration.
-- **Local development:** Run `npm install` then `npm run dev`; `npm run build:web` builds the pure web version; `npm run verify` runs strict type checking and all unit tests; `npm run test:e2e` runs the end-to-end suites.
+- **Local development:** Run `pnpm install` then `pnpm run dev`; `pnpm run build:web` builds the pure web version; `pnpm run verify` runs strict type checking and all unit tests; `pnpm run test:e2e` runs the end-to-end suites.
 - **Examples:** 189 sample datasets and 11 sample projects are built in and loadable; nine sample programs cover three languages.
 - **Contribute:** Issues and Pull Requests are welcome; third-party plugin contract documentation is in the repository.
 - **Cite:** `CITATION.cff` supplies standard citation formats, and formal releases receive Zenodo DOIs.
@@ -738,7 +738,7 @@ Three deployment forms use the same purely static build, selected by scenario:
 | Form | Scenario | Description |
 | --- | --- | --- |
 | GitHub Pages | Quick use and review | Deploy workflow builds and deploys with site-integrity checks |
-| Local development | Further development and plugin authoring | `npm install` then `npm run dev` for hot reload |
+| Local development | Further development and plugin authoring | `pnpm install` then `pnpm run dev` for hot reload |
 | Self-hosted static deployment | Teaching labs and intranets | Build consists of static files; HashRouter works with any static server |
 
 **Take data away at any time:** Export a project as one `.clproj` file; data files retain their original formats and Git history travels with the project. Uninstalling or clearing browser data removes all local copies, with no cloud residue requiring an export request.
@@ -749,7 +749,7 @@ Three deployment forms use the same purely static build, selected by scenario:
 
 ### Appendix A: Plugin Reference {#附录-a-插件速查}
 
-The table lists IDs and disciplines for all 165 built-in plugins; Chinese and English names appear in Chapter VI. The authoritative mapping is `src/plugins/categories.ts`; unmapped third-party plugin IDs default to chart visualization.
+The table lists IDs and disciplines for all 245 built-in plugins; Chinese and English names appear in Chapter VI. The authoritative mapping is `packages/plugins/src/categories.ts`; unmapped third-party plugin IDs default to chart visualization.
 
 | Discipline | Plugin IDs |
 | --- | --- |
@@ -777,7 +777,7 @@ The table lists IDs and disciplines for all 165 built-in plugins; Chinese and En
 
 ### Appendix B: Research Tool Reference {#附录-b-科研工具速查}
 
-The 33 tools use one registry and can all be opened from the research launcher and welcome-page tool grid. Tools with project context embed in the workbench canvas; the six toolbox items are available on demand.
+The 37 research tools are projected from one capability registry and can all be opened from the research launcher and welcome-page tool grid; 14 industrial suites are surfaced in the industrial sidebar. Tools with project context embed in the workbench canvas; the nine toolbox items are available on demand.
 
 | Group | Tools |
 | --- | --- |

@@ -4,7 +4,7 @@ This document describes Ergalics Studio's layers, routing, startup sequence, sta
 
 ## I. Overall layering {#一、总体分层}
 
-The entire application is a single-page application (built with Vite 6, React 18 and TypeScript 5.7 strict mode), divided into four layers from top to bottom; lower layers never import higher ones in reverse. The core principle is: **keep the domain core pure TypeScript and unit-testable, keep the UI layer thin, and allow third-party code only in the sandbox**.
+The entire application is a single-page application (built with Vite 8, React 19 and TypeScript 5.7 strict mode), divided into four layers from top to bottom; lower layers never import higher ones in reverse. The core principle is: **keep the domain core pure TypeScript and unit-testable, keep the UI layer thin, and allow third-party code only in the sandbox**.
 
 ```mermaid
 flowchart TB
@@ -12,7 +12,7 @@ flowchart TB
         A1["欢迎页：硬件自检 · 模式卡片 · 科研启动网格"]
         A2["工作台：顶栏 · 活动栏 · 多视图侧栏 · 中央标签区 · 右侧面板 · 状态栏"]
         A3["流程画布 · 积木画布 · Monaco 代码编辑器"]
-        A4["33 个科研工具整页（ToolShell 统一外壳）"]
+        A4["37 个科研工具整页（ToolShell 统一外壳）"]
     end
     subgraph L2["状态层（src/stores）"]
         B1["19 个 Zustand 状态文件（含流程同步钩子）"]
@@ -56,7 +56,7 @@ Responsibilities and technology choices:
 
 | Layer | Responsibilities | Main technologies |
 | --- | --- | --- |
-| UI | Routing, modular workbench shell (multi-view sidebar + central tabs + editors dispatched by file), three editors, full research-tool pages, dialogs and onboarding | React 18, react-router-dom 7 (HashRouter) |
+| UI | Routing, modular workbench shell (multi-view sidebar + central tabs + editors dispatched by file), three editors, full research-tool pages, dialogs and onboarding | React 19, react-router-dom 7 (HashRouter) |
 | State | 19 domain state files and cross-interface events | Zustand 5 |
 | Core services | Cross-cutting services (storage, i18n, themes, performance, sandboxing, signing, etc.) | Pure TypeScript, IndexedDB, Web Workers, pure-TS cryptography independent of WebCrypto |
 | Domain core | Scientific computing, research workflows, and reliability kernels, all pure TS and unit-testable in Node | Pure TypeScript |
@@ -83,7 +83,7 @@ The app uses HashRouter for static deployment compatibility. All routes are lazy
 
 `src/pages/research/toolRegistry.ts` is the single source of truth for the research interface: each tool declares its `id`, `path`, `legacyPath`, icon, i18n title and description keys, group, whether it appears in the launch grid, whether it requires project context, and its lazy-loaded component once. The `/studio` route, top-bar launcher, and welcome-page launch grid all consume this registry.
 
-There are currently **33 research tools** in seven groups:
+There are currently **37 research tools** in seven groups:
 
 | Group | Tools |
 | --- | --- |
@@ -109,7 +109,7 @@ sequenceDiagram
     participant S as 项目存储
     U->>W: 打开应用
     W->>W: 硬件自检（WebGPU · WASM · IndexedDB）
-    W->>P: 进入工作台，自动加载 235 个核心插件
+    W->>P: 进入工作台，自动加载 234 个核心插件
     P-->>W: 注册表就绪，市场目录呈现全部 245 个
     W->>S: 恢复上次项目或自动保存
     S-->>U: 工作台外壳就位，等待拖入数据
@@ -179,7 +179,7 @@ Top-level directories under `src/` are blocks, components, core, editor, hooks, 
 | src/editor | Block and Code modes: ir (types, validate, hash, serialize), Flow and Block conversions, block (Blockly engine, definitions, toolbox, theme, samples), code (parsing and samples), codegen (Python, R, JS generators), runtime (interpreter and Studio API) |
 | src/components | Workbench shell components (TopBar / ActivityBar / Sidebar / CentralArea / RightPanel / StatusBar / GitPanel), file-dispatched editors (editor/fileEditors), Flow canvas components, Block and Code editor panels, ScienceOutputStrip, feedback and error boundaries, icon set |
 | src/pages | welcome, workbench, studio, research (toolRegistry), labs (16 research-tool page components), figures, gallery, notebook, signal, sql, report, sweeps, utils, publish, settings, share, plugin, plugin-dialog |
-| src/plugins | Built-in plugins (builtin, 245: 235 autoloaded at startup + 10 fun tools), marketplace catalog (marketplace.ts), sample packages (marketplace-demo-packages.ts), category table (categories.ts) |
+| packages/plugins/src | Built-in plugins (builtin, 245: 234 autoloaded at startup + 11 fun tools), marketplace catalog (marketplace.ts), sample packages (marketplace-demo-packages.ts), category table (categories.ts) |
 | src/stores | Zustand stores (19 files) |
 | src/hooks / src/i18n / src/styles / src/theme | Cross-component hooks (CPU information, mode synchronization, panel width), Chinese/English dictionaries and types, global stylesheets, theme foundation |
 | src/types | Contract types for plugins, projects, blocks, editors, and DataTable |
@@ -187,7 +187,7 @@ Top-level directories under `src/` are blocks, components, core, editor, hooks, 
 | native/ergalics-core | Rust native core (lib, device, buffer, compute, utils), delivered as source |
 | examples | Sample data (data), sample projects (projects, 11 .clproj files: 8 Flow examples + 3 plugin demos), Code-mode samples (code, 9 Python programs) |
 | scripts | About 50 engineering scripts: WASM build and stub generation, example data generation, signing CLI, SBOM / CITATION generation, deployment merging, and 1 smoke + 13 verify end-to-end scripts |
-| tests | Vitest unit tests (263 test files, 4,078 cases: 4,076 passing, 2 skipped without a GPU) |
+| tests | Vitest unit tests (483 test files, 5,864 cases: 5,862 passing, 2 skipped without a GPU) |
 | docs | VitePress documentation site and this technical documentation directory (technical) |
 | website | Official website (project gallery · theme marketplace · plugin marketplace), deployed to the Pages root path |
 

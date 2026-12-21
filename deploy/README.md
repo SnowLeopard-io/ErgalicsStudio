@@ -11,12 +11,12 @@
 | `linux/` | Linux | ✅ 已实现 | Electron → AppImage / deb |
 | `macos/` | macOS | 占位，待实现 | Electron → dmg（arm64 + x64） |
 | `android/` | Android | ✅ 已实现 | Capacitor 8 → 未签名 APK |
-| `pwa/` | 全平台"安装" | 占位，建议优先 | manifest + service worker |
+| `pwa/` | 全平台"安装" | ✅ 已实现（在应用内） | manifest + 手写 Service Worker + 设置页下载卡片 |
 | `selfhost/` | 内网共享部署 | 占位，待实现 | Dockerfile + nginx 静态托管 |
 
 ## 目前可用的打包命令（Windows）
 
-前置：仓库根目录 `npm install`，以及 `deploy/windows/` 下 `npm install`
+前置：仓库根目录 `pnpm install`，以及 `deploy/windows/` 下 `npm install`
 （Electron / electron-builder / esbuild 等独立依赖）。
 
 ```powershell
@@ -27,7 +27,7 @@ node scripts/windows-build.mjs
 该脚本自动执行：
 
 1. 与 `package.json` 同步版本号到 `deploy/windows/package.json`
-2. `npm run build:web` —— 渲染层 Vite 构建（含 wasm stub、tsc 检查、docs）
+2. `pnpm run build:web` —— 渲染层 Vite 构建（含 wasm stub、tsc 检查、docs）
 3. `deploy/windows` 内 `npm run build:main` —— esbuild 打包 Electron 主进程
    + preload（`deploy/windows/build.mjs`）
 4. 渲染产物拷贝到 `deploy/windows/app-dist`
@@ -46,7 +46,7 @@ GitHub Actions：`.github/workflows/windows.yml` 在 push main / PR / 手动触�
 ### 手动分步执行
 
 ```powershell
-npm run build:web                      # 渲染层
+pnpm run build:web                      # 渲染层
 cd deploy/windows
 npm run build:main                     # Electron 主进程
 npm run dist                           # NSIS 安装器
@@ -55,7 +55,7 @@ npm run dist                           # NSIS 安装器
 ### 本地开发
 
 ```powershell
-npm run dev                            # Web 版 dev server（另开一个终端）
+pnpm run dev                            # Web 版 dev server（另开一个终端）
 npm run dev:desktop                    # Electron 窗口连到这个 dev server（支持 HMR）
 ```
 
@@ -74,7 +74,7 @@ node scripts/desktop-dev.mjs -- --remote-debugging-port=9222
 前置：Linux 构建机（CI 用 `ubuntu-latest`），并在 `deploy/linux/` 下 `npm install`。
 
 ```bash
-npm run build:linux                # Web 构建 → 共享主进程打包 → AppImage + deb
+pnpm run build:linux                # Web 构建 → 共享主进程打包 → AppImage + deb
 ```
 
 产物：`deploy/linux/release/*.AppImage` 与 `*.deb`。完整说明见 `linux/README.md`。
@@ -84,8 +84,8 @@ npm run build:linux                # Web 构建 → 共享主进程打包 → Ap
 前置：JDK 21 + Android SDK Platform 36，并在 `deploy/android/` 下 `npm install`。
 
 ```powershell
-npm run build:android              # Web 构建 → cap sync → assembleDebug → APK
-npm run build:android:release      # 同上，出 release APK（未签名）
+pnpm run build:android              # Web 构建 → cap sync → assembleDebug → APK
+pnpm run build:android:release      # 同上，出 release APK（未签名）
 ```
 
 产物：`deploy/android/release/Ergalics-Studio-<version>-debug.apk`。
@@ -94,12 +94,12 @@ npm run build:android:release      # 同上，出 release APK（未签名）
 ## Web 版（所有端共用的基础）
 
 ```powershell
-npm run build:web                      # 产出 dist/，可直接静态托管
-npm run preview                        # 本地预览构建产物
+pnpm run build:web                      # 产出 dist/，可直接静态托管
+pnpm run preview                        # 本地预览构建产物
 ```
 
-`dist/` 即 `selfhost/`（静态托管/Docker）与 `pwa/`（加 manifest + SW）
-的基础，也是 Electron 渲染层的来源——三端同源。
+`dist/` 即 `selfhost/`（静态托管/Docker）与 PWA（manifest + SW 随应用产物发布）
+的基础，也是 Electron 渲染层的来源——多端同源。
 
 ## 各待实现端的入口
 
@@ -107,7 +107,7 @@ npm run preview                        # 本地预览构建产物
 - macOS：给 `deploy/windows/electron-builder.yml` 加对应 target
   或复制配置；构建机必须是 Mac（或 CI）。详见 `macos/README.md`
 - Android：`npm run build:android`；工程结构、前置条件与 CI 见 `android/README.md`
-- PWA：`vite-plugin-pwa` 方案见 `pwa/README.md`
+- PWA：已落地，manifest / Service Worker / 下载卡片说明见 `pwa/README.md`
 - 自托管：Dockerfile + nginx 要点见 `selfhost/README.md`
 
 ## 平台兼容速查

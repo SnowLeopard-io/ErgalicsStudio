@@ -1,6 +1,6 @@
 # 06 GPU Computing and the Native Core
 
-Ergalics Studio's compute acceleration has two layers: the Rust native core **delivered as source** with the repository (`native/ergalics-core`), and host-side compute services (`src/core/gpu.ts`, `src/core/compute.ts`, `src/core/wgsl.ts`). The delivery distinction must be clear: the Web build shipped with the release **does not contain Rust compilation artifacts**. CI and the default Web build produce a functional placeholder module using the stub generator (`scripts/make-wasm-stub.mjs`); all actual runtime computation uses **browser-native WebGPU**, with progressive fallback to a pure CPU path that is mathematically consistent with the GPU kernels when WebGPU is absent.
+Ergalics Studio's compute acceleration has two layers: the Rust native core **delivered as source** with the repository (`native/ergalics-core`), and host-side compute services (`src/core/gpu.ts`, `src/core/compute.ts`, `packages/sci-kernels/src/gpu/wgsl.ts`). The delivery distinction must be clear: the Web build shipped with the release **does not contain Rust compilation artifacts**. CI and the default Web build produce a functional placeholder module using the stub generator (`scripts/make-wasm-stub.mjs`); all actual runtime computation uses **browser-native WebGPU**, with progressive fallback to a pure CPU path that is mathematically consistent with the GPU kernels when WebGPU is absent.
 
 ## I. Rust native core (source delivery) {#一、rust-原生核心-源码交付}
 
@@ -38,7 +38,7 @@ This design makes accelerated computing available in both development and produc
 
 ## III. Reusable WGSL kernels {#三、可复用-wgsl-内核}
 
-`src/core/wgsl.ts` contains reusable WGSL compute kernels and host-side packing / unpacking helpers mathematically consistent with the kernels for CPU fallback (such as `packParticles` / `unpackParticles` / `advanceParticleCPU`, `packBodies` / `unpackBodies` / `advanceNBodyCPU` and `nbodyTotalEnergy`, and `histogramCPU`). There are currently **14 kernels**:
+`packages/sci-kernels/src/gpu/wgsl.ts` contains reusable WGSL compute kernels and host-side packing / unpacking helpers mathematically consistent with the kernels for CPU fallback (such as `packParticles` / `unpackParticles` / `advanceParticleCPU`, `packBodies` / `unpackBodies` / `advanceNBodyCPU` and `nbodyTotalEnergy`, and `histogramCPU`). There are currently **14 kernels**:
 
 | Kernel | Mathematics | Primary users |
 | --- | --- | --- |
@@ -107,11 +107,11 @@ Engine selection (`auto` / `gpu` / `cpu`) follows the device availability rules 
 
 ## IV. End-to-end numerical verification {#四、端到端数值验证}
 
-The GPU path is not decorative: the `verify-webgpu` end-to-end suite drives a real WebGPU path in headless Edge (the SwiftShader software adapter), validating in two stages. Stage A requests a real WebGPU device via `tests/e2e/webgpu.html`, drives the native core module interface (buffer creation, kernel compilation, dispatch, `mapAsync` readback) using real WGSL kernels from `src/core/wgsl.ts`, and compares GPU results with the CPU integrator for strict and boundary scenarios respectively (tolerances 5e-3 and 0.02). Stage B loads the particles plugin and galaxy sample in the workbench, clicks “GPU 计算,” and asserts that the success notice reports the actual engine and measured GPU time. Unit tests cover each WGSL template's generation, parameter packing, output size and CPU fallback consistency, as well as numerical comparisons between GPU and CPU paths at both kernel and domain levels.
+The GPU path is not decorative: the `verify-webgpu` end-to-end suite drives a real WebGPU path in headless Edge (the SwiftShader software adapter), validating in two stages. Stage A requests a real WebGPU device via `tests/e2e/webgpu.html`, drives the native core module interface (buffer creation, kernel compilation, dispatch, `mapAsync` readback) using real WGSL kernels from `packages/sci-kernels/src/gpu/wgsl.ts`, and compares GPU results with the CPU integrator for strict and boundary scenarios respectively (tolerances 5e-3 and 0.02). Stage B loads the particles plugin and galaxy sample in the workbench, clicks “GPU 计算,” and asserts that the success notice reports the actual engine and measured GPU time. Unit tests cover each WGSL template's generation, parameter packing, output size and CPU fallback consistency, as well as numerical comparisons between GPU and CPU paths at both kernel and domain levels.
 
 ## V. Build and fallback {#五、构建与降级说明}
 
-The build command chain is: `npm run build` runs `build:wasm` (local Rust toolchain compiles into `src/native`) → `tsc --noEmit` → Vite production build → docs build. For frontend-only builds, use `npm run build:web`, which starts with `make-wasm-stub.mjs`: when real build artifacts are absent, this script creates a functional placeholder module (`core_version` returns `'wasm-stub'`, `detect_file_kind` falls back to extension detection, and no GPU bindings are included), ensuring the dynamically imported chunk exists at bundle time. CI environments do not install the Rust toolchain (except the deploy workflow), so **release builds run the placeholder module**.
+The build command chain is: `pnpm run build` runs `build:wasm` (local Rust toolchain compiles into `src/native`) → Turbo typecheck → Studio Vite build → docs build. For frontend-only builds, use `pnpm run build:web`, which starts with `make-wasm-stub.mjs`: when real build artifacts are absent, this script creates a functional placeholder module (`core_version` returns `'wasm-stub'`, `detect_file_kind` falls back to extension detection, and no GPU bindings are included), ensuring the dynamically imported chunk exists at bundle time. CI environments do not install the Rust toolchain (except the deploy workflow), so **release builds run the placeholder module**.
 
 Runtime fallback is handled by the loader in `src/core/wasm.ts`: if dynamic import fails, it retries 3 times (1 second apart) and eventually marks the module unavailable. Summary of the three paths:
 

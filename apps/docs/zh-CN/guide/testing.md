@@ -5,11 +5,11 @@
 ## 单元测试（Vitest）
 
 ```bash
-npm test           # vitest run
-npm run test:watch
+pnpm test           # vitest run
+pnpm run test:watch
 ```
 
-环境：`node`。263 个测试文件，4078 个测试（4076 通过、2 个跳过）：
+环境：`node`。483 个测试文件，5864 个测试（5862 通过、2 个跳过）：
 
 | 测试套件 | 覆盖范围 |
 | --- | --- |
@@ -44,7 +44,7 @@ npm run test:watch
 ## 端到端测试套件（Playwright-core）
 
 ```bash
-npm run test:e2e
+pnpm run test:e2e
 ```
 
 每个套件在首选端口启动本地服务器（`vite preview`，或对 `verify-webgpu` 使用开发服务器；端口被占用时回退到任意空闲端口），驱动无头 Edge（默认路径为 `C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe`），并断言真实像素及零控制台错误：
@@ -63,13 +63,13 @@ npm run test:e2e
 | `verify-ai-training` | 4199 | AI Trainer：激活、TF.js 训练、损失曲线、模型切换重置、决策边界、MNIST CNN 网格 |
 | `verify-research` | 4176 | 科研套件：运行记录 / 不确定度 / 性能分析器 / 图表 / 补充材料 / 笔记本 / 谱系 |
 
-`verify-lang-modes`（IR 引擎上的 R/JS 和模式往返转换）、`verify-r-runtime`（webR 运行时完整性）和 `npm run verify:site`（合并部署路径完整性）单独运行。
+`verify-lang-modes`（IR 引擎上的 R/JS 和模式往返转换）、`verify-r-runtime`（webR 运行时完整性）和 `pnpm run verify:site`（合并部署路径完整性）单独运行。
 
 > 如果 Edge 或 Chrome 不在默认路径，请将 `BROWSER_PATH`（或 `EDGE_PATH` / `CHROME_PATH`）指向可执行文件。新插件或功能应附带端到端检查——截图写入临时 `ergalics-shots` 目录（可通过 `SHOTS_DIR` 覆盖），供视觉检查使用。
 
 ## 组合检查
 
 ```bash
-npm run verify       # typecheck + unit tests
-npm run build        # wasm + typecheck + production build
+pnpm run verify       # typecheck + unit tests
+pnpm run build        # wasm + typecheck + production build
 ```

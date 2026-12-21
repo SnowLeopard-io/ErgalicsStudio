@@ -78,7 +78,7 @@ By default, `studio` runs as a dev server, which is sufficient for demonstration
 
 ```bash
 # 需要 Rust + wasm32-unknown-unknown 目标 + wasm-bindgen-cli 0.2.127
-npm ci && npm run build          # → dist/
+pnpm install --frozen-lockfile && pnpm run build          # → dist/
 # 用 nginx/http-server/vite preview 托管 dist/ 即可
 ```
 

@@ -209,7 +209,7 @@ const data = gpu.createBuffer(
 );
 const kernel = gpu.compileKernel({
   label: 'my.kernel',
-  wgsl: myWgsl,                    // or a template from src/core/wgsl.ts
+  wgsl: myWgsl,                    // or a template from packages/sci-kernels/src/gpu/wgsl.ts
   workgroupSize: [64, 1, 1],
   bindings: [{ binding: 0, bufferType: 'storage' }],
 });
@@ -252,12 +252,12 @@ const result = await data.read();            // readback copy (read() handles it
 | 约定 | 规则 |
 | --- | --- |
 | **共享工具** | 按钮工厂、通知、PNG/CSV 导出和空状态画布位于 `@/core/plugin-tools/`（`enhance.ts`、`table.ts`、`locale.ts`）。数据驱动解析辅助函数（`parseDelimited`、`stripHeaderIfNonNumeric`）位于 `@/core/plugin-tools/table.ts`。 |
-| **禁止插件互相导入** | 内置插件绝不能导入另一个内置插件的模块。多个插件需要的共享逻辑应先放到 `src/core/`；如果逻辑足够专属于插件而应留在 `src/plugins/`，则放在该插件套件目录内的共享文件中，由套件中的插件从那里导入。 |
+| **禁止插件互相导入** | 内置插件绝不能导入另一个内置插件的模块。多个插件需要的共享逻辑应先放到 `src/core/`；如果逻辑足够专属于插件而应留在 `packages/plugins/src/`，则放在该插件套件目录内的共享文件中，由套件中的插件从那里导入。 |
 | **清单命名** | 每个插件的清单文件以插件入口文件命名（`scatter.ts` → `scatterManifest.ts`），入口导入一次且不重新导出。 |
 
 ## 内置示例插件
 
-`src/plugins/builtin/` 提供 235 个科学/核心插件（另有 10 个声明 `autoload: false` 的 `fun.*` 趣味插件——共 245 个内置插件），覆盖完整插件契约接口：2D 画布、宿主 Three.js 场景、`loadData`、`compute` 和 `api.gpu` 加速路径。下表是具有代表性的截面；完整注册表为 `src/plugins/builtin/index.ts` 中的 `BUILTIN_PLUGINS`（侧边栏学科映射位于 `src/plugins/categories.ts`）；逐插件清单见自动生成的《[12 · 插件全表](../technical/12-插件全表.md)》：
+`packages/plugins/src/builtin/` 提供 234 个科学/核心插件（另有 11 个声明 `autoload: false` 的 `fun.*` 趣味插件——共 245 个内置插件），覆盖完整插件契约接口：2D 画布、宿主 Three.js 场景、`loadData`、`compute` 和 `api.gpu` 加速路径。下表是具有代表性的截面；完整注册表为 `packages/plugins/src/builtin/index.ts` 中的 `BUILTIN_PLUGINS`（侧边栏学科映射位于 `packages/plugins/src/categories.ts`）；逐插件清单见自动生成的《[12 · 插件全表](../technical/12-插件全表.md)》：
 
 | 插件 id | 数据 | 能力 |
 | --- | --- | --- |
@@ -357,7 +357,7 @@ const result = await data.read();            // readback copy (read() handles it
   { "bodies": [[0, 0, 0, 0, 0, 0, 50], [0.9, 0.18, 0.0, 0.01, 0, -1.56, 1]] }
   ```
   内置示例（`nbody.json`）是 4096 个天体组成、环绕中心质量的**环面环**。
-- **计算**——`GPU all-pairs` 按钮（或 `compute()`）将天体上传到交错排列的 `[x,y,z,vx,vy,vz,mass]` 存储缓冲区，调度 WGSL 全对内核。两个缓冲区以**乒乓方式**使用，使每个积分步骤都留在设备上，无逐步回读。在 CPU 上（或没有 `api.gpu` 时）回退到相同积分器（`src/core/wgsl.ts` 中的 `advanceNBodyCPU`）。
+- **计算**——`GPU all-pairs` 按钮（或 `compute()`）将天体上传到交错排列的 `[x,y,z,vx,vy,vz,mass]` 存储缓冲区，调度 WGSL 全对内核。两个缓冲区以**乒乓方式**使用，使每个积分步骤都留在设备上，无逐步回读。在 CPU 上（或没有 `api.gpu` 时）回退到相同积分器（`packages/sci-kernels/src/gpu/wgsl.ts` 中的 `advanceNBodyCPU`）。
 - **参数**——`Bodies`（重新采样数）、`Gravity G`、`Softening`、`Timestep`、`Compute steps`、`Run` 开关（实时动画）与 GPU 计算按钮。
 - 插件是**数据驱动**的：加载 `.json` 文件或示例数据前渲染空场景，绝不伪造数据集。
 
@@ -427,7 +427,7 @@ const result = await data.read();            // readback copy (read() handles it
 - **参数**——`Choropleth Property`、`Projection`（Albers（中国）/ Web Mercator / 等距圆柱投影）、`Fill Opacity` 与经纬网开关。
 - `parseGeoJSON`——几何与属性提取——在 `geoPhysicsPlugins.test.ts` 中与流体 / 波动 / 双摆逻辑一起进行单元测试。
 
-所有内置插件通过 `src/plugins/builtin/index.ts` 的 `BUILTIN_PLUGINS` 注册，其示例数据通过 `src/core/examples.ts` 的 `BUILTIN_EXAMPLES` 注册。
+所有内置插件通过 `packages/plugins/src/builtin/index.ts` 的 `BUILTIN_PLUGINS` 注册，其示例数据通过 `src/core/examples.ts` 的 `BUILTIN_EXAMPLES` 注册。
 
 ## 构建 `.cspkg` 包
 

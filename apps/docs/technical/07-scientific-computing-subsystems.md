@@ -1,6 +1,6 @@
 # 07 Scientific Computing Subsystems
 
-`src/core` is the product's scientific foundation: **56 domain-subsystem subdirectories + 42 root-level modules**, all implemented in pure TypeScript with little DOM use and directly testable with Vitest in Node. They are consumed by the block system, Studio API, research-tool pages, and delivery pipeline, forming the capability layer that moves the product from “can plot” to “usable for real research.”
+`src/core` is the product's scientific foundation: **59 domain-subsystem directories + 45 root-level modules**, all implemented in pure TypeScript with little DOM use and directly testable with Vitest in Node. They are consumed by the block system, Studio API, research-tool pages, and delivery pipeline, forming the capability layer that moves the product from “can plot” to “usable for real research.”
 
 ## I. Kernel overview {#一、内核总览}
 
@@ -366,4 +366,4 @@ Delivery and collaboration interfaces:
 - **Citation and archival**: `citation.ts` generates software citation and archival metadata; `gen-citation-cff.mjs` and `check-citation.mjs` maintain CITATION.cff.
 - **Performance benchmarks**: `runAllBenchmarks()` in `bench/` runs import / compute / render / memory key-path suites and returns structured results with environment information (Node version, platform, architecture, CPU model, date). `scripts/bench-run.mjs` runs them headlessly in Node, writes `bench-results.json`, and compares with `bench/baseline.json` (see article 08).
 
-These 56 subsystems and 42 root-level modules together form the product's scientific foundation: statistics, modeling and inference ensure professional results; I/O and data engineering provide open and trustworthy inputs; plots and multi-panel figures ensure publication-quality output; and reproducibility and delivery pipelines allow others to replay conclusions unchanged and receive them with a paper.
+These 59 subsystems and 45 root-level modules together form the product's scientific foundation: statistics, modeling and inference ensure professional results; I/O and data engineering provide open and trustworthy inputs; plots and multi-panel figures ensure publication-quality output; and reproducibility and delivery pipelines allow others to replay conclusions unchanged and receive them with a paper.
