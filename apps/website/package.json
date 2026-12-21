@@ -15,7 +15,7 @@
     "@ergalics/plugin-signing": "workspace:*",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
-    "react-router-dom": "^7.18.6"
+    "react-router-dom": "^7.18.8"
   },
   "devDependencies": {
     "@types/node": "^26.6.11",
