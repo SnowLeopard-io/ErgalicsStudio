@@ -34,7 +34,7 @@ export interface RExecResult {
   ok: boolean;
   /** Console text produced by the full runtime (webr only). */
   stdout?: string;
-  /** Panel-ready variables (builtin-ir only; webr snapshot is a TODO). */
+  /** Panel-ready scalar variables (both builtin-ir and webr engines). */
   variables?: Record<string, DataValue>;
   error?: string;
   durationMs: number;

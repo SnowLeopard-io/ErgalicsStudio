@@ -23,6 +23,7 @@
 // The complete studio semantics live in the built-in IR engine.
 // ==========================================================================
 
+import type { DataValue } from '@ergalics/plugin-sdk/types';
 import {
   isValidRPkgName,
   WebRUnavailableError,
@@ -481,6 +482,54 @@ export class WebRRuntime implements RLanguageRuntime {
     return { stdout: await this.drainOutput(webr) };
   }
 
+  /** Snapshot scalar variables from R's global environment into panel-ready
+   *  DataValues. R emits `name<TAB>type<TAB>value` lines via base R only (no
+   *  jsonlite dependency inside the WASM bundle); vectors/data.frames are
+   *  intentionally skipped — the panel shows scalars, full tables remain in
+   *  the R session and are exposed through stdout. */
+  private async snapshotVariables(webr: WebRInstance): Promise<Record<string, DataValue>> {
+    if (typeof webr.evalRString !== 'function') return {};
+    const r = [
+      'local({',
+      '  n <- ls(envir=globalenv(), all.names=TRUE)',
+      '  out <- character(0)',
+      '  for (nm in n) {',
+      '    v <- get(nm, envir=globalenv())',
+      '    if (length(v) != 1L) next',
+      '    if (is.numeric(v)) { typ <- "number"; val <- as.character(v) }',
+      '    else if (is.character(v)) { typ <- "string"; val <- v }',
+      '    else if (is.logical(v) && !is.na(v)) { typ <- "boolean"; val <- if (v) "true" else "false" }',
+      '    else next',
+      '    out <- c(out, paste(nm, typ, val, sep="\\t"))',
+      '  }',
+      '  paste(out, collapse="\\n")',
+      '})',
+    ].join('\n');
+    try {
+      const text = await webr.evalRString(r);
+      const result: Record<string, DataValue> = {};
+      for (const line of text.split('\n')) {
+        if (!line) continue;
+        const [name, type, ...rest] = line.split('\t');
+        if (!name || !type) continue;
+        const value = rest.join('\t');
+        if (type === 'number') {
+          const n = Number(value);
+          if (Number.isFinite(n)) result[name] = { kind: 'scalar', value: n };
+        } else if (type === 'string') {
+          result[name] = { kind: 'scalar', value };
+        } else if (type === 'boolean') {
+          result[name] = { kind: 'scalar', value: value === 'true' };
+        }
+      }
+      return result;
+    } catch {
+      // Variable snapshot is best-effort; a failure must not mask the program
+      // result or its error.
+      return {};
+    }
+  }
+
   /** Publish the project's data files to `studio$.files` as R strings.
    *  JSON string literals are valid R literals (both escape with backslash),
    *  so the text never round-trips through the WASM filesystem. */
@@ -511,7 +560,9 @@ export class WebRRuntime implements RLanguageRuntime {
       await this.injectFiles(webr, files);
       // Editors hand over CRLF line endings; R's parser rejects stray \r.
       const { stdout, error } = await this.execCaptured(webr, code.replace(/\r\n?/g, '\n'));
-      return { ok: !error, stdout, error, durationMs: Date.now() - startedAt };
+      if (error) return { ok: false, stdout, error, durationMs: Date.now() - startedAt };
+      const variables = await this.snapshotVariables(webr);
+      return { ok: true, stdout, variables, durationMs: Date.now() - startedAt };
     } catch (err) {
       const stdout = await this.drainOutput(webr);
       return {
