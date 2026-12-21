@@ -14,7 +14,7 @@
 // WebGPU device is only ever touched behind runtime feature detection.
 // ==========================================================================
 
-import { logger, mulberry32, type ComputeBufferHandle, type GpuComputeApi } from '@ergalics/plugin-sdk';
+import { logger, mulberry32, type ComputeBufferHandle, type GpuComputeApi } from '../host-contracts';
 import { GPU_BUFFER_USAGE } from './wgsl';
 
 /** Points kept in full when WebGPU rendering/compute is available. */

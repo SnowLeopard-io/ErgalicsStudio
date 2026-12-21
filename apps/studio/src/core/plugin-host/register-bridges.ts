@@ -17,6 +17,7 @@ import { getLocale } from '@/i18n';
 import { useFigureStore } from '@/stores/figureStore';
 import { registerResearchArtifactHost } from '@/core/researchArtifacts';
 import { setHostAudioActive, setHostAudioPluginOpen } from '@/core/ambience/audio';
+import { setHostAudioSink } from '@ergalics/sci-kernels/host-contracts';
 import { assertPythonRuntimeAssets } from '@/core/pyodide/preflight';
 import {
   pythonRuntimeBegin,
@@ -45,6 +46,9 @@ export function registerPluginBridges(): void {
     setHostAudioPluginOpen,
     setHostAudioActive,
   });
+  // Kernel-side audio players (sci-kernels/audio) duck ambient music through
+  // the same host sink; injected here so sci-kernels stays SDK-independent.
+  setHostAudioSink({ setHostAudioActive });
 
   setPythonRuntimeBridge({
     assertPythonRuntimeAssets,

@@ -7,7 +7,7 @@
 // the Rust/JS binding descriptors stay in lockstep.
 // ==========================================================================
 
-import { mulberry32, type ParticleState } from '@ergalics/plugin-sdk';
+import { mulberry32, type ParticleState } from '../host-contracts';
 
 // ---- Buffer usage flags (mirror of GPUBufferUsage, kept local so the
 // ---- compute layer does not depend on browser globals at import time).

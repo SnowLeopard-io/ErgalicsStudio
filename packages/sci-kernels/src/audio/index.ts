@@ -14,8 +14,7 @@
 // `.clproj`.
 // ==========================================================================
 
-import type { PluginApi } from '@ergalics/plugin-sdk';
-import { setHostAudioActive } from '@ergalics/plugin-sdk/bridges';
+import { notifyHostAudioActive, type AudioReadApi } from '../host-contracts';
 import { decodeWav, WavError } from './wav';
 
 /** Players currently producing sound, module-level across all plugin
@@ -23,7 +22,7 @@ import { decodeWav, WavError } from './wav';
 const activePlayers = new Set<AudioClipPlayer>();
 
 function syncHostAudio(): void {
-  setHostAudioActive(activePlayers.size > 0);
+  notifyHostAudioActive(activePlayers.size > 0);
 }
 
 export { decodeWav, encodeWav, WavError } from './wav';
@@ -132,7 +131,7 @@ export function audioErrorText(err: unknown, zh: boolean): string {
  * runs first (no Web Audio needed); other containers go through the platform
  * decoder, which is available in Chromium/Electron but not in Node.
  */
-export async function decodeAudioClip(api: PluginApi, file: File): Promise<AudioClip> {
+export async function decodeAudioClip(api: AudioReadApi, file: File): Promise<AudioClip> {
   if (file.size > MAX_AUDIO_BYTES) {
     throw new AudioDecodeError('too-large', 'audio file exceeds 25 MB');
   }

@@ -35,13 +35,11 @@
     "./astro": "./src/astro/index.ts",
     "./astro/*": "./src/astro/*.ts",
     "./audio": "./src/audio/index.ts",
-    "./audio/*": "./src/audio/*.ts"
+    "./audio/*": "./src/audio/*.ts",
+    "./host-contracts": "./src/host-contracts.ts"
   },
   "scripts": {
     "typecheck": "tsc --noEmit"
-  },
-  "dependencies": {
-    "@ergalics/plugin-sdk": "workspace:*"
   },
   "peerDependencies": {
     "three": "^0.187.0"
