@@ -32,7 +32,7 @@ Release gate: any FAIL blocks publication.
 - Method: Page metrics ↔ ergalics.sidecar/1 ↔ artifact SHA-256; the CSV carries row data, not metric cells.
 - Artifact: `em-eigensolver-validation.csv`
 - Artifact SHA-256: `feac6ab16e3ebcef07ec2b619d34896e6d958bc63354092cd4a13605980cf9ed`
-- ResultRecord fingerprint: `630c65d84d85a1adac675b7135500fbd43fb34881123227d45c9b105a27fe74e`
+- ResultRecord fingerprint: `99cafc56f41d3d6380bc5efa73bb2b705fb5ef8a5a0d32709806a4ff478c3805`
 
 ### Refresh restoration
 
@@ -76,7 +76,7 @@ Release gate: any FAIL blocks publication.
 - Method: Page metrics ↔ ergalics.sidecar/1 ↔ artifact SHA-256; the CSV carries row data, not metric cells.
 - Artifact: `fluid-cfd-validation.csv`
 - Artifact SHA-256: `d32f710ca85e3059fb95abf71ab53ef411133bea38e527926859f72d6c10717b`
-- ResultRecord fingerprint: `3659c9e764e63a3a9f72ae36192983d867df824e4a20fd0e74a4001688d7b6fb`
+- ResultRecord fingerprint: `b2165c1ec937b9fd54dc0e6affe7b68b70db7ca0e4c5c62c961bda39f0b6cfa8`
 
 ### Refresh restoration
 
@@ -115,7 +115,7 @@ Release gate: any FAIL blocks publication.
 - Method: Page metrics ↔ ergalics.sidecar/1 ↔ artifact SHA-256; the CSV carries row data, not metric cells.
 - Artifact: `fluid-field.csv`
 - Artifact SHA-256: `1ee71025d8cabdddebb5f10554dbc57f25372c0a6085bc9d41c295d2f4de94b9`
-- ResultRecord fingerprint: `a9ffd095fd926ebed02f3cb31fa15c7585714e6fee1f680a6fcaef039bdfbc11`
+- ResultRecord fingerprint: `272619ddfdcc9c0e49416858dc57cb6906458e13823e860ceb96e030e18c1132`
 
 ### Refresh restoration
 
@@ -161,7 +161,7 @@ Release gate: any FAIL blocks publication.
 - Method: Page metrics ↔ ergalics.sidecar/1 ↔ artifact SHA-256; the CSV carries row data, not metric cells.
 - Artifact: `nbody-bodies.csv`
 - Artifact SHA-256: `1f4dee2585d981641a65702c3bb560a036b26c9c4c6f545cea6ebd41750fdbb6`
-- ResultRecord fingerprint: `fab0f5f0209343f57291de434ac0d0c41f56aad666dfc0434296ea47bdace8e3`
+- ResultRecord fingerprint: `ee2c183b52c23b34046e36120819bc883a063949f2764297295b82489868f189`
 
 ### Refresh restoration
 
@@ -201,7 +201,7 @@ Release gate: any FAIL blocks publication.
 - Method: Page metrics ↔ ergalics.sidecar/1 ↔ artifact SHA-256; the CSV carries row data, not metric cells.
 - Artifact: `wave-field.csv`
 - Artifact SHA-256: `8ca7887e212157a65cf014cebc977ccd134cfae7ab002a4cbdd87f128caca548`
-- ResultRecord fingerprint: `7e7318566eb7f80801ceb6b8869751fd47d57fd523a69ecd354c90195ee46aa9`
+- ResultRecord fingerprint: `43267c3a24605d75ffb8895ef278a58c9e6e483060b56cbd5edc0b3f126ea99f`
 
 ### Refresh restoration
 
@@ -250,7 +250,7 @@ Release gate: any FAIL blocks publication.
 - Method: Page metrics ↔ ergalics.sidecar/1 ↔ artifact SHA-256; the CSV carries row data, not metric cells.
 - Artifact: `fem-lab-poisson.csv.csv`
 - Artifact SHA-256: `f78f85322dc25c639c1272670ec5598bef3643c8b61f322a186456115f55e4aa`
-- ResultRecord fingerprint: `897f628bbbc7719184d514fb3f290cc930daf9e4ca43f8c868134fe191e7e444`
+- ResultRecord fingerprint: `b4bb2273d2bf6cd369349d60c9a63473bd592ba460091b853370392c74a2ac89`
 
 ### Refresh restoration
 
@@ -305,7 +305,7 @@ Release gate: any FAIL blocks publication.
 - Method: Page metrics ↔ ergalics.sidecar/1 ↔ artifact SHA-256; the CSV carries row data, not metric cells.
 - Artifact: `truss-nodes.csv`
 - Artifact SHA-256: `7d41330c83e6558422fbc7a5bc92072110caf4dcf50828eaa15278671fc1fdd7`
-- ResultRecord fingerprint: `748a6a76774ac6c25e76885937919ca3a88b11d9f3178e014c101d0626adf281`
+- ResultRecord fingerprint: `73e5fb89283a24af04918e9b3b8026b8979b528d54f05041cddcd02d8322b39b`
 
 ### Refresh restoration
 
@@ -351,7 +351,7 @@ Release gate: any FAIL blocks publication.
 - Method: Page metrics ↔ ergalics.sidecar/1 ↔ artifact SHA-256; the CSV carries row data, not metric cells.
 - Artifact: `heat-conduction-centerline.csv`
 - Artifact SHA-256: `463d4b07300a5b240e3c382049127087fe5f07e9def3e81dec6ffd9d028fd8a0`
-- ResultRecord fingerprint: `436e60b493baaf42f692e796f42ade97da3ed0b44a2b70e404293e2d2ac494b7`
+- ResultRecord fingerprint: `22b3a71f2f42168da7acf57881255cb2dc6ab6b0f76b7d47c938df2fb3e1f0a6`
 
 ### Refresh restoration
 
@@ -409,7 +409,7 @@ Release gate: any FAIL blocks publication.
 - Method: Page metrics ↔ ergalics.sidecar/1 ↔ artifact SHA-256; the CSV carries row data, not metric cells.
 - Artifact: `control-step-response.csv`
 - Artifact SHA-256: `6dfc12af788f010bc5b0b64ac95fd9ec72823e490af8126c33fb7f3db6f2f049`
-- ResultRecord fingerprint: `12fb73ea6b171109a0e8721216741d28716bd8b9b4a9726b357d7da6e77f6b28`
+- ResultRecord fingerprint: `e0213e431b65fd31f21697dc2aced6a98494cedf88c1f8ca729af8ed4c38bf35`
 
 ### Refresh restoration
 
@@ -461,7 +461,7 @@ Release gate: any FAIL blocks publication.
 - Method: Page metrics ↔ ergalics.sidecar/1 ↔ artifact SHA-256; the CSV carries row data, not metric cells.
 - Artifact: `circuit-node-voltages.csv`
 - Artifact SHA-256: `cb437be8f1c44991ec5549e42a62bc02ca115a98c36024c998b60c524fb0584b`
-- ResultRecord fingerprint: `5df97bfc3f21802c71ba6a5946f20213bedf386bd101b2b1438a2f2f89070d71`
+- ResultRecord fingerprint: `97d0111ec1831b489d8603201d962df27968c61bd3f040121028b2bdbe25a819`
 
 ### Refresh restoration
 
@@ -504,7 +504,7 @@ Release gate: any FAIL blocks publication.
 - Method: Page metrics ↔ ergalics.sidecar/1 ↔ artifact SHA-256; the CSV carries row data, not metric cells.
 - Artifact: `titration-curve.csv`
 - Artifact SHA-256: `05136f6013bf6cfb9f0f2dd1714db1e1e306e5ab6c91620da2e8868225da6912`
-- ResultRecord fingerprint: `bbe6a8bf23a634e635660f7fdf8c84b776649c40ebfac503ac181de1bea7f0e4`
+- ResultRecord fingerprint: `3a2eeedf8ec9df01ad2ca941a33740e997eede80bd06953efd82e8481577c34b`
 
 ### Refresh restoration
 
@@ -547,7 +547,7 @@ Release gate: any FAIL blocks publication.
 - Method: Page metrics ↔ ergalics.sidecar/1 ↔ artifact SHA-256; the CSV carries row data, not metric cells.
 - Artifact: `reaction-kinetics.csv`
 - Artifact SHA-256: `e119207bdcd1bb0d4d5f7ca812c21c3f3888222ce67977ff40d0bc7cdd1ee55f`
-- ResultRecord fingerprint: `b5be71e3597c0642f8d08d5e0436e9768961dd28f51bf7633679d193e575f416`
+- ResultRecord fingerprint: `2c8d94e345ecf9a47482177e005efa99ae02b8354f738ac909260d198d8b232e`
 
 ### Refresh restoration
 
@@ -593,7 +593,7 @@ Release gate: any FAIL blocks publication.
 - Method: Page metrics ↔ ergalics.sidecar/1 ↔ artifact SHA-256; the CSV carries row data, not metric cells.
 - Artifact: `crystal-atoms.csv`
 - Artifact SHA-256: `3b025cc62b1fd462b06b0d877c4a0a828ce2b34c99fc1ae7661bca827955493f`
-- ResultRecord fingerprint: `ad56f6a4ec624b6f3bfa6b3ec81922b5d48c025313c60373fd2317c53f6d23b3`
+- ResultRecord fingerprint: `5d1b49ac20c5e1c3a90db9b90ec3321f0ab23e7982491275423ece66ba6f58c5`
 
 ### Refresh restoration
 
@@ -654,7 +654,7 @@ Release gate: any FAIL blocks publication.
 - Method: Page metrics ↔ ergalics.sidecar/1 ↔ artifact SHA-256; the CSV carries row data, not metric cells.
 - Artifact: `bio-pk-tdm.csv`
 - Artifact SHA-256: `b6ac67e79d1b952582be487d0a9352e3cad02fecbdee893472ae0e485ffc37c0`
-- ResultRecord fingerprint: `7b1d1c8dc8b12aa3cab5bbbf9479010163b39671ef3fd522b3e88de7ada9ab80`
+- ResultRecord fingerprint: `ad9a42aae6ab3c8bc5544c4541b53924ae8ffc7a4a1f8f45e2755c7fd51adbcb`
 
 ### Refresh restoration
 
@@ -703,7 +703,7 @@ Release gate: any FAIL blocks publication.
 - Method: Page metrics ↔ ergalics.sidecar/1 ↔ artifact SHA-256; the CSV carries row data, not metric cells.
 - Artifact: `epidemic-trajectory.csv`
 - Artifact SHA-256: `517b2e1de8699d7fea9cfa362e0ff4238df0186f2acf242ac84bd624401daa18`
-- ResultRecord fingerprint: `774e52f2066375460229d0166ef57e50ec275aef2e1b971315fa7d1a9bc7c204`
+- ResultRecord fingerprint: `e2510355d7360f7e1a9774c784edc5cd95aab54356ae1bee9584ad0c27913bee`
 
 ### Refresh restoration
 
@@ -752,7 +752,7 @@ Release gate: any FAIL blocks publication.
 - Method: Page metrics ↔ ergalics.sidecar/1 ↔ artifact SHA-256; the CSV carries row data, not metric cells.
 - Artifact: `seq-alignment.csv`
 - Artifact SHA-256: `5b3c6a2517d062c1f5957cf3153da1caa82a8223cdfbf4af819f1f253c35a165`
-- ResultRecord fingerprint: `00856106fcda93cc6037fb96855d4d40535c2a8575d32c6acfc40de518afa6f3`
+- ResultRecord fingerprint: `2e72c3656b02acb467aee4898cf60c191b5a63f2b65e31cb69e291593220fccf`
 
 ### Refresh restoration
 
@@ -801,7 +801,7 @@ Release gate: any FAIL blocks publication.
 - Method: Page metrics ↔ ergalics.sidecar/1 ↔ artifact SHA-256; the CSV carries row data, not metric cells.
 - Artifact: `genotype-counts.csv`
 - Artifact SHA-256: `b317e6fe216333678ef764c97bdb433f76a11e86fb585f989d1bcc136bd9e407`
-- ResultRecord fingerprint: `1aa1b8b0c2d0ea4d31c794c1e1542d2496f0e1d5e25d9537f87f31b65e9f190b`
+- ResultRecord fingerprint: `0c99eaddd31780d490eb3df343b1d38ddf05f3e1332b87b14993fac0c06efbcc`
 
 ### Refresh restoration
 
@@ -847,7 +847,7 @@ Release gate: any FAIL blocks publication.
 - Method: Page metrics ↔ ergalics.sidecar/1 ↔ artifact SHA-256; the CSV carries row data, not metric cells.
 - Artifact: `bayes-posterior.csv`
 - Artifact SHA-256: `75025aa4b37d949de16735cc6b3012bb87baeb33f328dc548b51d74bd4963330`
-- ResultRecord fingerprint: `c308ed8389f5ec9e93f9f50340ec567ec2d354d841242bdf6a66d8b74f7e7fd5`
+- ResultRecord fingerprint: `6f6093eb59215abd0e90c67b222190067f498ed486ba1540bb8138ceef1fefb5`
 
 ### Refresh restoration
 
@@ -890,7 +890,7 @@ Release gate: any FAIL blocks publication.
 - Method: Page metrics ↔ ergalics.sidecar/1 ↔ artifact SHA-256; the CSV carries row data, not metric cells.
 - Artifact: `timeseries-decomposition.csv`
 - Artifact SHA-256: `4600b734db9fd602be08ab1e76f46eb87982378f782a718b7c298a25f05899dd`
-- ResultRecord fingerprint: `718a13e9f4c611bea0c8aadd42cf1580a3ca41d157eead08d243bd9704a02c36`
+- ResultRecord fingerprint: `269be3afc1e6e66692b36fab09937b609f47f76a5ec9abfe1db7c7d97c189965`
 
 ### Refresh restoration
 
@@ -933,7 +933,7 @@ Release gate: any FAIL blocks publication.
 - Method: Page metrics ↔ ergalics.sidecar/1 ↔ artifact SHA-256; the CSV carries row data, not metric cells.
 - Artifact: `kaplan-meier.csv`
 - Artifact SHA-256: `0952ca6cc075f5142cce81a50145c48bb9b5d6a76eb5fbb91b9aadc99538dd52`
-- ResultRecord fingerprint: `f7c325f3ed12133e3cabd67f1be989cc72e2220cd568d49ec388ec3e26eb3544`
+- ResultRecord fingerprint: `b580bc3352dc20f933e7f572223f2a92fee36100338a932cb9767203a648e297`
 
 ### Refresh restoration
 
@@ -976,7 +976,7 @@ Release gate: any FAIL blocks publication.
 - Method: Page metrics ↔ ergalics.sidecar/1 ↔ artifact SHA-256; the CSV carries row data, not metric cells.
 - Artifact: `multivariate-pca.csv`
 - Artifact SHA-256: `25dca4410438f664a454b25baf9c04d2a7c7c4352857d72865d82507614ba77c`
-- ResultRecord fingerprint: `47e2611c98680afe81608f2689cfc46d91db3871ed38f5d2e263a82405948f28`
+- ResultRecord fingerprint: `dce943323789722741131b4d310eacde4542faa87c57a6e376ee40dfd46cd984`
 
 ### Refresh restoration
 
@@ -1019,7 +1019,7 @@ Release gate: any FAIL blocks publication.
 - Method: Page metrics ↔ ergalics.sidecar/1 ↔ artifact SHA-256; the CSV carries row data, not metric cells.
 - Artifact: `meta-analysis.csv`
 - Artifact SHA-256: `dd774f0532aab15c8978e062b4d17371f58f9b103a884fb6728a578cc8b7ab97`
-- ResultRecord fingerprint: `017945f6b9996daec4619ad3147599273a549e40f777875f0a798f4ae1b26409`
+- ResultRecord fingerprint: `461b5d3f78832511e0fdff4e2e91eab4292708d678cac41a01a749cb70210de4`
 
 ### Refresh restoration
 
@@ -1059,7 +1059,7 @@ Release gate: any FAIL blocks publication.
 - Method: Page metrics ↔ ergalics.sidecar/1 ↔ artifact SHA-256; the CSV carries row data, not metric cells.
 - Artifact: `doe-anova.csv`
 - Artifact SHA-256: `a8790c9bc864eed442b993f1dc562ca301c06b8420aa6c17c7b372e6cf0ee32c`
-- ResultRecord fingerprint: `206fd1b5db35d3c93e274e8424385e9987abb412337d41f3620b4b84da2b4101`
+- ResultRecord fingerprint: `0eb62faea92fe2f07bd4b2abc3647a9729211d42da2205ea589512988ce38c84`
 
 ### Refresh restoration
 
@@ -1123,7 +1123,7 @@ Release gate: any FAIL blocks publication.
 - Method: Page metrics ↔ ergalics.sidecar/1 ↔ artifact SHA-256; the CSV carries row data, not metric cells.
 - Artifact: `conformal-intervals.csv`
 - Artifact SHA-256: `736f820a2633cd5e93ad58b7ce50b63d96b1095c974a400566e52ce550833f7e`
-- ResultRecord fingerprint: `56d317c4d1fb7a3699b4290043b90e7e9f62a79bc4faf2067a9c9c120b0c1865`
+- ResultRecord fingerprint: `3ccba8c041ecbef3d153936db5a6e983f9664690e0c65744e1dcf546a145945f`
 
 ### Refresh restoration
 
@@ -1181,7 +1181,7 @@ Release gate: any FAIL blocks publication.
 - Method: Page metrics ↔ ergalics.sidecar/1 ↔ artifact SHA-256; the CSV carries row data, not metric cells.
 - Artifact: `seismic-phases.csv`
 - Artifact SHA-256: `34568ef0fbca9fa9527caa18ffcced4799983ba77decc5edfc9c05c1a9dff7b3`
-- ResultRecord fingerprint: `2c93e4845e8872ab0b4a8ae69a3b53e7c343d47e9bcf2173b00b408dbafea10e`
+- ResultRecord fingerprint: `e41a7480df856123775f1508eb470af6364b44e9b54697a5b47c3e38ea4438f0`
 
 ### Refresh restoration
 
@@ -1227,7 +1227,7 @@ Release gate: any FAIL blocks publication.
 - Method: Page metrics ↔ ergalics.sidecar/1 ↔ artifact SHA-256; the CSV carries row data, not metric cells.
 - Artifact: `scs-runoff-event.csv`
 - Artifact SHA-256: `4faa490fe19d3060c3dfce7d83a13eb8f3d97d30b2df69656d47456c1ce70649`
-- ResultRecord fingerprint: `88667bf8ff018fbbf9a3ef62ee2fc4a7681cf95b4111b13f1207f8f193493cbc`
+- ResultRecord fingerprint: `b51291db5c3656aedfbb79a13d664b506724b78a7bb97053c61af7bc260a3ffa`
 
 ### Refresh restoration
 
@@ -1270,7 +1270,7 @@ Release gate: any FAIL blocks publication.
 - Method: Page metrics ↔ ergalics.sidecar/1 ↔ artifact SHA-256; the CSV carries row data, not metric cells.
 - Artifact: `vg-retention-fit.csv`
 - Artifact SHA-256: `a3489c26399a0d23bb886b0660f9b69e71b408318d69677e823307cbf9cc6bd8`
-- ResultRecord fingerprint: `99e6bf9d605be5c4782ca7917cbf3605059bd720497e70558df6f8068b93d7fd`
+- ResultRecord fingerprint: `770862c77220d2afba2ddc2483acc04dc95c765aef13ecec98a9995afeb6f2da`
 
 ### Refresh restoration
 
@@ -1319,7 +1319,7 @@ Release gate: any FAIL blocks publication.
 - Method: Page metrics ↔ ergalics.sidecar/1 ↔ artifact SHA-256; the CSV carries row data, not metric cells.
 - Artifact: `mineral-identification-ranking.csv`
 - Artifact SHA-256: `0651f9b55dbb86d39aa30f11bb8205745f270ee733354d38efa96b030426e8c0`
-- ResultRecord fingerprint: `8709dc1a4aaa2c238a3bcac2c247f4289e5e1d5cf887db3cf9954b85c244c372`
+- ResultRecord fingerprint: `56d8ff56242a9ddd1c65eaf139155bd43923896db8566471cd81f5d217decea8`
 
 ### Refresh restoration
 
@@ -1359,7 +1359,7 @@ Release gate: any FAIL blocks publication.
 - Method: Page metrics ↔ ergalics.sidecar/1 ↔ artifact SHA-256; the CSV carries row data, not metric cells.
 - Artifact: `automl-pipeline.json`
 - Artifact SHA-256: `8201f97162a94d6120019707d81600c3617bba916778212619b9e4ef590d84a8`
-- ResultRecord fingerprint: `04f7ed0067d9860c85b9915fd5af80450a5b1429920ca8bdc049023ce259c28e`
+- ResultRecord fingerprint: `30e3b703b200078443083a79f414520f9130413dd314547622bf9daf735e292e`
 
 ### Refresh restoration
 
@@ -1402,7 +1402,7 @@ Release gate: any FAIL blocks publication.
 - Method: Page metrics ↔ ergalics.sidecar/1 ↔ artifact SHA-256; the CSV carries row data, not metric cells.
 - Artifact: `nlp-terms.csv`
 - Artifact SHA-256: `5066d585f77ee9ca624bd0b791e56e8ddea383a81647feb448f8c27fdd18f711`
-- ResultRecord fingerprint: `d65e51dc48ec946be54eb85f5a8ba719285cb4c711a701bd00a5769d87afdfd4`
+- ResultRecord fingerprint: `bd5f74f5aeabc3162afe917cf55f76a50b780f563ccc9ae33d9f19d629472d1b`
 
 ### Refresh restoration
 

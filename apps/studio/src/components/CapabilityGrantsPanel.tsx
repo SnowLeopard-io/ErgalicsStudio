@@ -16,14 +16,14 @@ export function CapabilityGrantsPanel() {
   const grants = authorizationSnapshot();
   void revision; // re-render after a revoke
   return (
-    <div className="settings-row" style={{ display: 'block' }}>
-      <label className="settings-label">{t('capability.auth.section')}</label>
+    <div className="settings-inline-panel">
+      <div className="settings-label">{t('capability.auth.section')}</div>
       {grants.length === 0 ? (
-        <p className="settings-label">{t('capability.auth.empty')}</p>
+        <p className="settings-hint">{t('capability.auth.empty')}</p>
       ) : (
-        <ul>
+        <ul className="settings-chip-list">
           {grants.map((grant) => (
-            <li key={grant.capabilityId} style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+            <li key={grant.capabilityId}>
               <code>{grant.capabilityId}</code>
               <span className="settings-label">{new Date(grant.grantedAt).toLocaleString()}</span>
               <Button

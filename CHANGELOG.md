@@ -8,7 +8,7 @@ All notable changes to Ergalics Studio are documented here. The format follows [
 
 `1.0.0` corresponds to the **SDK v1 contract freeze** (commit `c7b7327`, 2026-09-12). Everything before it belongs to the v0 experimental period, consistent with the "experimental v0 → SDK v1" phase division in the plugin SDK migration guide.
 
-## [Unreleased]
+## [v2.5.0] - Unreleased
 
 - GPU 积木族：积木模式新增独立的「GPU 计算」分类，提供矩阵乘 / FFT / K 均值 / 分箱 / 稀疏矩阵向量乘五个 `gpu.*` 积木，复用已验证的 WebGPU 内核并带 CPU 回退；每个积木提供自动 / 仅 GPU / 仅 CPU 引擎选择器，便于对比性能。
 - 逐内核遥测可视化：性能看板新增「内核调用记录」区块，实时显示最近的内核引擎、耗时与内存，让 GPU 加速是否真正生效一目了然。

@@ -107,7 +107,10 @@ interface TeamMember {
     | 'about.team_dev_intro'
     | 'about.team_dev2_intro'
     | 'about.team_dev3_intro'
-    | 'about.team_zspro_intro';
+    | 'about.team_zspro_intro'
+    | 'about.team_skyfire_intro'
+    | 'about.team_xiaochen_intro'
+    | 'about.team_bo117_intro';
 }
 
 const TEAM: TeamMember[] = [
@@ -156,7 +159,23 @@ const TEAM: TeamMember[] = [
     github: 'https://github.com/skyfireitdiy',
     gitee: 'https://gitee.com/skyfireitdiy',
     roleKey: 'about.team_dev3_role',
-    introKey: 'about.team_dev3_intro',
+    introKey: 'about.team_skyfire_intro',
+  },
+  {
+    name: 'XiaoChenTongXue222',
+    giteeName: 'XiaoChenTongXue222',
+    github: 'https://github.com/XiaoChenTongXue222',
+    gitee: 'https://gitee.com/XiaoChenTongXue222',
+    roleKey: 'about.team_dev3_role',
+    introKey: 'about.team_xiaochen_intro',
+  },
+  {
+    name: 'bo117',
+    giteeName: 'bro-bo',
+    github: 'https://github.com/bo117',
+    gitee: 'https://gitee.com/bro-bo',
+    roleKey: 'about.team_dev3_role',
+    introKey: 'about.team_bo117_intro',
   },
 ];
 
@@ -445,6 +464,17 @@ export default function SettingsPage({ embedded = false }: { embedded?: boolean 
                   </Button>
                 );
               })}
+              {group.labelKey === 'settings.group_about' && (
+                <Button
+                  unstyled
+                  className="settings-nav-item settings-nav-constellation"
+                  title={t('about.graph_hint')}
+                  onClick={() => setGraphOpen(true)}
+                >
+                  <span className="settings-nav-constellation-mark" aria-hidden="true" />
+                  {t('about.graph_open')}
+                </Button>
+              )}
             </div>
           ))}
         </nav>
@@ -836,93 +866,98 @@ export default function SettingsPage({ embedded = false }: { embedded?: boolean 
             )}
 
             {active === 'about' && (
-              <section className="card settings-section">
-                <div className="settings-row">
-                  <label className="settings-label">{t('settings.version')}</label>
-                  <div className="settings-value">{appVersion}</div>
-                </div>
-                <div className="settings-row">
-                  <label className="settings-label">{t('settings.license')}</label>
-                  <div className="settings-value">{CITATION_META.license}</div>
-                </div>
-                <div className="settings-row">
-                  <label className="settings-label">{t('signing.author')}</label>
-                  <div className="settings-value">{CITATION_META.author}</div>
-                </div>
-                <div className="settings-row">
-                  <label className="settings-label">{t('about.repo_heading')}</label>
-                  <div className="settings-value about-links">
-                    <a className="about-link" href={GITHUB_REPO} target="_blank" rel="noreferrer">
-                      GitHub · github.com/SnowLeopard-io/ErgalicsStudio
-                    </a>
-                    <a className="about-link" href={GITEE_REPO} target="_blank" rel="noreferrer">
-                      Gitee · gitee.com/cnt-code/ergalics-studio
-                    </a>
+              <>
+                <section className="card settings-section">
+                  <h2 className="settings-section-title">{t('about.meta_heading')}</h2>
+                  <div className="settings-row">
+                    <label className="settings-label">{t('settings.version')}</label>
+                    <div className="settings-value">{appVersion}</div>
                   </div>
-                </div>
-
-                <h3 className="settings-section-title settings-subheading">
-                  {t('about.status_heading')}
-                </h3>
-                <p className="settings-label about-status">{t('about.status_text')}</p>
-
-                <h3 className="settings-section-title settings-subheading">
-                  {t('about.team_heading')}
-                </h3>
-                <div className="about-team">
-                  {TEAM.map((member) => (
-                    <div className="card about-member" key={member.name}>
-                      <div className="about-member-header">
-                        <span className="tag tag-muted">{td(member.roleKey)}</span>
-                        <span className="about-member-handle">{member.name}</span>
-                      </div>
-                      <div className="about-member-links">
-                        {member.github && (
-                          <a href={member.github} target="_blank" rel="noreferrer">
-                            GitHub · {member.name}
-                          </a>
-                        )}
-                        <a href={member.gitee} target="_blank" rel="noreferrer">
-                          Gitee · {member.giteeName}
-                        </a>
-                      </div>
-                      <p className="settings-label about-member-intro">{td(member.introKey)}</p>
+                  <div className="settings-row">
+                    <label className="settings-label">{t('settings.license')}</label>
+                    <div className="settings-value">{CITATION_META.license}</div>
+                  </div>
+                  <div className="settings-row">
+                    <label className="settings-label">{t('signing.author')}</label>
+                    <div className="settings-value">{CITATION_META.author}</div>
+                  </div>
+                  <div className="settings-row">
+                    <label className="settings-label">{t('about.repo_heading')}</label>
+                    <div className="settings-value about-links">
+                      <a className="about-link" href={GITHUB_REPO} target="_blank" rel="noreferrer">
+                        GitHub · github.com/SnowLeopard-io/ErgalicsStudio
+                      </a>
+                      <a className="about-link" href={GITEE_REPO} target="_blank" rel="noreferrer">
+                        Gitee · gitee.com/cnt-code/ergalics-studio
+                      </a>
                     </div>
-                  ))}
-                </div>
+                  </div>
+                </section>
 
-                <h3 className="settings-section-title settings-subheading">
-                  {t('cite.section_title')}
-                </h3>
-                <p className="settings-label">{t('cite.intro', { version: appVersion })}</p>
+                <section className="card settings-section">
+                  <h2 className="settings-section-title">{t('about.status_heading')}</h2>
+                  <p className="settings-label about-status">{t('about.status_text')}</p>
+                </section>
 
-                <div className="settings-row">
-                  <label className="settings-label">{t('cite.bibtex_label')}</label>
-                  <Button onClick={() => void copyCitation(softwareCitationBibtex())}>
-                    {t('cite.copy_bibtex')}
-                  </Button>
-                </div>
-                <pre className="citation-preview">{softwareCitationBibtex()}</pre>
+                <section className="card settings-section">
+                  <h2 className="settings-section-title">{t('about.team_heading')}</h2>
+                  <div className="about-team">
+                    {TEAM.map((member, index) => (
+                      <article
+                        className="card about-member"
+                        key={member.name}
+                        style={{ animationDelay: `${index * 55}ms` }}
+                      >
+                        <div className="about-member-top">
+                          <span className="about-member-avatar" aria-hidden="true">
+                            {member.name.slice(0, 1).toUpperCase()}
+                          </span>
+                          <div className="about-member-id">
+                            <span className="about-member-handle">{member.name}</span>
+                            <span className="tag tag-muted about-member-role">{td(member.roleKey)}</span>
+                          </div>
+                        </div>
+                        <p className="about-member-intro">{td(member.introKey)}</p>
+                        <div className="about-member-links">
+                          {member.github && (
+                            <a className="about-member-link" href={member.github} target="_blank" rel="noreferrer">
+                              <span className="about-member-link-mark">GH</span>
+                              <span className="about-member-link-name">{member.name}</span>
+                            </a>
+                          )}
+                          <a className="about-member-link about-member-link-gitee" href={member.gitee} target="_blank" rel="noreferrer">
+                            <span className="about-member-link-mark">G</span>
+                            <span className="about-member-link-name">{member.giteeName}</span>
+                          </a>
+                        </div>
+                      </article>
+                    ))}
+                  </div>
+                </section>
 
-                <div className="settings-row">
-                  <label className="settings-label">{t('cite.plain_label')}</label>
-                  <Button onClick={() => void copyCitation(softwareCitationPlain(locale))}>
-                    {t('cite.copy_plain')}
-                  </Button>
-                </div>
-                <pre className="citation-preview">{softwareCitationPlain(locale)}</pre>
+                <section className="card settings-section">
+                  <h2 className="settings-section-title">{t('cite.section_title')}</h2>
+                  <p className="settings-label">{t('cite.intro', { version: appVersion })}</p>
 
-                <p className="settings-label">{t('cite.doi_note')}</p>
+                  <div className="settings-row">
+                    <label className="settings-label">{t('cite.bibtex_label')}</label>
+                    <Button onClick={() => void copyCitation(softwareCitationBibtex())}>
+                      {t('cite.copy_bibtex')}
+                    </Button>
+                  </div>
+                  <pre className="citation-preview">{softwareCitationBibtex()}</pre>
 
-                <button
-                  type="button"
-                  className="about-constellation-trigger"
-                  title={t('about.graph_hint')}
-                  onClick={() => setGraphOpen(true)}
-                >
-                  {t('about.graph_open')}
-                </button>
-              </section>
+                  <div className="settings-row">
+                    <label className="settings-label">{t('cite.plain_label')}</label>
+                    <Button onClick={() => void copyCitation(softwareCitationPlain(locale))}>
+                      {t('cite.copy_plain')}
+                    </Button>
+                  </div>
+                  <pre className="citation-preview">{softwareCitationPlain(locale)}</pre>
+
+                  <p className="settings-label">{t('cite.doi_note')}</p>
+                </section>
+              </>
             )}
           </div>
         </main>

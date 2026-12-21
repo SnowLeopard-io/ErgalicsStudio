@@ -762,13 +762,13 @@
 
 .settings-sidebar {
   flex-shrink: 0;
-  width: 216px;
-  padding: var(--space-6) var(--space-3) var(--space-5) var(--space-4);
+  width: 236px;
+  padding: var(--space-6) var(--space-4) var(--space-5);
   border-right: 1px solid var(--color-border);
   display: flex;
   flex-direction: column;
   gap: var(--space-5);
-  background: color-mix(in srgb, var(--color-bg-elevated) 40%, transparent);
+  background: color-mix(in srgb, var(--color-bg-secondary) 55%, transparent);
 }
 
 /* Group captions give the flat nav a second level of order without adding a
@@ -776,13 +776,18 @@
 .settings-nav-group-wrap {
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: 3px;
+}
+
+.settings-nav-group-wrap + .settings-nav-group-wrap {
+  padding-top: var(--space-4);
+  border-top: 1px solid color-mix(in srgb, var(--color-border) 60%, transparent);
 }
 
 .settings-nav-group {
-  padding: 0 var(--space-3) 5px;
-  color: var(--color-text-secondary);
-  font-size: 13px;
+  padding: 0 var(--space-3) 6px;
+  color: var(--color-text-tertiary);
+  font-size: 12.5px;
   font-weight: 600;
   line-height: 1.4;
   letter-spacing: normal;
@@ -794,12 +799,12 @@
   display: block;
   width: 100%;
   text-align: left;
-  padding: 9px var(--space-3);
+  padding: 10px var(--space-3);
   border: none;
-  border-radius: var(--radius-sm);
+  border-radius: var(--radius-md);
   background: transparent;
   color: var(--color-text-secondary);
-  font-size: 14px;
+  font-size: 13.5px;
   line-height: 1.4;
   font-weight: 500;
   cursor: pointer;
@@ -809,6 +814,46 @@
 .settings-nav-item:hover {
   background: var(--color-bg-hover);
   color: var(--color-text-primary);
+}
+
+/* Easter-egg launcher: lives in the About sidebar group, reads as a
+   distinct "observatory" action rather than another settings page. */
+.settings-nav-constellation {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 2px;
+  color: var(--color-text-tertiary);
+  font-size: 13px;
+}
+
+.settings-nav-constellation:hover {
+  color: var(--color-accent);
+  background: var(--color-accent-soft);
+}
+
+.settings-nav-constellation-mark {
+  flex: 0 0 auto;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 35%, #fff, var(--color-accent) 55%, transparent 72%);
+  box-shadow: 0 0 8px var(--color-accent);
+  animation: nav-constellation-pulse 3.4s ease-in-out infinite;
+}
+
+@keyframes nav-constellation-pulse {
+  0%, 100% { opacity: 0.75; transform: scale(0.9); }
+  50% { opacity: 1; transform: scale(1.15); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .settings-nav-constellation-mark { animation: none; }
+}
+
+html[data-motion='off'] .settings-nav-constellation-mark,
+html[data-motion='reduced'] .settings-nav-constellation-mark {
+  animation: none;
 }
 
 .settings-nav-item.active {
@@ -838,7 +883,7 @@
   max-width: 1080px;
   width: 100%;
   margin: 0 auto;
-  padding: var(--space-7) var(--space-6) var(--space-8);
+  padding: var(--space-5) var(--space-6) var(--space-8);
   display: flex;
   flex-direction: column;
   gap: var(--space-5);
@@ -848,7 +893,7 @@
    行式布局在大屏上留白过多；主题条目改为自适应两列卡片，信息密度更高�?*/
 .theme-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
   gap: var(--space-4);
 }
 
@@ -856,17 +901,17 @@
   display: flex;
   flex-direction: column;
   gap: var(--space-2);
+  min-height: 168px;
   padding: var(--space-4);
   border: 1px solid var(--color-border);
-  border-radius: var(--radius-lg, 12px);
+  border-radius: var(--radius-md);
   background: var(--color-bg-secondary);
-  transition:
-    border-color var(--transition-fast),
-    background var(--transition-fast);
+  transition: border-color var(--transition-fast), box-shadow var(--transition-fast);
 }
 
 .theme-card:hover {
-  border-color: var(--color-border-strong);
+  border-color: var(--color-border-hover);
+  box-shadow: var(--shadow-2);
 }
 
 .theme-card.is-applied {
@@ -882,13 +927,13 @@
 
 .theme-card-name {
   font-size: var(--font-size-md);
-  font-weight: 600;
+  font-weight: 650;
   color: var(--color-text-primary);
 }
 
 .theme-card-desc {
-  font-size: var(--font-size-xs);
-  line-height: 1.55;
+  font-size: 12.5px;
+  line-height: 1.6;
   color: var(--color-text-secondary);
 }
 
@@ -897,7 +942,7 @@
   align-items: center;
   flex-wrap: wrap;
   gap: var(--space-1) var(--space-2);
-  font-size: 11px;
+  font-size: var(--font-size-xs);
   color: var(--color-text-tertiary);
 }
 
@@ -909,6 +954,18 @@
   padding-top: var(--space-2);
 }
 
+@media (prefers-reduced-motion: reduce) {
+  .theme-card,
+  .theme-card::after {
+    transition: none;
+  }
+}
+
+html[data-motion='off'] .theme-card,
+html[data-motion='reduced'] .theme-card {
+  transform: none;
+}
+
 .settings-title {
   margin: 0;
   font-size: var(--font-size-lg);
@@ -918,29 +975,28 @@
   color: var(--color-text-primary);
 }
 
-/* One type scale for the whole settings surface: page title (19) → card
-   title (15) → sub-heading (13.5) → field label (13) → hint (12). The old
-   mono/uppercase "shout" heading is gone; hierarchy now comes from weight
-   and size, not from letter-spacing tricks. */
+/* One type scale across the whole settings surface: page title (19), card
+   title (15), sub-heading (14), field label (13.5), hint (12.5). Hierarchy
+   comes from weight and spacing, matching the shared UI components. */
 .settings-section-title {
-  margin: 0 0 var(--space-3);
+  margin: 0;
   font-family: var(--font-family);
   font-size: var(--font-size-md);
-  font-weight: 600;
-  line-height: 1.45;
-  letter-spacing: normal;
+  font-weight: 650;
+  line-height: 1.4;
+  letter-spacing: -0.01em;
   text-transform: none;
   color: var(--color-text-primary);
 }
 
 .settings-subheading {
-  margin-top: var(--space-5);
-  padding-top: var(--space-5);
+  margin-top: var(--space-2);
+  padding-top: var(--space-4);
   border-top: 1px solid color-mix(in srgb, var(--color-border) 55%, transparent);
 }
 
 h3.settings-section-title {
-  font-size: var(--font-size-base);
+  font-size: 14px;
 }
 
 /* Body copy reused the form-label class for years, which rendered every
@@ -948,21 +1004,27 @@ h3.settings-section-title {
    reading typography; inline labels and hints keep their compact size. */
 .settings p.settings-label,
 .settings p.settings-hint {
-  max-width: 68ch;
-  margin: 0 0 var(--space-3);
+  max-width: 76ch;
+  margin: 0;
   font-size: var(--font-size-base);
   line-height: 1.7;
   color: var(--color-text-secondary);
 }
 
 .settings p.about-member-intro {
-  font-size: var(--font-size-sm);
-  line-height: 1.6;
+  margin: 0;
+  font-size: var(--font-size-base);
+  line-height: 1.7;
+  color: var(--color-text-secondary);
 }
 
 .settings-section {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
   padding: var(--space-5) var(--space-6);
-  border-radius: var(--radius-lg);
+  border-radius: var(--radius-md);
 }
 
 /* A fixed label rail keeps every control at the same x position. The old
@@ -970,11 +1032,11 @@ h3.settings-section-title {
    so adjacent rows looked misaligned even though they shared a container. */
 .settings-row {
   display: grid;
-  grid-template-columns: minmax(140px, 260px) minmax(0, 1fr);
+  grid-template-columns: minmax(160px, 220px) minmax(0, 1fr);
   align-items: center;
   gap: var(--space-3) var(--space-4);
-  min-height: 38px;
-  padding: 10px 0;
+  min-height: 44px;
+  padding: 11px 0;
 }
 
 .settings-row > :first-child {
@@ -982,12 +1044,12 @@ h3.settings-section-title {
 }
 
 .settings-row + .settings-row {
-  border-top: 1px solid color-mix(in srgb, var(--color-border) 55%, transparent);
+  border-top: 1px solid color-mix(in srgb, var(--color-border) 45%, transparent);
 }
 
 .settings-label {
-  font-size: 13px;
-  font-weight: 500;
+  font-size: 13.5px;
+  font-weight: 550;
   line-height: 1.5;
   color: var(--color-text-primary);
 }
@@ -995,7 +1057,7 @@ h3.settings-section-title {
 /* Quiet helper line under a settings field (e.g. "also used as the Git
    commit author name"). */
 .settings-hint {
-  font-size: var(--font-size-sm);
+  font-size: 12.5px;
   line-height: 1.6;
   color: var(--color-text-tertiary);
 }
@@ -1006,10 +1068,14 @@ h3.settings-section-title {
    control far right) cannot host a third hint element cleanly. */
 .settings-form-row {
   display: grid;
-  grid-template-columns: 110px minmax(0, 420px);
+  grid-template-columns: 130px minmax(0, 480px);
   align-items: center;
-  gap: 4px var(--space-4);
-  padding: var(--space-2) 0;
+  gap: 6px var(--space-4);
+  padding: 10px 0;
+}
+
+.settings-form-row + .settings-form-row {
+  border-top: 1px solid color-mix(in srgb, var(--color-border) 45%, transparent);
 }
 
 .settings-form-row .settings-control {
@@ -1022,15 +1088,65 @@ h3.settings-section-title {
 }
 
 .settings-control {
-  width: min(100%, 240px);
+  width: min(100%, 260px);
 }
 
 .settings-value {
-  font-size: 12.5px;
+  font-size: 13.5px;
   line-height: 1.6;
   color: var(--color-text-primary);
-  font-family: var(--font-mono);
+  font-family: var(--font-family);
   overflow-wrap: anywhere;
+}
+
+.settings-value code,
+.settings-value pre {
+  font-family: var(--font-mono);
+  font-size: var(--font-size-sm);
+}
+
+/* Inline sub-panels (capability grants) reuse the same surface language as
+   the main setting cards instead of dropping a bare list into a table row. */
+.settings-inline-panel {
+  padding: var(--space-4);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-bg-secondary);
+}
+
+.settings-inline-panel .settings-label {
+  font-size: var(--font-size-base);
+}
+
+.settings-inline-panel .settings-hint {
+  margin: var(--space-2) 0 0;
+}
+
+.settings-chip-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin: var(--space-3) 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.settings-chip-list li {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: 7px 10px;
+  border: 1px solid var(--color-border);
+  border-radius: 999px;
+  background: var(--color-bg-elevated);
+  font-size: var(--font-size-sm);
+  line-height: 1.4;
+}
+
+.settings-chip-list code {
+  font-family: var(--font-mono);
+  font-size: var(--font-size-xs);
+  color: var(--color-accent-text);
 }
 
 /* Narrow screens: the label rail becomes a stacked form and the grouped nav
@@ -1123,16 +1239,17 @@ h3.settings-section-title {
 
 /* FR-10 citation previews on the Settings "About" section */
 .citation-preview {
-  margin: 0 0 var(--space-3) 0;
-  padding: var(--space-3);
+  margin: 0;
+  padding: var(--space-4);
   border: 1px solid var(--color-border);
-  border-radius: var(--radius-md, 6px);
+  border-radius: var(--radius-md);
   background: var(--color-bg-secondary);
   color: var(--color-text-primary);
   font-family: var(--font-mono);
-  font-size: var(--font-size-sm);
+  font-size: 12.5px;
+  line-height: 1.65;
   white-space: pre-wrap;
-  word-break: break-all;
+  overflow-wrap: anywhere;
   overflow-x: auto;
 }
 
@@ -1168,52 +1285,610 @@ h3.settings-section-title {
 
 .about-team {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
-  gap: var(--space-3);
-  margin-top: var(--space-3);
+  grid-template-columns: repeat(auto-fill, minmax(272px, 1fr));
+  gap: var(--space-4);
+  margin: 0;
 }
 
 .about-member {
+  position: relative;
   display: flex;
   flex-direction: column;
-  gap: var(--space-2);
-  padding: var(--space-3);
+  gap: var(--space-3);
+  min-height: 196px;
+  padding: var(--space-5) var(--space-4) var(--space-4);
+  overflow: hidden;
+  border-radius: var(--radius-md);
+  animation: about-member-in 560ms var(--ease-out) backwards;
 }
 
-.about-member-header {
+/* A quiet accent hairline ties the showcase cards to the active theme. */
+.about-member::before {
+  content: '';
+  position: absolute;
+  inset: 0 0 auto 0;
+  height: 1px;
+  background: linear-gradient(90deg, var(--color-accent), var(--amb-accent-glow), transparent);
+  opacity: 0.55;
+}
+
+.about-member:hover {
+  border-color: var(--color-border-hover);
+  box-shadow: var(--shadow-2);
+}
+
+@keyframes about-member-in {
+  from {
+    opacity: 0;
+    transform: translateY(14px) scale(0.97);
+    filter: blur(3px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+    filter: blur(0);
+  }
+}
+
+.about-member-top {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: var(--space-2);
+  gap: var(--space-3);
+}
+
+.about-member-avatar {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 46px;
+  height: 46px;
+  border-radius: var(--radius-md);
+  background: var(--color-accent-soft);
+  border: 1px solid var(--color-border);
+  color: var(--color-accent-text);
+  font-family: var(--font-mono);
+  font-size: var(--font-size-lg);
+  font-weight: 700;
+  line-height: 1;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12);
+}
+
+.about-member-id {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 5px;
+  min-width: 0;
 }
 
 .about-member-handle {
   font-family: var(--font-mono);
-  font-size: var(--font-size-sm);
+  font-size: var(--font-size-md);
+  font-weight: 600;
+  line-height: 1.25;
   color: var(--color-text-primary);
+  word-break: break-all;
+}
+
+.about-member-role {
+  color: var(--color-accent-text);
+  background: var(--color-accent-soft);
+  border-color: transparent;
 }
 
 .about-member-links {
   display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: var(--space-1);
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin-top: auto;
 }
 
-.about-member-links a {
-  color: var(--color-accent);
+.about-member-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 100%;
+  padding: 4px 9px 4px 4px;
+  border: 1px solid var(--color-border);
+  border-radius: 999px;
+  background: var(--color-bg-tertiary);
+  color: var(--color-text-secondary);
   font-family: var(--font-mono);
   font-size: var(--font-size-xs);
   text-decoration: none;
-  transition: color var(--transition-fast);
+  transition: color var(--transition-fast), border-color var(--transition-fast),
+    background var(--transition-fast);
 }
 
-.about-member-links a:hover {
-  color: var(--color-accent-hover);
-  text-decoration: underline;
+.about-member-link:hover {
+  color: var(--color-text-primary);
+  border-color: var(--color-accent);
+  background: var(--color-accent-soft);
+  text-decoration: none;
 }
 
-.about-member-intro {
-  margin-top: auto;
+.about-member-link-mark {
+  display: inline-grid;
+  place-items: center;
+  min-width: 22px;
+  height: 20px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: var(--color-accent-soft);
+  color: var(--color-accent-text);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+}
+
+.about-member-link-gitee .about-member-link-mark {
+  background: var(--color-bg-active);
+  color: var(--color-text-secondary);
+}
+
+.about-member-link-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .about-member {
+    animation: none;
+  }
+}
+
+html[data-motion='off'] .about-member,
+html[data-motion='reduced'] .about-member {
+  animation: none;
+}
+
+/* ==========================================================================
+   Settings "Offline & Install" — grouped overview, status and build cards
+   ========================================================================== */
+
+.pwa-panel {
+  gap: var(--space-5);
+  padding: var(--space-5) var(--space-6);
+}
+
+.pwa-panel .settings-section-title {
+  margin: 0;
+}
+
+.pwa-hero {
+  display: grid;
+  grid-template-columns: 42px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--space-4);
+}
+
+.pwa-hero-icon {
+  display: grid;
+  place-items: center;
+  width: 42px;
+  height: 42px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-accent-soft);
+  color: var(--color-accent-text);
+  font-size: 21px;
+  line-height: 1;
+}
+
+.pwa-hero-copy h2 {
+  margin-bottom: 4px;
+  font-size: var(--font-size-lg);
+  font-weight: 650;
+  letter-spacing: -0.015em;
+}
+
+.pwa-hero-copy p {
+  max-width: 72ch;
+  margin: 0;
+  font-size: var(--font-size-base);
+  line-height: 1.65;
+  color: var(--color-text-secondary);
+}
+
+.pwa-source-link {
+  align-self: start;
+  padding: 6px 10px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  color: var(--color-accent);
+  font-size: var(--font-size-sm);
+  font-weight: 500;
+  text-decoration: none;
+  white-space: nowrap;
+  transition: background var(--transition-fast), border-color var(--transition-fast);
+}
+
+.pwa-source-link:hover {
+  background: var(--color-accent-soft);
+  border-color: var(--amb-accent-glow);
+}
+
+.pwa-block {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.pwa-section-heading {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.pwa-section-heading h3 {
+  flex: none;
+  font-size: var(--font-size-base);
+  font-weight: 650;
+  color: var(--color-text-primary);
+}
+
+.pwa-section-rule {
+  flex: 1;
+  height: 1px;
+  background: color-mix(in srgb, var(--color-border) 65%, transparent);
+}
+
+.pwa-release-chip {
+  flex: 0 1 auto;
+  max-width: 260px;
+  overflow: hidden;
+  padding: 3px 9px;
+  border: 1px solid var(--color-border);
+  border-radius: 999px;
+  background: var(--color-bg-secondary);
+  color: var(--color-text-tertiary);
+  font-size: var(--font-size-xs);
+  line-height: 1.5;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.pwa-release-chip.is-live {
+  border-color: var(--amb-accent-glow);
+  background: var(--color-accent-soft);
+  color: var(--color-accent-text);
+}
+
+.pwa-install-card {
+  display: grid;
+  grid-template-columns: 38px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--space-4);
+  padding: var(--space-4);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-bg-secondary);
+}
+
+.pwa-install-icon {
+  display: grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-accent-soft);
+  color: var(--color-accent-text);
+  font-size: 18px;
+  line-height: 1;
+}
+
+.pwa-install-copy strong {
+  display: block;
+  margin-bottom: 4px;
+  font-size: var(--font-size-base);
+  font-weight: 650;
+  color: var(--color-text-primary);
+}
+
+.pwa-install-copy p {
+  margin: 0;
+  font-size: var(--font-size-sm);
+  line-height: 1.65;
+  color: var(--color-text-secondary);
+}
+
+.pwa-install-card .btn {
+  min-width: 108px;
+  justify-content: center;
+}
+
+.pwa-status-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-3);
+}
+
+.pwa-status-tile {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 42px;
+  padding: 10px 13px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  background: var(--color-bg-secondary);
+  font-size: var(--font-size-sm);
+  line-height: 1.55;
+  color: var(--color-text-secondary);
+}
+
+.pwa-status-dot {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+}
+
+.pwa-status-dot-ok {
+  background: var(--color-success);
+  box-shadow: 0 0 0 3px var(--color-success-soft);
+}
+
+.pwa-status-dot-warn {
+  background: var(--color-warning);
+  box-shadow: 0 0 0 3px var(--color-warning-soft);
+}
+
+.pwa-first-use,
+.pwa-section-hint {
+  margin: -4px 0 0;
+  font-size: var(--font-size-sm);
   line-height: 1.6;
+  color: var(--color-text-tertiary);
+}
+
+.pwa-download-footer {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding-top: 2px;
+}
+
+.pwa-download-footer .btn {
+  min-width: 160px;
+  justify-content: center;
+}
+
+.build-starter-hint {
+  font-size: var(--font-size-xs);
+  line-height: 1.5;
+  color: var(--color-text-tertiary);
+}
+
+.build-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(256px, 1fr));
+  gap: var(--space-3);
+  margin: 0;
+}
+
+.build-card {
+  position: relative;
+  display: grid;
+  grid-template-columns: 36px minmax(0, 1fr) 18px;
+  align-items: start;
+  gap: var(--space-3);
+  min-height: 92px;
+  padding: var(--space-3) var(--space-4);
+  overflow: hidden;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-bg-elevated);
+  box-shadow: var(--shadow-1);
+  color: var(--color-text-primary);
+  text-decoration: none;
+  transition: border-color var(--transition-fast), box-shadow var(--transition-fast);
+}
+
+.build-card::before {
+  content: '';
+  position: absolute;
+  inset: 0 0 auto 0;
+  height: 1px;
+  background: linear-gradient(90deg, var(--color-accent), var(--amb-accent-glow), transparent);
+  opacity: 0.55;
+}
+
+.build-card:hover {
+  border-color: var(--color-border-hover);
+  box-shadow: var(--shadow-2);
+  text-decoration: none;
+}
+
+.build-card:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
+}
+
+.build-card-icon {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-accent-soft);
+  color: var(--color-accent-text);
+  font-family: var(--font-mono);
+  font-size: var(--font-size-md);
+  font-weight: 700;
+}
+
+.build-card-body {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.build-card-title {
+  font-size: var(--font-size-base);
+  font-weight: 600;
+  line-height: 1.35;
+  color: var(--color-text-primary);
+}
+
+.build-card-hint {
+  display: -webkit-box;
+  overflow: hidden;
+  font-size: var(--font-size-xs);
+  line-height: 1.5;
+  color: var(--color-text-secondary);
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.build-card-meta {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin-top: 2px;
+  font-family: var(--font-mono);
+  font-size: var(--font-size-xs);
+}
+
+.build-card-tag {
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: var(--color-accent-soft);
+  color: var(--color-accent-text);
+}
+
+.build-card-size {
+  color: var(--color-text-tertiary);
+}
+
+.build-card-arrow {
+  justify-self: end;
+  color: var(--color-accent-text);
+  font-size: var(--font-size-lg);
+  line-height: 1.2;
+  transition: transform var(--transition-fast);
+}
+
+.build-card:hover .build-card-arrow {
+  transform: translateY(3px);
+}
+
+.pwa-network {
+  padding-top: var(--space-4);
+  border-top: 1px solid color-mix(in srgb, var(--color-border) 65%, transparent);
+}
+
+.pwa-network summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  cursor: pointer;
+  color: var(--color-text-primary);
+  font-size: var(--font-size-base);
+  font-weight: 600;
+  list-style: none;
+}
+
+.pwa-network summary::-webkit-details-marker {
+  display: none;
+}
+
+.pwa-network summary::after {
+  content: '⌄';
+  color: var(--color-text-tertiary);
+  font-size: var(--font-size-lg);
+  line-height: 1;
+  transition: transform var(--transition-fast);
+}
+
+.pwa-network[open] summary::after {
+  transform: rotate(180deg);
+}
+
+.pwa-network p {
+  margin: var(--space-3) 0 var(--space-2);
+  font-size: var(--font-size-sm);
+  line-height: 1.6;
+  color: var(--color-text-secondary);
+}
+
+.pwa-network ul {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.pwa-network li {
+  display: grid;
+  gap: 2px;
+  padding: 9px 12px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  background: var(--color-bg-secondary);
+  font-size: var(--font-size-sm);
+  line-height: 1.55;
+}
+
+.pwa-network li strong {
+  font-weight: 600;
+  color: var(--color-text-primary);
+}
+
+.pwa-network li span {
+  color: var(--color-text-tertiary);
+}
+
+@media (max-width: 760px) {
+  .pwa-panel {
+    padding: var(--space-5) var(--space-4);
+  }
+
+  .pwa-hero {
+    grid-template-columns: 38px minmax(0, 1fr);
+  }
+
+  .pwa-hero-icon {
+    width: 38px;
+    height: 38px;
+  }
+
+  .pwa-source-link {
+    grid-column: 2;
+    justify-self: start;
+  }
+
+  .pwa-install-card {
+    grid-template-columns: 34px minmax(0, 1fr);
+  }
+
+  .pwa-install-card .btn {
+    grid-column: 2;
+    justify-self: start;
+  }
+
+  .pwa-status-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .build-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .pwa-download-footer {
+    flex-wrap: wrap;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .build-card,
+  .build-card-arrow,
+  .pwa-network summary::after {
+    transition: none;
+  }
 }

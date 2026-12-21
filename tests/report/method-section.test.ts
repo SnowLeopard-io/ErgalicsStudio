@@ -25,7 +25,7 @@ function record(partial: Partial<ResultRecord> = {}): ResultRecord {
     input: { dataHash: 'abc123', sources: [] },
     params: { confidence: 0.95, missingPolicy: 'keep', seed: 42 },
     seed: 42,
-    environment: { appVersion: '2.4.0', locale: 'en-US', backend: 'cpu' },
+    environment: { appVersion: '2.5.0', locale: 'en-US', backend: 'cpu' },
     metrics: [
       { key: 'r2', label: 'R²', value: 0.98, display: '0.98' },
     ],

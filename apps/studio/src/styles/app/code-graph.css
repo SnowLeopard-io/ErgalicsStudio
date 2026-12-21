@@ -626,27 +626,6 @@
 
 .codegraph-panel-empty { color: #475569; font-size: 12px; }
 
-/* Quiet entry point at the foot of the About card — visible enough to find,
-   unobtrusive enough not to compete with the citation and team sections. */
-.about-constellation-trigger {
-  align-self: flex-start;
-  margin-top: var(--space-1);
-  padding: 0 0 2px;
-  border: 0;
-  border-bottom: 1px dotted var(--color-text-tertiary);
-  background: transparent;
-  color: var(--color-text-tertiary);
-  font-family: var(--font-family);
-  font-size: 12px;
-  cursor: pointer;
-  transition: color var(--transition-fast), border-color var(--transition-fast);
-}
-
-.about-constellation-trigger:hover {
-  color: var(--color-accent);
-  border-color: var(--color-accent);
-}
-
 @media (prefers-reduced-motion: reduce) {
   .codegraph-overlay,
   .codegraph-overlay::after,
