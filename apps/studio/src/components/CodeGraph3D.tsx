@@ -133,6 +133,7 @@ export function CodeGraph3D({ onClose }: { onClose: () => void }) {
   } | null>(null);
   const flowRef = useRef<{
     points: THREE.Points;
+    geometry: THREE.BufferGeometry;
     positions: Float32Array;
     attr: THREE.BufferAttribute;
     edges: number[];
@@ -651,7 +652,7 @@ export function CodeGraph3D({ onClose }: { onClose: () => void }) {
       flowPoints.visible = false;
       flowPoints.frustumCulled = false;
       scene.add(flowPoints);
-      flowRef.current = { points: flowPoints, positions: flowPositions, attr: flowAttr, edges: [] };
+      flowRef.current = { points: flowPoints, geometry: flowGeometry, positions: flowPositions, attr: flowAttr, edges: [] };
 
       const display = positions.slice();
       const nodeAttr = nodeGeometry.getAttribute('position') as THREE.BufferAttribute;
@@ -1183,6 +1184,11 @@ export function CodeGraph3D({ onClose }: { onClose: () => void }) {
     if (flow) {
       flow.edges = paths ? [...paths.edges].slice(0, 220) : [];
       flow.points.visible = Boolean(paths);
+      // The spark buffer is a fixed 220 slots; only the first `edges.length`
+      // are rewritten each frame. Without clamping the draw range, switching
+      // to a node with fewer paths leaves stale sparks frozen on the old
+      // links. Draw exactly the live slots (0 hides all).
+      flow.geometry.setDrawRange(0, flow.edges.length);
     }
     s.nodeColors.needsUpdate = true;
     s.edgeColors.needsUpdate = true;
