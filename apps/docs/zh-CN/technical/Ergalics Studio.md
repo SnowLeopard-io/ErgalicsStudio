@@ -16,7 +16,7 @@ Ergalics Studio 是一款完全运行在浏览器中的科学计算工作站：�
 
 | 领域 | 现状 |
 | --- | --- |
-| 内置插件 | 245 个（234 个科学/分析类插件随启动自动加载，11 个趣味工具按需加载），按 19 个学科分组 |
+| 内置插件 | 245 个（235 个科学/分析类插件随启动自动加载，10 个趣味工具按需加载），按 19 个学科分组 |
 | 科研工具 | 33 个，按测量与评估、建模与推断、数据与谱系、信号与记录、报告与复现、写作与发表、工具箱七组组织 |
 | 流程区块 | 63 个，覆盖数据源、变换、过滤、数学、统计、单位、可视化与绘图 |
 | 工作模式 | 标准 / 流程 / 积木 / 代码四模式；三种脚本模式共享同一中间表示（IR） |
@@ -34,7 +34,7 @@ Ergalics Studio 是一款完全运行在浏览器中的科学计算工作站：�
 
 ### 1.2 功能全景
 
-245 个内置插件按学科分 19 组（234 个科学/分析类插件随启动加载，11 个趣味工具按需加载）；逐插件清单见自动生成的《[12 插件全表](./12-插件全表.md)》。
+245 个内置插件按学科分 19 组（235 个科学/分析类插件随启动加载，10 个趣味工具按需加载）；逐插件清单见自动生成的《[12 插件全表](./12-插件全表.md)》。
 
 | 学科 | 数量 | 代表插件 |
 | --- | --- | --- |
@@ -181,7 +181,7 @@ sequenceDiagram
     participant S as 项目存储
     U->>W: 打开应用
     W->>W: 硬件自检（WebGPU · WASM · IndexedDB）
-    W->>P: 进入工作台，自动加载 234 个核心插件
+    W->>P: 进入工作台，自动加载 235 个核心插件
     P-->>W: 注册表就绪，市场目录呈现全部 245 个
     W->>S: 恢复上次项目或自动保存
     S-->>U: 工作台外壳就位，等待拖入数据
@@ -251,7 +251,7 @@ flowchart TD
 | src/editor | 积木与代码模式：ir（types、validate、hash、serialize）、flow 与 block 的互转、block（Blockly 引擎、积木定义、工具箱、主题、示例）、code（解析与示例）、codegen（Python、R、JS 三个生成器）、runtime（解释器与 Studio API） |
 | src/components | 工作台外壳组件（TopBar / ActivityBar / Sidebar / CentralArea / RightPanel / StatusBar / GitPanel）、按文件分派的编辑器（editor/fileEditors）、流程模式画布组件、积木与代码模式的编辑器面板组件、ScienceOutputStrip 科学输出条带、反馈与错误边界、图标集 |
 | src/pages | welcome、workbench、studio、research（toolRegistry）、labs（16 个科研工具页组件）、figures、gallery、notebook、signal、sql、report、sweeps、utils、publish、settings、share、plugin、plugin-dialog |
-| packages/plugins/src | 内置插件（builtin，245 个：234 个随启动自动加载 + 11 个趣味工具）、市场目录（marketplace.ts）、示例包（marketplace-demo-packages.ts）、分类表（categories.ts） |
+| packages/plugins/src | 内置插件（builtin，245 个：235 个随启动自动加载 + 10 个趣味工具）、市场目录（marketplace.ts）、示例包（marketplace-demo-packages.ts）、分类表（categories.ts） |
 | src/stores | Zustand 状态库（19 个文件） |
 | src/hooks / src/i18n / src/styles / src/theme | 跨组件复用钩子（CPU 信息、模式同步、面板宽度）、中英双语词典与类型、全局样式表、主题基座 |
 | src/types | 插件、项目、区块、编辑器与 DataTable 契约类型 |
@@ -367,7 +367,7 @@ flowchart LR
 
 ### 3.2 245 个内置插件（19 个学科分组）
 
-`BUILTIN_PLUGINS` 当前登记 245 个插件：234 个科学/分析类插件随启动自动加载，11 个趣味工具声明 `autoload: false` 按需手动加载。侧栏通过 `DISCIPLINE_BY_PLUGIN` 把注册表分成 19 个学科分组，未映射的第三方插件 ID 回落到"图表可视化"。
+`BUILTIN_PLUGINS` 当前登记 245 个插件：235 个科学/分析类插件随启动自动加载，10 个趣味工具声明 `autoload: false` 按需手动加载。侧栏通过 `DISCIPLINE_BY_PLUGIN` 把注册表分成 19 个学科分组，未映射的第三方插件 ID 回落到"图表可视化"。
 
 完整的逐插件清单——插件 ID、中英文名、一句话说明与自动加载标记——由 `docs/scripts/gen-plugin-catalog.mjs` 从各插件清单自动生成，见《[12 插件全表](./12-插件全表.md)》。本节只给出注册表总览与运行截图。
 
@@ -394,7 +394,7 @@ flowchart LR
 | 数据与智能 | `data` | 12 | 12 | 0 |
 | 特效渲染 | `fx` | 7 | 7 | 0 |
 | 趣味工具 | `fun` | 10 | 10 | 10 |
-| **合计** | 19 组 | **245** | **234** | **11** |
+| **合计** | 19 组 | **245** | **235** | **10** |
 
 #### 3.2.2 运行截图集
 
@@ -809,8 +809,8 @@ flowchart LR
 
 ```mermaid
 flowchart LR
-    A["应用启动"] --> B["自动加载 234 个插件"]
-    A --> C["11 个趣味工具插件保持未加载"]
+    A["应用启动"] --> B["自动加载 235 个插件"]
+    A --> C["10 个趣味工具插件保持未加载"]
     C --> D["用户从插件面板或市场标签页手动加载"]
     B --> E["注册表就绪<br/>首屏保持轻量"]
     D --> E

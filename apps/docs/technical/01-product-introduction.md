@@ -10,7 +10,7 @@ Ergalics Studio is a professional scientific computing workstation that runs ent
 
 | Area | Current state |
 | --- | --- |
-| Built-in plugins | 245 (234 scientific and analysis plugins automatically loaded at startup, 11 fun tools loaded on demand), grouped into 19 disciplines |
+| Built-in plugins | 245 (235 scientific and analysis plugins automatically loaded at startup, 10 fun tools loaded on demand), grouped into 19 disciplines |
 | Research tools | 33, organized into seven groups: measurement and evaluation, modeling and inference, data and lineage, signals and records, reporting and reproduction, writing and publication, and toolbox |
 | Flow blocks | 63, covering data sources, transforms, filters, math, statistics, units, visualization and plotting |
 | Working modes | Four modes: Standard / Flow / Block / Code; the three scripted modes share one intermediate representation (IR) |
@@ -36,7 +36,7 @@ Ergalics Studio is a professional scientific computing workstation that runs ent
 
 ## III. Functional overview {#三、功能全景}
 
-The 245 built-in plugins are divided into 19 discipline groups (234 loaded at startup and 11 fun tools on demand); the complete per-plugin table is the generated [12 Plugin Catalog](./12-plugin-catalog):
+The 245 built-in plugins are divided into 19 discipline groups (235 loaded at startup and 10 fun tools on demand); the complete per-plugin table is the generated [12 Plugin Catalog](./12-plugin-catalog):
 
 | Discipline | Count | Representative plugins |
 | --- | --- | --- |

@@ -16,7 +16,7 @@ Ergalics Studio is a scientific computing workstation that runs entirely in the 
 
 | Area | Current state |
 | --- | --- |
-| Built-in plugins | 245 (234 scientific and analysis plugins automatically loaded at startup, 11 fun tools loaded on demand), grouped into 19 disciplines |
+| Built-in plugins | 245 (235 scientific and analysis plugins automatically loaded at startup, 10 fun tools loaded on demand), grouped into 19 disciplines |
 | Research tools | 33, organized into seven groups: measurement and evaluation, modeling and inference, data and lineage, signals and records, reporting and reproduction, writing and publication, and toolbox |
 | Flow blocks | 63, covering data sources, transforms, filters, math, statistics, units, visualization and plotting |
 | Working modes | Four modes: Standard / Flow / Block / Code; the three scripted modes share one intermediate representation (IR) |
@@ -34,7 +34,7 @@ Ergalics Studio is a scientific computing workstation that runs entirely in the 
 
 ### 1.2 Functional overview {#三、功能全景}
 
-The 245 built-in plugins are divided into 19 discipline groups (234 loaded at startup and 11 fun tools on demand); the complete per-plugin table is the generated [12 Plugin Catalog](./12-plugin-catalog):
+The 245 built-in plugins are divided into 19 discipline groups (235 loaded at startup and 10 fun tools on demand); the complete per-plugin table is the generated [12 Plugin Catalog](./12-plugin-catalog):
 
 | Discipline | Count | Representative plugins |
 | --- | --- | --- |
@@ -181,7 +181,7 @@ sequenceDiagram
     participant S as 项目存储
     U->>W: 打开应用
     W->>W: 硬件自检（WebGPU · WASM · IndexedDB）
-    W->>P: 进入工作台，自动加载 234 个核心插件
+    W->>P: 进入工作台，自动加载 235 个核心插件
     P-->>W: 注册表就绪，市场目录呈现全部 245 个
     W->>S: 恢复上次项目或自动保存
     S-->>U: 工作台外壳就位，等待拖入数据
@@ -251,7 +251,7 @@ Top-level directories under `src/` are blocks, components, core, editor, hooks, 
 | src/editor | Block and Code modes: ir (types, validate, hash, serialize), Flow and Block conversions, block (Blockly engine, definitions, toolbox, theme, samples), code (parsing and samples), codegen (Python, R, JS generators), runtime (interpreter and Studio API) |
 | src/components | Workbench shell components (TopBar / ActivityBar / Sidebar / CentralArea / RightPanel / StatusBar / GitPanel), file-dispatched editors (editor/fileEditors), Flow canvas components, Block and Code editor panels, ScienceOutputStrip, feedback and error boundaries, icon set |
 | src/pages | welcome, workbench, studio, research (toolRegistry), labs (16 research-tool page components), figures, gallery, notebook, signal, sql, report, sweeps, utils, publish, settings, share, plugin, plugin-dialog |
-| packages/plugins/src | Built-in plugins (builtin, 245: 234 autoloaded at startup + 11 fun tools), marketplace catalog (marketplace.ts), sample packages (marketplace-demo-packages.ts), category table (categories.ts) |
+| packages/plugins/src | Built-in plugins (builtin, 245: 235 autoloaded at startup + 10 fun tools), marketplace catalog (marketplace.ts), sample packages (marketplace-demo-packages.ts), category table (categories.ts) |
 | src/stores | Zustand stores (19 files) |
 | src/hooks / src/i18n / src/styles / src/theme | Cross-component hooks (CPU information, mode synchronization, panel width), Chinese/English dictionaries and types, global stylesheets, theme foundation |
 | src/types | Contract types for plugins, projects, blocks, editors, and DataTable |
@@ -367,7 +367,7 @@ Export has two levels: **canvas-level** export is provided by the central area's
 
 ### 3.2 245 built-in plugins across 19 disciplines {#二、245-个内置插件-19-个学科分组}
 
-`BUILTIN_PLUGINS` currently registers 245 plugins: 234 scientific and analysis plugins load automatically at startup, while 11 fun tools declare `autoload: false` and are loaded on demand. The sidebar groups the registry into 19 disciplines through `DISCIPLINE_BY_PLUGIN`; unmapped third-party plugin ids fall back to chart visualization.
+`BUILTIN_PLUGINS` currently registers 245 plugins: 235 scientific and analysis plugins load automatically at startup, while 10 fun tools declare `autoload: false` and are loaded on demand. The sidebar groups the registry into 19 disciplines through `DISCIPLINE_BY_PLUGIN`; unmapped third-party plugin ids fall back to chart visualization.
 
 The complete per-plugin table — id, Chinese and English names, a one-line description and the autoload flag — is generated from the manifests by `docs/scripts/gen-plugin-catalog.mjs` and published as [12 Plugin Catalog](./12-plugin-catalog). This section keeps only the registry overview and the runtime screenshots.
 
@@ -394,7 +394,7 @@ The complete per-plugin table — id, Chinese and English names, a one-line desc
 | Data & AI | `data` | 12 | 12 | 0 |
 | Visual FX | `fx` | 7 | 7 | 0 |
 | Fun & Utility | `fun` | 10 | 10 | 10 |
-| **Total** | 19 groups | **245** | **234** | **11** |
+| **Total** | 19 groups | **245** | **235** | **10** |
 
 #### 3.2.2 Runtime screenshot gallery
 
@@ -809,8 +809,8 @@ The marketplace catalog (`packages/plugins/src/marketplace.ts`) presents each bu
 
 ```mermaid
 flowchart LR
-    A["应用启动"] --> B["自动加载 234 个插件"]
-    A --> C["11 个趣味工具插件保持未加载"]
+    A["应用启动"] --> B["自动加载 235 个插件"]
+    A --> C["10 个趣味工具插件保持未加载"]
     C --> D["用户从插件面板或市场标签页手动加载"]
     B --> E["注册表就绪<br/>首屏保持轻量"]
     D --> E

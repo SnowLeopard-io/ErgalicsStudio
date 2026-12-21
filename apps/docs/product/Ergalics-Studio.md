@@ -34,7 +34,7 @@ The core figures cited in this document can all be checked in the public reposit
 
 | Dimension | Current state |
 | --- | --- |
-| Built-in plugins | 245 across 19 disciplines (234 loaded at startup, 11 on demand) |
+| Built-in plugins | 245 across 19 disciplines (235 loaded at startup, 10 on demand) |
 | Research tools | 33 in seven groups, all embeddable in the workbench canvas |
 | Flow blocks | 38 covering sources, transforms, filters, mathematics, statistics, units, visualization and plotting |
 | Compute kernels | 14 WGSL kernels, each with a mathematically consistent CPU implementation |
@@ -611,7 +611,7 @@ Every step takes place in one browser tab and all functions continue offline. Th
 
 ## VI. Built-in Capabilities {#六、内置能力全景}
 
-The 245 built-in plugins are organized into 19 disciplines: 234 load at startup and 11 fun tools load on demand. The table lists all plugins (Chinese and English names come from their manifests); numbers in parentheses are counts per discipline:
+The 245 built-in plugins are organized into 19 disciplines: 235 load at startup and 10 fun tools load on demand. The table lists all plugins (Chinese and English names come from their manifests); numbers in parentheses are counts per discipline:
 
 | Discipline (count) | Plugins |
 | --- | --- |

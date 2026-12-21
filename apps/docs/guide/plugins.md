@@ -302,7 +302,7 @@ Built-in plugins share framework-level helpers through `src/core/` only:
 
 ## Built-in example plugins
 
-234 scientific/core plugins (plus a further 11 `fun.*` toys
+235 scientific/core plugins (plus a further 10 `fun.*` toys
 declaring `autoload: false` — 245 built-ins in total) ship in
 `packages/plugins/src/builtin/` and cover the full plugin contract surface — 2D
 canvas, host Three.js scene, `loadData`, `compute`, and the `api.gpu`

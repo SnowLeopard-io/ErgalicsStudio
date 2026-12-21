@@ -257,7 +257,7 @@ const result = await data.read();            // readback copy (read() handles it
 
 ## 内置示例插件
 
-`packages/plugins/src/builtin/` 提供 234 个科学/核心插件（另有 11 个声明 `autoload: false` 的 `fun.*` 趣味插件——共 245 个内置插件），覆盖完整插件契约接口：2D 画布、宿主 Three.js 场景、`loadData`、`compute` 和 `api.gpu` 加速路径。下表是具有代表性的截面；完整注册表为 `packages/plugins/src/builtin/index.ts` 中的 `BUILTIN_PLUGINS`（侧边栏学科映射位于 `packages/plugins/src/categories.ts`）；逐插件清单见自动生成的《[12 · 插件全表](../technical/12-插件全表.md)》：
+`packages/plugins/src/builtin/` 提供 235 个科学/核心插件（另有 10 个声明 `autoload: false` 的 `fun.*` 趣味插件——共 245 个内置插件），覆盖完整插件契约接口：2D 画布、宿主 Three.js 场景、`loadData`、`compute` 和 `api.gpu` 加速路径。下表是具有代表性的截面；完整注册表为 `packages/plugins/src/builtin/index.ts` 中的 `BUILTIN_PLUGINS`（侧边栏学科映射位于 `packages/plugins/src/categories.ts`）；逐插件清单见自动生成的《[12 · 插件全表](../technical/12-插件全表.md)》：
 
 | 插件 id | 数据 | 能力 |
 | --- | --- | --- |
