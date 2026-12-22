@@ -146,6 +146,22 @@ export const BUILTIN_PLUGIN_DATA_SCHEMAS: Readonly<
     },
   },
   'example.med-biostat': { preset: 'ergalics:tabular/grouped-values' },
+  'example.bio-mendel': {
+    preset: 'ergalics:tabular/grouped-values',
+    overrides: {
+      minRows: 2,
+      title: 'Mendel Counts (category, observed)',
+      titleI18n: { 'zh-CN': '孟德尔计数表 (category, observed)', 'en-US': 'Mendel Counts (category, observed)' },
+    },
+  },
+  'example.bio-popgen': {
+    preset: 'ergalics:tabular/category-value',
+    overrides: {
+      minRows: 2,
+      title: 'Genotype Counts (AA, Aa, aa)',
+      titleI18n: { 'zh-CN': '基因型计数表 (AA, Aa, aa)', 'en-US': 'Genotype Counts (AA, Aa, aa)' },
+    },
+  },
 
   // ---- Chemistry & Materials ----
   'example.chem-reaction-order': {
@@ -188,6 +204,30 @@ export const BUILTIN_PLUGIN_DATA_SCHEMAS: Readonly<
   'example.geo-gpx': { preset: 'ergalics:text/gpx' },
   'example.geo-interp': { preset: 'ergalics:tabular/geo-points' },
   'example.geo-measure': { preset: 'ergalics:tabular/geo-points' },
+  'example.geo-carbondating': {
+    preset: 'ergalics:tabular/xy-error',
+    overrides: {
+      minRows: 3,
+      title: 'Radiocarbon Calibration (calBP, 14C, σ)',
+      titleI18n: { 'zh-CN': '放射性碳校正曲线 (calBP, 14C, σ)', 'en-US': 'Radiocarbon Calibration (calBP, 14C, σ)' },
+    },
+  },
+  'example.geo-climograph': {
+    preset: 'ergalics:tabular/multi-numeric',
+    overrides: {
+      minRows: 4,
+      title: 'Climograph (month, temp, precip)',
+      titleI18n: { 'zh-CN': '气候图月度表 (month, temp, precip)', 'en-US': 'Climograph (month, temp, precip)' },
+    },
+  },
+  'example.geo-pop-pyramid': {
+    preset: 'ergalics:tabular/multi-numeric',
+    overrides: {
+      minRows: 2,
+      title: 'Population Pyramid (age-group, male, female)',
+      titleI18n: { 'zh-CN': '人口金字塔表 (age-group, male, female)', 'en-US': 'Population Pyramid (age-group, male, female)' },
+    },
+  },
   'example.geo-hydrogeology': {
     preset: 'ergalics:tabular/xy-series',
     overrides: {
@@ -248,6 +288,14 @@ export const BUILTIN_PLUGIN_DATA_SCHEMAS: Readonly<
     overrides: {
       title: 'Reaction Time Trials (condition, rt)',
       titleI18n: { 'zh-CN': '反应时试次表 (condition, rt)', 'en-US': 'Reaction Time Trials' },
+    },
+  },
+  'example.psych-sdt': {
+    preset: 'ergalics:tabular/grouped-values',
+    overrides: {
+      minRows: 2,
+      title: 'Signal Detection Trials (signal, respond)',
+      titleI18n: { 'zh-CN': '信号检测试次表 (signal, respond)', 'en-US': 'Signal Detection Trials (signal, respond)' },
     },
   },
   'example.socio-sna': [

@@ -93,6 +93,25 @@ describe('Phase 4 Builtin Plugin Data Schema Rollout', () => {
     }
   });
 
+  it('binds data-driven research plugins (bio/geo/psych) to shared schemas', () => {
+    // Plugins whose input is an ordinary CSV table now share the validated
+    // import path. Solver/simulator plugins (math-*, physics-*) are excluded:
+    // they are parameter-driven and have no tabular input contract.
+    const newlyBound = [
+      'example.bio-mendel',
+      'example.bio-popgen',
+      'example.geo-carbondating',
+      'example.geo-climograph',
+      'example.geo-pop-pyramid',
+      'example.psych-sdt',
+    ];
+    for (const id of newlyBound) {
+      expect(BUILTIN_PLUGIN_DATA_SCHEMAS[id], `missing schema binding for ${id}`).toBeDefined();
+      const entry = findBuiltin(id)!;
+      expect(resolvePluginDataSchemas(entry.manifest).length, `no resolved schema for ${id}`).toBeGreaterThan(0);
+    }
+  });
+
   it('covers 100% of charts/* and stats/* builtin plugins', () => {
     const chartAndStats = BUILTIN_PLUGINS.filter(
       (p) =>
