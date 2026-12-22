@@ -8,7 +8,7 @@ All notable changes to Ergalics Studio are documented here. The format follows [
 
 `1.0.0` corresponds to the **SDK v1 contract freeze** (commit `c7b7327`, 2026-09-12). Everything before it belongs to the v0 experimental period, consistent with the "experimental v0 → SDK v1" phase division in the plugin SDK migration guide.
 
-## [v2.5.0] - Unreleased
+## [v2.5.0] - 2026-12-22 发布 / Release
 
 - GPU 积木族：积木模式新增独立的「GPU 计算」分类，提供矩阵乘 / FFT / K 均值 / 分箱 / 稀疏矩阵向量乘五个 `gpu.*` 积木，复用已验证的 WebGPU 内核并带 CPU 回退；每个积木提供自动 / 仅 GPU / 仅 CPU 引擎选择器，便于对比性能。
 - 逐内核遥测可视化：性能看板新增「内核调用记录」区块，实时显示最近的内核引擎、耗时与内存，让 GPU 加速是否真正生效一目了然。
@@ -25,6 +25,32 @@ All notable changes to Ergalics Studio are documented here. The format follows [
 - L4 evidence closed (post-2.4.0): all 30 cards now pass. Export reconciliation binds page metrics to an `ergalics.sidecar/1` payload and the artifact SHA-256, with the method printed in each card. Two Worker-backed kernels use committed kernel-validation artifacts and state that runtime path was not exercised. Refresh replay excludes execution-time metrics so machine speed is never a scientific result.
 - Release gate: added `l4:collect` / `l4:gate` reproduction checks that recompute all 30 ResultRecord fingerprints from evidence. The release workflow runs collection, gate and reproduction verification on every tag, and publishes the evidence report with the Release.
 - Error handling: the terminal, runtime notice, AI assistant and dialog group now have their own error boundaries. Together with existing boot recovery, lazy-chunk retry, plugin-crash banners, Worker restart and WASM-missing fallback, error handling moves from Partial to Done.
+
+- 学科科研插件矩阵：新增 80 个学科科研插件与共享 spec 工厂，覆盖统计、组学、计量、心理测量、空间与求解器等学科；为每个科研插件补充数值健壮性审计，并文档化四道质量门禁。
+- 科研产物契约与跨工具流转：SDK 定义 research artifact 契约，产物可在工具间流转而不只送到 Figure Studio；新增「发送到指定套件」，并在各种结果状态下保持目标稳定；为纯计算插件声明清单并开放交接，保留 Figure Studio 交接后的指标条。
+- 共享统计推断内核：新增共享统计推断内核，回归插件给出真实推断结果；每个科研插件配固定种子 bootstrap 区间；解析后的参数与 seed 绑定到每个结果、报告携带所用方法；新增 Cohen's d 置信区间、Welch 检验标注与收敛诊断高亮，独立统计检验进入结果记录。
+- 插件科研方法升级：RNA-seq 改为真实差异表达流程，组学富集改为真实计算 p 值，可靠性插件用真实 Weibull 估计，因子分析修正 McDonald's omega，计量经济插件加入 HAC 标准误，诊断检验指标带区间，求解器报告收敛状态，调查与空间插件加入科研级控制，并新增共享时序分析与数据准备参数层。
+- 样例数据与数值防护：科研样例数据丰富化并让每个参数真正生效，空状态插件补齐示例数据与图表布局，14 个反应占位外置为自包含数据；新增数值防护工具箱与样例数据再生脚本，插件目录按描述变更重生。
+- 可复现性与来源：真实推理 runner 与确定性重跑测试落地，提交要求输入指纹保证来源完整，drift 码本地化并固定粘性表头；运行控制台显示 Python `print()` 输出，导出 Python 用字面量而非 JSON 布尔/空值。
+- 界面与主题：主题配置拆分为独立 JSON，13 套主题各自优化氛围与昼夜表现；新增 View Transitions 主题切换动画；设置页重构信息架构，账户与成就拆页、体验与氛围独立成组；关于页函数星图升级为粒子节点 + fat-line 连线的 3D 星云，支持点击通路、标签动画与面板动效。
+- 工作台交互：设备无关的自定义 Select 下拉（含 SVG 箭头与原生回退测试），可编辑区间数值字段、样式化复选框、阻尼 2D 画布平移与动画复位；缩放徽标与参数字段间距打磨，横幅与提示浮层保持在模糊遮罩之上。
+- 技术债清理：core 分层契约、sci-kernels 与 plugin-sdk 解耦、PDF 动态导入收敛、webR 标量快照、导出 Python 重建数据源、hook 抑制文档化、ESLint 覆盖 scripts、i18n 中英键对齐；清理无用导出、barrel 与残留页面，共享测试延迟 helper。
+- 文档：刷新过时文档基线，新增合辑使用指南与索引，修复合辑与排版源路径；记录 vendored 资源与 core 分层契约、科研产物交接与插件能力层、四道科研插件质量门禁；插件目录统计与生成器同步（245 插件 / 235 自动加载 / 10 手动 / 19 学科）。
+- 稳定性：修复 codegraph barrel 解析与虚构默认节点、切换节点时残留的 flow 火花、插件切换竞态、NumField 取值；修复孤立结果记录对账、Unicode 导出词干与工作表删除确认，3D 插件改用宿主场景光照；Android 对齐 Capacitor 9 与 Node 24、移除 Capacitor 9 下残留的 Cordova 模块引用；修复 research / code / block 三个 E2E 脚本对当前 UI 的过期选择器与静默通过问题。
+- 依赖安全：Windows 与 Linux 安装包通过 overrides 将 semver 升至 7.8.6、glob 升至 14.0.9，关闭 4 个 moderate 级 Dependabot 告警。
+
+- Discipline research plugin matrix: added 80 discipline research plugins with a shared spec factory spanning statistics, omics, econometrics, psychometrics, spatial and solvers; audited numerical robustness for every research plugin and documented the four plugin quality gates.
+- Research artifact contract and cross-tool flow: the SDK defines a research artifact contract so artifacts flow between tools rather than only to Figure Studio; added "send to suite" with stable destinations across result states; computation-only plugins declare a manifest and open handoff, keeping the metric strip after Figure Studio handoff.
+- Shared statistical inference kernel: added a shared inference kernel, real inferential results for the regression plugin, seeded bootstrap intervals for every research plugin, resolved parameters and seed bound to every result, and methods carried in reports; added Cohen's d confidence intervals, Welch-test labelling and convergence-diagnostic highlighting, with standalone statistical tests published into result records.
+- Plugin research-method upgrades: RNA-seq became a real differential-expression workflow, omics enrichment computes real p-values, the reliability plugin uses real Weibull estimation, factor analysis fixes McDonald's omega, the econometrics plugin gains HAC standard errors, diagnostic-test metrics carry intervals, solvers report convergence, survey and spatial plugins gain research-grade controls, and shared time-series analysis and a data-preparation parameter layer were added.
+- Sample data and numeric guards: enriched research sample data with every parameter effective, filled empty-state plugins with example data and plot layout, externalised 14 reaction placeholders into self-contained data; added a defensive numeric-guard toolbox and a research-example regeneration script, and regenerated the plugin catalog after description changes.
+- Reproducibility and provenance: a real inference runner with a deterministic rerun test, input fingerprints required for provenance completeness, localised drift codes and pinned sticky table headers; the run console shows Python `print()` output and exported Python emits literals instead of JSON booleans/null.
+- UI and themes: theme configs split into standalone JSON, with 13 themes each gaining tuned ambience and day/night behaviour; View Transitions theme-switch animation; settings page IA redesign splitting account and achievements into separate pages and grouping experience and ambience; the About-page function graph upgraded to a 3-D nebula of particle nodes and fat-line edges with clickable paths, animated labels and panel motion.
+- Workbench interaction: a device-independent custom Select dropdown (with SVG chevron and native-fallback tests), editable range value fields, styled checkbox, damped 2D canvas pan with animated reset; zoom badge and parameter-field spacing polish, with banners and toasts kept above blurred overlays.
+- Technical debt: core layering contract, sci-kernels decoupled from plugin-sdk, jsPDF dynamic imports consolidated, webR scalar variables snapshotted, exported Python scripts rebuild data sources, hook suppressions documented, ESLint extended to scripts, zh/en i18n key alignment; dead exports, barrels and leftover pages removed, and a shared deferred helper for async tests.
+- Documentation: refreshed stale documentation baseline, added compendium usage guide and index, fixed compendium and typesetting source paths; documented vendored assets and the core layering contract, research-artifact handoff and the plugin capability layer, and the four research-plugin quality gates; plugin catalog synced with the generator (245 plugins / 235 auto-loaded / 10 manual / 19 disciplines).
+- Stability: fixed codegraph barrel resolution and fabricated default nodes, stale flow sparks on node switch, plugin-switch race and NumField value read; fixed orphan-record reconciliation, Unicode export stems and sheet-deletion confirmation, and switched 3D plugins to host scene lighting; Android aligned to Capacitor 9 and Node 24 with stale Cordova module references removed; repaired stale selectors and silent-pass handling in the research / code / block E2E scripts against the current UI.
+- Dependency security: Windows and Linux installers override semver to 7.8.6 and glob to 14.0.9, closing four moderate Dependabot advisories.
 
 ## [v2.4.0] - 2026-12-15 发布 / Release
 
