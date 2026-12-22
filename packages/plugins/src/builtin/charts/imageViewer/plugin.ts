@@ -18,6 +18,11 @@ import type {
   ComputeResult,
 } from '@ergalics/plugin-sdk';
 import { setScienceOutputs, clearScienceOutputs, fmtMetric, type ScienceMetric } from '@ergalics/plugin-sdk/bridges';
+import {
+  actionButton,
+  actionFired,
+  exportRowsCsv,
+} from '@ergalics/plugin-sdk/tools';
 import { bi } from '../../shared/chartStats';
 import { clampNumber, readSeed, seedParam } from '../../shared/chartResearch';
 
@@ -477,6 +482,7 @@ export class ImageViewerPlugin implements Plugin {
     if (params.seed !== undefined) this.state.seed = readSeed(params.seed, this.state.seed);
     // Recompute first: the export and the reading must reflect this payload.
     this.refresh();
+    if (actionFired(params, 'exportCsv')) this.exportCsv();
   }
 
   getParams(): ParamDefinition[] {
@@ -557,7 +563,24 @@ export class ImageViewerPlugin implements Plugin {
         value: this.state.showScaleBar,
       },
       seedParam(this.state.seed, zh),
+      actionButton('exportCsv', 'Export Channel CSV', '导出通道 CSV'),
     ];
+  }
+
+  /** Export the 256-bin channel histogram and summary statistics as CSV. */
+  private exportCsv(): void {
+    const summary = this.channelSummary;
+    if (!summary) {
+      this.api.notify(
+        'warning',
+        this.api.locale === 'zh-CN' ? '请先加载图片并解码通道。' : 'Load and decode an image first.',
+      );
+      return;
+    }
+    // One regular table: the 256-bin histogram of the selected channel. The
+    // summary stats (min/max/mean) are already published as science metrics.
+    const rows: Array<Array<number>> = summary.histogram.map((count, i) => [i, count]);
+    exportRowsCsv(this.api, `image-viewer-${this.state.channel}-histogram`, ['bin', 'count'], rows);
   }
 
   getSupportedFormats() {

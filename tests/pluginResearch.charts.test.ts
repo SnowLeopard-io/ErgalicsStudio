@@ -2499,6 +2499,28 @@ async function startImage(bytes: Uint8Array, name = 'image.png', type = 'image/p
 }
 
 describe('image viewer · plugin', () => {
+  it('declares a channel CSV export button', async () => {
+    const out = fakeApi();
+    const plugin = new ImageViewerPlugin();
+    await plugin.init(out.api);
+    const buttons = plugin.getParams().filter((d) => d.type === 'button');
+    const csv = buttons.find((d) => d.key === 'exportCsv');
+    expect(csv).toBeDefined();
+    expect(csv!.labelI18n?.['zh-CN']).toBeTruthy();
+    expect(csv!.labelI18n?.['en-US']).toBeTruthy();
+    // PNG export is owned by the canvas-level menu, not the plugin.
+    expect(buttons.some((d) => d.key === 'exportPng')).toBe(false);
+  });
+
+  it('warns instead of throwing when CSV export is requested before decode', async () => {
+    const out = fakeApi();
+    const plugin = new ImageViewerPlugin();
+    await plugin.init(out.api);
+    expect(() => plugin.updateParams({ exportCsv: true })).not.toThrow();
+    expect(out.notify).toHaveBeenCalledWith('warning', expect.any(String));
+    expect(out.exportFile).not.toHaveBeenCalled();
+  });
+
   it('reads the header without a decoder and publishes the metadata', async () => {
     const { plugin } = await startImage(pngFile(640, 480, 16, 2, 2000));
     const byKey = published(plugin.manifest.id);
