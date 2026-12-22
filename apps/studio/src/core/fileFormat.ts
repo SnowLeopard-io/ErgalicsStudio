@@ -281,7 +281,9 @@ export function allSupportedExtensions(
 // once their WASM dependencies (h5wasm, parquet-wasm, fitsjs, netcdfjs,
 // zarrita) are installed — detection here has no such dependency.
 
-export type ScientificFormat = 'hdf5' | 'h5ad' | 'parquet' | 'fits' | 'netcdf' | 'zarr';
+export type ScientificFormat =
+  | 'hdf5' | 'h5ad' | 'parquet' | 'fits' | 'netcdf' | 'zarr'
+  | 'mzml' | 'nwb';
 
 const SCIENTIFIC_MAGIC: { bytes: number[]; format: ScientificFormat }[] = [
   // HDF5 family: HDF5, h5ad (single-cell), MAT v7.3 — all HDF5 containers.
@@ -306,12 +308,28 @@ const SCIENTIFIC_EXTENSIONS: Record<string, ScientificFormat> = {
   '.fit': 'fits',
   '.nc': 'netcdf',
   '.zarr': 'zarr',
+  // mzML is XML text (no distinctive magic) — extension-driven.
+  '.mzml': 'mzml',
+  // NWB 2.x is an HDF5 container; extension must win over the HDF5 magic.
+  '.nwb': 'nwb',
 };
 
 /** Detect a scientific binary format from a file's leading bytes. */
 export function detectScientificFormat(bytes: Uint8Array): ScientificFormat | null {
   for (const magic of SCIENTIFIC_MAGIC) {
     if (magic.bytes.every((b, i) => bytes[i] === b)) return magic.format;
+  }
+  // mzML is XML text with no binary magic. Peek at the decoded head for the
+  // root element so a correctly-named-but-magic-less file still routes right.
+  // Bound the sample so a large binary never pays a full UTF-8 decode.
+  const sample = bytes.subarray(0, 512);
+  if (sample.length && sample[0] === 0x3c /* '<' */) {
+    try {
+      const head = new TextDecoder('utf-8').decode(sample);
+      if (/<mzML\b/i.test(head)) return 'mzml';
+    } catch {
+      /* not valid UTF-8 text — ignore */
+    }
   }
   return null;
 }

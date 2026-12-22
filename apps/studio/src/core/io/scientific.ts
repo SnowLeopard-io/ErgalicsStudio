@@ -18,6 +18,8 @@ import { loadParquet } from './parquet';
 import { loadFits } from './fits';
 import { loadNetcdf } from './netcdf';
 import { loadZarr } from './zarr';
+import { loadMzml } from './mzml';
+import { loadNwb } from './nwb';
 import type { RawVariable } from './types';
 
 export { toDataset, dataTableToCSV, sanitizeName, asFloat64 } from './types';
@@ -36,10 +38,14 @@ async function readHead(file: File, n = 512): Promise<Uint8Array | null> {
 export async function loadScientificData(file: File): Promise<RawVariable[]> {
   const head = await readHead(file);
   const byName = scientificFormatFromName(file.name);
-  // `.h5ad` is an HDF5 container, so magic detection alone cannot tell it
-  // apart from a plain `.h5`. Let the extension win for AnnData files.
+  // `.h5ad` / `.nwb` are HDF5 containers, so magic detection alone cannot tell
+  // them apart from a plain `.h5`. Let the extension win for these formats.
+  // The same applies to `.mzml`, which is XML text with no distinctive magic.
+  const containerByExt = byName === 'h5ad' || byName === 'nwb' || byName === 'mzml'
+    ? byName
+    : null;
   const fmt: ScientificFormat | null =
-    byName === 'h5ad' ? 'h5ad' : (head && detectScientificFormat(head)) ?? byName;
+    containerByExt ?? (head && detectScientificFormat(head)) ?? byName;
   if (!fmt) throw new Error(`unsupported scientific format: ${file.name}`);
 
   const buf = await file.arrayBuffer();
@@ -51,6 +57,12 @@ export async function loadScientificData(file: File): Promise<RawVariable[]> {
       break;
     case 'hdf5':
       variables = await loadHdf5(buf);
+      break;
+    case 'nwb':
+      variables = await loadNwb(buf);
+      break;
+    case 'mzml':
+      variables = await loadMzml(buf);
       break;
     case 'parquet':
       variables = await loadParquet(buf);
