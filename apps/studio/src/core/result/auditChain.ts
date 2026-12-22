@@ -39,6 +39,7 @@ export function fingerprintPayload(record: ResultRecord): Record<string, unknown
       key: metric.key,
       value: metric.value,
       ...(metric.unit ? { unit: metric.unit } : {}),
+      ...(metric.methodology ? { methodology: metric.methodology } : {}),
     })),
     artifacts: record.artifacts.map((artifact) => ({
       kind: artifact.kind,

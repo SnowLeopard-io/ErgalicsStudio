@@ -22,8 +22,25 @@ export interface ResultMetric {
   severity?: ResultSeverity;
   /** One-line methodology note. */
   hint?: string;
+  /**
+   * Structured methodological context for audit & cross-environment review.
+   * Optional and additive: records produced before this existed are still
+   * valid, and its presence is reflected in the record fingerprint so a
+   * method change can never be silently attributed to the same result.
+   */
+  methodology?: ResultMethodology;
   /** Optional Python expression used by the standalone reproduction script (FR-5). */
   formula?: string;
+}
+
+/** Structured assumptions / approximations / citations behind one metric. */
+export interface ResultMethodology {
+  /** Conditions under which the method is valid (e.g. "normality", "n>=30"). */
+  assumptions?: string[];
+  /** Explicit simplifications or approximations applied by the algorithm. */
+  approximations?: string[];
+  /** Citations: paper DOI, book + chapter, or standard identifier. */
+  references?: string[];
 }
 
 /** An input file fingerprint. Hash is SHA-256 of the original bytes. */

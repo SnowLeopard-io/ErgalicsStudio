@@ -72,6 +72,40 @@ describe('ResultRecord', () => {
     expect(legacy.metrics[0]?.severity).toBe('warn');
   });
 
+  it('folds structured methodology into the fingerprint and audit payload', () => {
+    const base = {
+      pluginId: 'stats.t',
+      params: { x: 1 },
+      metrics: [{ key: 'p', label: 'p', value: 0.03 }],
+    };
+    const plain = createResultRecord(base);
+    const withMethod = createResultRecord({
+      ...base,
+      metrics: [{
+        key: 'p',
+        label: 'p',
+        value: 0.03,
+        methodology: {
+          assumptions: ['independent samples', 'approximate normality'],
+          approximations: ['Welch df correction'],
+          references: ['Welch (1947), Biometrika 34(1)'],
+        },
+      }],
+    });
+    // Same numbers, but the method context is part of the auditable payload.
+    expect(withMethod.fingerprint).not.toBe(plain.fingerprint);
+    expect(verifyAuditChain([plain, withMethod])).toMatchObject({ ok: true, verified: 2 });
+    // A method-only change (same value) must still alter the fingerprint.
+    const changedMethod = createResultRecord({
+      ...base,
+      metrics: [{
+        key: 'p', label: 'p', value: 0.03,
+        methodology: { assumptions: ['paired samples'] },
+      }],
+    });
+    expect(changedMethod.fingerprint).not.toBe(withMethod.fingerprint);
+  });
+
   it('mints SHA-256 fingerprints and binds children into an audit chain', () => {
     const root = createResultRecord({
       pluginId: 'stats.t',
