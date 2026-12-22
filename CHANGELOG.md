@@ -8,6 +8,20 @@ All notable changes to Ergalics Studio are documented here. The format follows [
 
 `1.0.0` corresponds to the **SDK v1 contract freeze** (commit `c7b7327`, 2026-09-12). Everything before it belongs to the v0 experimental period, consistent with the "experimental v0 → SDK v1" phase division in the plugin SDK migration guide.
 
+## [Unreleased]
+
+- 科研 I/O：统一科学数据分发器新增 mzML（质谱，base64 + zlib/raw-deflate 解压，谱图/色谱解析）与 NWB 2.x（神经科学，复用 HDF5 并标注 timeseries/units/processing 角色）读取器，支持 magic/扩展名检测与端到端测试。
+- 导出闭环：imageViewer 补齐通道直方图 CSV 导出；至此 22 个图表插件全部具备数据导出（21 个 CSV + Figure Studio 矢量，PNG 由统一画布菜单提供）。
+- 统一导入契约：为 6 个数据驱动的科研插件（bio-mendel、bio-popgen、geo-carbondating、geo-climograph、geo-pop-pyramid、psych-sdt）接入共享数据 schema，research 插件覆盖率 40% → 51%。
+- 复现审计：结果指标新增结构化方法学元数据（适用假设、近似条件、引用出处），随结果指纹与导出 sidecar 流转；方法学变化会改变指纹。
+- 文档：roadmap 补入 mzML/NWB/DICOM 与科研 I/O 覆盖口径，修正插件能力缺口文档基线；新增桌面依赖 overrides 的引入原因与移除条件说明。
+
+- Scientific I/O: the unified dispatcher gains mzML (mass spectrometry; base64 + zlib/raw-deflate decoding, spectrum & chromatogram parsing) and NWB 2.x (neuroscience; reuses the HDF5 loader and annotates timeseries/units/processing roles), with magic/extension detection and end-to-end tests.
+- Export closure: imageViewer gains channel-histogram CSV export; all 22 chart plugins now export data (21 via CSV + Figure Studio vector paths, PNG via the unified canvas menu).
+- Unified import contracts: 6 data-driven research plugins (bio-mendel, bio-popgen, geo-carbondating, geo-climograph, geo-pop-pyramid, psych-sdt) join shared data schemas, lifting research coverage from 40% to 51%.
+- Reproducibility: metrics carry structured methodology metadata (assumptions, approximations, references) that flows into the result fingerprint and export sidecar; a method-only change now alters the fingerprint.
+- Docs: roadmap now records mzML/NWB/DICOM and scientific I/O coverage; the plugin-gap baseline is refreshed; a desktop dependency-overrides rationale file was added.
+
 ## [v2.5.0] - 2026-12-22 发布 / Release
 
 - GPU 积木族：积木模式新增独立的「GPU 计算」分类，提供矩阵乘 / FFT / K 均值 / 分箱 / 稀疏矩阵向量乘五个 `gpu.*` 积木，复用已验证的 WebGPU 内核并带 CPU 回退；每个积木提供自动 / 仅 GPU / 仅 CPU 引擎选择器，便于对比性能。

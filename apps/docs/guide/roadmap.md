@@ -37,7 +37,8 @@ state, not aspirational designs.
 | Figure Studio | multi-panel publication figures on journal templates (IEEE/Elsevier), SVG/PDF/PNG-600dpi export, `/studio/figures` route (`src/core/figure/`) | Done      |
 | Supplement packaging | paper-ready zip with manifest.json (runs + lineage + contents: data/code/files + optional repro.lock) (`src/core/package/supplement.ts`) | Done      |
 | Notebook      | mixed markdown/code cells in the project, dedicated Pyodide runtime, runs feed the experiment history — `/studio/notebook` route (`src/core/notebook/`) | Done      |
-| Scientific I/O| HDF5 / h5ad (AnnData, dense + sparse X) / NetCDF / FITS / Zarr / Parquet import via a single dispatcher (`src/core/io/`) | Done      |
+| Scientific I/O| HDF5 / h5ad (AnnData, dense + sparse X) / NetCDF / FITS / Zarr / Parquet / **mzML** (mass spectrometry) / **NWB 2.x** (neuroscience) import via a single dispatcher (`src/core/io/`). mzML decodes base64 + zlib/raw-deflate spectrum & chromatogram arrays; NWB reuses the HDF5 loader and annotates timeseries/units/processing roles. | Done (above formats) · GeoTIFF / Shapefile / LAS / FASTA-FASTQ / EDF / JCAMP-DX: Planned |
+| DICOM imaging | Teaching-level DICOM Part-10 reader (explicit/implicit VR little endian), HU conversion, window/level, threshold isosurface, ROI/volume statistics and CSV export (`med/imaging`) | Partial (uncompressed syntaxes only) |
 | Plot engine   | pure-TS SVG renderer with scales/ticks, SVG + PDF export (`src/core/plot/`) | Done      |
 | Reproducibility| seeded RNG, run manifests, DAG-to-Python export (`src/core/repro/`) | Done      |
 | Physics labs  | electromagnetism, optics (ray tracing with dispersion), structural mechanics (truss with collapse) — interactive, data-driven | Done      |
@@ -62,6 +63,8 @@ state, not aspirational designs.
 
 | Limitation | Details |
 | --- | --- |
+| DICOM transfer syntaxes | `med/imaging` is a teaching-level Part-10 reader: explicit/implicit VR little endian only. No JPEG / RLE / deflated transfer syntaxes, no nested sequence traversal beyond delimiter skipping, no palette / multi-frame handling. Bundled data are seeded simulated phantoms, not clinical images; the viewer is not for clinical diagnosis. |
+| Scientific I/O format coverage | The dispatcher (`src/core/io/`) covers HDF5/h5ad/NetCDF/FITS/Zarr/Parquet/mzML/NWB. Discipline-specific formats still **planned**: GeoTIFF / Shapefile / LAS (earth & environment), FASTA/FASTQ / Newick / GFF-GTF (biology), EDF (ECG), JCAMP-DX (chemistry), CIF / STL / OBJ / GLTF (materials & engineering). Plugins with such inputs currently parse them in their own `loadData()` rather than through the shared dispatcher. |
 | Sandbox isolation scope | The plugin sandbox isolates the page context (globals, DOM, stores) but workers share the origin's IndexedDB — a malicious package could still read app data. The `.cspkg` package-signing gate (ed25519, FR-05) is live (see `SECURITY.md`); the missing piece is a self-service third-party submit & install pipeline. |
 | `new Function` fallback | The legacy fallback (when Workers are unavailable) is not a security boundary; the UI warns when it is used. |
 | WebGPU availability | The WebGPU compute path requires a WebGPU-capable browser; without one the app runs in CPU-fallback mode. |
