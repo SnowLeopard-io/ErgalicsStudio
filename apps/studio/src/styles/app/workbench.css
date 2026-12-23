@@ -2364,11 +2364,21 @@
 
 .pipe-graph-canvas {
   position: relative;
-  max-width: 100%;
-  overflow: auto;
+  width: 100%;
+  overflow: hidden;
   border: 1px solid var(--color-border);
   border-radius: var(--radius-sm);
   background: var(--color-bg-tertiary);
+  touch-action: pan-y;
+}
+.pipe-graph-canvas.is-pannable { cursor: grab; }
+.pipe-graph-canvas.is-panning { cursor: grabbing; }
+
+.pipe-graph-stage {
+  position: absolute;
+  left: 0;
+  top: 0;
+  transform-origin: 0 0;
 }
 
 .pipe-graph-edges {
