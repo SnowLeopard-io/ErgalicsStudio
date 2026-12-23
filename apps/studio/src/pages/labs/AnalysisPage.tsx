@@ -25,7 +25,7 @@ import { tTestOneSample, tTestTwoSample, mannWhitney } from '@ergalics/sci-kerne
 import { pearson, studentTCdf, cohensD, cohensDCI, mean, std } from '@ergalics/sci-kernels/stats';
 import { tukeyHSD, dunnettTest } from '@ergalics/sci-kernels/stats/posthoc';
 import { kruskalWallis, dunnPostHoc } from '@ergalics/sci-kernels/stats/nonparametric';
-import { checkAssumptions } from '@ergalics/sci-kernels/stats/reporting';
+import { checkAssumptions, linearResiduals } from '@ergalics/sci-kernels/stats/reporting';
 import { kaplanMeier, logRankTest, type KMPoint } from '@ergalics/sci-kernels/stats/survival';
 import { cronbachAlpha, kmo, bartlettTest } from '@ergalics/sci-kernels/stats/psychometrics';
 import { pivotLonger, pivotWider } from '@/core/dataeng/reshape';
@@ -492,17 +492,7 @@ export default function AnalysisPage() {
       const { groups } = groupSamples(table, diagValue, diagGroup);
       const samples = diagGroup && groups.length >= 2 ? groups.map((g) => Array.from(g)) : [y];
       // Residuals against row order give a deterministic serial-correlation probe.
-      const x = y.map((_, i) => i + 1);
-      const mx = mean(x);
-      const my = mean(y);
-      let sxx = 0;
-      let sxy = 0;
-      for (let i = 0; i < y.length; i += 1) {
-        sxx += (x[i]! - mx) ** 2;
-        sxy += (x[i]! - mx) * (y[i]! - my);
-      }
-      const slope = sxx > 0 ? sxy / sxx : 0;
-      const residuals = y.map((v, i) => v - (my + slope * (x[i]! - mx)));
+      const residuals = linearResiduals(y.map((_, i) => i + 1), y);
       const predictors = numericCols
         .filter((c) => c !== diagValue)
         .slice(0, 4)

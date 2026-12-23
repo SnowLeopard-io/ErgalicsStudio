@@ -184,6 +184,38 @@ export function durbinWatson(residuals: number[]): number {
   return den === 0 ? NaN : num / den;
 }
 
+/** Residuals of a simple least-squares fit y ~ a + b·x. */
+export function linearResiduals(x: number[], y: number[]): number[] {
+  const n = Math.min(x.length, y.length);
+  if (n === 0) return [];
+  const mx = mean(x.slice(0, n));
+  const my = mean(y.slice(0, n));
+  let sxx = 0;
+  let sxy = 0;
+  for (let i = 0; i < n; i += 1) {
+    sxx += (x[i]! - mx) ** 2;
+    sxy += (x[i]! - mx) * (y[i]! - my);
+  }
+  const slope = sxx > 0 ? sxy / sxx : 0;
+  return y.slice(0, n).map((v, i) => v - (my + slope * (x[i]! - mx)));
+}
+
+function pearson(x: number[], y: number[]): number {
+  const mx = mean(x);
+  const my = mean(y);
+  let num = 0;
+  let dx = 0;
+  let dy = 0;
+  for (let t = 0; t < x.length; t += 1) {
+    const a = x[t]! - mx;
+    const b = y[t]! - my;
+    num += a * b;
+    dx += a * a;
+    dy += b * b;
+  }
+  return dx === 0 || dy === 0 ? 0 : num / Math.sqrt(dx * dy);
+}
+
 function inverseMatrix(matrix: number[][]): number[][] | null {
   const n = matrix.length;
   const a = matrix.map((row, i) => [...row, ...Array.from({ length: n }, (_, j) => (i === j ? 1 : 0))]);
@@ -214,21 +246,7 @@ export function varianceInflationFactors(columns: number[][]): number[] {
     corr[i]![i] = 1;
     for (let j = i + 1; j < k; j += 1) {
       const n = Math.min(columns[i]!.length, columns[j]!.length);
-      const x = columns[i]!.slice(0, n);
-      const y = columns[j]!.slice(0, n);
-      const mx = mean(x);
-      const my = mean(y);
-      let num = 0;
-      let dx = 0;
-      let dy = 0;
-      for (let t = 0; t < n; t += 1) {
-        const a = x[t]! - mx;
-        const b = y[t]! - my;
-        num += a * b;
-        dx += a * a;
-        dy += b * b;
-      }
-      const r = dx === 0 || dy === 0 ? 0 : num / Math.sqrt(dx * dy);
+      const r = pearson(columns[i]!.slice(0, n), columns[j]!.slice(0, n));
       corr[i]![j] = r;
       corr[j]![i] = r;
     }
@@ -253,54 +271,42 @@ export function checkAssumptions(input: AssumptionInput): AssumptionReport {
   const alpha = input.alpha ?? 0.05;
   const checks: AssumptionCheck[] = [];
   const warnings: string[] = [];
+  const record = (
+    name: AssumptionName,
+    statistic: number,
+    pValue: number | undefined,
+    passed: boolean,
+    detail: string,
+    warning: string,
+  ) => {
+    checks.push({ name, statistic, ...(pValue !== undefined ? { pValue } : {}), passed, detail });
+    if (!passed) warnings.push(warning);
+  };
 
   const samples = (input.samples ?? []).filter((s) => s.length >= 4);
   if (samples.length >= 1) {
     const jb = jarqueBera(samples[0]!);
-    const passed = Number.isFinite(jb.pValue) && jb.pValue > alpha;
-    checks.push({
-      name: 'normality',
-      statistic: jb.statistic,
-      pValue: jb.pValue,
-      passed,
-      detail: `Jarque-Bera JB=${jb.statistic.toFixed(3)}, p=${jb.pValue.toFixed(4)}`,
-    });
-    if (!passed) warnings.push('Normality assumption rejected by Jarque-Bera test');
+    record('normality', jb.statistic, jb.pValue, Number.isFinite(jb.pValue) && jb.pValue > alpha,
+      `Jarque-Bera JB=${jb.statistic.toFixed(3)}, p=${jb.pValue.toFixed(4)}`,
+      'Normality assumption rejected by Jarque-Bera test');
   }
   if (samples.length >= 2) {
     const lev = leveneTest(samples);
-    const passed = Number.isFinite(lev.pValue) && lev.pValue > alpha;
-    checks.push({
-      name: 'equalVariance',
-      statistic: lev.statistic,
-      pValue: lev.pValue,
-      passed,
-      detail: `Brown-Forsythe F=${lev.statistic.toFixed(3)}, p=${lev.pValue.toFixed(4)}`,
-    });
-    if (!passed) warnings.push('Equal-variance assumption rejected; prefer Welch correction');
+    record('equalVariance', lev.statistic, lev.pValue, Number.isFinite(lev.pValue) && lev.pValue > alpha,
+      `Brown-Forsythe F=${lev.statistic.toFixed(3)}, p=${lev.pValue.toFixed(4)}`,
+      'Equal-variance assumption rejected; prefer Welch correction');
   }
   if (input.residuals && input.residuals.length >= 4) {
     const dw = durbinWatson(input.residuals);
-    const passed = Number.isFinite(dw) && dw >= 1.5 && dw <= 2.5;
-    checks.push({
-      name: 'independence',
-      statistic: dw,
-      passed,
-      detail: `Durbin-Watson d=${dw.toFixed(3)} (expected ≈ 2)`,
-    });
-    if (!passed) warnings.push('Residuals show possible serial correlation (Durbin-Watson outside 1.5–2.5)');
+    record('independence', dw, undefined, Number.isFinite(dw) && dw >= 1.5 && dw <= 2.5,
+      `Durbin-Watson d=${dw.toFixed(3)} (expected ≈ 2)`,
+      'Residuals show possible serial correlation (Durbin-Watson outside 1.5–2.5)');
   }
   if (input.predictors && input.predictors.length >= 2) {
-    const vifs = varianceInflationFactors(input.predictors);
-    const maxVif = Math.max(...vifs);
-    const passed = Number.isFinite(maxVif) && maxVif < 10;
-    checks.push({
-      name: 'noCollinearity',
-      statistic: maxVif,
-      passed,
-      detail: `Max VIF=${Number.isFinite(maxVif) ? maxVif.toFixed(3) : '∞'} (threshold 10)`,
-    });
-    if (!passed) warnings.push('Strong multicollinearity detected (VIF ≥ 10)');
+    const maxVif = Math.max(...varianceInflationFactors(input.predictors));
+    record('noCollinearity', maxVif, undefined, Number.isFinite(maxVif) && maxVif < 10,
+      `Max VIF=${Number.isFinite(maxVif) ? maxVif.toFixed(3) : '∞'} (threshold 10)`,
+      'Strong multicollinearity detected (VIF ≥ 10)');
   }
 
   return { checks, allPassed: warnings.length === 0, warnings };
