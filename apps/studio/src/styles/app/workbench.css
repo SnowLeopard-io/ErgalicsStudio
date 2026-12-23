@@ -2348,3 +2348,111 @@
   margin-top: 2px;
 }
 .trash-item-actions .btn { flex: 1; }
+
+/* ---- Cross-plugin pipeline visual DAG -------------------------------- */
+.pipe-graph {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+.pipe-graph-hint {
+  font-size: var(--font-size-xs);
+  color: var(--color-text-tertiary);
+}
+
+.pipe-graph-canvas {
+  position: relative;
+  max-width: 100%;
+  overflow: auto;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  background: var(--color-bg-tertiary);
+}
+
+.pipe-graph-edges {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.pipe-graph-edge {
+  fill: none;
+  stroke: var(--color-border-strong);
+  stroke-width: 1.5;
+  transition: stroke var(--transition-fast), opacity var(--transition-fast);
+}
+.pipe-graph-edge.is-active { stroke: var(--color-accent); stroke-width: 2; }
+.pipe-graph-edge.is-dim { opacity: 0.2; }
+
+.pipe-graph-node {
+  position: absolute;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 3px;
+  padding: 8px 10px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  background: var(--color-bg-elevated);
+  color: var(--color-text-primary);
+  text-align: left;
+  cursor: pointer;
+  transition: border-color var(--transition-fast), box-shadow var(--transition-fast);
+}
+.pipe-graph-node:hover { border-color: var(--color-border-hover); }
+.pipe-graph-node.is-done { border-color: var(--color-success); }
+.pipe-graph-node.is-error { border-color: var(--color-error); }
+.pipe-graph-node.is-selected {
+  border-color: var(--color-accent);
+  box-shadow: 0 0 0 2px var(--color-accent-soft);
+}
+
+.pipe-graph-node-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: var(--font-size-xs);
+}
+.pipe-graph-node-head strong {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.pipe-graph-node-sub {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 10px;
+  color: var(--color-text-tertiary);
+  padding-left: 12px;
+}
+.pipe-graph-status {
+  flex: none;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--color-border-strong);
+}
+.pipe-graph-node.is-done .pipe-graph-status { background: var(--color-success); }
+.pipe-graph-node.is-error .pipe-graph-status { background: var(--color-error); }
+.pipe-graph-node.is-selected .pipe-graph-status { background: var(--color-accent); }
+
+.pipe-graph-detail {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 10px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  background: var(--color-bg-secondary);
+  font-size: var(--font-size-xs);
+  color: var(--color-text-secondary);
+}
+.pipe-graph-detail strong { color: var(--color-text-primary); }
+.pipe-graph-detail code {
+  font-family: var(--font-mono);
+  color: var(--color-text-tertiary);
+}

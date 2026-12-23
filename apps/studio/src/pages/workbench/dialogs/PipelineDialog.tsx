@@ -57,6 +57,7 @@ import {
   type WorkspacePipelineSpec,
 } from '@/core/pipeline/workspace';
 import type { ResearchArtifact } from '@ergalics/plugin-sdk/types';
+import { PipelineGraphView } from './PipelineGraphView';
 
 interface PipelineDialogProps {
   open: boolean;
@@ -324,17 +325,20 @@ export function PipelineDialog({ open, onClose }: PipelineDialogProps) {
   const [dataPickerOpen, setDataPickerOpen] = useState(false);
   const [manageOpen, setManageOpen] = useState(false);
   const [specPickerOpen, setSpecPickerOpen] = useState(false);
+  const [showGraph, setShowGraph] = useState(true);
+  const [selectedStepId, setSelectedStepId] = useState<string | null>(null);
 
-  const baseSpec = loadedSpec ?? CHAINS[chainId];
-  const buildSpec = (): PipelineSpec =>
-    loadedSpec ?? withParams(CHAINS[chainId], { dropInvalid, iterations, gridSize });
+  const activeSpec = useMemo(
+    () => loadedSpec ?? withParams(CHAINS[chainId], { dropInvalid, iterations, gridSize }),
+    [loadedSpec, chainId, dropInvalid, iterations, gridSize],
+  );
   const sourcePort = useMemo(
-    () => inferSourcePort(baseSpec, EXAMPLE_PIPELINE_REGISTRY),
-    [baseSpec],
+    () => inferSourcePort(activeSpec, EXAMPLE_PIPELINE_REGISTRY),
+    [activeSpec],
   );
   const sweepTarget = useMemo(
-    () => inferSweepTarget(loadedSpec ?? withParams(CHAINS[chainId], { dropInvalid, iterations, gridSize }), EXAMPLE_PIPELINE_REGISTRY),
-    [loadedSpec, chainId, dropInvalid, iterations, gridSize],
+    () => inferSweepTarget(activeSpec, EXAMPLE_PIPELINE_REGISTRY),
+    [activeSpec],
   );
 
   const execute = async (
@@ -378,7 +382,7 @@ export function PipelineDialog({ open, onClose }: PipelineDialogProps) {
     setReplayCheck(null);
     setSweep(null);
     setExportedPaths([]);
-    const spec = buildSpec();
+    const spec = activeSpec;
     const sources = await buildSourceArtifact(sourceName, sourcePort, notify);
     return execute(spec, sources, true);
   };
@@ -400,7 +404,7 @@ export function PipelineDialog({ open, onClose }: PipelineDialogProps) {
     setReplayCheck(null);
     setSweep(null);
     try {
-      const spec = buildSpec();
+      const spec = activeSpec;
       const sources = await buildSourceArtifact(sourceName, sourcePort, notify);
       const points = await runPipelineSweep(spec, EXAMPLE_PIPELINE_REGISTRY, sources, sweepTarget);
       setSweep({ target: sweepTarget, points });
@@ -414,7 +418,7 @@ export function PipelineDialog({ open, onClose }: PipelineDialogProps) {
   const saveSpecToWorkspace = async () => {
     if (!project) return;
     try {
-      const path = await saveWorkspacePipelineSpec(project, buildSpec());
+      const path = await saveWorkspacePipelineSpec(project, activeSpec);
       notify('success', tt('workbench.pipelines.saved_to', { path }));
     } catch (err) {
       notify('error', err instanceof Error ? err.message : String(err));
@@ -422,7 +426,7 @@ export function PipelineDialog({ open, onClose }: PipelineDialogProps) {
   };
 
   const downloadSpec = () => {
-    const spec = buildSpec();
+    const spec = activeSpec;
     void downloadBlob(`${spec.id}.pipeline.json`, serializePipeline(spec), 'application/json');
   };
 
@@ -524,6 +528,21 @@ export function PipelineDialog({ open, onClose }: PipelineDialogProps) {
                   </>
                 )}
               </div>
+            )}
+            <div style={row}>
+              <span style={label}>{tt('workbench.pipelines.graph')}</span>
+              <Button size="sm" onClick={() => setShowGraph((v) => !v)}>
+                {tt(showGraph ? 'workbench.pipelines.graph_hide' : 'workbench.pipelines.graph_show')}
+              </Button>
+            </div>
+            {showGraph && (
+              <PipelineGraphView
+                spec={activeSpec}
+                registry={EXAMPLE_PIPELINE_REGISTRY}
+                result={lastRun?.result}
+                selectedStepId={selectedStepId}
+                onSelectStep={setSelectedStepId}
+              />
             )}
             <div style={row}>
               <Button size="sm" variant="primary" disabled={busy} onClick={() => void run()}>
