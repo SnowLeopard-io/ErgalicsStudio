@@ -1,6 +1,6 @@
 /* Research-plugin specs for Data Science. */
 import type { ParamDefinition } from '@ergalics/plugin-sdk';
-import { column, defineSpec, finite, synthetic, type ResearchSpec } from '../shared/researchPlugin';
+import { column, defineSpec, emptyInputWarning, finite, synthetic, type ResearchSpec } from '../shared/researchPlugin';
 
 const num = (key: string, en: string, zh: string, value: number, min: number, max: number, step: number): ParamDefinition =>
   ({ key, label: en, labelI18n: { 'zh-CN': zh, 'en-US': en }, type: 'range', min, max, step, value });
@@ -50,6 +50,7 @@ const tabular = defineSpec({
     }
     const inertia = X.reduce((s, p, i) => s + (p[0]! - centroids[labels[i]!]![0]!) ** 2 + (p[1]! - centroids[labels[i]!]![1]!) ** 2, 0);
     return {
+      warnings: emptyInputWarning(input.rows.length),
       metrics: [
         { key: 'clusters', en: 'Clusters k', zh: '聚类数 k', value: k },
         { key: 'inertia', en: 'Within-cluster inertia', zh: '簇内惯量', value: inertia },

@@ -1,6 +1,6 @@
 /* Research-plugin specs for Physics. */
 import type { ParamDefinition } from '@ergalics/plugin-sdk';
-import { column, defineSpec, finite, synthetic, type ResearchSpec } from '../shared/researchPlugin';
+import { column, defineSpec, emptyInputWarning, finite, synthetic, type ResearchSpec } from '../shared/researchPlugin';
 
 const num = (key: string, en: string, zh: string, value: number, min: number, max: number, step: number): ParamDefinition =>
   ({ key, label: en, labelI18n: { 'zh-CN': zh, 'en-US': en }, type: 'range', min, max, step, value });
@@ -96,6 +96,7 @@ const quantumInfo = defineSpec({
       y: axis === 'x' ? b.z : b.x,
     }));
     return {
+      warnings: emptyInputWarning(input.rows.length),
       metrics: [
         { key: 'purity', en: 'State purity', zh: '态纯度', value: purity.reduce((s, v) => s + v, 0) / Math.max(1, purity.length) },
         { key: 'bell_concurrence', en: 'Bell concurrence', zh: 'Bell 态并发度', value: 1 },

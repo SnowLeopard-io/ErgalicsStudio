@@ -1,6 +1,6 @@
 /* Research-plugin specs for Mathematics. */
 import type { ParamDefinition } from '@ergalics/plugin-sdk';
-import { column, defineSpec, finite, synthetic, type ResearchSpec } from '../shared/researchPlugin';
+import { column, defineSpec, emptyInputWarning, finite, synthetic, type ResearchSpec } from '../shared/researchPlugin';
 import { simpson } from '../shared/numericToolbox';
 import { bracketAndBisect, gradientDescentTracked, newtonTracked } from '../shared/solvers';
 
@@ -82,6 +82,7 @@ const optimisation = defineSpec({
       ]);
     }
     return {
+      warnings: emptyInputWarning(input.rows.length),
       metrics: [
         { key: 'minimum_w', en: 'Minimum w', zh: '极小点 w', value: descent.value[0]! },
         { key: 'analytic_min', en: 'Analytic w*', zh: '解析极小点', value: analytic },
@@ -141,6 +142,7 @@ const quadrature = defineSpec({
     const exactU = u.map((_, i) => ((i + 1) * h) * (1 - (i + 1) * h) / 2);
     const maxErr = Math.max(...u.map((v, i) => Math.abs(v - exactU[i]!)));
     return {
+      warnings: emptyInputWarning(input.rows.length),
       metrics: [
         { key: 'numeric_integral', en: 'Simpson integral', zh: 'Simpson 积分', value: numeric },
         { key: 'analytic_integral', en: 'Analytic integral', zh: '解析积分', value: analytic },
@@ -259,6 +261,7 @@ const symbolic = defineSpec({
       ]);
     }
     return {
+      warnings: emptyInputWarning(input.rows.length),
       metrics: [
         { key: 'degree', en: 'Degree', zh: '次数', value: a.length - 1 },
         { key: 'p_of_x', en: 'p(x)', zh: 'p(x)', value: horner(a, x0) },

@@ -110,14 +110,16 @@ const sequenceFunction = defineSpec({
     const g = (text.match(/G/g) ?? []).length;
     const c = (text.match(/C/g) ?? []).length;
     const tm = 2 * (a + t) + 4 * (g + c);
+    const empty = text.length === 0;
     return {
       metrics: [
         { key: 'length', en: 'Sequence length', zh: '序列长度', value: text.length },
-        { key: 'gc', en: 'GC content', zh: 'GC 含量', value: gc },
+        { key: 'gc', en: 'GC content', zh: 'GC 含量', value: empty ? Number.NaN : gc },
         { key: 'orfs', en: 'ORFs found', zh: 'ORF 数', value: orfs.length },
         { key: 'longest_orf', en: 'Longest ORF (bp)', zh: '最长 ORF (bp)', value: Math.max(0, ...orfs.map((o) => o.length)) },
-        { key: 'tm', en: 'Wallace Tm (°C)', zh: 'Wallace Tm (°C)', value: tm },
+        { key: 'tm', en: 'Wallace Tm (°C)', zh: 'Wallace Tm (°C)', value: empty ? Number.NaN : tm },
       ],
+      warnings: empty ? [['Empty sequence; GC content and Wallace Tm are undefined.', '空序列，GC 含量与 Wallace Tm 未定义。']] : undefined,
       series: [{ key: 'composition', en: 'Base composition', zh: '碱基组成', points: [{ x: 0, y: a }, { x: 1, y: c }, { x: 2, y: g }, { x: 3, y: t }], kind: 'bars' }],
       table: { headerEn: ['Start', 'End', 'Length'], headerZh: ['起始', '终止', '长度'], rows: orfs.slice(0, 10).map((o) => [o.start + 1, o.end, o.length]) },
       csv: { baseName: 'bio-sequence', header: ['orf_start', 'orf_end', 'length'], rows: orfs.map((o) => [o.start + 1, o.end, o.length]) },

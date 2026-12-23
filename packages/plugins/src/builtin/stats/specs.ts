@@ -1,6 +1,6 @@
 /* Research-plugin specs for Statistics. */
 import type { ParamDefinition } from '@ergalics/plugin-sdk';
-import { column, defineSpec, finite, synthetic, type ResearchSpec } from '../shared/researchPlugin';
+import { column, defineSpec, emptyInputWarning, finite, synthetic, type ResearchSpec } from '../shared/researchPlugin';
 import { fitLinearModel, normalCritical } from '../shared/inference';
 import { bootstrapRows } from '../shared/bootstrap';
 
@@ -61,6 +61,7 @@ const cleaning = defineSpec({
     const imputed = raw.map((v) => Number.isFinite(v) ? v : fill);
     const outliers = valid.filter((v) => v > upper || v < lower).length;
     return {
+      warnings: emptyInputWarning(input.rows.length),
       metrics: [
         { key: 'n', en: 'Rows', zh: '行数', value: raw.length },
         { key: 'missing', en: 'Missing cells', zh: '缺失单元格', value: raw.length - valid.length },
@@ -456,6 +457,7 @@ const powerSpec = defineSpec({
       return { x: n, y: powerOf(n, effect) };
     });
     return {
+      warnings: emptyInputWarning(input.rows.length),
       metrics: [
         { key: 'n_required', en: 'Required n', zh: '所需样本量', value: required },
         { key: 'mean_power', en: 'Mean power', zh: '平均功效', value: powers.reduce((s, v) => s + v, 0) / Math.max(1, powers.length) },

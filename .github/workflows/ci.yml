@@ -31,7 +31,8 @@ jobs:
       - name: Check generated methodology docs are in sync
         run: |
           node scripts/gen-methodology.mjs
-          git diff --exit-code apps/docs/guide/methodology.md apps/docs/guide/workflows.md
+          node scripts/gen-validation-matrix.mjs
+          git diff --exit-code apps/docs/guide/methodology.md apps/docs/guide/workflows.md apps/docs/guide/validation-matrix.md
 
       - name: Typecheck (Turborepo across all apps & packages)
         run: pnpm run typecheck

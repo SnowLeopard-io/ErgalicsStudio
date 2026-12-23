@@ -1,6 +1,6 @@
 /* Research-plugin specs for Environmental Science. */
 import type { ParamDefinition } from '@ergalics/plugin-sdk';
-import { column, defineSpec, finite, synthetic, type ResearchSpec } from '../shared/researchPlugin';
+import { column, defineSpec, emptyInputWarning, finite, synthetic, type ResearchSpec } from '../shared/researchPlugin';
 import { autocorrelation, linearTrend, ljungBox, mannKendall, seasonalDecomposition } from '../shared/timeseries';
 
 const num = (key: string, en: string, zh: string, value: number, min: number, max: number, step: number): ParamDefinition =>
@@ -40,14 +40,16 @@ const remoteSensing = defineSpec({
     const evi = red.map((r, i) => 2.5 * (nir[i]! - r) / (nir[i]! + 6 * r - 2.5 * (blue[i] ?? 0) + 1));
     const ndwi = nir.map((n, i) => ((green[i] ?? 0) - n) / ((green[i] ?? 0) + n || 1));
     const mean = (v: number[]) => v.reduce((s, x) => s + x, 0) / Math.max(1, v.length);
+    const empty = red.length === 0 || nir.length === 0;
     return {
       metrics: [
-        { key: 'ndvi', en: 'Mean NDVI', zh: '平均 NDVI', value: mean(ndvi) },
-        { key: 'evi', en: 'Mean EVI', zh: '平均 EVI', value: mean(evi) },
-        { key: 'ndwi', en: 'Mean NDWI', zh: '平均 NDWI', value: mean(ndwi) },
+        { key: 'ndvi', en: 'Mean NDVI', zh: '平均 NDVI', value: empty ? Number.NaN : mean(ndvi) },
+        { key: 'evi', en: 'Mean EVI', zh: '平均 EVI', value: empty ? Number.NaN : mean(evi) },
+        { key: 'ndwi', en: 'Mean NDWI', zh: '平均 NDWI', value: empty ? Number.NaN : mean(ndwi) },
         { key: 'vegetated', en: 'Vegetated pixels', zh: '植被像元', value: ndvi.filter((v) => v > 0.3).length },
         { key: 'water', en: 'Water pixels', zh: '水体像元', value: ndwi.filter((v) => v > 0.3).length },
       ],
+      warnings: empty ? [['No RED/NIR observations; spectral indices are undefined.', '缺少 RED/NIR 观测，光谱指数未定义。']] : undefined,
       series: [
         { key: 'ndvi', en: 'NDVI', zh: 'NDVI', points: ndvi.map((v, i) => ({ x: i, y: v })), kind: 'line' },
         { key: 'ndwi', en: 'NDWI', zh: 'NDWI', points: ndwi.map((v, i) => ({ x: i, y: v })), kind: 'line', color: '#5ee6d0' },
@@ -84,6 +86,7 @@ const emissions = defineSpec({
     let cum = 0;
     const cumulative = co2e.map((v) => { cum += v; return cum; });
     return {
+      warnings: emptyInputWarning(input.rows.length),
       metrics: [
         { key: 'total_co2', en: 'Total CO₂ (Mt)', zh: 'CO₂ 总量 (Mt)', value: co2.reduce((s, v) => s + v, 0) },
         { key: 'total_co2e', en: 'Total CO₂e (Mt)', zh: 'CO₂e 总量 (Mt)', value: co2e.reduce((s, v) => s + v, 0) },

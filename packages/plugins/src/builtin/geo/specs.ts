@@ -1,6 +1,6 @@
 /* Research-plugin specs for Geoscience. */
 import type { ParamDefinition } from '@ergalics/plugin-sdk';
-import { column, defineSpec, finite, synthetic, type ResearchSpec } from '../shared/researchPlugin';
+import { column, defineSpec, emptyInputWarning, finite, synthetic, type ResearchSpec } from '../shared/researchPlugin';
 import { autocorrelation, linearTrend, ljungBox, mannKendall, seasonalDecomposition } from '../shared/timeseries';
 import { solveLinear } from '../shared/numericToolbox';
 
@@ -348,6 +348,7 @@ const spatial = defineSpec({
     const mv = vs.slice(0, n).reduce((a, b2) => a + b2, 0) / Math.max(1, n);
     const rho = lag.reduce((s, l, i) => s + (l - ml) * ((vs[i] ?? 0) - mv), 0) / Math.max(1e-9, lag.reduce((s, l) => s + (l - ml) ** 2, 0));
     return {
+      warnings: emptyInputWarning(input.rows.length),
       metrics: [
         { key: 'nugget', en: 'Nugget', zh: '块金值', value: nugget },
         { key: 'sill', en: 'Sill', zh: '基台值', value: sill },

@@ -326,6 +326,13 @@ function movingAverage(values: number[], window: number): number[] {
  * broken computation look like an extreme result. The value becomes NaN
  * ("not computable from this data") and the metric is named in a warning.
  */
+/** Bilingual precondition warning emitted when a kernel receives no rows. */
+export function emptyInputWarning(rows: number): Array<[string, string]> | undefined {
+  return rows === 0
+    ? [['No input rows; metrics are undefined.', '无输入行，指标未定义。']]
+    : undefined;
+}
+
 export function sanitizeNonFinite(result: ResearchRunOutput): ResearchRunOutput {
   const broken: string[] = [];
   const metrics = result.metrics.map((m) => {
@@ -537,6 +544,52 @@ const DISCIPLINE_UNIT_LEXICON: Record<string, Record<string, string>> = {
   med: { dose: 'mg', concentration: 'mg/L' },
   psych: { rt: 'ms' },
 };
+
+/** Physically determinate metric keys that are dimensionless. */
+const DIMENSIONLESS_METRICS = new Set([
+  'p_value', 'slope_p', 'enrich_p', 'min_q', 'median_q', 'fdr', 'r2', 'adj_r2', 'fit_r2',
+  'cronbach_alpha', 'mcdonald_omega', 'kmo', 'ndvi', 'evi', 'ndwi', 'gc', 'accuracy',
+  'sensitivity', 'specificity', 'ppv', 'npv', 'prevalence', 'relative_risk', 'cohens_d',
+  'hedges_g', 'purity', 'bell_concurrence', 'reynolds', 'morans_i', 'expected_i',
+  'porosity', 'phase_fraction', 'yield_c', 'conversion', 'selectivity', 'recovery',
+  'coulombic_eff', 'gated_pct', 'positive_pct', 'variance_explained', 'mean_communality',
+  'power', 'effect', 'missing_rate',
+]);
+
+/** Discipline-scoped metric → SI / domain unit. Ambiguous keys stay unannotated. */
+const METRIC_UNIT_LEXICON: Record<string, Record<string, string>> = {
+  chem: {
+    peak_current: 'A', peak_potential: 'V', molar_eps: 'L/(mol·cm)',
+    diffusion: 'm²/s', vant_h: 'kJ/mol', g_298: 'kJ/mol', k_298: '1/s',
+    k1: '1/s', k2: '1/s', tafel_slope: 'V/dec',
+  },
+  materials: {
+    fatigue_strength: 'MPa', crystallite: 'nm', lattice_a: 'Å', fwhm: '°',
+    charge_capacity: 'mAh/g', discharge_capacity: 'mAh/g', coercivity: 'A/m',
+    equivalent_d: 'µm',
+  },
+  physics: { ground_energy: 'J', min_energy: 'J', level_rms: '1' },
+  psych: { rt_mean: 'ms', congruency: 'ms' },
+  astro: { period: 'd', amplitude: 'mag', instrumental_mag: 'mag' },
+  med: { cmax: 'mg/L', trough: 'mg/L', peak_conc: 'mg/L', tmax: 'h', auc: '1' },
+  env: {
+    total_co2: 'Mt', total_co2e: 'Mt', cumulative: 'Mt', peak_conc: 'mg/m³',
+    canyon_conc: 'mg/m³', deposition: 'mg/m²',
+  },
+  engineering: { settlement: 'm', head_loss: 'm', consolidation: 'kPa', fatigue_strength: 'MPa' },
+};
+
+/** Resolve a metric's unit without guessing on ambiguous names. */
+export function metricUnitFor(
+  spec: ResearchSpec,
+  key: string,
+  explicit?: string,
+): string | undefined {
+  return explicit
+    ?? spec.units?.[key]
+    ?? METRIC_UNIT_LEXICON[spec.discipline]?.[key]
+    ?? (DIMENSIONLESS_METRICS.has(key) ? '1' : undefined);
+}
 
 export function manifestFor(spec: ResearchSpec): PluginManifest {
   const properties: Record<string, ErgalicsJsonSchema> = {};
@@ -880,14 +933,17 @@ export function createResearchPlugin(spec: ResearchSpec): Plugin {
         assumptions: [spec.notesEn],
         citations: spec.benchmarks?.length ? [...spec.benchmarks] : undefined,
       };
-      const metrics: ScienceMetric[] = result.metrics.map((m) => ({
+      const metrics: ScienceMetric[] = result.metrics.map((m) => {
+        const unit = metricUnitFor(spec, m.key, m.unit);
+        return {
         key: m.key,
         label: this.zh ? m.zh : m.en,
         value: typeof m.value === 'number' ? fmtMetric(m.value) : m.value,
-        ...(m.unit ? { unit: m.unit } : {}),
+        ...(unit ? { unit } : {}),
         ...(this.zh ? (m.hintZh ? { hint: m.hintZh } : {}) : (m.hintEn ? { hint: m.hintEn } : {})),
         methodology,
-      }));
+        };
+      });
       // The resolved parameters and the seed travel with the numbers: a
       // ResultRecord that only carries the metrics the user happened to
       // touch cannot be reproduced.
@@ -1025,7 +1081,7 @@ export function createResearchPlugin(spec: ResearchSpec): Plugin {
         this.api,
         spec.id.replace(/^example\./, ''),
         ['metric', 'value', 'unit'],
-        result.metrics.map((m) => [m.key, m.value, spec.units?.[m.key] ?? '']),
+        result.metrics.map((m) => [m.key, m.value, metricUnitFor(spec, m.key, m.unit) ?? '']),
       );
     }
 

@@ -161,6 +161,7 @@ const cognitive = defineSpec({
     const rt = finite(column(input, 'rt'));
     const correct = finite(column(input, 'correct'));
     const cong = finite(column(input, 'congruent'));
+    const empty = rt.length === 0 || correct.length === 0;
     const meanRt = rt.reduce((s, v) => s + v, 0) / Math.max(1, rt.length);
     const sd = Math.sqrt(rt.reduce((s, v) => s + (v - meanRt) ** 2, 0) / Math.max(1, rt.length));
     const trim = Number(input.params.trimSd ?? 3);
@@ -176,13 +177,14 @@ const cognitive = defineSpec({
     const fa = correct.filter((_, i) => cong[i] === 0).reduce((s, v) => s + (1 - v), 0);
     return {
       metrics: [
-        { key: 'accuracy', en: 'Accuracy', zh: '正确率', value: accuracy },
-        { key: 'rt_mean', en: 'Mean RT (ms)', zh: '平均反应时 (ms)', value: meanClean },
-        { key: 'congruency', en: 'Congruency effect (ms)', zh: '一致性效应 (ms)', value: effect },
+        { key: 'accuracy', en: 'Accuracy', zh: '正确率', value: empty ? Number.NaN : accuracy },
+        { key: 'rt_mean', en: 'Mean RT (ms)', zh: '平均反应时 (ms)', value: empty ? Number.NaN : meanClean },
+        { key: 'congruency', en: 'Congruency effect (ms)', zh: '一致性效应 (ms)', value: empty ? Number.NaN : effect },
         { key: 'hits', en: 'Hits', zh: '击中数', value: hits },
         { key: 'false_alarms', en: 'False alarms', zh: '虚报数', value: fa },
         { key: 'excluded', en: 'Excluded trials', zh: '剔除试次', value: rt.length - clean.length },
       ],
+      warnings: empty ? [['No valid trials; accuracy and RT metrics are undefined.', '无有效试次，正确率与反应时指标未定义。']] : undefined,
       series: [
         { key: 'rt', en: 'RT by trial', zh: '逐试次反应时', points: rt.map((v, i) => ({ x: i, y: v })), kind: 'scatter' },
         { key: 'mean', en: 'Trimmed mean', zh: '剔除后均值', points: rt.map((_, i) => ({ x: i, y: meanClean })), kind: 'line', color: '#ffd166' },

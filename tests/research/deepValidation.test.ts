@@ -30,7 +30,7 @@ function runGuarded(
   rows: number[][],
 ): { ok: true; metricValues: Array<number | string>; warnings: number } | { ok: false; error: string } {
   try {
-    const prepared = prepareTable(header, rows, { missingPolicy: 'drop', outlierPolicy: 'keep' });
+    const prepared = prepareTable(header, rows, { missing: 'drop-row', outlier: 'none' });
     const input: ResearchRunInput = {
       params: { ...defaultParams(spec), seed: 42 },
       header: prepared.header,
