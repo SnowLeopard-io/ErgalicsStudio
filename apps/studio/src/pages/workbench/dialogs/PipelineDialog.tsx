@@ -5,10 +5,12 @@
 // DataFilePickField / DataFilePickerModal for data sources, the VFS workspace
 // (via saveTextArtifact) for saving specs and exporting results, and
 // FilePickerPanel for loading saved pipeline specs.
+// The active spec is the single source of truth for its source port, live
+// parameters, sweep target and replay/export inputs.
 // ==========================================================================
 
-import { useEffect, useRef, useState, type CSSProperties } from 'react';
-import { Button, Input, Select } from '@ergalics/ui';
+import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
+import { Button, Checkbox, Input, Select } from '@ergalics/ui';
 import { t, useLocale, useT } from '@/i18n';
 import { Modal } from '@/components/Modal';
 import { DataFilePickField, DataFilePickerModal } from '@/components/DataFilePickerModal';
@@ -35,6 +37,17 @@ import {
   parseCsvToTable,
   tableToSourceArtifact,
 } from '@/core/pipeline/sources';
+import type {
+  PipelineRunResult,
+  PipelineSpec,
+  PipelineSweep,
+  PipelineSweepPoint,
+} from '@/core/pipeline/types';
+import {
+  inferSourcePort,
+  inferSweepTarget,
+  type PipelineSourcePort,
+} from '@/core/pipeline/wiring';
 import {
   exportPipelineRunToWorkspace,
   listWorkspacePipelineSpecs,
@@ -42,11 +55,7 @@ import {
   saveWorkspacePipelineSpec,
   type WorkspacePipelineSpec,
 } from '@/core/pipeline/workspace';
-import type {
-  PipelineRunResult,
-  PipelineSpec,
-  PipelineSweepPoint,
-} from '@/core/pipeline/types';
+import type { ResearchArtifact } from '@ergalics/plugin-sdk/types';
 
 interface PipelineDialogProps {
   open: boolean;
@@ -55,26 +64,32 @@ interface PipelineDialogProps {
 
 type ChainId = 'clean-stats-chart-export' | 'field-solve-chart-export';
 
-const CHAINS: Record<ChainId, { spec: PipelineSpec; sourcePort: string }> = {
-  'clean-stats-chart-export': {
-    spec: CLEAN_STATS_CHART_EXPORT_PIPELINE,
-    sourcePort: 'clean.raw',
-  },
-  'field-solve-chart-export': {
-    spec: FIELD_SOLVE_CHART_EXPORT_PIPELINE,
-    sourcePort: 'field.raw',
-  },
+interface LastRun {
+  spec: PipelineSpec;
+  sources: Record<string, ResearchArtifact>;
+  result: PipelineRunResult;
+}
+
+const CHAINS: Record<ChainId, PipelineSpec> = {
+  'clean-stats-chart-export': CLEAN_STATS_CHART_EXPORT_PIPELINE,
+  'field-solve-chart-export': FIELD_SOLVE_CHART_EXPORT_PIPELINE,
 };
+
+const CHAIN_LABELS = {
+  'clean-stats-chart-export': 'workbench.pipelines.chain_clean',
+  'field-solve-chart-export': 'workbench.pipelines.chain_field',
+} as const satisfies Record<ChainId, string>;
 
 const box: CSSProperties = {
   display: 'flex',
   flexDirection: 'column',
-  gap: 8,
+  gap: 10,
   padding: '12px 0',
   borderBottom: '1px solid var(--color-border)',
 };
 const row: CSSProperties = { display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' };
 const label: CSSProperties = { color: 'var(--color-text-secondary)', fontSize: 'var(--font-size-sm)', minWidth: 92 };
+const hint: CSSProperties = { color: 'var(--color-text-tertiary)', fontSize: 'var(--font-size-xs)' };
 const mono: CSSProperties = {
   fontFamily: 'var(--font-mono)',
   fontSize: 'var(--font-size-xs)',
@@ -82,7 +97,7 @@ const mono: CSSProperties = {
   wordBreak: 'break-all',
 };
 
-/** Apply the dialog's live parameter overrides to a pipeline spec. */
+/** Apply the dialog's live parameter overrides to a built-in chain spec. */
 function withParams(spec: PipelineSpec, params: { dropInvalid: boolean; iterations: number; gridSize: number }): PipelineSpec {
   return {
     ...spec,
@@ -138,8 +153,11 @@ function PipelineSpecPickerModal({
         id: 'browse',
         name: tt('workbench.pipelines.browse_local'),
         icon: '▾',
+        // readonly keeps the row out of onChoose (which loads workspace paths);
+        // only the inline button opens the native file dialog.
+        readonly: true,
         actions: (
-          <Button unstyled className="cluster-btn" onClick={() => inputRef.current?.click()}>
+          <Button size="sm" onClick={() => inputRef.current?.click()}>
             {tt('workbench.pipelines.load_spec')}
           </Button>
         ),
@@ -157,7 +175,10 @@ function PipelineSpecPickerModal({
     >
       <FilePickerPanel
         columns={columns}
-        onChoose={(item) => void load(() => loadWorkspacePipelineSpec(item.id))}
+        onChoose={(item) => {
+          if (item.id === 'browse') return;
+          void load(() => loadWorkspacePipelineSpec(item.id));
+        }}
       />
       <input
         ref={inputRef}
@@ -228,11 +249,19 @@ function PipelineRunView({
 }
 
 /** Parameter sweep result table. */
-function PipelineSweepView({ points }: { points: PipelineSweepPoint[] }) {
+function PipelineSweepView({
+  target,
+  points,
+}: {
+  target: PipelineSweep;
+  points: PipelineSweepPoint[];
+}) {
   const tt = useT();
   return (
     <div style={box}>
-      <strong style={{ fontSize: 'var(--font-size-sm)' }}>{tt('workbench.pipelines.sweep')}</strong>
+      <strong style={{ fontSize: 'var(--font-size-sm)' }}>
+        {tt('workbench.pipelines.sweep_target', { step: target.stepId, param: target.param })}
+      </strong>
       {points.map((p) => (
         <div key={String(p.value)} style={row}>
           <code style={{ minWidth: 60 }}>{String(p.value)}</code>
@@ -244,6 +273,26 @@ function PipelineSweepView({ points }: { points: PipelineSweepPoint[] }) {
       ))}
     </div>
   );
+}
+
+/** Build the source artifact bound to a spec's inferred table input port. */
+async function buildSourceArtifact(
+  sourceName: string,
+  sourcePort: PipelineSourcePort | null,
+  notify: (kind: 'error', message: string) => void,
+): Promise<Record<string, ResearchArtifact>> {
+  if (!sourcePort) return {};
+  const sample = sourcePort.requiredRoles.includes('value') ? SAMPLE_FIELD_TABLE : SAMPLE_XY_TABLE;
+  let table = sample;
+  if (sourceName) {
+    const text = await resolveDataFile(sourceName);
+    if (text === undefined) {
+      notify('error', t('workbench.files.load_failed', { reason: sourceName }));
+      return {};
+    }
+    table = parseCsvToTable(text);
+  }
+  return { [sourcePort.key]: tableToSourceArtifact(table, sourceName || 'sample_table') };
 }
 
 export function PipelineDialog({ open, onClose }: PipelineDialogProps) {
@@ -258,34 +307,34 @@ export function PipelineDialog({ open, onClose }: PipelineDialogProps) {
   const [iterations, setIterations] = useState(30);
   const [gridSize, setGridSize] = useState(12);
   const [loadedSpec, setLoadedSpec] = useState<PipelineSpec | null>(null);
-  const [result, setResult] = useState<PipelineRunResult | null>(null);
+  const [lastRun, setLastRun] = useState<LastRun | null>(null);
   const [replayCheck, setReplayCheck] = useState<string | null>(null);
-  const [sweep, setSweep] = useState<PipelineSweepPoint[] | null>(null);
+  const [sweep, setSweep] = useState<{ target: PipelineSweep; points: PipelineSweepPoint[] } | null>(null);
   const [busy, setBusy] = useState(false);
   const [dataPickerOpen, setDataPickerOpen] = useState(false);
   const [manageOpen, setManageOpen] = useState(false);
   const [specPickerOpen, setSpecPickerOpen] = useState(false);
 
-  const buildSpec = () =>
-    withParams(loadedSpec ?? CHAINS[chainId].spec, { dropInvalid, iterations, gridSize });
+  const baseSpec = loadedSpec ?? CHAINS[chainId];
+  const buildSpec = (): PipelineSpec =>
+    loadedSpec ?? withParams(CHAINS[chainId], { dropInvalid, iterations, gridSize });
+  const sourcePort = useMemo(
+    () => inferSourcePort(baseSpec, EXAMPLE_PIPELINE_REGISTRY),
+    [baseSpec],
+  );
+  const sweepTarget = useMemo(
+    () => inferSweepTarget(loadedSpec ?? withParams(CHAINS[chainId], { dropInvalid, iterations, gridSize }), EXAMPLE_PIPELINE_REGISTRY),
+    [loadedSpec, chainId, dropInvalid, iterations, gridSize],
+  );
 
-  const buildSource = async () => {
-    const chain = CHAINS[chainId];
-    const table = sourceName
-      ? parseCsvToTable(await resolveDataFile(sourceName) ?? '')
-      : chainId === 'clean-stats-chart-export' ? SAMPLE_XY_TABLE : SAMPLE_FIELD_TABLE;
-    return { key: chain.sourcePort, artifact: tableToSourceArtifact(table, sourceName || 'sample_table') };
-  };
-
-  const run = async (specOverride?: PipelineSpec): Promise<PipelineRunResult | null> => {
+  const execute = async (
+    spec: PipelineSpec,
+    sources: Record<string, ResearchArtifact>,
+  ): Promise<PipelineRunResult | null> => {
     setBusy(true);
-    setReplayCheck(null);
-    setSweep(null);
     try {
-      const spec = specOverride ?? buildSpec();
-      const src = await buildSource();
-      const res = await executePipeline(spec, EXAMPLE_PIPELINE_REGISTRY, { [src.key]: src.artifact });
-      setResult(res);
+      const res = await executePipeline(spec, EXAMPLE_PIPELINE_REGISTRY, sources);
+      setLastRun({ spec, sources, result: res });
       if (!res.ok && res.failures[0]) {
         notify('error', tt('workbench.pipelines.failed_at', {
           step: res.failures[0].stepId,
@@ -301,25 +350,35 @@ export function PipelineDialog({ open, onClose }: PipelineDialogProps) {
     }
   };
 
+  const run = async () => {
+    setReplayCheck(null);
+    setSweep(null);
+    const spec = buildSpec();
+    const sources = await buildSourceArtifact(sourceName, sourcePort, notify);
+    return execute(spec, sources);
+  };
+
+  /** Replay the exact spec + inputs that produced the displayed result. */
   const verifyReplay = async () => {
-    const first = result?.fingerprint;
-    const second = await run();
-    if (first && second) {
-      setReplayCheck(tt(first === second.fingerprint
+    if (!lastRun) return;
+    const replay = await execute(lastRun.spec, lastRun.sources);
+    if (replay) {
+      setReplayCheck(tt(lastRun.result.fingerprint === replay.fingerprint
         ? 'workbench.pipelines.replay_ok'
         : 'workbench.pipelines.replay_diff'));
     }
   };
 
   const runSweep = async () => {
+    if (!sweepTarget) return;
     setBusy(true);
+    setReplayCheck(null);
+    setSweep(null);
     try {
       const spec = buildSpec();
-      const src = await buildSource();
-      const sweepSpec = chainId === 'clean-stats-chart-export'
-        ? { stepId: 'clean', param: 'dropInvalid', values: [0, 1] }
-        : { stepId: 'solve', param: 'iterations', values: [1, 10, 40] };
-      setSweep(await runPipelineSweep(spec, EXAMPLE_PIPELINE_REGISTRY, { [src.key]: src.artifact }, sweepSpec));
+      const sources = await buildSourceArtifact(sourceName, sourcePort, notify);
+      const points = await runPipelineSweep(spec, EXAMPLE_PIPELINE_REGISTRY, sources, sweepTarget);
+      setSweep({ target: sweepTarget, points });
     } catch (err) {
       notify('error', err instanceof Error ? err.message : String(err));
     } finally {
@@ -338,9 +397,9 @@ export function PipelineDialog({ open, onClose }: PipelineDialogProps) {
   };
 
   const exportToWorkspace = async () => {
-    if (!project || !result?.ok) return;
+    if (!project || !lastRun?.result.ok) return;
     try {
-      const paths = await exportPipelineRunToWorkspace(project, buildSpec(), result);
+      const paths = await exportPipelineRunToWorkspace(project, lastRun.spec, lastRun.result);
       notify('success', tt('workbench.pipelines.exported', { count: paths.length }));
     } catch (err) {
       notify('error', err instanceof Error ? err.message : String(err));
@@ -354,7 +413,10 @@ export function PipelineDialog({ open, onClose }: PipelineDialogProps) {
 
   const handleSpecChosen = (spec: PipelineSpec) => {
     setLoadedSpec(spec);
-    setResult(null);
+    setSourceName('');
+    setLastRun(null);
+    setReplayCheck(null);
+    setSweep(null);
     notify('success', tt('workbench.pipelines.loaded', { id: spec.id }));
   };
 
@@ -364,7 +426,7 @@ export function PipelineDialog({ open, onClose }: PipelineDialogProps) {
         open={open}
         onClose={onClose}
         title={tt('workbench.pipelines.title')}
-        width={720}
+        width={760}
         closeOnEscape={!dataPickerOpen && !manageOpen && !specPickerOpen}
         footer={<Button onClick={onClose}>{t('common.close')}</Button>}
       >
@@ -372,86 +434,112 @@ export function PipelineDialog({ open, onClose }: PipelineDialogProps) {
           <div style={box}>
             <div style={row}>
               <span style={label}>{tt('workbench.pipelines.chain')}</span>
-              <Select
-                nativeArrow
-                value={loadedSpec ? 'custom' : chainId}
-                onChange={(e) => {
-                  const v = e.target.value as ChainId | 'custom';
-                  if (v === 'custom') return;
-                  setLoadedSpec(null);
-                  setResult(null);
-                  setSourceName('');
-                  setChainId(v);
-                }}
-              >
-                <option value="clean-stats-chart-export">Clean → Statistics → Chart → Export</option>
-                <option value="field-solve-chart-export">Import Field → Poisson Solver → Profile → Export</option>
-                {loadedSpec && <option value="custom">{loadedSpec.name ?? loadedSpec.id}</option>}
-              </Select>
+              <div style={{ flex: 1, minWidth: 240 }}>
+                <Select
+                  nativeArrow
+                  value={loadedSpec ? 'custom' : chainId}
+                  onChange={(e) => {
+                    const v = e.target.value as ChainId | 'custom';
+                    if (v === 'custom') return;
+                    setLoadedSpec(null);
+                    setLastRun(null);
+                    setReplayCheck(null);
+                    setSweep(null);
+                    setSourceName('');
+                    setChainId(v);
+                  }}
+                >
+                  <option value="clean-stats-chart-export">{tt(CHAIN_LABELS['clean-stats-chart-export'])}</option>
+                  <option value="field-solve-chart-export">{tt(CHAIN_LABELS['field-solve-chart-export'])}</option>
+                  {loadedSpec && <option value="custom">{loadedSpec.name ?? loadedSpec.id}</option>}
+                </Select>
+              </div>
             </div>
             <div style={row}>
               <span style={label}>{tt('workbench.pipelines.source')}</span>
               <DataFilePickField
                 value={sourceName}
-                onChange={(name) => { setSourceName(name); setResult(null); }}
+                onChange={(name) => { setSourceName(name); setLastRun(null); setReplayCheck(null); }}
                 placeholderKey="workbench.pipelines.sample"
                 onOpenChange={setDataPickerOpen}
               />
-              <Button unstyled className="cluster-btn" onClick={() => setManageOpen(true)}>
+              <Button size="sm" onClick={() => setManageOpen(true)}>
                 {tt('workbench.pipelines.manage_data')}
               </Button>
             </div>
-            <div style={row}>
-              <span style={label}>{tt('workbench.pipelines.params')}</span>
-              {chainId === 'clean-stats-chart-export' ? (
-                <label style={{ ...row, gap: 6 }}>
-                  <Input type="checkbox" checked={dropInvalid}
-                    onChange={(e) => setDropInvalid(e.target.checked)} />
-                  {tt('workbench.pipelines.drop_invalid')}
-                </label>
-              ) : (
-                <>
-                  <label style={{ ...row, gap: 6 }}>
-                    {tt('workbench.pipelines.iterations')}
-                    <Input type="number" min={1} max={2000} value={iterations}
-                      onChange={(e) => setIterations(Number(e.target.value) || 1)} style={{ width: 84 }} />
+            {loadedSpec ? (
+              <div style={{ ...hint, paddingLeft: 102 }}>
+                {tt('workbench.pipelines.custom_hint', { id: loadedSpec.name ?? loadedSpec.id })}
+                {sourcePort && sourcePort.requiredRoles.length > 0 && (
+                  <>
+                    {' · '}
+                    {tt('workbench.pipelines.source_roles', {
+                      port: sourcePort.key,
+                      roles: sourcePort.requiredRoles.join(', '),
+                    })}
+                  </>
+                )}
+                {!sourcePort && ` · ${tt('workbench.pipelines.source_unsupported')}`}
+              </div>
+            ) : (
+              <div style={row}>
+                <span style={label}>{tt('workbench.pipelines.params')}</span>
+                {chainId === 'clean-stats-chart-export' ? (
+                  <label style={{ ...row, gap: 6, cursor: 'pointer' }}>
+                    <Checkbox
+                      checked={dropInvalid}
+                      onChange={(e) => setDropInvalid(e.target.checked)}
+                    />
+                    <span>{tt('workbench.pipelines.drop_invalid')}</span>
                   </label>
-                  <label style={{ ...row, gap: 6 }}>
-                    {tt('workbench.pipelines.grid_size')}
-                    <Input type="number" min={4} max={128} value={gridSize}
-                      onChange={(e) => setGridSize(Number(e.target.value) || 12)} style={{ width: 76 }} />
-                  </label>
-                </>
-              )}
-            </div>
+                ) : (
+                  <>
+                    <label style={{ ...row, gap: 6 }}>
+                      {tt('workbench.pipelines.iterations')}
+                      <Input type="number" min={1} max={2000} value={iterations}
+                        onChange={(e) => setIterations(Number(e.target.value) || 1)} style={{ width: 84 }} />
+                    </label>
+                    <label style={{ ...row, gap: 6 }}>
+                      {tt('workbench.pipelines.grid_size')}
+                      <Input type="number" min={4} max={128} value={gridSize}
+                        onChange={(e) => setGridSize(Number(e.target.value) || 12)} style={{ width: 76 }} />
+                    </label>
+                  </>
+                )}
+              </div>
+            )}
             <div style={row}>
-              <Button variant="primary" disabled={busy} onClick={() => void run()}>
+              <Button size="sm" variant="primary" disabled={busy} onClick={() => void run()}>
                 {tt('workbench.pipelines.run')}
               </Button>
-              <Button disabled={busy || !result} onClick={() => void verifyReplay()}>
+              <Button size="sm" disabled={busy || !lastRun} onClick={() => void verifyReplay()}>
                 {tt('workbench.pipelines.verify')}
               </Button>
-              <Button disabled={busy} onClick={() => void runSweep()}>
+              <Button size="sm" disabled={busy || !sweepTarget} onClick={() => void runSweep()}>
                 {tt('workbench.pipelines.sweep')}
               </Button>
-              <Button unstyled className="cluster-btn" disabled={!project} onClick={() => void saveToWorkspace()}>
+            </div>
+            <div style={{ ...row, borderTop: '1px dashed var(--color-border)', paddingTop: 10 }}>
+              <Button size="sm" disabled={!project} onClick={() => void saveToWorkspace()}>
                 {tt('workbench.pipelines.save_workspace')}
               </Button>
-              <Button unstyled className="cluster-btn" disabled={!result?.ok || !project}
+              <Button size="sm" disabled={!lastRun?.result.ok || !project}
                 onClick={() => void exportToWorkspace()}>
                 {tt('workbench.pipelines.export_workspace')}
               </Button>
-              <Button unstyled className="cluster-btn" onClick={downloadSpec}>
+              <Button size="sm" onClick={downloadSpec}>
                 {tt('workbench.pipelines.save_json')}
               </Button>
-              <Button unstyled className="cluster-btn" onClick={() => setSpecPickerOpen(true)}>
+              <Button size="sm" onClick={() => setSpecPickerOpen(true)}>
                 {tt('workbench.pipelines.load_spec')}
               </Button>
             </div>
           </div>
 
-          {result && <PipelineRunView result={result} replayCheck={replayCheck} locale={locale} />}
-          {sweep && <PipelineSweepView points={sweep} />}
+          {lastRun && (
+            <PipelineRunView result={lastRun.result} replayCheck={replayCheck} locale={locale} />
+          )}
+          {sweep && <PipelineSweepView target={sweep.target} points={sweep.points} />}
         </div>
       </Modal>
 
