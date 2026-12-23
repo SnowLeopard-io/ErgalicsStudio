@@ -9,6 +9,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Button } from '@ergalics/ui';
 import { t } from '@/i18n';
+import { assessScale } from '@/core/data-schema/scaleLimits';
 import type {
   DataQualitySummary,
   DataQualityWarning,
@@ -53,7 +54,22 @@ export function DataQualityBadge({ quality }: { quality?: DataQualitySummary }) 
     };
   }, [open]);
 
-  if (!quality || quality.warnings.length === 0) return null;
+  if (!quality) return null;
+  const scale = assessScale(quality.rows, quality.columns);
+  const scaleWarnings = scale.warnings.map((w) => {
+    if (scale.tier === 'over-limit') {
+      return t('dataEditor.quality_scale_over', { rows: quality.rows, max: scale.maxRecommendedRows });
+    }
+    if (w.startsWith('Large dataset')) {
+      return t('dataEditor.quality_scale_large', { rows: quality.rows });
+    }
+    return t('dataEditor.quality_scale_wide', { columns: quality.columns });
+  });
+  const allWarnings: Array<{ text: string; severity: DataQualityWarning['severity'] }> = [
+    ...scaleWarnings.map((text) => ({ text, severity: 'warning' as const })),
+    ...quality.warnings.map((w) => ({ text: warningText(w), severity: w.severity })),
+  ];
+  if (allWarnings.length === 0) return null;
 
   const unitColumns = quality.columnsDetail.filter((c) => c.unit).length;
   const chips = [
@@ -63,8 +79,8 @@ export function DataQualityBadge({ quality }: { quality?: DataQualitySummary }) 
       ? t('dataEditor.quality_unit_coverage', { withUnit: unitColumns, total: quality.columns })
       : null,
   ].filter((v): v is string => v !== null);
-  const shown = quality.warnings.slice(0, 30);
-  const hidden = quality.warnings.length - shown.length;
+  const shown = allWarnings.slice(0, 30);
+  const hidden = allWarnings.length - shown.length;
 
   return (
     <span className="pds-quality" ref={rootRef}>
@@ -75,16 +91,16 @@ export function DataQualityBadge({ quality }: { quality?: DataQualitySummary }) 
         aria-expanded={open}
         onClick={() => setOpen((v) => !v)}
       >
-        ⚠ {t('dataEditor.quality_chip', { count: quality.warnings.length })}
+        ⚠ {t('dataEditor.quality_chip', { count: allWarnings.length })}
         {chips.length > 0 && <span className="pds-quality-stats"> · {chips.join(' · ')}</span>}
       </Button>
       {open && (
-        <div className="pds-quality-popover" role="dialog" aria-label={t('dataEditor.quality_chip', { count: quality.warnings.length })}>
+        <div className="pds-quality-popover" role="dialog" aria-label={t('dataEditor.quality_chip', { count: allWarnings.length })}>
           <ul className="pds-quality-list">
             {shown.map((w, i) => (
-              <li key={`${w.code}:${w.column ?? ''}:${i}`} className={`pds-quality-row pds-quality-${w.severity}`}>
+              <li key={`${i}:${w.text.slice(0, 24)}`} className={`pds-quality-row pds-quality-${w.severity}`}>
                 <span className="pds-quality-dot" />
-                <span>{warningText(w)}</span>
+                <span>{w.text}</span>
               </li>
             ))}
             {hidden > 0 && <li className="pds-quality-more">{t('dataEditor.quality_more', { count: hidden })}</li>}

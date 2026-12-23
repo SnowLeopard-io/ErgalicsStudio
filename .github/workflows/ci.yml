@@ -28,6 +28,11 @@ jobs:
       - name: Check i18n key alignment (zh/en)
         run: node scripts/check-i18n.mjs
 
+      - name: Check generated methodology docs are in sync
+        run: |
+          node scripts/gen-methodology.mjs
+          git diff --exit-code apps/docs/guide/methodology.md apps/docs/guide/workflows.md
+
       - name: Typecheck (Turborepo across all apps & packages)
         run: pnpm run typecheck
 
@@ -59,6 +64,31 @@ jobs:
           name: web-dist
           path: apps/studio/dist
           retention-days: 1
+
+  # Independent numerical cross-check: generate reference values from SciPy /
+  # statsmodels and assert the TypeScript kernels agree within tolerance.
+  stats-reference:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: ./.github/actions/setup-web-build
+        with:
+          stub-native: 'true'
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Install reference libraries
+        run: python -m pip install numpy scipy statsmodels
+
+      - name: Generate SciPy / statsmodels reference fixtures
+        run: python scripts/check-stats-reference.py
+
+      - name: Cross-check statistical kernels
+        run: pnpm exec vitest run tests/stats/referenceCrossCheck.test.ts
 
   # E2E: smoke + ui (core interactions + layout) plus code/block/research,
   # which cover the editor, block pipeline and research export chain. The
