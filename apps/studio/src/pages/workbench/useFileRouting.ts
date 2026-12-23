@@ -7,7 +7,7 @@ import { useAppStore } from '@/stores/appStore';
 import {
   detectFormats,
   matchesFormats,
-  collectSupportedExtensions,
+  allSupportedExtensions,
   detectScientificFormat,
   scientificFormatFromName,
   isSupportedDataFileName,
@@ -225,7 +225,7 @@ export function useFileRouting() {
       .map(({ pluginId }) => pluginId);
 
     if (matches.length === 0) {
-      const supported = collectSupportedExtensions(pluginStore.getFormats());
+      const supported = allSupportedExtensions(pluginStore.getFormats());
       useAppStore.getState().setBanner('error.file_unsupported_formats', {
         formats: supported.length ? supported.join(', ') : '—',
       });

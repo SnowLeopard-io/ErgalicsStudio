@@ -122,7 +122,10 @@ describe('matchesFormats / collectSupportedExtensions', () => {
     expect(supported).toContain('.pdb');
     // …and app-handled preview/project/scientific formats are always present,
     // even when those plugins are not loaded yet.
-    for (const ext of ['.pdf', '.png', '.md', '.clproj', '.h5', '.parquet', '.fits', '.nc']) {
+    for (const ext of [
+      '.pdf', '.png', '.md', '.clproj', '.h5', '.parquet', '.fits', '.nc',
+      '.mzml', '.nwb', '.fasta', '.fastq', '.nwk', '.jdx', '.edf', '.gff3', '.cif',
+    ]) {
       expect(supported).toContain(ext);
     }
     // Sorted and de-duplicated.

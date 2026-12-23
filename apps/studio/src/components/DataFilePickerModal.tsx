@@ -604,6 +604,8 @@ interface PickFieldProps {
   allowClear?: boolean;
   /** Optional tour anchor attribute on the trigger button. */
   dataTour?: string;
+  /** Notifies a host dialog when its nested picker opens/closes. */
+  onOpenChange?: (open: boolean) => void;
 }
 
 /**
@@ -619,9 +621,14 @@ export function DataFilePickField({
   className,
   allowClear = true,
   dataTour,
+  onOpenChange,
 }: PickFieldProps) {
   const t = useT();
   const [open, setOpen] = useState(false);
+  const setPickerOpen = (next: boolean) => {
+    setOpen(next);
+    onOpenChange?.(next);
+  };
   // A handoff from a plugin imports the CSV and asks the destination suite
   // to open it. Routing through the shared picker keeps every suite's own
   // load/reset logic authoritative (including example-data sources).
@@ -634,7 +641,7 @@ export function DataFilePickField({
           disabled={disabled}
           title={value || undefined}
           data-tour={dataTour}
-          onClick={() => setOpen(true)}
+          onClick={() => setPickerOpen(true)}
         >
           <span className="data-file-picker-icon">{value ? fileIcon(value) : '▾'}</span>
           <span className="data-file-field-name">{value || td(placeholderKey)}</span>
@@ -654,7 +661,7 @@ export function DataFilePickField({
         open={open}
         value={value}
         onChoose={onChange}
-        onClose={() => setOpen(false)}
+        onClose={() => setPickerOpen(false)}
       />
     </>
   );

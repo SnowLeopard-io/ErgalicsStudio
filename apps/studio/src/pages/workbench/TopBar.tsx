@@ -13,7 +13,7 @@ import { ThemeSwitcher } from '@/components/ThemeSwitcher';
 import { NotificationCenter } from '@/components/NotificationCenter';
 import { openToolEmbedded } from '@/pages/research/toolRegistry';
 import { StudioMark } from '@/components/StudioMark';
-import { ChevronDownIcon, DatabaseIcon, FolderOpenIcon, GaugeIcon, MoreIcon, SaveIcon, ShareIcon, SparklesIcon, HelpIcon, ToolIcon } from '@/components/icons';
+import { ChevronDownIcon, DatabaseIcon, FolderOpenIcon, GaugeIcon, MoreIcon, SaveIcon, ShareIcon, SparklesIcon, HelpIcon, SplitIcon, ToolIcon } from '@/components/icons';
 import { useAiPanelStore } from '@/stores/aiPanelStore';
 import { CommandCenterTrigger } from '@/components/CommandPalette';
 import { useShortcutsStore } from '@/stores/shortcutsStore';
@@ -202,6 +202,9 @@ export function TopBar() {
           </Button>
           <Button unstyled className="cluster-btn" data-tour="examples" onClick={openDialog('data')}>
             <ToolIcon kind="analysis" size={15} /> {t('workbench.example.title')}
+          </Button>
+          <Button unstyled className="cluster-btn" title={t('workbench.pipelines.title')} onClick={openDialog('pipelines')}>
+            <SplitIcon size={15} /> {t('workbench.pipelines.title')}
           </Button>
         </div>
 
