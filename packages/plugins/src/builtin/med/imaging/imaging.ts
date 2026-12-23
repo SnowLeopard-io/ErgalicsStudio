@@ -1,22 +1,26 @@
 // ==========================================================================
 // med-imaging — pure imaging kernel (no DOM, no Three.js, no host imports)
 //
-// Teaching-level DICOM Part-10 reader (uncompressed / explicit-VR and
-// implicit-VR little-endian only), Hounsfield-unit conversion, window/level
-// mapping, volume shaping for the host marching-tets isosurface, simple
-// image processing (histogram equalization, Sobel edges), ROI / volume
+// DICOM Part-10 reader supporting Implicit/Explicit VR LE, Deflated Explicit
+// VR LE and RLE Lossless (8/16-bit grayscale), Hounsfield-unit conversion,
+// window/level mapping, volume shaping for the host marching-tets isosurface,
+// simple image processing (histogram equalization, Sobel edges), ROI / volume
 // statistics, plus a minimal explicit-VR-LE writer used to build the seeded
 // phantom example data (and exercised by round-trip tests).
 //
-// NOT a clinical DICOM implementation: no JPEG/RLE/deflated transfer
-// syntaxes, no nested sequence traversal beyond delimiter skipping, and no
-// palette / multi-frame handling.
+// NOT a full clinical DICOM implementation: no JPEG / JPEG2000 codecs, no
+// nested sequence traversal beyond delimiter skipping, and no palette /
+// multi-frame handling. `SUPPORTED_TRANSFER_SYNTAXES` exposes the auditable
+// coverage list.
 // ==========================================================================
 
-// ---- supported transfer syntaxes ------------------------------------------
+import {
+  TS_IMPLICIT, TS_EXPLICIT, TS_DEFLATED, TS_RLE,
+  inflateDeflatedDataset, decodeRlePixelData,
+  SUPPORTED_TRANSFER_SYNTAXES, transferSyntaxName,
+} from './dicomTransfer';
 
-const TS_IMPLICIT = '1.2.840.10008.1.2'; // implicit VR little endian
-const TS_EXPLICIT = '1.2.840.10008.1.2.1'; // explicit VR little endian
+export { SUPPORTED_TRANSFER_SYNTAXES, transferSyntaxName };
 
 /** VRs whose explicit encoding carries a 32-bit length (2 reserved bytes). */
 const LONG_VR = new Set(['OB', 'OW', 'OF', 'SQ', 'UT', 'UN']);
@@ -185,7 +189,7 @@ function findDicmOffsets(bytes: Uint8Array): number[] {
 function parsePart10Dataset(
   bytes: Uint8Array,
   dicmOffset: number,
-): { ok: true; elements: Map<number, DicomElement>; transferSyntax: string } | { ok: false; reason: DicomParseReason; detail?: string } {
+): { ok: true; elements: Map<number, DicomElement>; transferSyntax: string; data: Uint8Array } | { ok: false; reason: DicomParseReason; detail?: string } {
   let p = dicmOffset + 4;
   let ts = '';
   while (p + 8 <= bytes.length) {
@@ -214,14 +218,24 @@ function parsePart10Dataset(
   let explicitVr: boolean;
   if (ts) {
     if (ts === TS_IMPLICIT) explicitVr = false;
-    else if (ts === TS_EXPLICIT) explicitVr = true;
+    else if (ts === TS_EXPLICIT || ts === TS_DEFLATED || ts === TS_RLE) explicitVr = true;
     else return { ok: false, reason: 'unsupported-transfer-syntax', detail: ts };
   } else {
     // No file meta (raw dataset): sniff the first element header.
     explicitVr = p + 6 <= bytes.length && isVrAlpha(bytes[p + 4]!, bytes[p + 5]!);
   }
+  if (ts === TS_DEFLATED) {
+    const inflated = inflateDeflatedDataset(bytes.subarray(p));
+    if (!inflated) return { ok: false, reason: 'unsupported-transfer-syntax', detail: `${ts} (zlib inflate failed)` };
+    return {
+      ok: true,
+      elements: parseElements(inflated, 0, true, inflated.length),
+      transferSyntax: ts,
+      data: inflated,
+    };
+  }
   const elements = parseElements(bytes, p, explicitVr, bytes.length);
-  return { ok: true, elements, transferSyntax: ts || (explicitVr ? TS_EXPLICIT : TS_IMPLICIT) };
+  return { ok: true, elements, transferSyntax: ts || (explicitVr ? TS_EXPLICIT : TS_IMPLICIT), data: bytes };
 }
 
 function elementAt(elements: Map<number, DicomElement>, group: number, elem: number): DicomElement | undefined {
@@ -261,8 +275,15 @@ function sliceFromElements(
     return { ok: false, reason: 'unsupported-pixel-format', detail: `BitsAllocated=${bits}` };
   }
   if (!pixel) return { ok: false, reason: 'no-pixel-data' };
+  let pixelBytes = bytes.subarray(pixel.offset, pixel.offset + pixel.length);
+  if (transferSyntax === TS_RLE) {
+    if (samples !== 1) return { ok: false, reason: 'unsupported-pixel-format', detail: 'RLE supports grayscale only' };
+    const decoded = decodeRlePixelData(pixelBytes, rows, columns, bits);
+    if (!decoded) return { ok: false, reason: 'truncated-pixel-data', detail: 'RLE PackBits decode failed' };
+    pixelBytes = decoded;
+  }
   const needed = rows * columns * (bits / 8);
-  if (pixel.length < needed) return { ok: false, reason: 'truncated-pixel-data' };
+  if (pixelBytes.length < needed) return { ok: false, reason: 'truncated-pixel-data' };
 
   const spacingStr = strValue(bytes, elementAt(elements, 0x0028, 0x0030));
   let pixelSpacing: [number, number] | null = null;
@@ -289,14 +310,14 @@ function sliceFromElements(
     sliceLocation: dsValue(bytes, elementAt(elements, 0x0020, 0x1041)),
     modality: strValue(bytes, elementAt(elements, 0x0008, 0x0060)),
     transferSyntax,
-    pixelData: bytes.subarray(pixel.offset, pixel.offset + pixel.length),
+    pixelData: pixelBytes,
   };
   return { ok: true, slice };
 }
 
 /**
  * Parse a single-slice DICOM file (first dataset in the buffer).
- * Teaching-level: uncompressed explicit/implicit VR little endian only.
+ * Supports Implicit/Explicit VR LE, Deflated Explicit VR LE and RLE Lossless.
  */
 export function parseDicom(buffer: ArrayBuffer): DicomParseResult {
   const stack = parseDicomStack(buffer);
@@ -321,7 +342,7 @@ export function parseDicomStack(buffer: ArrayBuffer): DicomStackParseResult {
       if (!firstError) firstError = { reason: parsed.reason, detail: parsed.detail };
       continue;
     }
-    const slice = sliceFromElements(bytes, parsed.elements, parsed.transferSyntax);
+    const slice = sliceFromElements(parsed.data, parsed.elements, parsed.transferSyntax);
     if (!slice.ok) {
       if (!firstError) firstError = { reason: slice.reason, detail: slice.detail };
       continue;
