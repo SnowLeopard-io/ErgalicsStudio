@@ -20,6 +20,12 @@ import { loadNetcdf } from './netcdf';
 import { loadZarr } from './zarr';
 import { loadMzml } from './mzml';
 import { loadNwb } from './nwb';
+import { loadFasta } from './fasta';
+import { loadNewick } from './newick';
+import { loadJcamp } from './jcamp';
+import { loadEdf } from './edf';
+import { loadGff } from './gff';
+import { loadCif } from './cif';
 import type { RawVariable } from './types';
 
 export { toDataset, dataTableToCSV, sanitizeName, asFloat64 } from './types';
@@ -39,9 +45,12 @@ export async function loadScientificData(file: File): Promise<RawVariable[]> {
   const head = await readHead(file);
   const byName = scientificFormatFromName(file.name);
   // `.h5ad` / `.nwb` are HDF5 containers, so magic detection alone cannot tell
-  // them apart from a plain `.h5`. Let the extension win for these formats.
-  // The same applies to `.mzml`, which is XML text with no distinctive magic.
-  const containerByExt = byName === 'h5ad' || byName === 'nwb' || byName === 'mzml'
+  // them apart from a plain `.h5`. For text formats the extension is likewise
+  // authoritative when present (a header sniff is only a fallback).
+  const textFormats = new Set<ScientificFormat>([
+    'mzml', 'fasta', 'fastq', 'newick', 'jcamp', 'gff', 'cif',
+  ]);
+  const containerByExt = byName !== null && (byName === 'h5ad' || byName === 'nwb' || textFormats.has(byName))
     ? byName
     : null;
   const fmt: ScientificFormat | null =
@@ -63,6 +72,25 @@ export async function loadScientificData(file: File): Promise<RawVariable[]> {
       break;
     case 'mzml':
       variables = await loadMzml(buf);
+      break;
+    case 'fasta':
+    case 'fastq':
+      variables = loadFasta(new Uint8Array(buf));
+      break;
+    case 'newick':
+      variables = loadNewick(new Uint8Array(buf));
+      break;
+    case 'jcamp':
+      variables = loadJcamp(new Uint8Array(buf));
+      break;
+    case 'edf':
+      variables = loadEdf(new Uint8Array(buf));
+      break;
+    case 'gff':
+      variables = loadGff(new Uint8Array(buf));
+      break;
+    case 'cif':
+      variables = loadCif(new Uint8Array(buf));
       break;
     case 'parquet':
       variables = await loadParquet(buf);

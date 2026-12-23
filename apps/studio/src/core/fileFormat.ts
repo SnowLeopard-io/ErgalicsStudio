@@ -283,7 +283,8 @@ export function allSupportedExtensions(
 
 export type ScientificFormat =
   | 'hdf5' | 'h5ad' | 'parquet' | 'fits' | 'netcdf' | 'zarr'
-  | 'mzml' | 'nwb';
+  | 'mzml' | 'nwb'
+  | 'fasta' | 'fastq' | 'newick' | 'jcamp' | 'edf' | 'gff' | 'cif';
 
 const SCIENTIFIC_MAGIC: { bytes: number[]; format: ScientificFormat }[] = [
   // HDF5 family: HDF5, h5ad (single-cell), MAT v7.3 — all HDF5 containers.
@@ -295,6 +296,8 @@ const SCIENTIFIC_MAGIC: { bytes: number[]; format: ScientificFormat }[] = [
   // NetCDF classic: "CDF\x01" / "CDF\x02". (NetCDF-4 is HDF5-based → 'hdf5'.)
   { bytes: [0x43, 0x44, 0x46, 0x01], format: 'netcdf' },
   { bytes: [0x43, 0x44, 0x46, 0x02], format: 'netcdf' },
+  // EDF / EDF+ starts with the ASCII signature "EDF".
+  { bytes: [0x45, 0x44, 0x46], format: 'edf' },
 ];
 
 const SCIENTIFIC_EXTENSIONS: Record<string, ScientificFormat> = {
@@ -312,6 +315,27 @@ const SCIENTIFIC_EXTENSIONS: Record<string, ScientificFormat> = {
   '.mzml': 'mzml',
   // NWB 2.x is an HDF5 container; extension must win over the HDF5 magic.
   '.nwb': 'nwb',
+  // Sequence / phylogenetics / spectroscopy / neurophysiology / genomics / crystallography.
+  '.fa': 'fasta',
+  '.fasta': 'fasta',
+  '.fna': 'fasta',
+  '.faa': 'fasta',
+  '.frn': 'fasta',
+  '.fq': 'fastq',
+  '.fastq': 'fastq',
+  '.nwk': 'newick',
+  '.newick': 'newick',
+  '.tree': 'newick',
+  '.jdx': 'jcamp',
+  '.dx': 'jcamp',
+  '.jcamp': 'jcamp',
+  '.edf': 'edf',
+  '.edf+': 'edf',
+  '.gff': 'gff',
+  '.gff3': 'gff',
+  '.gtf': 'gff',
+  '.cif': 'cif',
+  '.mmcif': 'cif',
 };
 
 /** Detect a scientific binary format from a file's leading bytes. */
@@ -319,14 +343,20 @@ export function detectScientificFormat(bytes: Uint8Array): ScientificFormat | nu
   for (const magic of SCIENTIFIC_MAGIC) {
     if (magic.bytes.every((b, i) => bytes[i] === b)) return magic.format;
   }
-  // mzML is XML text with no binary magic. Peek at the decoded head for the
-  // root element so a correctly-named-but-magic-less file still routes right.
-  // Bound the sample so a large binary never pays a full UTF-8 decode.
+  // Text-based scientific formats have no binary magic. Peek at a bounded
+  // printable-ASCII head so a correctly-named-but-magic-less file still routes
+  // right, without paying a full UTF-8 decode on a large binary.
   const sample = bytes.subarray(0, 512);
-  if (sample.length && sample[0] === 0x3c /* '<' */) {
+  if (sample.length && sample.every((b) => b === 0x09 || b === 0x0a || b === 0x0d || (b >= 0x20 && b !== 0x7f))) {
     try {
       const head = new TextDecoder('utf-8').decode(sample);
       if (/<mzML\b/i.test(head)) return 'mzml';
+      if (/^##JCAMP-DX=/im.test(head) || /^##TITLE=/im.test(head)) return 'jcamp';
+      if (/^##gff-version\s/im.test(head)) return 'gff';
+      if (/^data_[A-Za-z0-9_-]+/m.test(head) && /^_atom_site\./m.test(head)) return 'cif';
+      if (/^>[^\r\n,;\t]+/m.test(head)) return 'fasta';
+      if (/^@[^\r\n,;\t]+\r?\n[ACGTNacgtn.]+\r?\n\+/.test(head)) return 'fastq';
+      if (/^\([^)]*,[^)]*\)\s*[A-Za-z0-9_'"]*\s*:/.test(head)) return 'newick';
     } catch {
       /* not valid UTF-8 text — ignore */
     }
