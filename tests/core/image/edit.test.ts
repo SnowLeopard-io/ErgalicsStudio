@@ -14,6 +14,7 @@ import {
   emptyEditorState,
   flipImage,
   hitTestAnnotation,
+  inpaintRect,
   moveAnnotation,
   normalizeRect,
   pushAction,
@@ -127,6 +128,22 @@ describe('image editor core', () => {
     expect(at(inpainted, 2, 2)[0]).toBeGreaterThan(10);
     expect(at(inpainted, 2, 2)[0]).toBeLessThan(240);
     expect(at(inpaintSrc, 2, 2)).toEqual([10, 10, 10, 255]);
+  });
+
+  it('inpaints large selections on a bounded coarse grid', () => {
+    const img = solid(500, 500, 200, 200, 200);
+    for (let x = 49; x <= 450; x += 1) {
+      set(img, x, 49, 250, 250, 250);
+      set(img, x, 450, 250, 250, 250);
+    }
+    for (let y = 49; y <= 450; y += 1) {
+      set(img, 49, y, 250, 250, 250);
+      set(img, 450, y, 250, 250, 250);
+    }
+    const t0 = performance.now();
+    const out = inpaintRect(img, { x: 50, y: 50, w: 400, h: 400 }, 40);
+    expect(performance.now() - t0).toBeLessThan(1500);
+    expect(at(out, 250, 250)).toEqual([250, 250, 250, 255]);
   });
 
   it('drives undo/redo and annotation snapshots from one action log', () => {

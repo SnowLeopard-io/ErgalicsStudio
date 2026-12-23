@@ -362,7 +362,7 @@ export function ImageEditorPage() {
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
     ctx.putImageData(
-      new ImageData(new Uint8ClampedArray(displayRaster.data), displayRaster.width, displayRaster.height),
+      new ImageData(displayRaster.data, displayRaster.width, displayRaster.height),
       0, 0,
     );
     drawAnnotations(ctx, visibleAnnotations, selectedAnnotationId);
@@ -767,10 +767,12 @@ export function ImageEditorPage() {
         </>
       }
     >
+      <div className="ie-page">
       <input
         ref={fileInputRef}
         type="file"
         accept="image/*"
+        aria-label="Open image file"
         hidden
         onChange={(e) => { void openLocal(e.target.files?.[0]); e.target.value = ''; }}
       />
@@ -1054,6 +1056,7 @@ export function ImageEditorPage() {
           </aside>
         </div>
       )}
+      </div>
     </ToolShell>
   );
 }

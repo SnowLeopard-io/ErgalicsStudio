@@ -174,13 +174,22 @@ export function clipRect(rect: Rect, width: number, height: number): Rect {
 
 const clampByte = (v: number): number => Math.max(0, Math.min(255, v));
 
+/** Incremental command-stack replay: cache the last rendered cursor per base
+ *  raster so committing a new action does not re-clone the full history. */
+const renderCache = new WeakMap<RasterImage, { cursor: number; raster: RasterImage }>();
+
 /** Replay the action prefix up to `state.cursor` (annotations are skipped). */
+
 export function renderRaster(base: RasterImage, state: EditorState): RasterImage {
-  let img = base;
-  for (let i = 0; i < state.cursor; i += 1) {
+  const cached = renderCache.get(base);
+  const reusable = cached && cached.cursor <= state.cursor ? cached : null;
+  const start = reusable ? reusable.cursor : 0;
+  let img = reusable ? reusable.raster : base;
+  for (let i = start; i < state.cursor; i += 1) {
     const action = state.actions[i];
     if (action?.kind === 'command') img = applyCommand(img, action.command);
   }
+  renderCache.set(base, { cursor: state.cursor, raster: img });
   return img;
 }
 
@@ -447,67 +456,94 @@ export function applyClone(img: RasterImage, stroke: CloneStroke): RasterImage {
   return out;
 }
 
-/** Iterative harmonic diffusion inside `rect`, seeded from the surrounding boundary. */
-export function inpaintRect(img: RasterImage, rect: Rect, iterations = 60): RasterImage {
-  const r = clipRect(rect, img.width, img.height);
-  if (!r.w || !r.h) return cloneRaster(img);
-  const stride = r.w + 2;
-  const size = stride * (r.h + 2) * 3;
-  const at = (x: number, y: number) => (y * stride + x) * 3;
-  const planes: [Float32Array, Float32Array, Float32Array] = [
-    new Float32Array(size), new Float32Array(size), new Float32Array(size),
-  ];
+type RgbPlanes = [Float32Array, Float32Array, Float32Array];
 
-  const pixel = (gx: number, gy: number): [number, number, number] => {
-    const cx = Math.max(0, Math.min(img.width - 1, gx));
-    const cy = Math.max(0, Math.min(img.height - 1, gy));
-    const i = (cy * img.width + cx) * 4;
-    return [img.data[i] ?? 0, img.data[i + 1] ?? 0, img.data[i + 2] ?? 0];
-  };
-
-  const sum: [number, number, number] = [0, 0, 0];
-  let count = 0;
-  for (let y = 0; y <= r.h + 1; y += 1) {
-    for (let x = 0; x <= r.w + 1; x += 1) {
-      const border = x === 0 || y === 0 || x === r.w + 1 || y === r.h + 1;
-      const [cr, cg, cb] = pixel(r.x + x - 1, r.y + y - 1);
-      if (border) {
-        const rgb = [cr, cg, cb];
-        for (let ch = 0; ch < 3; ch += 1) planes[ch]![at(x, y)] = rgb[ch] ?? 0;
-        sum[0] += cr; sum[1] += cg; sum[2] += cb;
-        count += 1;
-      }
-    }
-  }
-  const seed = sum.map((v) => v / Math.max(1, count));
-  for (let y = 1; y <= r.h; y += 1) {
-    for (let x = 1; x <= r.w; x += 1) {
-      for (let ch = 0; ch < 3; ch += 1) planes[ch]![at(x, y)] = seed[ch] ?? 0;
-    }
-  }
-
-  const steps = Math.max(8, Math.min(80, iterations));
+/** In-place Jacobi harmonic diffusion over an (width x height) interior. */
+function diffusePlanes(
+  planes: RgbPlanes,
+  stride: number,
+  width: number,
+  height: number,
+  steps: number,
+): void {
   for (let it = 0; it < steps; it += 1) {
     for (let ch = 0; ch < 3; ch += 1) {
       const plane = planes[ch]!;
-      for (let y = 1; y <= r.h; y += 1) {
-        for (let x = 1; x <= r.w; x += 1) {
-          const i = at(x, y);
-          plane[i] = ((plane[i - 3] ?? 0) + (plane[i + 3] ?? 0)
-            + (plane[i - stride * 3] ?? 0) + (plane[i + stride * 3] ?? 0)) / 4;
+      for (let y = 1; y <= height; y += 1) {
+        let i = (y * stride + 1) * 3;
+        for (let x = 1; x <= width; x += 1, i += 3) {
+          plane[i] = (plane[i - 3]! + plane[i + 3]!
+            + plane[i - stride * 3]! + plane[i + stride * 3]!) / 4;
         }
       }
     }
   }
+}
+
+/** Iterative harmonic diffusion inside `rect`, seeded from the surrounding boundary.
+ *  One solver serves both cases: full resolution for small selections, a bounded
+ *  <=160x160 grid with bilinear upsampling for large ones (4K-friendly). */
+export function inpaintRect(img: RasterImage, rect: Rect, iterations = 60): RasterImage {
+  const r = clipRect(rect, img.width, img.height);
+  if (!r.w || !r.h) return cloneRaster(img);
   const out = cloneRaster(img);
+
+  const scale = r.w * r.h <= 120_000 ? 1 : Math.min(1, 160 / Math.max(r.w + 2, r.h + 2));
+  const cw = Math.max(3, Math.round((r.w + 2) * scale));
+  const ch = Math.max(3, Math.round((r.h + 2) * scale));
+  const at = (x: number, y: number) => (y * cw + x) * 3;
+  const size = cw * ch * 3;
+  const planes: RgbPlanes = [
+    new Float32Array(size), new Float32Array(size), new Float32Array(size),
+  ];
+  const sum = [0, 0, 0];
+  let count = 0;
+  for (let cy = 0; cy < ch; cy += 1) {
+    const gy = r.y - 1 + Math.round(cy * (r.h + 1) / (ch - 1));
+    const sy = Math.max(0, Math.min(img.height - 1, gy));
+    for (let cx = 0; cx < cw; cx += 1) {
+      if (cx !== 0 && cy !== 0 && cx !== cw - 1 && cy !== ch - 1) continue;
+      const gx = r.x - 1 + Math.round(cx * (r.w + 1) / (cw - 1));
+      const si = (sy * img.width + Math.max(0, Math.min(img.width - 1, gx))) * 4;
+      const p = at(cx, cy);
+      for (let c = 0; c < 3; c += 1) {
+        const value = img.data[si + c] ?? 0;
+        planes[c]![p] = value;
+        sum[c] = (sum[c] ?? 0) + value;
+      }
+      count += 1;
+    }
+  }
+  const seed = sum.map((v) => v / count);
+  for (let cy = 1; cy < ch - 1; cy += 1) {
+    for (let cx = 1; cx < cw - 1; cx += 1) {
+      const p = at(cx, cy);
+      for (let c = 0; c < 3; c += 1) planes[c]![p] = seed[c]!;
+    }
+  }
+  const steps = Math.max(8, Math.min(80, iterations, Math.round(24_000_000 / size)));
+  diffusePlanes(planes, cw, cw - 2, ch - 2, steps);
+
+  const sx = (cw - 1) / (r.w + 2);
+  const sy = (ch - 1) / (r.h + 2);
   for (let y = 1; y <= r.h; y += 1) {
+    const fy = y * sy;
+    const y0 = Math.min(ch - 2, Math.floor(fy));
+    const wy = fy - y0;
     for (let x = 1; x <= r.w; x += 1) {
-      const i = ((r.y + y - 1) * out.width + (r.x + x - 1)) * 4;
-      const p = at(x, y);
-      out.data[i] = planes[0][p] ?? 0;
-      out.data[i + 1] = planes[1][p] ?? 0;
-      out.data[i + 2] = planes[2][p] ?? 0;
-      out.data[i + 3] = 255;
+      const fx = x * sx;
+      const x0 = Math.min(cw - 2, Math.floor(fx));
+      const wx = fx - x0;
+      const p00 = at(x0, y0), p10 = at(x0 + 1, y0);
+      const p01 = at(x0, y0 + 1), p11 = at(x0 + 1, y0 + 1);
+      const di = ((r.y + y - 1) * out.width + (r.x + x - 1)) * 4;
+      for (let c = 0; c < 3; c += 1) {
+        const plane = planes[c]!;
+        const top = plane[p00]! * (1 - wx) + plane[p10]! * wx;
+        const bottom = plane[p01]! * (1 - wx) + plane[p11]! * wx;
+        out.data[di + c] = top * (1 - wy) + bottom * wy;
+      }
+      out.data[di + 3] = 255;
     }
   }
   return out;
@@ -524,31 +560,31 @@ export function applyRepair(
   if (!r.w || !r.h) return cloneRaster(img);
   if (method === 'inpaint') return inpaintRect(img, r);
   const out = cloneRaster(img);
-  for (let y = r.y; y < r.y + r.h; y += 1) {
-    for (let x = r.x; x < r.x + r.w; x += 1) {
-      let color: Rgb;
-      if (method === 'background') {
-        color = background;
-      } else if (r.y > 0 || r.x > 0) {
-        // 'shift': tile real pixels from above (preferred) or from the left
-        const useY = r.y > 0;
-        const cy = useY ? r.y - 1 - (y - r.y) % r.y : y;
-        const cx = useY ? x : r.x - 1 - (x - r.x) % r.x;
-        const si = (cy * img.width + cx) * 4;
-        color = {
-          r: img.data[si] ?? 0,
-          g: img.data[si + 1] ?? 0,
-          b: img.data[si + 2] ?? 0,
-          a: img.data[si + 3] ?? 255,
-        };
-      } else {
-        color = background;
+  const bgA = background.a ?? 255;
+  if (method === 'background' || (r.y === 0 && r.x === 0)) {
+    for (let y = r.y; y < r.y + r.h; y += 1) {
+      let di = (y * out.width + r.x) * 4;
+      for (let x = 0; x < r.w; x += 1, di += 4) {
+        out.data[di] = background.r;
+        out.data[di + 1] = background.g;
+        out.data[di + 2] = background.b;
+        out.data[di + 3] = bgA;
       }
+    }
+    return out;
+  }
+  const useY = r.y > 0;
+  for (let y = r.y; y < r.y + r.h; y += 1) {
+    const cy = useY ? r.y - 1 - (y - r.y) % r.y : y;
+    for (let x = r.x; x < r.x + r.w; x += 1) {
+      // 'shift': tile real pixels from above (preferred) or from the left
+      const cx = useY ? x : r.x - 1 - (x - r.x) % r.x;
+      const si = (cy * img.width + cx) * 4;
       const di = (y * out.width + x) * 4;
-      out.data[di] = color.r;
-      out.data[di + 1] = color.g;
-      out.data[di + 2] = color.b;
-      out.data[di + 3] = color.a ?? 255;
+      out.data[di] = img.data[si] ?? 0;
+      out.data[di + 1] = img.data[si + 1] ?? 0;
+      out.data[di + 2] = img.data[si + 2] ?? 0;
+      out.data[di + 3] = img.data[si + 3] ?? 255;
     }
   }
   return out;
@@ -570,8 +606,7 @@ export function applyMove(
     const si = ((r.y + y) * img.width + r.x) * 4;
     patch.set(img.data.subarray(si, si + r.w * 4), y * r.w * 4);
   }
-  const cleared = applyRepair(img, r, fill, background);
-  const out = cloneRaster(cleared);
+  const out = applyRepair(img, r, fill, background);
   const tx = r.x + Math.round(dx);
   const ty = r.y + Math.round(dy);
   for (let y = 0; y < r.h; y += 1) {

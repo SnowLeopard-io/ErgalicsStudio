@@ -1,7 +1,7 @@
 // ==========================================================================
 // In-app color picker for the raster image editor.
 //
-// Native <input type="color"> opens an OS popover that does not reliably
+// Native color pickers open an OS popover that does not reliably
 // dismiss on outside clicks inside the embedded workbench pane. This popover
 // is rendered in a portal so it cannot be clipped by the scrolling inspector,
 // and closes on outside pointerdown, Escape, or a second click on the swatch.
