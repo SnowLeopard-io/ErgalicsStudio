@@ -34,6 +34,18 @@
   position: relative;
 }
 
+.block-workbench-right {
+  width: 264px;
+  flex: 0 0 264px;
+  min-width: 0;
+  border-left: 1px solid var(--color-border);
+  background: var(--color-bg-secondary);
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  overflow-y: auto;
+}
+
 /* ---- canvas ---- */
 
 .block-canvas {
@@ -2294,6 +2306,17 @@
   overflow-y: auto;
 }
 
+/* `.right-panel:has(.rp-flow-params)` zeroes padding, so the sticky heading's
+   negative margin would pull it out of view — pin it as a normal pane header. */
+.rp-flow-params > .panel-heading {
+  position: static;
+  flex: none;
+  top: auto;
+  margin: 0;
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--color-border);
+}
+
 /* Surface toolbar portaled in from the code / block canvas: drop the floating
    card chrome so it reads as sidebar instrument row, not a panel over a canvas. */
 .rp-surface-toolbar {
@@ -2374,4 +2397,456 @@
   height: 260px;
   overflow: hidden;
   pointer-events: none;
+}
+
+/* ---- standalone pipeline workbench (Flow canvas + core/pipeline) ---- */
+
+.tool-content:has(> .pipe-wb) {
+  height: 100%;
+  min-height: 0;
+}
+
+.pipe-wb {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+  animation: fade-up 0.28s var(--ease-out) both;
+}
+
+/* Canvas action bar: save / open / data / run live directly above the canvas. */
+.pipe-wb-canvas-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 9px 12px;
+  border-bottom: 1px solid var(--color-border);
+  background: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--color-bg-elevated) 45%, var(--color-bg-secondary)),
+    var(--color-bg-secondary)
+  );
+}
+
+.pipe-wb-canvas-bar-group {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.pipe-wb-canvas-bar-group + .pipe-wb-canvas-bar-group {
+  padding-left: 10px;
+  border-left: 1px solid var(--color-border);
+}
+
+.pipe-wb-canvas-bar .btn,
+.pipe-wb-example-trigger {
+  white-space: nowrap;
+  transition: transform var(--transition-fast), box-shadow var(--transition-fast),
+    background var(--transition-fast), border-color var(--transition-fast);
+}
+
+.pipe-wb-canvas-bar .btn:hover:not(:disabled),
+.pipe-wb-example-trigger:hover:not(:disabled) {
+  transform: translateY(-1px);
+}
+
+.pipe-wb-canvas-bar .btn:active:not(:disabled),
+.pipe-wb-example-trigger:active:not(:disabled) {
+  transform: translateY(0) scale(0.98);
+}
+
+.pipe-wb-data-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 260px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  padding: 4px 9px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  background: var(--color-bg-elevated);
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-xs);
+  transition: color var(--transition-fast), border-color var(--transition-fast),
+    background var(--transition-fast);
+}
+
+.pipe-wb-data-chip::before {
+  content: '';
+  flex: none;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--color-text-tertiary);
+}
+
+.pipe-wb-data-chip.chosen {
+  color: var(--color-accent);
+  border-color: color-mix(in srgb, var(--color-accent) 45%, var(--color-border));
+  background: color-mix(in srgb, var(--color-accent) 8%, var(--color-bg-elevated));
+}
+
+.pipe-wb-data-chip.chosen::before {
+  background: var(--color-accent);
+  animation: status-pulse 2.4s var(--ease-out) 1;
+}
+
+.pipe-wb-example-trigger {
+  margin-left: auto;
+}
+
+/* Tool-page buttons get a heavy outline on :focus-visible; the dropdown
+   trigger keeps focus after the menu closes, so use the global focus ring. */
+.tool-content .pipe-wb-example-trigger:focus-visible,
+.pipe-wb-canvas-bar .pipe-wb-example-trigger:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
+}
+
+.pipe-wb-example-menu {
+  min-width: 320px;
+  max-width: 400px;
+}
+
+.pipe-wb-example-menu .menu-item {
+  animation: menu-item-in 0.2s var(--ease-out) both;
+}
+
+.pipe-wb-example-menu .menu-item:nth-child(2) { animation-delay: 0.02s; }
+.pipe-wb-example-menu .menu-item:nth-child(3) { animation-delay: 0.04s; }
+.pipe-wb-example-menu .menu-item:nth-child(4) { animation-delay: 0.06s; }
+.pipe-wb-example-menu .menu-item:nth-child(5) { animation-delay: 0.08s; }
+.pipe-wb-example-menu .menu-item:nth-child(6) { animation-delay: 0.1s; }
+.pipe-wb-example-menu .menu-item:nth-child(n + 7) { animation-delay: 0.12s; }
+
+.pipe-wb-body {
+  flex: 1;
+  min-height: 0;
+}
+
+/* Global right-panel host (workbench embedded mode) and standalone fallback. */
+.rp-pipeline-panel,
+.pipe-wb-inline-panel,
+.pipe-wb-inspector {
+  flex: 1 1 auto;
+  min-height: 0;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  overflow-y: auto;
+}
+
+.pipe-wb-blank-hint {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  text-align: center;
+  font-size: var(--font-size-sm);
+  color: var(--color-text-tertiary);
+  pointer-events: none;
+  animation: view-fade-in 0.42s var(--ease-out) both;
+}
+
+.pipe-wb-blank-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  max-width: 340px;
+  padding: 26px 30px;
+  border: 1px dashed var(--color-border);
+  border-radius: var(--radius-lg);
+  background: color-mix(in srgb, var(--color-bg-elevated) 55%, transparent);
+  line-height: 1.6;
+}
+
+.pipe-wb-blank-glyph {
+  display: grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-bg-secondary);
+  color: var(--color-accent);
+  font-size: 22px;
+  animation: icon-pop 0.5s var(--ease-spring) 0.1s both;
+}
+
+.pipe-wb-status {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 30px;
+  padding: 6px 12px;
+  border-top: 1px solid var(--color-border);
+  background: var(--color-bg-secondary);
+  font-size: var(--font-size-xs);
+  color: var(--color-text-secondary);
+  overflow: hidden;
+  white-space: nowrap;
+}
+
+.pipe-wb-status-count {
+  flex-shrink: 0;
+  padding: 2px 8px;
+  border-radius: var(--radius-sm);
+  background: var(--color-bg-elevated);
+  color: var(--color-text-secondary);
+}
+
+.pipe-wb-status > span:not(.pipe-wb-status-count) {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  animation: fade-up 0.22s var(--ease-out) both;
+}
+
+.pipe-wb-warn {
+  color: var(--color-warning);
+}
+
+/* Run results: a distinct docked panel, not part of the canvas surface. */
+.pipe-wb-results {
+  flex: 0 0 auto;
+  max-height: 46%;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  border-top: 1px solid var(--color-border);
+  background: var(--color-bg-secondary);
+  box-shadow: 0 -4px 12px rgba(0, 0, 0, 0.16);
+  animation: fade-up 0.26s var(--ease-out) both;
+}
+
+.pipe-wb-results.collapsed {
+  max-height: none;
+  overflow: visible;
+}
+
+.pipe-wb-results-head {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 12px;
+  background: var(--color-bg-secondary);
+  border-bottom: 1px solid var(--color-border);
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-xs);
+  font-weight: 600;
+  letter-spacing: 0.03em;
+}
+
+.pipe-wb-results-body {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 10px 12px;
+  animation: details-reveal 0.24s var(--ease-out) both;
+}
+
+.pipe-run-card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px 14px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-bg-elevated);
+  box-shadow: var(--shadow-1);
+  font-size: var(--font-size-sm);
+  animation: card-in 0.3s var(--ease-spring) both;
+}
+
+.pipe-run-head {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.pipe-run-verdict {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 9px;
+  border-radius: var(--radius-sm);
+  font-weight: 600;
+  font-size: var(--font-size-xs);
+  letter-spacing: 0.02em;
+}
+
+.pipe-run-verdict.ok {
+  color: var(--color-success);
+  background: color-mix(in srgb, var(--color-success) 14%, transparent);
+  animation: status-pulse 1.8s var(--ease-out) 1;
+}
+
+.pipe-run-verdict.fail {
+  color: var(--color-error);
+  background: color-mix(in srgb, var(--color-error) 14%, transparent);
+}
+
+.pipe-run-label {
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-xs);
+}
+
+.pipe-run-mono {
+  font-family: var(--font-mono);
+  font-size: var(--font-size-xs);
+  color: var(--color-text-secondary);
+  word-break: break-all;
+}
+
+.pipe-run-fingerprint {
+  padding: 2px 6px;
+  border-radius: var(--radius-sm);
+  background: var(--color-bg-secondary);
+}
+
+.pipe-run-duration {
+  margin-left: auto;
+  color: var(--color-text-tertiary);
+  font-size: var(--font-size-xs);
+}
+
+.pipe-run-replay {
+  color: var(--color-success);
+  font-size: var(--font-size-xs);
+}
+
+.pipe-run-failures {
+  margin: 0;
+  padding-left: 18px;
+  color: var(--color-error);
+  font-size: var(--font-size-xs);
+  line-height: 1.6;
+}
+
+.pipe-run-reason {
+  padding-left: 12px;
+}
+
+.pipe-run-section {
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-xs);
+  font-weight: 600;
+  letter-spacing: 0.03em;
+}
+
+.pipe-run-artifacts {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
+  gap: 8px;
+}
+
+.pipe-run-artifact {
+  padding: 8px 10px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  background: var(--color-bg-secondary);
+  transition: transform var(--transition-fast), border-color var(--transition-fast),
+    box-shadow var(--transition-fast);
+  animation: card-in 0.26s var(--ease-spring) both;
+}
+
+.pipe-run-artifact:nth-child(2) { animation-delay: 0.03s; }
+.pipe-run-artifact:nth-child(3) { animation-delay: 0.06s; }
+.pipe-run-artifact:nth-child(4) { animation-delay: 0.09s; }
+.pipe-run-artifact:nth-child(n + 5) { animation-delay: 0.12s; }
+
+.pipe-run-artifact:hover {
+  transform: translateY(-2px);
+  border-color: color-mix(in srgb, var(--color-accent) 40%, var(--color-border));
+  box-shadow: var(--shadow-1);
+}
+
+.pipe-run-artifact-key {
+  font-weight: 600;
+  font-size: var(--font-size-sm);
+}
+
+.pipe-run-artifact .pipe-run-mono {
+  margin-top: 4px;
+}
+
+.pipe-run-exported {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.pipe-run-files {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 8px 10px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  background: var(--color-bg-secondary);
+}
+
+.pipe-run-files code {
+  font-family: var(--font-mono);
+  font-size: var(--font-size-xs);
+  color: var(--color-success);
+  word-break: break-all;
+}
+
+.pipe-run-sweep {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.pipe-run-sweep-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+  padding: 4px 8px;
+  border-radius: var(--radius-sm);
+  background: var(--color-bg-secondary);
+}
+
+.pipe-run-ok {
+  color: var(--color-success);
+}
+
+.pipe-run-fail-text {
+  color: var(--color-error);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pipe-wb,
+  .pipe-wb-blank-hint,
+  .pipe-wb-blank-glyph,
+  .pipe-wb-status > span:not(.pipe-wb-status-count),
+  .pipe-wb-results,
+  .pipe-wb-results-body,
+  .pipe-wb-example-menu .menu-item,
+  .pipe-wb-data-chip.chosen::before,
+  .pipe-run-card,
+  .pipe-run-artifact,
+  .pipe-run-verdict.ok {
+    animation: none !important;
+  }
+
+  .pipe-wb-canvas-bar .btn,
+  .pipe-wb-example-trigger,
+  .pipe-run-artifact {
+    transition: none !important;
+  }
 }

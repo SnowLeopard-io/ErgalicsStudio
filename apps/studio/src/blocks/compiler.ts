@@ -216,6 +216,18 @@ function validateConnection(
     return;
   }
 
+  if (fromPort.artifactKind && toPort.artifactKind && fromPort.artifactKind !== toPort.artifactKind) {
+    diagnostics.push({
+      severity: 'error',
+      code: 'artifact_kind_mismatch',
+      message: `cannot connect ${fromPort.artifactKind} output to ${toPort.artifactKind} input`,
+      nodeId: conn.to.nodeId,
+      portId: conn.to.portId,
+    });
+    inputs.get(conn.to.nodeId)![conn.to.portId] = conn.from.nodeId;
+    return;
+  }
+
   const nodeInputs = inputs.get(conn.to.nodeId)!;
   if (nodeInputs[conn.to.portId]) {
     diagnostics.push({

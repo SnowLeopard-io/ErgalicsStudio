@@ -203,7 +203,8 @@ export function TopBar() {
           <Button unstyled className="cluster-btn" data-tour="examples" onClick={openDialog('data')}>
             <ToolIcon kind="analysis" size={15} /> {t('workbench.example.title')}
           </Button>
-          <Button unstyled className="cluster-btn" title={t('workbench.pipelines.title')} onClick={openDialog('pipelines')}>
+          <Button unstyled className="cluster-btn" title={t('workbench.pipelines.title')}
+            onClick={() => openToolEmbedded(navigate, 'pipeline', location.pathname)}>
             <SplitIcon size={15} /> {t('workbench.pipelines.title')}
           </Button>
         </div>

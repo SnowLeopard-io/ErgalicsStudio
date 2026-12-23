@@ -7,7 +7,6 @@ import { NamePromptDialog } from './dialogs/NamePromptDialog';
 import { DataDialog } from './DataDialog';
 import { DataFilePickerModal } from '@/components/DataFilePickerModal';
 import { PerfDialog } from './PerfDialog';
-import { PipelineDialog } from './dialogs/PipelineDialog';
 
 /** Every dialog the TopBar can open. Only one is ever open at a time, so the
  *  individual booleans collapse into this single key. Research/lab tools are
@@ -18,7 +17,6 @@ export type TopBarDialogKey =
   | 'data'
   | 'files'
   | 'perf'
-  | 'pipelines'
   | 'new'
   | 'rename'
   | 'clone'
@@ -113,7 +111,6 @@ export function TopBarDialogs({ dialog, onClose }: TopBarDialogsProps) {
       <DataDialog open={dialog === 'data'} onClose={onClose} />
       <DataFilePickerModal open={dialog === 'files'} mode="manage" onClose={onClose} />
       <PerfDialog open={dialog === 'perf'} onClose={onClose} />
-      <PipelineDialog open={dialog === 'pipelines'} onClose={onClose} />
     </>
   );
 }

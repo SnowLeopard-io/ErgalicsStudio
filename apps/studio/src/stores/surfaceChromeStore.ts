@@ -16,9 +16,14 @@ interface SurfaceChromeState {
   /** Sidebar container the surface toolbar portals into; null when closed. */
   host: HTMLElement | null;
   setHost: (host: HTMLElement | null) => void;
+  /** Sidebar container for the pipeline node inspector / actions. */
+  pipelineHost: HTMLElement | null;
+  setPipelineHost: (host: HTMLElement | null) => void;
 }
 
 export const useSurfaceChrome = create<SurfaceChromeState>((set) => ({
   host: null,
   setHost: (host) => set({ host }),
+  pipelineHost: null,
+  setPipelineHost: (pipelineHost) => set({ pipelineHost }),
 }));

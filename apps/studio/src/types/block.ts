@@ -5,6 +5,7 @@
 // See block-system-design.md §1.2 and appendix A for the finalized model.
 // ==========================================================================
 
+import type { ArtifactKind } from '@ergalics/plugin-sdk/types';
 import type { BlockExecutor, ControlKind } from './dag';
 
 export type PortType = 'data' | 'param' | 'render' | 'control';
@@ -18,6 +19,8 @@ export interface PortDef {
   type: PortType;
   /** Present only on `data` ports. */
   dataType?: DataType;
+  /** ResearchArtifact kind for pipeline-backed blocks; checked at compile time. */
+  artifactKind?: ArtifactKind;
   required: boolean;
 }
 

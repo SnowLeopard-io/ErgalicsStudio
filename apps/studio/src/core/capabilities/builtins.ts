@@ -149,6 +149,9 @@ export const SUITE_CAPABILITIES: CapabilityDescriptor[] =
   suite('figures', () => import('@/pages/figures/FigureStudioPage'), {
     icon: 'figures', titleKey: 'figure.title', group: 'data', requireProject: true,
   }),
+  suite('pipeline', () => import('@/pages/labs/PipelineWorkbenchPage'), {
+    icon: 'lineage', titleKey: 'tool.pipeline.title', group: 'data',
+  }),
   suite('analysis', () => import('@/pages/labs/AnalysisPage'), {
     icon: 'analysis', titleKey: 'analysis.title', group: 'data', inGrid: false,
   }),

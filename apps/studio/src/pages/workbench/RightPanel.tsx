@@ -390,6 +390,9 @@ export function RightPanel() {
   );
   /** Stable ref setter for the surface-toolbar portal host (see SurfaceToolbar). */
   const setToolbarHost = useSurfaceChrome((s) => s.setHost);
+  /** Pipeline tool hosts its node inspector / actions in this global sidebar. */
+  const setPipelineHost = useSurfaceChrome((s) => s.setPipelineHost);
+  const pipelineActive = embeddedToolId === 'pipeline' && activeTabKey === 'tool:pipeline';
   /** 展开入场已结束：panel-wrap-opening 的 overflow:hidden 会裁剪挂在外缘
    *  的收起按钮，动画结束后必须摘掉该类（与 Sidebar 同一套计时兜底）。 */
   const [entered, setEntered] = useState(false);
@@ -542,16 +545,21 @@ export function RightPanel() {
         onPointerUp={resize.onPointerUp}
         onDoubleClick={resize.onDoubleClick}
       />
-      {surfaceActive && !flowActive && <Button unstyled
+      {(surfaceActive && !flowActive) || pipelineActive ? <Button unstyled
         className="panel-collapse-btn panel-collapse-left"
         aria-label={t('ux.panel.collapse_right')}
         title={t('ux.panel.collapse_right')}
         onClick={handleCollapse}
       >
         <ChevronRightIcon size={12} />
-      </Button>}
+      </Button> : null}
       <aside className="right-panel">
-      {flowActive ? (
+      {pipelineActive ? (
+        <div className="rp-flow-params">
+          <PanelHeading side="right" title={t('workbench.right.params')} onCollapse={handleCollapse} />
+          <div className="rp-pipeline-panel" ref={setPipelineHost} />
+        </div>
+      ) : flowActive ? (
         <div className="rp-flow-params">
           <PanelHeading side="right" title={t('workbench.right.params')} onCollapse={handleCollapse} />
           <ParamEditor />

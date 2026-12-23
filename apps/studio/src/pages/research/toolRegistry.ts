@@ -103,5 +103,8 @@ export function openToolEmbedded(
   const app = useAppStore.getState();
   app.setMode('standard');
   app.setEmbeddedTool(id);
+  // The pipeline editor hosts its node inspector / actions in the global
+  // right sidebar; make sure it is visible when entering the tool.
+  if (id === 'pipeline') app.setRightPanelOpen(true);
   if (pathname !== '/workbench') navigate('/workbench');
 }

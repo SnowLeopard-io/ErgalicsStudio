@@ -12,6 +12,7 @@ import { Suspense, useEffect, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { ToolShell, ToolSkeleton } from '@/components/ToolShell';
 import { EmptyProject, EmptyState } from '@/components/EmptyState';
+import { ErrorBoundary } from '@/components/ErrorBoundary';
 import { useProjectStore, getLastOpenedProjectId } from '@/stores/projectStore';
 import { useSettingsStore } from '@/stores/settingsStore';
 import { useT } from '@/i18n';
@@ -97,7 +98,9 @@ export default function StudioToolPage() {
           <EmptyProject />
         </ToolShell>
       ) : (
-        <Page />
+        <ErrorBoundary key={toolId}>
+          <Page />
+        </ErrorBoundary>
       )}
     </Suspense>
   );

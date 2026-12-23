@@ -6,6 +6,7 @@ import { useProjectStore } from '@/stores/projectStore';
 import { usePluginStore, rerenderActivePlugin } from '@/stores/pluginStore';
 import { getTool } from '@/pages/research/toolRegistry';
 import { EmptyProject } from '@/components/EmptyState';
+import { ErrorBoundary } from '@/components/ErrorBoundary';
 import { ToolShell } from '@/components/ToolShell';
 import { DownloadIcon, MaximizeIcon, MinimizeIcon } from '@/components/icons';
 import { dataUrlToBlob } from '@ergalics/plugin-sdk/tools';
@@ -50,7 +51,11 @@ export function EmbeddedToolView({ toolId }: { toolId: string }) {
             </div>
           }
         >
-          <Page />
+          {/* A broken tool module stays inside its own tab pane: the sidebar,
+              other tabs, right panel and status bar must keep running. */}
+          <ErrorBoundary key={toolId}>
+            <Page />
+          </ErrorBoundary>
         </Suspense>
       </div>
     </div>

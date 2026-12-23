@@ -102,6 +102,9 @@ function AppShell() {
             the `.route-stage` fade/settle entrance. `loc` is passed through
             so the matched route matches the keyed stage exactly. */}
         <div key={loc.pathname} className="route-stage">
+          {/* Keep a failed lazy route inside the stage; banners, toasts and
+              shell chrome outside the boundary stay alive. */}
+          <ErrorBoundary>
           <Routes location={loc}>
             <Route path="/" element={<WelcomePage />} />
             <Route path="/workbench" element={<WorkbenchPage />} />
@@ -117,6 +120,7 @@ function AppShell() {
             <Route path="/share/:payload" element={<ShareLinkPage />} />
             <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>
+          </ErrorBoundary>
         </div>
       </Suspense>
     </>

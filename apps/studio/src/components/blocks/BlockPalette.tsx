@@ -10,6 +10,7 @@ import { memo } from 'react';
 import { td, useLocale } from '@/i18n';
 import { useGraphStore } from './graphStore';
 import { BLOCK_CATEGORIES, blockRegistry } from '@/blocks/registry';
+import { PIPELINE_BLOCK_PREFIX } from '@/editor/flow/pipelineAdapter';
 import { blockDescription, blockName } from '@/blocks/l10n';
 import { screenToWorld } from './geometry';
 import type { BlockCategory } from '@/types/block';
@@ -27,7 +28,12 @@ const CATEGORY_LABEL_KEYS: Record<BlockCategory, string> = {
   utility: 'blocks.category.utility',
 };
 
-function BlockPaletteImpl() {
+interface BlockPaletteProps {
+  /** Show only pipeline-backed blocks (used by the standalone pipeline workbench). */
+  pipelineOnly?: boolean;
+}
+
+function BlockPaletteImpl({ pipelineOnly = false }: BlockPaletteProps) {
   const { locale } = useLocale();
   const store = useGraphStore();
   // Subscribe to nothing else: the palette used to select `viewport` and
@@ -51,7 +57,10 @@ function BlockPaletteImpl() {
   return (
     <div className="block-palette">
       {BLOCK_CATEGORIES.map((cat) => {
-        const blocks = blockRegistry.listByCategory(cat);
+        const blocks = blockRegistry.listByCategory(cat).filter((meta) =>
+          pipelineOnly
+            ? meta.id.startsWith(PIPELINE_BLOCK_PREFIX)
+            : !meta.id.startsWith(PIPELINE_BLOCK_PREFIX));
         if (blocks.length === 0) return null;
         return (
           <div key={cat} className="block-palette-category">
