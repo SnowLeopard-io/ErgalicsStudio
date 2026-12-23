@@ -28,6 +28,7 @@ import {
   vfsBasename as basename,
 } from '@/core/vfs/path';
 import type { VfsEntry } from '@/core/vfs';
+import { getTrashRoot, trashEntry } from '@/core/recycleBin';
 import { codeLanguageForFile } from '@/components/editor/fileEditors/shared';
 import { editorStoreOpenInMode } from '@/components/editor/fileEditors/openInMode';
 import { dragGhost, hideNativeDragImage } from '@/components/editor/DragGhost';
@@ -456,7 +457,7 @@ export function FileExplorer() {
     const adapter = getVfs();
     const repoPath = getProjectRepoPath(project);
     try {
-      await adapter.deleteEntry(repoPath, entry.path, entry.isDir);
+      await trashEntry(adapter, repoPath, getTrashRoot(project.id), entry);
       closeTab(fileTabKey(entry.path));
       closeTab(editorTabKey(entry.path));
       // Every tab kind that points at a file must go with it: code / flow /
@@ -491,7 +492,7 @@ export function FileExplorer() {
           .project?.data.files.find((f) => f.name === name);
         if (match) useProjectStore.getState().removeDataFile(match.id);
       }
-      notify('success', t('workbench.explorer.deleted_hint'));
+      notify('success', t('workbench.explorer.trashed_hint', { path: entry.path }));
     } catch {
       notify('error', t('workbench.explorer.op_failed'));
     }

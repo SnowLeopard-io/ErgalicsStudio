@@ -82,7 +82,7 @@ const DEFAULT_PERF: PerfMetrics = {
 };
 
 /** Which view the standard-mode sidebar shows (driven by the activity bar). */
-export type SidebarView = 'files' | 'search' | 'plugins' | 'git' | 'timeline' | 'tools' | 'research' | 'industrial';
+export type SidebarView = 'files' | 'search' | 'plugins' | 'git' | 'timeline' | 'tools' | 'research' | 'industrial' | 'trash';
 
 /** Kind of the central file preview — decides which view CentralArea renders. */
 export type FilePreviewKind =

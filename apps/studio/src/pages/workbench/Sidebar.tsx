@@ -20,6 +20,7 @@ import { EmptyState } from '@/components/EmptyState';
 import { FileExplorer } from '@/pages/workbench/FileExplorer';
 import { SearchPanel } from '@/pages/workbench/SearchPanel';
 import { TimelinePanel } from '@/pages/workbench/TimelinePanel';
+import { RecycleBinPanel } from '@/pages/workbench/RecycleBinPanel';
 import { PanelHeading } from './PanelHeading';
 import { PLUGIN_DISCIPLINES, disciplineOf } from '@/core/plugin-host/pack-registry';
 import type { PluginRegistryEntry } from '@ergalics/plugin-sdk';
@@ -28,6 +29,9 @@ import { useAppStore } from '@/stores/appStore';
 import { GRID_GROUPS, INDUSTRIAL_GROUPS, INDUSTRIAL_TOOLS, RESEARCH_TOOLS, openToolEmbedded } from '@/pages/research/toolRegistry';
 import { getVisibleTools } from '@ergalics/plugin-sdk/types';
 import { getRecentSnapshot, subscribeRecent } from '@/core/recentTools';
+
+/** Views whose heading comes straight from the activity-bar i18n key. */
+const TITLED_VIEWS = new Set<string>(['research', 'industrial', 'tools', 'timeline', 'trash']);
 
 /** Utility-toolkit entries shown in the sidebar tools view (activity bar). */
 const UTIL_TOOLS = RESEARCH_TOOLS.filter((tool) => tool.group === 'utils');
@@ -260,8 +264,7 @@ export function Sidebar() {
   // 收起态：侧栏本体不渲染，只在其原位置（中央区左侧）露一个窄的
   // 展开按钮，点击恢复展开。
   const heading = sidebarView === 'plugins' ? t('workbench.sidebar.plugins')
-    : sidebarView === 'research' || sidebarView === 'industrial' || sidebarView === 'tools' || sidebarView === 'timeline'
-      ? td(`workbench.activity.${sidebarView}`)
+    : TITLED_VIEWS.has(sidebarView) ? td(`workbench.activity.${sidebarView}`)
       : null;
 
   if (!sidebarOpen) {
@@ -315,6 +318,7 @@ export function Sidebar() {
       {/* 视图内容：活动栏（ActivityBar）决定显示哪一个。项目切换下拉
           位于顶部栏的项目名处。 */}
       {sidebarView === 'files' && <FileExplorer />}
+      {sidebarView === 'trash' && <RecycleBinPanel />}
 
       {sidebarView === 'search' && <SearchPanel />}
 

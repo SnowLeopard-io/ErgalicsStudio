@@ -11,7 +11,7 @@ import { Button } from '@ergalics/ui';
 import { useEffect, useState } from 'react';
 import { useT } from '@/i18n';
 import { useAppStore, type SidebarView } from '@/stores/appStore';
-import { FlaskIcon, FolderOpenIcon, LayersIcon, GitBranchIcon, SearchIcon, SettingsIcon, TerminalIcon, ToolboxIcon, ToolIcon, KeyboardIcon, ClockIcon } from '@/components/icons';
+import { FlaskIcon, FolderOpenIcon, LayersIcon, GitBranchIcon, SearchIcon, SettingsIcon, TerminalIcon, ToolboxIcon, ToolIcon, KeyboardIcon, ClockIcon, TrashIcon } from '@/components/icons';
 import { toggleTouchKeypad, KEYPAD_PINNED_EVENT } from '@/components/TouchKeypad';
 
 /** Industrial workbench entry glyph (factories are the domain's shorthand). */
@@ -51,6 +51,7 @@ export function ActivityBar() {
     { view: 'research', label: t('workbench.activity.research'), Icon: FlaskIcon },
     { view: 'industrial', label: t('workbench.activity.industrial'), Icon: IndustrialIcon },
     { view: 'tools', label: t('workbench.activity.tools'), Icon: ToolboxIcon },
+    { view: 'trash', label: t('workbench.activity.trash'), Icon: TrashIcon },
   ];
 
   return (

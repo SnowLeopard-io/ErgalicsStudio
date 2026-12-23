@@ -52,6 +52,7 @@ import { commitWorkingTree, generateCommitMessage } from '@/core/git/autoCommit'
 import type { AutoCommitType } from '@/core/git/autoCommit';
 import type { GitStatus, GitCommit, GitBranch, DiffResult } from '@/core/git/types';
 import { getVfs, seedStandardSkeleton, safeVfsRelPath } from '@/core/vfs';
+import { getTrashRoot } from '@/core/recycleBin';
 import type { RunRecord } from '@ergalics/plugin-sdk/types';
 
 // Re-exported for existing consumers (GitPanel).
@@ -877,9 +878,9 @@ export const useProjectStore = create<ProjectStore>((set, get) => ({
     // The LightningFS workspace tree (git object store, runs, figures) lives
     // outside IndexedDB project records — remove it too, or the deleted
     // project keeps occupying quota with no UI path to reclaim it.
-    await getVfs()
-      .deleteRoot(`/ergalics-projects/${id}`)
-      .catch(() => undefined);
+    for (const root of [`/ergalics-projects/${id}`, getTrashRoot(id)]) {
+      await getVfs().deleteRoot(root).catch(() => undefined);
+    }
     await get().loadRecent();
     if (get().project?.id === id) {
       projectSession += 1;
