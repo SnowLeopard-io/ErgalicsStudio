@@ -32,6 +32,8 @@ import {
 import { parseRawTabularText, serializeTabularRows } from '@/core/data-schema/column-mapper';
 import { compileTabularRowToZod } from '@/core/data-schema/json-to-zod';
 import { formatZodIssues } from '@/core/data-schema/error-l10n';
+import { summarizeDataQuality } from '@/core/data-schema/dataQuality';
+import { DataQualityBadge } from './DataQualityBadge';
 import { splitDelimitedLine } from '@ergalics/sci-kernels/io/delimited';
 import { downloadText } from '@ergalics/plugin-sdk/plot';
 import { useDataEditorStore, type DataEditorSession } from '@/stores/dataEditorStore';
@@ -164,16 +166,18 @@ export function TabularDataEditor({ session }: { session: DataEditorSession }) {
   // Incremental / full row validation (capped at 200 issues for fast UI).
   const validation = useMemo(() => {
     if (!schema || !rowZod) {
-      return { issues: [] as DataValidationIssue[], cellErrors: new Map<string, string>() };
+      return { issues: [] as DataValidationIssue[], cellErrors: new Map<string, string>(), quality: undefined };
     }
     const issues: DataValidationIssue[] = [];
     const cellErrors = new Map<string, string>();
+    const rowObjects: TabularRow[] = [];
     for (let r = 0; r < grid.rows.length; r += 1) {
       const rowArr = grid.rows[r]!;
       const rawObj: Record<string, string> = {};
       grid.columns.forEach((col, cIdx) => {
         rawObj[col] = rowArr[cIdx] ?? '';
       });
+      rowObjects.push(rawObj);
       const res = rowZod.safeParse(rawObj);
       if (!res.success) {
         const rowIssues = formatZodIssues(res.error.issues, {
@@ -199,7 +203,7 @@ export function TabularDataEditor({ session }: { session: DataEditorSession }) {
         message: t('dataEditor.requires_at_least_p0_rows_currently', { p0: schema.minRows, p1: grid.rows.length }),
       });
     }
-    return { issues, cellErrors };
+    return { issues, cellErrors, quality: summarizeDataQuality(rowObjects, schema) };
   }, [grid, schema, rowZod, locale]);
 
   const commitGrid = useCallback(
@@ -686,6 +690,7 @@ export function TabularDataEditor({ session }: { session: DataEditorSession }) {
               ✓ {t('dataEditor.valid')}
             </span>
           )}
+          <DataQualityBadge quality={validation.quality} />
         </div>
 
         <div className="pds-editor-actions">

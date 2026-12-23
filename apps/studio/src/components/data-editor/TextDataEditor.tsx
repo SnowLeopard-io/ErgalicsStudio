@@ -11,6 +11,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { t, useLocale } from '@/i18n';
 import type { DataValidationIssue } from '@ergalics/plugin-sdk/types';
 import { validatePluginDataText } from '@/core/data-schema/ingestion';
+import { DataQualityBadge } from './DataQualityBadge';
 import { downloadText } from '@ergalics/plugin-sdk/plot';
 import {
   buildSchemaTemplateText,
@@ -148,14 +149,15 @@ export function TextDataEditor({ session }: { session: DataEditorSession }) {
   }, [session.sessionKey, language]);
 
   // Live Zod validation against schema (fast for JSON/text).
-  const issues: DataValidationIssue[] = useMemo(() => {
-    if (!session.schema) return [];
-    const res = validatePluginDataText(text, session.schema, {
+  const validation = useMemo(() => {
+    if (!session.schema) return null;
+    return validatePluginDataText(text, session.schema, {
       fileName: session.fileName,
       locale,
     });
-    return res.status === 'invalid' ? res.issues : [];
   }, [text, session.schema, session.fileName, locale]);
+  const issues: DataValidationIssue[] = validation?.status === 'invalid' ? validation.issues : [];
+  const quality = validation?.status === 'ok' ? validation.quality : undefined;
 
   // 300ms debounced Live-Sync.
   useEffect(() => {
@@ -342,6 +344,7 @@ export function TextDataEditor({ session }: { session: DataEditorSession }) {
           ) : (
             <span className="pds-status-ok">✓ {t('dataEditor.valid_2')}</span>
           )}
+          <DataQualityBadge quality={quality} />
         </div>
 
         <div className="pds-editor-actions">
