@@ -433,6 +433,12 @@ export function ImageEditorPage() {
 
     const p = toImagePoint(e);
     const tolerance = (e.pointerType === 'touch' ? 18 : 8) / effectiveZoom;
+    const inSelection = (r: Rect | null) => !!r
+      && p.x >= r.x && p.x <= r.x + r.w
+      && p.y >= r.y && p.y <= r.y + r.h;
+
+    // Clicking empty canvas always dismisses an existing selection.
+    if (selection && !inSelection(selection)) setSelection(null);
 
     if (tool === 'clone' && (e.altKey || !cloneSourceRef.current)) {
       cloneSourceRef.current = p;
@@ -447,8 +453,7 @@ export function ImageEditorPage() {
         return;
       }
       setSelectedAnnotationId(null);
-      if (selection && p.x >= selection.x && p.x <= selection.x + selection.w
-        && p.y >= selection.y && p.y <= selection.y + selection.h) {
+      if (selection && inSelection(selection)) {
         dragRef.current = { kind: 'move-pixels', start: p, last: p, rect: selection };
         return;
       }
@@ -458,8 +463,7 @@ export function ImageEditorPage() {
     }
 
     if (tool === 'repair') {
-      if (selection && p.x >= selection.x && p.x <= selection.x + selection.w
-        && p.y >= selection.y && p.y <= selection.y + selection.h) {
+      if (selection && inSelection(selection)) {
         commitCommand({ kind: 'repair', rect: selection, method: fill, background: hexToRgb(background) });
         return;
       }
@@ -649,6 +653,10 @@ export function ImageEditorPage() {
       } else if (mod && e.key.toLowerCase() === 'y') {
         e.preventDefault();
         setState(redo);
+      } else if (e.key === 'Escape') {
+        setSelection(null);
+        setSelectedAnnotationId(null);
+        setDraftSelection(null);
       } else if (e.key === 'Delete' || e.key === 'Backspace') {
         if (selectedAnnotationId) { e.preventDefault(); deleteSelectedAnnotation(); }
         else if (selection) { e.preventDefault(); deleteSelection(); }
@@ -876,7 +884,16 @@ export function ImageEditorPage() {
               </label>
             </div>
             <div className="ie-hint">{hint}</div>
-            <div className="ie-viewport" ref={viewportRef}>
+            <div
+              className="ie-viewport"
+              ref={viewportRef}
+              onPointerDown={(e) => {
+                if (e.target === e.currentTarget) {
+                  setSelection(null);
+                  setSelectedAnnotationId(null);
+                }
+              }}
+            >
               <canvas
                 ref={canvasRef}
                 className="ie-canvas"
