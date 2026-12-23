@@ -67,13 +67,26 @@ export function drawAnnotations(
   }
 }
 
-export function drawSelection(ctx: CanvasRenderingContext2D, rect: Rect | null): void {
+/** Selection chrome is a UI overlay, not part of the exported image: keep
+ *  its stroke width and dash length constant in screen pixels so it stays
+ *  visible even when the raster is zoomed out to a few percent. */
+export function drawSelection(
+  ctx: CanvasRenderingContext2D,
+  rect: Rect | null,
+  zoom = 1,
+): void {
   if (!rect || !rect.w || !rect.h) return;
+  const k = 1 / Math.max(0.05, zoom);
   ctx.save();
-  ctx.strokeStyle = '#3b82f6';
-  ctx.lineWidth = 1.5;
-  ctx.setLineDash([5, 4]);
-  ctx.strokeRect(rect.x + 0.5, rect.y + 0.5, rect.w, rect.h);
+  ctx.fillStyle = 'rgba(59, 130, 246, 0.12)';
+  ctx.fillRect(rect.x, rect.y, rect.w, rect.h);
+  ctx.strokeStyle = 'rgba(0, 0, 0, 0.7)';
+  ctx.lineWidth = 3.5 * k;
+  ctx.strokeRect(rect.x, rect.y, rect.w, rect.h);
+  ctx.strokeStyle = '#38bdf8';
+  ctx.lineWidth = 1.8 * k;
+  ctx.setLineDash([6 * k, 4 * k]);
+  ctx.strokeRect(rect.x, rect.y, rect.w, rect.h);
   ctx.restore();
 }
 

@@ -58,6 +58,7 @@ import {
   drawAnnotations,
   drawSelection,
 } from './imageEditorCanvas';
+import { ColorField } from './imageEditorColor';
 
 type ToolId = ImageEditorToolId;
 type ExportFormat = ImageEditorExportFormat;
@@ -365,8 +366,8 @@ export function ImageEditorPage() {
       0, 0,
     );
     drawAnnotations(ctx, visibleAnnotations, selectedAnnotationId);
-    drawSelection(ctx, draftSelection ?? selection);
-  }, [displayRaster, visibleAnnotations, selectedAnnotationId, draftSelection, selection]);
+    drawSelection(ctx, draftSelection ?? selection, effectiveZoom);
+  }, [displayRaster, visibleAnnotations, selectedAnnotationId, draftSelection, selection, effectiveZoom]);
 
   const toImagePoint = (e: React.PointerEvent<HTMLCanvasElement>): Point => {
     const rect = e.currentTarget.getBoundingClientRect();
@@ -765,7 +766,9 @@ export function ImageEditorPage() {
         hidden
         onChange={(e) => { void openLocal(e.target.files?.[0]); e.target.value = ''; }}
       />
-      <PageHead toolId="image-editor">{sourceName}</PageHead>
+      <PageHead toolId="image-editor">
+        <span className="ie-source-name" title={sourceName}>{sourceName}</span>
+      </PageHead>
 
       {showWorkspacePicker && (
         <div className="ie-workspace-picker">
@@ -905,9 +908,7 @@ export function ImageEditorPage() {
                   <div className="ie-group">
                     <div className="ie-group-title">{tt('ie.params.color')}</div>
                     <div className="ie-color-row">
-                      <input type="color" value={rgbToHex(hexToRgb(color))}
-                        onChange={(e) => setColor(e.target.value)} />
-                      <span className="ie-meta">{color}</span>
+                      <ColorField value={rgbToHex(hexToRgb(color))} onChange={setColor} />
                     </div>
                     {isAnnotationTool && (
                       <label className="ie-field">
@@ -945,9 +946,10 @@ export function ImageEditorPage() {
                       <option value="background">{tt('ie.params.fill.background')}</option>
                       <option value="shift">{tt('ie.params.fill.shift')}</option>
                     </Select>
-                    <label className="ie-field">{tt('ie.params.background')}
-                      <input type="color" value={background} onChange={(e) => setBackground(e.target.value)} />
-                    </label>
+                    <div className="ie-field">
+                      <span>{tt('ie.params.background')}</span>
+                      <ColorField value={background} onChange={setBackground} />
+                    </div>
                     {selection && <p className="ie-meta">
                       {tt('ie.selection')}: {selection.x},{selection.y} {selection.w}×{selection.h}
                     </p>}
