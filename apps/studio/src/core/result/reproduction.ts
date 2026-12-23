@@ -85,6 +85,7 @@ export function reproduceResult(
       display: String(Number(value.toPrecision(12))),
       severity: 'ok',
       ...(m.unit ? { unit: m.unit } : {}),
+      ...(m.methodology ? { methodology: m.methodology } : {}),
       formula: m.formula,
     };
   });

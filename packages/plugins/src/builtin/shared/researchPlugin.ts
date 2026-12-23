@@ -511,7 +511,9 @@ function templateRows(spec: ResearchSpec, minRows: number): Array<Record<string,
 /** Build a manifest with research metadata, handoff contracts and a data schema. */
 export function manifestFor(spec: ResearchSpec): PluginManifest {
   const properties: Record<string, ErgalicsJsonSchema> = {};
+  const units: Record<string, string> = { ...(spec.units ?? {}) };
   for (const c of spec.columns) {
+    if (c.unit && !units[c.name]) units[c.name] = c.unit;
     properties[c.name] = {
       type: 'number',
       title: c.en,
@@ -538,7 +540,7 @@ export function manifestFor(spec: ResearchSpec): PluginManifest {
       tier: spec.tier ?? 'research',
       reproducible: true,
       benchmarks: spec.benchmarks ?? [],
-      units: spec.units,
+      units: Object.keys(units).length > 0 ? units : undefined,
       notes: spec.notesEn,
       notesI18n: { 'zh-CN': spec.notesZh, 'en-US': spec.notesEn },
     },
