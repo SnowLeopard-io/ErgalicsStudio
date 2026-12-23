@@ -10,12 +10,14 @@ import { tl } from '@/i18n';
 
 import { parseJsonText } from '@/core/validation/parse';
 import type {
+  DataQualitySummary,
   DataSourceOrigin,
   DataValidationIssue,
   PluginDataSchema,
   TabularRow,
   ValidatedDataPayload,
 } from '@ergalics/plugin-sdk/types';
+import { summarizeDataQuality } from './dataQuality';
 import type { Plugin } from '@ergalics/plugin-sdk';
 import {
   applyColumnMapping,
@@ -53,6 +55,8 @@ export type ValidationPipelineResult<T = unknown> =
       skippedRows: number;
       mapping?: Record<string, string>;
       autoMappedNonExact?: boolean;
+      /** Deterministic quality diagnostics for tabular imports. */
+      quality?: DataQualitySummary;
     }
   | {
       status: 'needs_mapping';
@@ -381,6 +385,7 @@ export function validatePluginDataText(
   const normalizedCsv = serializeTabularRows(validRows, schema, exportFmt);
   const mime = exportFmt === 'tsv' ? 'text/tab-separated-values' : 'text/csv';
   const file = new File([normalizedCsv], fileName, { type: mime });
+  const quality = summarizeDataQuality(validRows, schema);
 
   return {
     status: 'ok',
@@ -388,11 +393,13 @@ export function validatePluginDataText(
     skippedRows,
     mapping: effectiveMapping,
     autoMappedNonExact: !opts.columnMapping && !suggestion.isExactHeaderMatch,
+    quality,
     payload: {
       schemaId: schema.id,
       kind: 'tabular',
       data: validRows,
       file,
+      quality,
       source: {
         origin,
         ...(opts.fileId ? { fileId: opts.fileId } : {}),

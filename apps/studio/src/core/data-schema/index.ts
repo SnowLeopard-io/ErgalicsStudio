@@ -10,3 +10,4 @@ export * from './error-l10n';
 export * from './column-mapper';
 export * from './profile-cache';
 export * from './ingestion';
+export * from './dataQuality';

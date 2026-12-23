@@ -212,6 +212,39 @@ export type DataSourceOrigin =
   | 'online-editor'
   | 'example';
 
+/** Per-column diagnostics from the shared data-quality gate. */
+export interface DataQualityColumn {
+  name: string;
+  missing: number;
+  unique: number;
+  constant: boolean;
+  nonFinite: number;
+  unit?: string;
+  role?: string;
+}
+
+export interface DataQualityWarning {
+  code:
+    | 'quality.missing_values'
+    | 'quality.constant_column'
+    | 'quality.duplicate_rows'
+    | 'quality.non_finite'
+    | 'quality.missing_unit';
+  severity: 'info' | 'warning';
+  column?: string;
+  count?: number;
+}
+
+/** Structured quality summary emitted for every validated tabular import. */
+export interface DataQualitySummary {
+  rows: number;
+  columns: number;
+  missingCells: number;
+  duplicateRows: number;
+  columnsDetail: DataQualityColumn[];
+  warnings: DataQualityWarning[];
+}
+
 /** Structured payload passed to `Plugin.loadValidatedData`. */
 export interface ValidatedDataPayload<T = unknown> {
   schemaId: string;
@@ -220,6 +253,8 @@ export interface ValidatedDataPayload<T = unknown> {
   data: T;
   /** Normalized File representation for backwards-compatible `loadData(file)`. */
   file: File;
+  /** Present for tabular imports; plugins surface it instead of silently ignoring dirty data. */
+  quality?: DataQualitySummary;
   source: {
     origin: DataSourceOrigin;
     fileId?: string;
