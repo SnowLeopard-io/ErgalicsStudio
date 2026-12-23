@@ -286,7 +286,7 @@ export type ScientificFormat =
   | 'hdf5' | 'h5ad' | 'parquet' | 'fits' | 'netcdf' | 'zarr'
   | 'mzml' | 'nwb'
   | 'fasta' | 'fastq' | 'newick' | 'jcamp' | 'edf' | 'gff' | 'cif'
-  | 'stl' | 'obj' | 'gltf' | 'las';
+  | 'stl' | 'obj' | 'gltf' | 'las' | 'geotiff' | 'shapefile';
 
 const SCIENTIFIC_MAGIC: { bytes: number[]; format: ScientificFormat }[] = [
   // HDF5 family: HDF5, h5ad (single-cell), MAT v7.3 — all HDF5 containers.
@@ -302,6 +302,11 @@ const SCIENTIFIC_MAGIC: { bytes: number[]; format: ScientificFormat }[] = [
   { bytes: [0x45, 0x44, 0x46], format: 'edf' },
   // LAS LiDAR point clouds start with the ASCII signature "LASF".
   { bytes: [0x4c, 0x41, 0x53, 0x46], format: 'las' },
+  // TIFF / GeoTIFF byte-order + magic 42.
+  { bytes: [0x49, 0x49, 0x2a, 0x00], format: 'geotiff' },
+  { bytes: [0x4d, 0x4d, 0x00, 0x2a], format: 'geotiff' },
+  // ESRI Shapefile big-endian file code 9994.
+  { bytes: [0x00, 0x00, 0x27, 0x0a], format: 'shapefile' },
 ];
 
 const SCIENTIFIC_EXTENSIONS: Record<string, ScientificFormat> = {
@@ -345,6 +350,9 @@ const SCIENTIFIC_EXTENSIONS: Record<string, ScientificFormat> = {
   '.obj': 'obj',
   '.gltf': 'gltf',
   '.las': 'las',
+  '.tif': 'geotiff',
+  '.tiff': 'geotiff',
+  '.shp': 'shapefile',
 };
 
 /** Detect a scientific binary format from a file's leading bytes. */
