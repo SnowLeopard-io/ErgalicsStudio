@@ -846,3 +846,216 @@
   outline: 2px solid var(--color-accent);
   outline-offset: 2px;
 }
+
+/* Raster image editor: three-pane canvas workspace. */
+.ie-workspace-picker {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin-bottom: var(--space-3);
+}
+
+.ie-empty {
+  display: grid;
+  place-items: center;
+  min-height: 360px;
+  padding: var(--space-3);
+  border: 1px dashed var(--color-border);
+  border-radius: var(--radius-md);
+  color: var(--color-text-secondary);
+  background: var(--color-bg-secondary);
+}
+
+.ie-layout {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: 136px minmax(0, 1fr) 216px;
+  grid-template-rows: minmax(0, 1fr);
+  gap: var(--space-2);
+  align-items: start;
+}
+
+.ie-tool-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 4px;
+}
+
+.ie-tool-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+}
+
+.ie-tool-btn svg { flex: none; }
+
+.ie-tabs {
+  display: flex;
+  gap: 4px;
+  padding-bottom: 6px;
+  border-bottom: 1px solid var(--color-border);
+}
+
+.ie-sidebar,
+.ie-inspector {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding: var(--space-2);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-bg-secondary);
+}
+
+.ie-sidebar .btn,
+.ie-inspector .btn {
+  justify-content: flex-start;
+  text-align: left;
+}
+
+.ie-group {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.ie-group-title {
+  font-size: var(--font-size-xs);
+  font-weight: 600;
+  color: var(--color-text-tertiary);
+  letter-spacing: 0.04em;
+}
+
+.ie-center {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
+}
+
+.ie-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  padding: 8px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-bg-secondary);
+}
+
+.ie-spacer { flex: 1; }
+
+.ie-meta {
+  font-size: var(--font-size-xs);
+  color: var(--color-text-secondary);
+}
+
+.ie-inline-field {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: var(--font-size-xs);
+  color: var(--color-text-secondary);
+}
+
+.ie-inline-field input[type="range"] { width: 88px; }
+
+.ie-hint {
+  min-height: 18px;
+  font-size: var(--font-size-xs);
+  color: var(--color-accent-text);
+}
+
+.ie-viewport {
+  flex: 1;
+  display: flex;
+  min-height: 0;
+  overflow: auto;
+  padding: var(--space-3);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-bg-elevated);
+}
+
+.ie-canvas {
+  display: block;
+  flex: none;
+  margin: auto;
+  cursor: crosshair;
+  touch-action: none;
+  box-shadow: var(--shadow-1);
+}
+
+.ie-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: var(--font-size-xs);
+  color: var(--color-text-secondary);
+}
+
+.ie-field input[type="range"] { width: 100%; }
+
+.ie-color-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.ie-color-row input[type="color"],
+.ie-field input[type="color"] {
+  width: 36px;
+  height: 26px;
+  padding: 0;
+  border: 1px solid var(--color-border);
+  border-radius: 4px;
+  background: transparent;
+}
+
+.ie-check {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+/* Narrow / touch screens: horizontal tool rail, inspector below the canvas. */
+@media (max-width: 1100px) {
+  .ie-layout {
+    flex: none;
+    grid-template-columns: 1fr;
+    grid-template-rows: auto auto auto;
+  }
+  .ie-viewport { min-height: 60vh; }
+  .ie-sidebar {
+    flex-direction: row;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    padding: 6px;
+  }
+  .ie-sidebar .ie-group { flex: none; min-width: max-content; }
+  .ie-tool-grid { grid-template-columns: repeat(2, minmax(84px, 1fr)); }
+  .ie-inspector { width: 100%; }
+}
+
+@media (pointer: coarse) {
+  .ie-tool-btn,
+  .ie-toolbar .btn,
+  .ie-inspector .btn {
+    min-height: 44px;
+  }
+  .ie-tool-grid { grid-template-columns: 1fr; }
+  .ie-field input[type="range"],
+  .ie-inline-field input[type="range"] {
+    height: 28px;
+  }
+  .ie-color-row input[type="color"],
+  .ie-field input[type="color"] {
+    width: 44px;
+    height: 36px;
+  }
+}

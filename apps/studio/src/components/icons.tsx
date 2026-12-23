@@ -548,6 +548,7 @@ export type ToolIconKind =
   | 'base'
   | 'periodic'
   | 'worldclock'
+  | 'image-editor'
   | 'latex'
   | 'citation'
   | 'collab'
@@ -803,6 +804,14 @@ export function ToolIcon({ kind, ...rest }: IconProps & { kind: ToolIconKind }) 
           <circle cx="12" cy="12" r="8.5" />
           <path d="M12 3.5v17M3.5 12h17M5.5 7c2 1.6 11 1.6 13 0M5.5 17c2-1.6 11-1.6 13 0" />
           <path d="M12 12l2.5-2" />
+        </Svg>
+      );
+    case 'image-editor': // brush over a framed canvas
+      return (
+        <Svg {...rest}>
+          <rect x="3.5" y="4" width="17" height="16" rx="2" />
+          <path d="M14.5 7.5l3 3-5.5 5.5-3.5.5.5-3.5 5.5-5.5z" />
+          <path d="M6.5 17.5h3" />
         </Svg>
       );
     case 'latex': // document with a typeset formula

@@ -236,6 +236,10 @@ export const SUITE_CAPABILITIES: CapabilityDescriptor[] =
   suite('world-clock', () => import('@/pages/utils/WorldClockPage'), {
     icon: 'worldclock', titleKey: 'tool.world-clock.title', group: 'utils',
   }),
+  suite('image-editor', () => import('@/pages/utils/ImageEditorPage').then((m) => ({ default: m.ImageEditorPage })), {
+    icon: 'image-editor', titleKey: 'tool.image-editor.title',
+    descKey: 'tool.image-editor.desc', group: 'utils',
+  }),
   // ---- industrial workbench (P1): geometry → mesh → material → case →
   //      solve → post. Same registry, filtered by the `industrial` domain. ---
   suite('geometry-import', () => import('@/pages/industrial').then((m) => ({ default: m.GeometryPage })), {
