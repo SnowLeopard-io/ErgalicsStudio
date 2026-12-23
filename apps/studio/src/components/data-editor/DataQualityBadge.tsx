@@ -104,6 +104,13 @@ export function DataQualityBadge({ quality }: { quality?: DataQualitySummary }) 
               </li>
             ))}
             {hidden > 0 && <li className="pds-quality-more">{t('dataEditor.quality_more', { count: hidden })}</li>}
+            <li className="pds-quality-more">
+              {t('dataEditor.quality_route', {
+                route: scale.route,
+                tier: scale.tier,
+                max: scale.maxRecommendedRows,
+              })}
+            </li>
           </ul>
         </div>
       )}

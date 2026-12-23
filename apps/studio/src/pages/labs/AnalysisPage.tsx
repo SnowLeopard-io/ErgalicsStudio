@@ -25,6 +25,7 @@ import { tTestOneSample, tTestTwoSample, mannWhitney } from '@ergalics/sci-kerne
 import { pearson, studentTCdf, cohensD, cohensDCI, mean, std } from '@ergalics/sci-kernels/stats';
 import { tukeyHSD, dunnettTest } from '@ergalics/sci-kernels/stats/posthoc';
 import { kruskalWallis, dunnPostHoc } from '@ergalics/sci-kernels/stats/nonparametric';
+import { checkAssumptions } from '@ergalics/sci-kernels/stats/reporting';
 import { kaplanMeier, logRankTest, type KMPoint } from '@ergalics/sci-kernels/stats/survival';
 import { cronbachAlpha, kmo, bartlettTest } from '@ergalics/sci-kernels/stats/psychometrics';
 import { pivotLonger, pivotWider } from '@/core/dataeng/reshape';
@@ -186,6 +187,11 @@ export default function AnalysisPage() {
   const [advAlpha, setAdvAlpha] = useState('0.05');
   const [advCorrection, setAdvCorrection] = useState<'bonferroni' | 'holm' | 'bh' | 'by'>('bonferroni');
   const [advResult, setAdvResult] = useState('');
+  // ---- model assumption diagnostics (GAP-D2) ------------------------------
+  const [diagValue, setDiagValue] = useState('');
+  const [diagGroup, setDiagGroup] = useState('');
+  const [diagAlpha, setDiagAlpha] = useState('0.05');
+  const [diagResult, setDiagResult] = useState('');
 
   // ---- survival (Kaplan-Meier + log-rank) ---------------------------------
   const [survTime, setSurvTime] = useState('');
@@ -472,6 +478,51 @@ export default function AnalysisPage() {
       setAdvResult(lines.join('\n'));
     } catch (err) {
       setAdvResult(err instanceof Error ? err.message : String(err));
+    }
+  };
+
+  // ---- model assumption diagnostics ---------------------------------------
+  const runDiagnostics = () => {
+    if (!table) return;
+    setDiagResult('');
+    try {
+      const alpha = Math.min(0.5, Math.max(1e-4, Number(diagAlpha) || 0.05));
+      const y = Array.from(asFloat64(table, diagValue)).filter(Number.isFinite);
+      if (y.length < 4) throw new Error(t('analysis.adv_need_groups'));
+      const { groups } = groupSamples(table, diagValue, diagGroup);
+      const samples = diagGroup && groups.length >= 2 ? groups.map((g) => Array.from(g)) : [y];
+      // Residuals against row order give a deterministic serial-correlation probe.
+      const x = y.map((_, i) => i + 1);
+      const mx = mean(x);
+      const my = mean(y);
+      let sxx = 0;
+      let sxy = 0;
+      for (let i = 0; i < y.length; i += 1) {
+        sxx += (x[i]! - mx) ** 2;
+        sxy += (x[i]! - mx) * (y[i]! - my);
+      }
+      const slope = sxx > 0 ? sxy / sxx : 0;
+      const residuals = y.map((v, i) => v - (my + slope * (x[i]! - mx)));
+      const predictors = numericCols
+        .filter((c) => c !== diagValue)
+        .slice(0, 4)
+        .map((c) => Array.from(asFloat64(table, c)));
+      const report = checkAssumptions({
+        samples,
+        residuals,
+        predictors: predictors.length >= 2 ? predictors : undefined,
+        alpha,
+      });
+      const lines = [
+        `${t('analysis.assumptions_section')}  α=${alpha}  n=${y.length}  ${report.allPassed ? 'PASS' : 'WARN'}`,
+        ...report.checks.map((c) =>
+          `${c.name}: ${c.passed ? 'PASS' : 'FAIL'} — ${c.detail}`,
+        ),
+        ...report.warnings.map((w) => `! ${w}`),
+      ];
+      setDiagResult(lines.join('\n'));
+    } catch (err) {
+      setDiagResult(err instanceof Error ? err.message : String(err));
     }
   };
 
@@ -920,6 +971,52 @@ export default function AnalysisPage() {
               </Button>
             </div>
             {advResult && <pre className="analysis-output">{advResult}</pre>}
+
+            {/* ---- Model assumption diagnostics ---- */}
+            <h4 className="share-section-title">{t('analysis.assumptions_section')}</h4>
+            <div className="analysis-row">
+              <Select
+                nativeArrow
+                value={diagValue}
+                onChange={(e) => {
+                  setDiagValue(e.target.value);
+                  setDiagResult('');
+                }}
+              >
+                {numericCols.map((c) => (
+                  <option key={c} value={c}>
+                    {t('analysis.assumptions_value')}: {c}
+                  </option>
+                ))}
+              </Select>
+              <Select
+                nativeArrow
+                value={diagGroup}
+                onChange={(e) => {
+                  setDiagGroup(e.target.value);
+                  setDiagResult('');
+                }}
+              >
+                <option value="">— {t('analysis.assumptions_group')} —</option>
+                {allCols.map((c) => (
+                  <option key={c} value={c}>
+                    {t('analysis.assumptions_group')}: {c}
+                  </option>
+                ))}
+              </Select>
+              <Input
+                className="research-num"
+                title={t('analysis.adv_alpha')}
+                aria-label={t('analysis.adv_alpha')}
+                value={diagAlpha}
+                onChange={(e) => {
+                  setDiagAlpha(e.target.value);
+                  setDiagResult('');
+                }}
+              />
+              <Button onClick={runDiagnostics}>{t('analysis.assumptions_run')}</Button>
+            </div>
+            {diagResult && <pre className="analysis-output">{diagResult}</pre>}
 
             {/* ---- Survival ---- */}
             <h4 className="share-section-title">{t('analysis.survival')}</h4>
