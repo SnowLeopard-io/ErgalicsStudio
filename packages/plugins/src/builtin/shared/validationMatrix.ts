@@ -104,10 +104,9 @@ export function checkInvariants(
   tolerance: number,
 ): string[] {
   const violations: string[] = [];
-  const byKey = new Map(metrics.map((m) => [m.key, m.value]));
   for (const m of metrics) {
     if (typeof m.value !== 'number') continue;
-    if (!Number.isFinite(m.value) && !Number.isNaN(m.value)) {
+    if (m.value === Infinity || m.value === -Infinity) {
       violations.push(`${m.key}: non-finite ${m.value}`);
     }
     const key = m.key.toLowerCase();
@@ -126,6 +125,7 @@ export function checkInvariants(
       violations.push(`${m.key}: count ${m.value} is not a non-negative integer`);
     }
   }
+  const byKey = new Map(metrics.map((m) => [m.key, m.value]));
   for (const [key, value] of byKey) {
     if (!key.toLowerCase().endsWith('cilow') || typeof value !== 'number') continue;
     const highKey = key.slice(0, -5) + 'ciHigh';
@@ -135,6 +135,13 @@ export function checkInvariants(
     }
   }
   return violations;
+}
+
+function boundaryOutcome(outcome: { metrics: Array<{ value: number | string }>; error?: string }): BoundaryOutcome {
+  if (outcome.error) return 'reject';
+  return outcome.metrics.some((m) => typeof m.value === 'number' && Number.isNaN(m.value))
+    ? 'nan'
+    : 'finite';
 }
 
 export function auditSpec(spec: ResearchSpec, seed = 42): SpecAudit {
@@ -154,13 +161,7 @@ export function auditSpec(spec: ResearchSpec, seed = 42): SpecAudit {
   const warnedBoundaries: BoundaryCase[] = [];
   for (const name of BOUNDARY_CASES) {
     const outcome = runSpec(spec, header, boundaryInputs[name], base, seed);
-    if (outcome.error) {
-      boundaries[name] = 'reject';
-    } else if (outcome.metrics.some((m) => typeof m.value === 'number' && Number.isNaN(m.value))) {
-      boundaries[name] = 'nan';
-    } else {
-      boundaries[name] = 'finite';
-    }
+    boundaries[name] = boundaryOutcome(outcome);
     if (outcome.warnings > 0) warnedBoundaries.push(name);
   }
 
@@ -170,19 +171,17 @@ export function auditSpec(spec: ResearchSpec, seed = 42): SpecAudit {
   if (sampleOutcome.error) violations.push(`sample: ${sampleOutcome.error}`);
 
   // ±10% perturbation of every numeric parameter on the deterministic sample.
-  for (const p of numericParams(spec)) {
-    const range = p.type === 'range' ? { min: p.min, max: p.max } : undefined;
+  const params = numericParams(spec);
+  for (const p of params) {
     const clamp = (v: number) =>
-      range ? Math.min(range.max, Math.max(range.min, v)) : v;
+      p.type === 'range' ? Math.min(p.max, Math.max(p.min, v)) : v;
     for (const factor of [0.9, 1.1]) {
       const perturbed = clamp(Number((p.value * factor).toFixed(8)));
       if (perturbed === p.value) continue;
       const out = runSpec(spec, genHeader, genRows, { ...base, [p.key]: perturbed }, seed);
       if (out.error) violations.push(`${p.key}=${perturbed}: ${out.error}`);
       for (const m of out.metrics) {
-        if (typeof m.value === 'number' && m.value === Infinity) {
-          violations.push(`${p.key}=${perturbed}:${m.key} = Infinity`);
-        }
+        if (m.value === Infinity) violations.push(`${p.key}=${perturbed}:${m.key} = Infinity`);
       }
     }
   }
@@ -193,7 +192,7 @@ export function auditSpec(spec: ResearchSpec, seed = 42): SpecAudit {
     benchmarks: spec.benchmarks ?? [],
     tolerance,
     toleranceReason,
-    parametersTested: numericParams(spec).length,
+    parametersTested: params.length,
     boundaries,
     warnedBoundaries,
     hasExplicitPrecondition:

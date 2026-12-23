@@ -123,18 +123,16 @@ export const IMPORT_CAPABILITIES: Record<string, {
 };
 
 function withVerifiedMetadata(manifest: PluginManifest): PluginManifest {
-  const tierInfo = TIER_CLASSIFICATION[manifest.id];
+  const tier = !manifest.research?.tier ? TIER_CLASSIFICATION[manifest.id]?.tier : undefined;
   const importInfo = IMPORT_CAPABILITIES[manifest.id];
-  if (!tierInfo && !importInfo) return manifest;
+  const formats = !manifest.formats ? importInfo?.formats : undefined;
+  const accepts = !manifest.accepts && importInfo?.accepts.length ? importInfo.accepts : undefined;
+  if (!tier && !formats && !accepts) return manifest;
   return {
     ...manifest,
-    ...(tierInfo && !manifest.research?.tier
-      ? { research: { ...manifest.research, tier: tierInfo.tier } }
-      : {}),
-    ...(importInfo && !manifest.formats ? { formats: importInfo.formats } : {}),
-    ...(importInfo && !manifest.accepts && importInfo.accepts.length
-      ? { accepts: importInfo.accepts }
-      : {}),
+    ...(tier ? { research: { ...manifest.research, tier } } : {}),
+    ...(formats ? { formats } : {}),
+    ...(accepts ? { accepts } : {}),
   };
 }
 

@@ -317,6 +317,13 @@ function movingAverage(values: number[], window: number): number[] {
   });
 }
 
+/** Bilingual precondition warning emitted when a kernel receives no rows. */
+export function emptyInputWarning(rows: number): Array<[string, string]> | undefined {
+  return rows === 0
+    ? [['No input rows; metrics are undefined.', '无输入行，指标未定义。']]
+    : undefined;
+}
+
 /**
  * Replace a non-finite result value with the suite's "not computable"
  * marker and say which one it was.
@@ -326,13 +333,6 @@ function movingAverage(values: number[], window: number): number[] {
  * broken computation look like an extreme result. The value becomes NaN
  * ("not computable from this data") and the metric is named in a warning.
  */
-/** Bilingual precondition warning emitted when a kernel receives no rows. */
-export function emptyInputWarning(rows: number): Array<[string, string]> | undefined {
-  return rows === 0
-    ? [['No input rows; metrics are undefined.', '无输入行，指标未定义。']]
-    : undefined;
-}
-
 export function sanitizeNonFinite(result: ResearchRunOutput): ResearchRunOutput {
   const broken: string[] = [];
   const metrics = result.metrics.map((m) => {
@@ -935,13 +935,14 @@ export function createResearchPlugin(spec: ResearchSpec): Plugin {
       };
       const metrics: ScienceMetric[] = result.metrics.map((m) => {
         const unit = metricUnitFor(spec, m.key, m.unit);
+        const hint = this.zh ? m.hintZh : m.hintEn;
         return {
-        key: m.key,
-        label: this.zh ? m.zh : m.en,
-        value: typeof m.value === 'number' ? fmtMetric(m.value) : m.value,
-        ...(unit ? { unit } : {}),
-        ...(this.zh ? (m.hintZh ? { hint: m.hintZh } : {}) : (m.hintEn ? { hint: m.hintEn } : {})),
-        methodology,
+          key: m.key,
+          label: this.zh ? m.zh : m.en,
+          value: typeof m.value === 'number' ? fmtMetric(m.value) : m.value,
+          ...(unit ? { unit } : {}),
+          ...(hint ? { hint } : {}),
+          methodology,
         };
       });
       // The resolved parameters and the seed travel with the numbers: a
