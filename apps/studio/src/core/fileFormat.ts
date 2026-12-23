@@ -285,7 +285,8 @@ export function allSupportedExtensions(
 export type ScientificFormat =
   | 'hdf5' | 'h5ad' | 'parquet' | 'fits' | 'netcdf' | 'zarr'
   | 'mzml' | 'nwb'
-  | 'fasta' | 'fastq' | 'newick' | 'jcamp' | 'edf' | 'gff' | 'cif';
+  | 'fasta' | 'fastq' | 'newick' | 'jcamp' | 'edf' | 'gff' | 'cif'
+  | 'stl' | 'obj' | 'gltf' | 'las';
 
 const SCIENTIFIC_MAGIC: { bytes: number[]; format: ScientificFormat }[] = [
   // HDF5 family: HDF5, h5ad (single-cell), MAT v7.3 — all HDF5 containers.
@@ -299,6 +300,8 @@ const SCIENTIFIC_MAGIC: { bytes: number[]; format: ScientificFormat }[] = [
   { bytes: [0x43, 0x44, 0x46, 0x02], format: 'netcdf' },
   // EDF / EDF+ starts with the ASCII signature "EDF".
   { bytes: [0x45, 0x44, 0x46], format: 'edf' },
+  // LAS LiDAR point clouds start with the ASCII signature "LASF".
+  { bytes: [0x4c, 0x41, 0x53, 0x46], format: 'las' },
 ];
 
 const SCIENTIFIC_EXTENSIONS: Record<string, ScientificFormat> = {
@@ -337,6 +340,11 @@ const SCIENTIFIC_EXTENSIONS: Record<string, ScientificFormat> = {
   '.gtf': 'gff',
   '.cif': 'cif',
   '.mmcif': 'cif',
+  // Geometry / point cloud (materials, engineering, earth & environment).
+  '.stl': 'stl',
+  '.obj': 'obj',
+  '.gltf': 'gltf',
+  '.las': 'las',
 };
 
 /** Detect a scientific binary format from a file's leading bytes. */
@@ -357,6 +365,9 @@ export function detectScientificFormat(bytes: Uint8Array): ScientificFormat | nu
     if (/^>[^\r\n,;\t]+/m.test(head)) return 'fasta';
     if (/^@[^\r\n,;\t]+\r?\n[ACGTNacgtn.]+\r?\n\+/.test(head)) return 'fastq';
     if (/^\([^)]*,[^)]*\)\s*[A-Za-z0-9_'"]*\s*:/.test(head)) return 'newick';
+    if (/^solid\b/i.test(head) && /facet\s+normal\b/i.test(head)) return 'stl';
+    if (/^v\s+-?\d/m.test(head) && /^f\s+\d/m.test(head)) return 'obj';
+    if (/^\{\s*"asset"\s*:\s*\{[^}]*"version"\s*:\s*"2\./.test(head.trimStart())) return 'gltf';
   }
   return null;
 }

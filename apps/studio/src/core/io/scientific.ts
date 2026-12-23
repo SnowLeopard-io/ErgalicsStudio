@@ -26,6 +26,10 @@ import { loadJcamp } from './jcamp';
 import { loadEdf } from './edf';
 import { loadGff } from './gff';
 import { loadCif } from './cif';
+import { loadStl } from './stl';
+import { loadObj } from './obj';
+import { loadGltf } from './gltf';
+import { loadLas } from './las';
 import type { RawVariable } from './types';
 
 export { toDataset, dataTableToCSV, sanitizeName, asFloat64 } from './types';
@@ -36,6 +40,7 @@ export type { RawVariable, NumericArray } from './types';
 // authoritative when present (a header sniff is only a fallback).
 const EXT_PRIORITY = new Set<ScientificFormat>([
   'h5ad', 'nwb', 'mzml', 'fasta', 'fastq', 'newick', 'jcamp', 'gff', 'cif',
+  'stl', 'obj', 'gltf', 'las',
 ]);
 
 /** Parse a scientific-format file into its constituent numeric variables. */
@@ -81,6 +86,18 @@ export async function loadScientificData(file: File): Promise<RawVariable[]> {
       break;
     case 'cif':
       variables = loadCif(new Uint8Array(buf));
+      break;
+    case 'stl':
+      variables = loadStl(new Uint8Array(buf));
+      break;
+    case 'obj':
+      variables = loadObj(new Uint8Array(buf));
+      break;
+    case 'gltf':
+      variables = loadGltf(new Uint8Array(buf));
+      break;
+    case 'las':
+      variables = loadLas(new Uint8Array(buf));
       break;
     case 'parquet':
       variables = await loadParquet(buf);
