@@ -3,8 +3,8 @@
 //
 // Exposes core/pipeline in the workbench using the shared file surfaces:
 // DataFilePickField / DataFilePickerModal for data sources, the VFS workspace
-// (via saveTextArtifact) for saving specs and exporting results, and
-// FilePickerPanel for loading saved pipeline specs.
+// (via saveTextArtifact / saveBinaryArtifact) for specs, result JSON and chart
+// PNGs, and FilePickerPanel for loading saved pipeline specs.
 // The active spec is the single source of truth for its source port, live
 // parameters, sweep target and replay/export inputs.
 // ==========================================================================
@@ -31,6 +31,7 @@ import {
   EXAMPLE_PIPELINE_REGISTRY,
   FIELD_SOLVE_CHART_EXPORT_PIPELINE,
 } from '@/core/pipeline/examples';
+import { exportPipelineFigures } from '@/core/pipeline/figures';
 import {
   SAMPLE_FIELD_TABLE,
   SAMPLE_XY_TABLE,
@@ -199,10 +200,12 @@ function PipelineSpecPickerModal({
 function PipelineRunView({
   result,
   replayCheck,
+  exportedPaths,
   locale,
 }: {
   result: PipelineRunResult;
   replayCheck: string | null;
+  exportedPaths: string[];
   locale: string;
 }) {
   const tt = useT();
@@ -244,6 +247,12 @@ function PipelineRunView({
           </div>
         ))}
       </div>
+      {exportedPaths.length > 0 && (
+        <div style={{ fontSize: 'var(--font-size-xs)', color: 'var(--color-success)' }}>
+          <strong>{tt('workbench.pipelines.exported_files')}</strong>
+          {exportedPaths.map((p) => <div key={p} style={mono}>{p}</div>)}
+        </div>
+      )}
     </div>
   );
 }
@@ -308,6 +317,7 @@ export function PipelineDialog({ open, onClose }: PipelineDialogProps) {
   const [gridSize, setGridSize] = useState(12);
   const [loadedSpec, setLoadedSpec] = useState<PipelineSpec | null>(null);
   const [lastRun, setLastRun] = useState<LastRun | null>(null);
+  const [exportedPaths, setExportedPaths] = useState<string[]>([]);
   const [replayCheck, setReplayCheck] = useState<string | null>(null);
   const [sweep, setSweep] = useState<{ target: PipelineSweep; points: PipelineSweepPoint[] } | null>(null);
   const [busy, setBusy] = useState(false);
@@ -330,6 +340,7 @@ export function PipelineDialog({ open, onClose }: PipelineDialogProps) {
   const execute = async (
     spec: PipelineSpec,
     sources: Record<string, ResearchArtifact>,
+    autoExportFigures = false,
   ): Promise<PipelineRunResult | null> => {
     setBusy(true);
     try {
@@ -340,6 +351,19 @@ export function PipelineDialog({ open, onClose }: PipelineDialogProps) {
           step: res.failures[0].stepId,
           message: res.failures[0].message,
         }));
+      } else if (res.ok && autoExportFigures && project) {
+        try {
+          const localeKey = locale === 'zh-CN' ? 'zh-CN' : 'en';
+          const jsonPaths = await exportPipelineRunToWorkspace(project, spec, res);
+          const pngPaths = await exportPipelineFigures(project, spec, res, { locale: localeKey });
+          const paths = [...jsonPaths, ...pngPaths];
+          setExportedPaths(paths);
+          notify('success', tt('workbench.pipelines.auto_exported', { count: paths.length }));
+        } catch (err) {
+          notify('error', tt('workbench.pipelines.auto_export_failed', {
+            message: err instanceof Error ? err.message : String(err),
+          }));
+        }
       }
       return res;
     } catch (err) {
@@ -353,9 +377,10 @@ export function PipelineDialog({ open, onClose }: PipelineDialogProps) {
   const run = async () => {
     setReplayCheck(null);
     setSweep(null);
+    setExportedPaths([]);
     const spec = buildSpec();
     const sources = await buildSourceArtifact(sourceName, sourcePort, notify);
-    return execute(spec, sources);
+    return execute(spec, sources, true);
   };
 
   /** Replay the exact spec + inputs that produced the displayed result. */
@@ -386,21 +411,11 @@ export function PipelineDialog({ open, onClose }: PipelineDialogProps) {
     }
   };
 
-  const saveToWorkspace = async () => {
+  const saveSpecToWorkspace = async () => {
     if (!project) return;
     try {
       const path = await saveWorkspacePipelineSpec(project, buildSpec());
       notify('success', tt('workbench.pipelines.saved_to', { path }));
-    } catch (err) {
-      notify('error', err instanceof Error ? err.message : String(err));
-    }
-  };
-
-  const exportToWorkspace = async () => {
-    if (!project || !lastRun?.result.ok) return;
-    try {
-      const paths = await exportPipelineRunToWorkspace(project, lastRun.spec, lastRun.result);
-      notify('success', tt('workbench.pipelines.exported', { count: paths.length }));
     } catch (err) {
       notify('error', err instanceof Error ? err.message : String(err));
     }
@@ -415,6 +430,7 @@ export function PipelineDialog({ open, onClose }: PipelineDialogProps) {
     setLoadedSpec(spec);
     setSourceName('');
     setLastRun(null);
+    setExportedPaths([]);
     setReplayCheck(null);
     setSweep(null);
     notify('success', tt('workbench.pipelines.loaded', { id: spec.id }));
@@ -443,6 +459,7 @@ export function PipelineDialog({ open, onClose }: PipelineDialogProps) {
                     if (v === 'custom') return;
                     setLoadedSpec(null);
                     setLastRun(null);
+    setExportedPaths([]);
                     setReplayCheck(null);
                     setSweep(null);
                     setSourceName('');
@@ -459,7 +476,7 @@ export function PipelineDialog({ open, onClose }: PipelineDialogProps) {
               <span style={label}>{tt('workbench.pipelines.source')}</span>
               <DataFilePickField
                 value={sourceName}
-                onChange={(name) => { setSourceName(name); setLastRun(null); setReplayCheck(null); }}
+                onChange={(name) => { setSourceName(name); setLastRun(null); setExportedPaths([]); setReplayCheck(null); }}
                 placeholderKey="workbench.pipelines.sample"
                 onOpenChange={setDataPickerOpen}
               />
@@ -520,12 +537,8 @@ export function PipelineDialog({ open, onClose }: PipelineDialogProps) {
               </Button>
             </div>
             <div style={{ ...row, borderTop: '1px dashed var(--color-border)', paddingTop: 10 }}>
-              <Button size="sm" disabled={!project} onClick={() => void saveToWorkspace()}>
-                {tt('workbench.pipelines.save_workspace')}
-              </Button>
-              <Button size="sm" disabled={!lastRun?.result.ok || !project}
-                onClick={() => void exportToWorkspace()}>
-                {tt('workbench.pipelines.export_workspace')}
+              <Button size="sm" disabled={!project} onClick={() => void saveSpecToWorkspace()}>
+                {tt('workbench.pipelines.save_spec')}
               </Button>
               <Button size="sm" onClick={downloadSpec}>
                 {tt('workbench.pipelines.save_json')}
@@ -537,7 +550,7 @@ export function PipelineDialog({ open, onClose }: PipelineDialogProps) {
           </div>
 
           {lastRun && (
-            <PipelineRunView result={lastRun.result} replayCheck={replayCheck} locale={locale} />
+            <PipelineRunView result={lastRun.result} replayCheck={replayCheck} exportedPaths={exportedPaths} locale={locale} />
           )}
           {sweep && <PipelineSweepView target={sweep.target} points={sweep.points} />}
         </div>
