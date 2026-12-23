@@ -2,31 +2,19 @@
 // the single source of truth (packages/plugins/src/builtin/*/specs.ts).
 // Run: node scripts/gen-methodology.mjs
 
-import { buildSync } from 'esbuild';
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
-import { pathToFileURL } from 'node:url';
+import { withBuiltinSpecs } from './lib/load-specs.mjs';
 
 const root = resolve(import.meta.dirname, '..');
-const tmp = mkdtempSync(join(tmpdir(), 'ergalics-methodology-'));
-const bundle = join(tmp, 'specs.mjs');
 
-try {
-  buildSync({
-    entryPoints: [join(root, 'packages/plugins/src/builtin/registrySpecs.ts')],
-    bundle: true,
-    platform: 'node',
-    format: 'esm',
-    outfile: bundle,
-    logLevel: 'error',
-  });
-  const { ALL_RESEARCH_SPECS } = await import(pathToFileURL(bundle).href);
-  writeMethodology(ALL_RESEARCH_SPECS);
-  writeWorkflows(ALL_RESEARCH_SPECS);
-} finally {
-  rmSync(tmp, { recursive: true, force: true });
-}
+await withBuiltinSpecs(
+  [['ALL_RESEARCH_SPECS', 'packages/plugins/src/builtin/registrySpecs.ts']],
+  ({ ALL_RESEARCH_SPECS }) => {
+    writeMethodology(ALL_RESEARCH_SPECS);
+    writeWorkflows(ALL_RESEARCH_SPECS);
+  },
+);
 
 function writeMethodology(specs) {
   const research = specs.filter((s) => (s.tier ?? 'research') === 'research');
