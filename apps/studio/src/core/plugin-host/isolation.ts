@@ -62,7 +62,7 @@ export function assertThirdPartyIsolation(
   options: { trustedKeyFingerprints?: readonly string[] } = {},
 ): IsolationPolicy {
   const policy = isolationPolicyFor(manifest, signature, options);
-  if ((policy.mode === 'trusted' || manifest.sandbox === 'trusted') && !signature.ok) {
+  if (manifest.sandbox === 'trusted' && !signature.ok) {
     throw new Error('isolation gate: trusted mode requires a valid trusted signature');
   }
   return policy;

@@ -62,11 +62,12 @@ export function reviewManifest(
   add('manifest.required_fields', fieldsOk, fieldsOk ? 'all required fields present' : 'missing name/author/description/entry/license');
 
   const requireSignature = options.requireSignature ?? true;
-  add('signature', signature.ok || !requireSignature,
-    signature.ok ? `signed by ${signature.signer ?? signature.fingerprint ?? 'trusted key'}`
-      : signature.reason === 'tampered'
-        ? 'package bytes do not match signature — rejected unconditionally'
-        : 'unsigned or untrusted key');
+  const signatureDetail = signature.ok
+    ? `signed by ${signature.signer ?? signature.fingerprint ?? 'trusted key'}`
+    : signature.reason === 'tampered'
+      ? 'package bytes do not match signature — rejected unconditionally'
+      : 'unsigned or untrusted key';
+  add('signature', signature.ok || !requireSignature, signatureDetail);
 
   const tier = manifest.research?.tier;
   add('research.tier', Boolean(tier), tier ? `tier=${tier}` : 'undeclared research tier');

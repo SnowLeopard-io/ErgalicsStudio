@@ -113,6 +113,7 @@ describe('M4 / #10 — semver and package registry', () => {
     expect(reg.latest('org.a')?.manifest.version).toBe('1.2.0');
     expect(reg.resolve('org.a', '^1.0.0')?.manifest.version).toBe('1.2.0');
     expect(reg.query().map((e) => e.manifest.id)).toEqual(['org.a', 'org.b']);
+    expect(reg.query({ id: 'org.a' }).map((e) => e.manifest.version)).toEqual(['1.2.0']);
     expect(reg.query({ includeUnreviewed: true }).find((e) => e.manifest.id === 'org.a')?.manifest.version).toBe('2.0.0');
     expect(reg.query({ tier: 'demonstration' }).map((e) => e.manifest.id)).toEqual(['org.b']);
     expect(reg.query({ search: 'test plugin' }).length).toBe(2);

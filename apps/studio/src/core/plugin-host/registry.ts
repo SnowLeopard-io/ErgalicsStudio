@@ -125,12 +125,12 @@ export function satisfiesRange(version: string, range: string): boolean {
   const tokens = normalized.split(/\s+/).filter(Boolean);
   // Handle `1.x` / `1.2.x` shorthand when no operator is present.
   const expanded = tokens.map((token) => {
-    if (/^\d+\.[xX]$/.test(token)) return `>=${token.split('.')[0]}.0.0 <${Number(token.split('.')[0]) + 1}.0.0`;
-    if (/^\d+\.\d+\.[xX]$/.test(token)) {
-      const [maj, min] = token.split('.');
-      return `>=${maj}.${min}.0 <${maj}.${Number(min) + 1}.0`;
-    }
-    return token;
+    const m = /^(\d+)(?:\.(\d+))?\.[xX]$/.exec(token);
+    if (!m) return token;
+    const [, maj, min] = m;
+    return min === undefined
+      ? `>=${maj}.0.0 <${Number(maj) + 1}.0.0`
+      : `>=${maj}.${min}.0 <${maj}.${Number(min) + 1}.0`;
   }).join(' ');
   const comparators = expanded.split(/\s+/).filter(Boolean);
   return comparators.every((token) => matchesComparator(v, token));
@@ -172,10 +172,15 @@ export class PackageRegistry {
     return (this.byId.get(id) ?? []).map((e) => e.manifest.version);
   }
 
+  private pick(versions: RegistryEntry[], includeUnreviewed: boolean): RegistryEntry | undefined {
+    return versions.find((e) =>
+      e.reviewStatus !== 'rejected' && (includeUnreviewed || e.reviewStatus !== 'pending'),
+    );
+  }
+
   latest(id: string): RegistryEntry | undefined {
     const list = this.byId.get(id);
-    if (!list?.length) return undefined;
-    return list.find((e) => e.reviewStatus !== 'rejected' && e.reviewStatus !== 'pending');
+    return list ? this.pick(list, false) : undefined;
   }
 
   resolve(id: string, range = '*'): RegistryEntry | undefined {
@@ -185,23 +190,15 @@ export class PackageRegistry {
   }
 
   query(filter: RegistryQuery = {}): RegistryEntry[] {
-    const out: RegistryEntry[] = [];
     const needle = filter.search?.trim().toLowerCase();
-    for (const versions of this.byId.values()) {
-      const entry = filter.id
-        ? this.resolve(filter.id, '*')
-        : filter.includeUnreviewed
-          ? versions.find((e) => e.reviewStatus !== 'rejected')
-          : versions.find((e) => e.reviewStatus !== 'rejected' && e.reviewStatus !== 'pending');
+    const lists = filter.id ? [this.byId.get(filter.id) ?? []] : [...this.byId.values()];
+    const out: RegistryEntry[] = [];
+    for (const versions of lists) {
+      const entry = this.pick(versions, Boolean(filter.includeUnreviewed));
       if (!entry) continue;
-      if (entry.reviewStatus === 'rejected') continue;
-      if (entry.reviewStatus === 'pending' && !filter.includeUnreviewed) continue;
       if (filter.category && entry.manifest.category !== filter.category) continue;
       if (filter.tier && entry.manifest.research?.tier !== filter.tier) continue;
-      if (needle) {
-        const hay = `${entry.manifest.id} ${entry.manifest.name} ${entry.manifest.description}`.toLowerCase();
-        if (!hay.includes(needle)) continue;
-      }
+      if (needle && !`${entry.manifest.id} ${entry.manifest.name} ${entry.manifest.description}`.toLowerCase().includes(needle)) continue;
       out.push(entry);
     }
     return out.sort((a, b) => a.manifest.id.localeCompare(b.manifest.id));
@@ -303,7 +300,7 @@ export function checkUpdates(
   const out: UpdateInfo[] = [];
   for (const item of installed) {
     const latest = registry.latest(item.id);
-    if (!latest || latest.reviewStatus === 'rejected') continue;
+    if (!latest) continue;
     if (compareSemver(latest.manifest.version, item.version) > 0) {
       out.push({
         id: item.id,
