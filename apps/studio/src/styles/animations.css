@@ -394,6 +394,9 @@ details > summary {
   .activity-item.is-active::before,
   .tool-shell,
   .settings,
+  .menu.notif-menu,
+  .notif-item,
+  .bell-badge,
   details[open] > :not(summary) {
     animation: none !important;
   }

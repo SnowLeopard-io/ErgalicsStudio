@@ -3699,10 +3699,9 @@
   background: var(--color-accent-soft);
 }
 
-/* ---- R6 notification center --------------------------------------------- */
-/* Reuses the shared `.menu` / `.menu-item` chrome from global.css so the
-   dropdown matches every other top-bar menu; `.notif-*` only adds the
-   stacked notification-row layout and per-kind label colour. */
+/* ---- R6 notification center ---------------------------------------------
+   Console-style popover: compact hairline header, flat rows with semantic
+   status dots (no card-in-card), staggered entrance and smooth dismissal. */
 
 .bell {
   position: relative;
@@ -3730,19 +3729,48 @@
   text-align: center;
   box-shadow: 0 0 0 2px var(--color-bg-elevated);
   pointer-events: none;
+  animation: notif-badge-in 0.28s var(--ease-spring) backwards;
 }
 
-.notif-menu {
+@keyframes notif-badge-in {
+  from { opacity: 0; transform: scale(0.5); }
+  to { opacity: 1; transform: scale(1); }
+}
+
+@keyframes notif-panel-in {
+  from { opacity: 0; transform: translateY(-6px) scale(0.97); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+@keyframes notif-panel-out {
+  from { opacity: 1; transform: translateY(0) scale(1); }
+  to { opacity: 0; transform: translateY(-4px) scale(0.98); }
+}
+
+@keyframes notif-item-in {
+  from { opacity: 0; transform: translateY(5px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+.menu.notif-menu {
   /* .menu anchors absolutely under the trigger; the bell lives in a tight
-     top-bar slot, so keep the old fixed anchor and width instead. */
+     top-bar slot, so keep the fixed anchor and width instead. */
   position: fixed;
   top: 46px;
   right: 10px;
   z-index: 2600;
-  width: min(380px, calc(100vw - 20px));
-  max-height: 60vh;
+  width: min(352px, calc(100vw - 20px));
+  max-height: min(62vh, 520px);
   display: flex;
   flex-direction: column;
+  padding: 0;
+  overflow: hidden;
+  transform-origin: top right;
+  animation: notif-panel-in 0.22s var(--ease-spring) backwards;
+}
+.menu.notif-menu.is-closing {
+  animation: notif-panel-out 0.14s var(--ease-out) forwards;
+  pointer-events: none;
 }
 
 .notif-head {
@@ -3750,11 +3778,30 @@
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  padding: 2px 2px var(--space-2);
+  flex: none;
+  padding: 9px 10px 9px 14px;
   border-bottom: 1px solid var(--color-border);
+  background: var(--color-bg-secondary);
+}
+
+.notif-head-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
   color: var(--color-text-primary);
-  font-size: var(--font-size-md);
+  font-size: var(--font-size-sm);
   font-weight: 600;
+}
+.notif-head-title svg { color: var(--color-accent-text); }
+
+.notif-count {
+  padding: 0 6px;
+  border-radius: 999px;
+  background: var(--color-bg-tertiary);
+  color: var(--color-text-tertiary);
+  font-size: 10px;
+  font-weight: 600;
+  line-height: 16px;
 }
 
 /* Clear is a quiet text action aligned to the panel title row. */
@@ -3765,9 +3812,11 @@
   color: var(--color-text-secondary);
   font-size: var(--font-size-xs);
   font-weight: 500;
+  transition: color var(--transition-fast), background-color var(--transition-fast);
 }
 .notif-clear:hover:not(:disabled) {
   color: var(--color-accent-text);
+  background: var(--color-bg-hover);
 }
 
 .notif-clear.is-confirming {
@@ -3778,48 +3827,63 @@
 .notif-list {
   display: flex;
   flex-direction: column;
-  gap: var(--space-1);
+  gap: 2px;
   overflow-y: auto;
-  padding-top: var(--space-2);
+  padding: 4px;
 }
 
-/* Notifications are stacked cards: a soft status rail on the left, a chip
-   for the kind, then time + message. Inherits .menu-item padding/hover but
-   overrides the single-row axis. */
 .notif-item {
   position: relative;
-  flex-direction: column;
-  align-items: stretch;
-  gap: 6px;
-  padding: 9px 10px 9px 13px;
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
-  background: var(--color-bg-secondary);
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+  padding: 8px 10px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm);
+  background: transparent;
   cursor: default;
-  transition: background var(--transition-fast), border-color var(--transition-fast);
+  animation: notif-item-in 0.24s var(--ease-spring) backwards;
+  transition: background-color var(--transition-fast), border-color var(--transition-fast);
 }
+.notif-item::before { content: none; }
 .notif-item:hover {
   background: var(--color-bg-hover);
-  border-color: var(--color-border-hover);
+  border-color: var(--color-border);
 }
-.notif-item::before {
-  content: '';
-  position: absolute;
-  left: 4px;
-  top: 10px;
-  bottom: 10px;
-  width: 3px;
-  border-radius: 999px;
+
+.notif-item-dot {
+  flex: none;
+  width: 7px;
+  height: 7px;
+  margin-top: 6px;
+  border-radius: 50%;
   background: var(--color-border-strong);
+  box-shadow: 0 0 0 3px var(--color-bg-tertiary);
+  transition: background-color var(--transition-fast), box-shadow var(--transition-fast);
+}
+.notif-item.is-success .notif-item-dot {
+  background: var(--color-success);
+  box-shadow: 0 0 0 3px var(--color-success-soft);
+}
+.notif-item.is-warning .notif-item-dot {
+  background: var(--color-warning);
+  box-shadow: 0 0 0 3px var(--color-warning-soft);
+}
+.notif-item.is-error .notif-item-dot {
+  background: var(--color-error);
+  box-shadow: 0 0 0 3px var(--color-error-soft);
+}
+.notif-item.is-unread .notif-item-dot {
+  outline: 1px solid var(--color-accent);
+  outline-offset: 2px;
 }
 
-.notif-item.is-success::before { background: var(--color-success); }
-.notif-item.is-warning::before { background: var(--color-warning); }
-.notif-item.is-error::before { background: var(--color-error); }
-
-.notif-item.is-unread {
-  border-color: var(--color-accent);
-  background: var(--color-accent-soft);
+.notif-item-body {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  flex-direction: column;
+  gap: 4px;
 }
 
 .notif-item-head {
@@ -3863,25 +3927,24 @@
 .notif-item-msg {
   color: var(--color-text-primary);
   font-size: var(--font-size-sm);
-  line-height: 1.55;
+  line-height: 1.5;
   word-break: break-word;
 }
 
 .notif-item-action {
   align-self: flex-start;
-  padding: 3px 9px;
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-sm);
-  background: var(--color-bg-elevated);
+  padding: 2px 0;
+  border: none;
+  background: none;
   color: var(--color-accent-text);
   font: inherit;
   font-size: var(--font-size-xs);
   cursor: pointer;
-  transition: border-color var(--transition-fast), background var(--transition-fast);
+  transition: color var(--transition-fast);
 }
 .notif-item-action:hover {
-  border-color: var(--color-accent);
-  background: var(--color-accent-soft);
+  color: var(--color-text-primary);
+  text-decoration: underline;
 }
 
 /* External-change prompt */

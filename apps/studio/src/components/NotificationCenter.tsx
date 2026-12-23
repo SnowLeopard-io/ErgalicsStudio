@@ -1,6 +1,7 @@
 // ==========================================================================
 // R6.1 — notification history with unread count, categories and task links.
-// Shares the top-bar `.menu` design language with every other dropdown.
+// Uses the shared top-bar `.menu` chrome with compact console-style rows,
+// staggered entrance and a smooth close transition.
 // ==========================================================================
 
 import { Button, IconButton } from '@ergalics/ui';
@@ -8,6 +9,8 @@ import { useEffect, useRef, useState } from 'react';
 import { td, useT } from '@/i18n';
 import { useAppStore } from '@/stores/appStore';
 import { BellIcon } from '@/components/icons';
+
+type PanelPhase = 'closed' | 'open' | 'closing';
 
 export function NotificationCenter() {
   const t = useT();
@@ -20,12 +23,24 @@ export function NotificationCenter() {
   const hostRef = useRef<HTMLDivElement>(null);
   const unread = history.filter((n) => !n.read).length;
   const [confirmClear, setConfirmClear] = useState(false);
+  const [phase, setPhase] = useState<PanelPhase>('closed');
 
-  // Reset the two-step clear confirmation when the panel closes or after a
-  // short window, so a stale "Clear all?" never catches the user off guard.
   useEffect(() => {
-    if (!open) setConfirmClear(false);
+    if (open) {
+      setPhase('open');
+      return;
+    }
+    setConfirmClear(false);
+    setPhase((prev) => (prev === 'open' ? 'closing' : prev));
   }, [open]);
+
+  useEffect(() => {
+    if (phase !== 'closing') return;
+    const timer = window.setTimeout(() => setPhase('closed'), 150);
+    return () => window.clearTimeout(timer);
+  }, [phase]);
+
+  // Short window for the two-step "Clear all?" confirmation.
   useEffect(() => {
     if (!confirmClear) return;
     const timer = window.setTimeout(() => setConfirmClear(false), 3000);
@@ -57,10 +72,18 @@ export function NotificationCenter() {
         <BellIcon size={16} />
       </IconButton>
       {unread > 0 && <span className="bell-badge">{unread > 99 ? '99+' : unread}</span>}
-      {open && (
-        <div className="menu notif-menu" role="dialog" aria-label={t('notify.center')}>
+      {phase !== 'closed' && (
+        <div
+          className={`menu notif-menu${phase === 'closing' ? ' is-closing' : ''}`}
+          role="dialog"
+          aria-label={t('notify.center')}
+        >
           <div className="notif-head">
-            <span>{t('notify.center')}</span>
+            <span className="notif-head-title">
+              <BellIcon size={14} />
+              {t('notify.center')}
+              {history.length > 0 && <span className="notif-count">{history.length}</span>}
+            </span>
             <Button unstyled
               className={`menu-item notif-clear${confirmClear ? ' is-confirming' : ''}`}
               disabled={history.length === 0}
@@ -80,12 +103,13 @@ export function NotificationCenter() {
             {history.length === 0 ? (
               <div className="menu-empty">{t('notify.empty')}</div>
             ) : (
-              history.map((n) => (
+              history.map((n, i) => (
                 <div
                   key={n.id}
                   role="button"
                   tabIndex={0}
                   className={`menu-item notif-item is-${n.kind}${n.read ? '' : ' is-unread'}`}
+                  style={{ animationDelay: `${Math.min(i, 8) * 24}ms` }}
                   onClick={() => markRead(n.id)}
                   onKeyDown={(e) => {
                     if (e.key === 'Enter' || e.key === ' ') {
@@ -94,27 +118,30 @@ export function NotificationCenter() {
                     }
                   }}
                 >
-                  <div className="notif-item-head">
-                    <span className="notif-item-kind">
-                      {td(n.action ? 'notify.task_done' : `notify.category.${n.kind}`)}
-                    </span>
-                    <time className="notif-item-time">
-                      {new Date(n.at ?? Date.now()).toLocaleTimeString()}
-                    </time>
+                  <span className="notif-item-dot" aria-hidden="true" />
+                  <div className="notif-item-body">
+                    <div className="notif-item-head">
+                      <span className="notif-item-kind">
+                        {td(n.action ? 'notify.task_done' : `notify.category.${n.kind}`)}
+                      </span>
+                      <time className="notif-item-time">
+                        {new Date(n.at ?? Date.now()).toLocaleTimeString()}
+                      </time>
+                    </div>
+                    <div className="notif-item-msg">{n.message}</div>
+                    {n.action && (
+                      <Button unstyled
+                        className="notif-item-action"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          n.action?.run();
+                          setOpen(false);
+                        }}
+                      >
+                        {n.action.label}
+                      </Button>
+                    )}
                   </div>
-                  <div className="notif-item-msg">{n.message}</div>
-                  {n.action && (
-                    <Button unstyled
-                      className="notif-item-action"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        n.action?.run();
-                        setOpen(false);
-                      }}
-                    >
-                      {n.action.label}
-                    </Button>
-                  )}
                 </div>
               ))
             )}
