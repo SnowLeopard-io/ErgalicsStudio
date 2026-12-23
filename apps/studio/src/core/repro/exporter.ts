@@ -217,7 +217,7 @@ export function dagToPython(graph: ExportGraph): string {
     '    import statsmodels.stats.multitest as sm',
     '    # The studio block uses "bh"; statsmodels spells it "fdr_bh". Passing "bh"',
     '    # straight through raises ValueError.',
-    '    _m = {"bh": "fdr_bh", "fdr_bh": "fdr_bh", "bonferroni": "bonferroni"}.get(method, method)',
+    '    _m = {"bh": "fdr_bh", "fdr_bh": "fdr_bh", "by": "fdr_by", "holm": "holm", "bonferroni": "bonferroni"}.get(method, method)',
     '    # multipletests returns (reject, pvals_corrected, ...); the kernel exposes',
     '    # only the adjusted p-values, so return that array to keep them aligned.',
     '    return sm.multipletests(list(pvals), alpha=alpha, method=_m)[1]',

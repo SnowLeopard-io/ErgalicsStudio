@@ -12,7 +12,7 @@
 // ==========================================================================
 
 import { chiSquareCdf, normalCdf } from './special';
-import { benjaminiHochberg, bonferroni } from './correction';
+import { adjustPValues, type CorrectionMethod } from './correction';
 
 export interface KruskalWallisResult {
   H: number;
@@ -126,7 +126,7 @@ export interface DunnResult {
   comparisons: DunnComparison[];
   /** Variance of the rank differences (tie-corrected). */
   rankVariance: number;
-  correction: 'bonferroni' | 'bh';
+  correction: CorrectionMethod;
   alpha: number;
   k: number;
   n: number;
@@ -141,7 +141,7 @@ export interface DunnResult {
 export function dunnPostHoc(
   groups: number[][],
   groupNames?: string[],
-  correction: 'bonferroni' | 'bh' = 'bonferroni',
+  correction: CorrectionMethod = 'bonferroni',
   alpha = 0.05,
 ): DunnResult {
   const k = groups.length;
@@ -174,8 +174,7 @@ export function dunnPostHoc(
     }
   }
   const raw = comparisons.map((c) => c.pValue);
-  const adjusted =
-    correction === 'bh' ? benjaminiHochberg(raw, alpha) : bonferroni(raw, alpha);
+  const adjusted = adjustPValues(raw, correction, alpha);
   comparisons.forEach((c, i) => {
     c.adjustedP = adjusted.adjusted[i]!;
     c.significant = adjusted.significant[i]!;

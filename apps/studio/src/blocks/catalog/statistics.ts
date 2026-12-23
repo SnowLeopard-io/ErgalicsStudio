@@ -14,7 +14,7 @@ import {
   chiSquareIndependence,
 } from '@ergalics/sci-kernels/stats/tests';
 import { cohensD, pearson, spearman } from '@ergalics/sci-kernels/stats/effect';
-import { bonferroni, benjaminiHochberg } from '@ergalics/sci-kernels/stats/correction';
+import { adjustPValues, type CorrectionMethod } from '@ergalics/sci-kernels/stats/correction';
 import { dunnettTest, tukeyHSD } from '@ergalics/sci-kernels/stats/posthoc';
 import { dunnPostHoc, kruskalWallis } from '@ergalics/sci-kernels/stats/nonparametric';
 import { kaplanMeier, logRankTest } from '@ergalics/sci-kernels/stats/survival';
@@ -505,14 +505,14 @@ export const correctionBlock: BlockDefinition = defineBlock(
     category: 'statistics',
     name: '多重比较校正',
     nameI18n: { 'en-US': 'Multiple-comparison correction' },
-    description: '对 p 值列做 Bonferroni / Benjamini-Hochberg 校正',
-    descriptionI18n: { 'en-US': 'Adjust a column of p-values (Bonferroni / BH)' },
+    description: '对 p 值列做 Bonferroni / Holm / Benjamini-Hochberg / Benjamini-Yekutieli 校正',
+    descriptionI18n: { 'en-US': 'Adjust a column of p-values (bonferroni / holm / bh / by)' },
     color: STAT_COLOR,
     ...dataTableInOut(),
     defaultParams: { column: '', method: 'bonferroni', alpha: 0.05 },
     paramLabels: {
       column: { label: 'p 值列', labelI18n: { 'en-US': 'p-value column' } },
-      method: { label: '方法', labelI18n: { 'en-US': 'Method (bonferroni/bh)' } },
+      method: { label: '方法', labelI18n: { 'en-US': 'Method (bonferroni/holm/bh/by)' } },
       alpha: { label: '显著性水平 α', labelI18n: { 'en-US': 'Alpha' } },
     },
   },
@@ -521,7 +521,11 @@ export const correctionBlock: BlockDefinition = defineBlock(
     const pvals = Array.from(numCol(input, String(ctx.getParam('column') ?? '')));
     const alpha = Number(ctx.getParam('alpha') ?? 0.05);
     const method = String(ctx.getParam('method') ?? 'bonferroni').toLowerCase();
-    const res = method === 'bh' ? benjaminiHochberg(pvals, alpha) : bonferroni(pvals, alpha);
+    const res = adjustPValues(
+      pvals,
+      method === 'holm' || method === 'bh' || method === 'by' ? method : 'bonferroni',
+      alpha,
+    );
     const n = pvals.length;
     return createDataTable(
       'stats.correction',
@@ -797,8 +801,11 @@ export const kruskalBlock: BlockDefinition = defineBlock(
     );
     if (groups.length < 2) throw new Error('Kruskal-Wallis needs at least two groups');
     const kw = kruskalWallis(groups);
-    const correction =
-      String(ctx.getParam('correction') ?? 'bonferroni') === 'bh' ? 'bh' : 'bonferroni';
+    const rawCorrection = String(ctx.getParam('correction') ?? 'bonferroni').toLowerCase();
+    const correction: CorrectionMethod =
+      rawCorrection === 'holm' || rawCorrection === 'bh' || rawCorrection === 'by'
+        ? rawCorrection
+        : 'bonferroni';
     const dunn = dunnPostHoc(groups, names, correction);
     const rows: Array<[string, number, string]> = [
       ['H', kw.H, ''],

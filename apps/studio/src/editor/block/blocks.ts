@@ -81,7 +81,8 @@ const LOGIC_OPS: [string, string][] = [
   ['%{BKY_LOGIC_AND}', 'and'], ['%{BKY_LOGIC_OR}', 'or'],
 ];
 const CORRECTION_OPTS: [string, string][] = [
-  ['%{BKY_CORR_BONFERRONI}', 'bonferroni'], ['%{BKY_CORR_BH}', 'bh'],
+  ['%{BKY_CORR_BONFERRONI}', 'bonferroni'], ['%{BKY_CORR_HOLM}', 'holm'],
+  ['%{BKY_CORR_BH}', 'bh'], ['%{BKY_CORR_BY}', 'by'],
 ];
 const NONLINEAR_OPTS: [string, string][] = [
   ['%{BKY_NL_MICHAELIS}', 'michaelis-menten'],

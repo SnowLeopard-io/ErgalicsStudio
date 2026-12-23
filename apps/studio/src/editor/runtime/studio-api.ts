@@ -132,7 +132,7 @@ export interface StudioApi {
     df: DataTable,
     valueColumn: string,
     groupColumn: string,
-    correction?: 'bonferroni' | 'bh',
+    correction?: 'bonferroni' | 'holm' | 'bh' | 'by',
     alpha?: number,
   ): DataTable;
   /** Levenberg–Marquardt fit of one of the built-in nonlinear models. */

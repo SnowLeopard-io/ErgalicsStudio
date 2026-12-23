@@ -1,6 +1,6 @@
 import { Button, Checkbox, Input, Select } from '@ergalics/ui';
 import { useMemo, useRef, useState } from 'react';
-import { useT } from '@/i18n';
+import { useT, td } from '@/i18n';
 import { useProjectStore } from '@/stores/projectStore';
 import { useAppStore } from '@/stores/appStore';
 import { useExperimentStore } from '@/stores/experimentStore';
@@ -184,7 +184,7 @@ export default function AnalysisPage() {
   const [advGroup, setAdvGroup] = useState('');
   const [advControl, setAdvControl] = useState('');
   const [advAlpha, setAdvAlpha] = useState('0.05');
-  const [advCorrection, setAdvCorrection] = useState<'bonferroni' | 'bh'>('bonferroni');
+  const [advCorrection, setAdvCorrection] = useState<'bonferroni' | 'holm' | 'bh' | 'by'>('bonferroni');
   const [advResult, setAdvResult] = useState('');
 
   // ---- survival (Kaplan-Meier + log-rank) ---------------------------------
@@ -461,7 +461,7 @@ export default function AnalysisPage() {
         const dunn = dunnPostHoc(groups, names, advCorrection, alpha);
         lines.push(
           `Kruskal–Wallis  H(${kw.df}) = ${num(kw.H, 3)}  p = ${pval(kw.pValue)}  ε² = ${num(kw.epsilonSquared, 3)}  N = ${kw.n}`,
-          `Dunn (${advCorrection === 'bh' ? 'Benjamini–Hochberg' : 'Bonferroni'}):`,
+          `Dunn (${td(`analysis.adv_${advCorrection}`)}):`,
         );
         for (const c of dunn.comparisons) {
           lines.push(
@@ -895,12 +895,14 @@ export default function AnalysisPage() {
                   nativeArrow
                   value={advCorrection}
                   onChange={(e) => {
-                    setAdvCorrection(e.target.value as 'bonferroni' | 'bh');
+                    setAdvCorrection(e.target.value as 'bonferroni' | 'holm' | 'bh' | 'by');
                     setAdvResult('');
                   }}
                 >
                   <option value="bonferroni">{t('analysis.adv_bonferroni')}</option>
+                  <option value="holm">{t('analysis.adv_holm')}</option>
                   <option value="bh">{t('analysis.adv_bh')}</option>
+                  <option value="by">{t('analysis.adv_by')}</option>
                 </Select>
               )}
               <Input

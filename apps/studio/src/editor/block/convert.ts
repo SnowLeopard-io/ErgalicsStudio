@@ -515,7 +515,7 @@ function studioCallToBlock(node: Extract<IRNode, { kind: 'StudioCall' }>): Block
       const correction = nodeString(arg(2));
       const alpha = nodeNumber(arg(3));
       if (value === null || group === null || correction === null || alpha === null) return null;
-      if (correction !== 'bonferroni' && correction !== 'bh') return null;
+      if (correction !== 'bonferroni' && correction !== 'holm' && correction !== 'bh' && correction !== 'by') return null;
       return valueBlock(
         'studio_kruskal',
         { VALUE: value, GROUP: group, CORRECTION: correction, ALPHA: alpha },

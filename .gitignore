@@ -137,3 +137,5 @@ industrial-capability-benchmark/
 /ROADMAP.md
 /REQUIREMENTS.md
 /*-REQUIREMENTS.md
+# CI-generated SciPy reference fixtures (produced by scripts/check-stats-reference.py)
+tests/stats/fixtures/scipy-reference.json

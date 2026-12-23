@@ -13,5 +13,6 @@ export * from './survival';
 export * from './psychometrics';
 export * from './effect';
 export * from './correction';
+export * from './reporting';
 export * from './power';
 export * from './narrative';

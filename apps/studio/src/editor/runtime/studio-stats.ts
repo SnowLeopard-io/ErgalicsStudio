@@ -18,6 +18,7 @@ import {
 } from '@ergalics/plugin-sdk/types';
 import { dunnettTest, tukeyHSD, type PosthocComparison } from '@ergalics/sci-kernels/stats/posthoc';
 import { dunnPostHoc, kruskalWallis } from '@ergalics/sci-kernels/stats/nonparametric';
+import type { CorrectionMethod } from '@ergalics/sci-kernels/stats/correction';
 import { kaplanMeier, logRankTest } from '@ergalics/sci-kernels/stats/survival';
 import { bartlettTest, cronbachAlpha, kmo } from '@ergalics/sci-kernels/stats/psychometrics';
 import {
@@ -205,11 +206,11 @@ export function kruskalTable(
   df: DataTable,
   valueColumn: string,
   groupColumn: string,
-  correction: 'bonferroni' | 'bh' = 'bonferroni',
+  correction: CorrectionMethod = 'bonferroni',
   alpha?: number,
 ): DataTable {
-  if (correction !== 'bonferroni' && correction !== 'bh') {
-    throw new Error('correction must be "bonferroni" or "bh"');
+  if (correction !== 'bonferroni' && correction !== 'holm' && correction !== 'bh' && correction !== 'by') {
+    throw new Error('correction must be "bonferroni", "holm", "bh" or "by"');
   }
   const { names, groups } = groupSamples(df, valueColumn, groupColumn);
   if (groups.length < 2) throw new Error('Kruskal–Wallis needs at least two groups');
