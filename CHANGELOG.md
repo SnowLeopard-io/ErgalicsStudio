@@ -15,12 +15,18 @@ All notable changes to Ergalics Studio are documented here. The format follows [
 - 统一导入契约：为 6 个数据驱动的科研插件（bio-mendel、bio-popgen、geo-carbondating、geo-climograph、geo-pop-pyramid、psych-sdt）接入共享数据 schema，research 插件覆盖率 40% → 51%。
 - 复现审计：结果指标新增结构化方法学元数据（适用假设、近似条件、引用出处），随结果指纹与导出 sidecar 流转；方法学变化会改变指纹。
 - 文档：roadmap 补入 mzML/NWB/DICOM 与科研 I/O 覆盖口径，修正插件能力缺口文档基线；新增桌面依赖 overrides 的引入原因与移除条件说明。
+- 学科科研格式：统一分发器新增六个零依赖读取器——FASTA/FASTQ（碱基组成、GC 含量、Phred+33 质量）、Newick（带引号标签、枝长与拓扑统计）、JCAMP-DX（数字压缩、XFACTOR/YFACTOR、XYDATA/XYPOINTS/PEAKTABLE）、EDF/EDF+（16 位小端样本还原物理单位）、GFF3/GTF（区间表、属性与类型计数）、CIF/mmCIF（`_atom_site` 坐标与晶胞参数），均支持扩展名与文本头/magic 检测。
+- 跨插件流水线：新增 `src/core/pipeline/` 纯数据编排核心——可序列化端口/边契约、拓扑与环检测、基于 `ResearchArtifact` 的列角色/最小行数兼容性校验、失败定位到步骤与端口、规范化 SHA-256 重跑指纹、参数扫描，以及两条可执行示例链（清洗→Pearson 检验→散点图→导出；场数据导入→泊松求解→中心剖面→导出）。目前为核心层，尚未接入界面。
+- 清单自动检查：新增内置 245 插件的 manifest 审计测试，锁定 tier、benchmark、复现声明、单位、handoff、dataSchema 与格式覆盖的防退化基线（research 106/106 已声明 benchmark 与 reproducible）。
 
 - Scientific I/O: the unified dispatcher gains mzML (mass spectrometry; base64 + zlib/raw-deflate decoding, spectrum & chromatogram parsing) and NWB 2.x (neuroscience; reuses the HDF5 loader and annotates timeseries/units/processing roles), with magic/extension detection and end-to-end tests.
 - Export closure: imageViewer gains channel-histogram CSV export; all 22 chart plugins now export data (21 via CSV + Figure Studio vector paths, PNG via the unified canvas menu).
 - Unified import contracts: 6 data-driven research plugins (bio-mendel, bio-popgen, geo-carbondating, geo-climograph, geo-pop-pyramid, psych-sdt) join shared data schemas, lifting research coverage from 40% to 51%.
 - Reproducibility: metrics carry structured methodology metadata (assumptions, approximations, references) that flows into the result fingerprint and export sidecar; a method-only change now alters the fingerprint.
 - Docs: roadmap now records mzML/NWB/DICOM and scientific I/O coverage; the plugin-gap baseline is refreshed; a desktop dependency-overrides rationale file was added.
+- Discipline-specific formats: six zero-dependency readers join the unified dispatcher — FASTA/FASTQ (composition, GC, Phred+33 quality), Newick (quoted labels, branch lengths, topology stats), JCAMP-DX (digit compression, XFACTOR/YFACTOR, XYDATA/XYPOINTS/PEAKTABLE), EDF/EDF+ (16-bit LE decoding into physical units), GFF3/GTF (interval table, attributes, type counts), and CIF/mmCIF (`_atom_site` coordinates and unit cell) — with extension and text/magic detection.
+- Cross-plugin pipelines: `src/core/pipeline/` adds a pure-data orchestration core with serializable port/edge specs, topology and cycle validation, `ResearchArtifact` role/min-row compatibility checks, failures located to step + port, deterministic SHA-256 replay fingerprints, parameter sweeps, and two executable reference chains (clean → Pearson test → scatter → export; field import → Poisson solver → center profile → export). Core layer only; no pipeline UI yet.
+- Manifest audit: a new test checks all 245 built-in plugin manifests against unique/valid ids, required fields and a non-regressing baseline for tiers, benchmarks, reproducibility, units, handoff, dataSchema and formats (106/106 research plugins declare benchmarks and reproducibility).
 
 ## [v2.5.0] - 2026-12-22 发布 / Release
 
