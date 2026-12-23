@@ -8,6 +8,8 @@ import { buildDemoPackage } from '@/core/plugin-host/pack-registry';
 import { usePluginStore, buildPluginApi } from '@/stores/pluginStore';
 import { useAppStore } from '@/stores/appStore';
 import { inspectCspkg, loadCspkg } from '@/core/cspkg';
+import { getOfficialRegistry } from '@/core/plugin-host/marketRegistry';
+import { checkUpdates } from '@/core/plugin-host/registry';
 import { listPluginPackages, deletePluginPackage, type StoredPluginPackage } from '@/core/storage';
 import type { SignatureCheckResult } from '@/core/plugin-signing';
 import type { PluginManifest } from '@ergalics/plugin-sdk';
@@ -76,6 +78,11 @@ export function PluginDialog({ open, onClose, focusId }: PluginDialogProps) {
       .then(setInstalledRecords)
       .catch(() => setInstalledRecords([]));
   };
+
+  const availableUpdates = useMemo(
+    () => new Map(checkUpdates(installedRecords, getOfficialRegistry()).map((u) => [u.id, u.latestVersion])),
+    [installedRecords],
+  );
 
   const builtins = useMemo(() => {
     const q = query.toLowerCase();
@@ -431,6 +438,11 @@ export function PluginDialog({ open, onClose, focusId }: PluginDialogProps) {
                       <span className={`tag ${rec.signed ? 'tag-success' : 'tag-muted'}`}>
                         {rec.signed ? t('signing.signed_badge') : t('signing.unsigned_badge')}
                       </span>
+                      {availableUpdates.has(rec.id) && (
+                        <span className="tag tag-warn">
+                          {t('signing.update_available', { version: availableUpdates.get(rec.id) ?? rec.version })}
+                        </span>
+                      )}
                     </div>
                     <div className="plugin-card-meta">
                       {t('plugin.version')} {rec.version} · {rec.author} · {t('signing.source')}: {sourceLabel(rec.source)}

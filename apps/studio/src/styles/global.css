@@ -202,6 +202,10 @@ textarea::-webkit-resizer {
   background: var(--color-error-soft);
   color: var(--color-error);
 }
+.tag-warn {
+  background: var(--color-warning-soft, var(--color-bg-tertiary));
+  color: var(--color-warning, var(--color-text-primary));
+}
 
 .tag-muted {
   background: var(--color-bg-tertiary);
