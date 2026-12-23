@@ -124,7 +124,8 @@ export function jarqueBera(x: number[]): { statistic: number; pValue: number; sk
   const n = x.length;
   if (n < 4) return { statistic: NaN, pValue: NaN, skewness: NaN, kurtosis: NaN };
   const m = mean(x);
-  const s2 = variance(x, true);
+  // Jarque–Bera uses population central moments (matching SciPy's jarque_bera).
+  const s2 = variance(x, false);
   if (s2 === 0) return { statistic: NaN, pValue: NaN, skewness: 0, kurtosis: NaN };
   const s = Math.sqrt(s2);
   let m3 = 0;

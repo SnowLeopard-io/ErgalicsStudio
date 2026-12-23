@@ -60,7 +60,11 @@ def main() -> None:
             "chiSquareIndependence": pair(chi2.statistic, chi2.pvalue),
         },
         "nonparametric": {
-            "mannWhitney": {"u": float(mw.statistic), "pValue": float(mw.pvalue)},
+            # TS kernel returns the smaller of U1 / U2; SciPy returns U1 only.
+            "mannWhitney": {
+                "u": float(min(mw.statistic, len(a) * len(b) - mw.statistic)),
+                "pValue": float(mw.pvalue),
+            },
         },
         "effect": {
             "pearson": float(pear.statistic),
@@ -80,6 +84,8 @@ def main() -> None:
         },
     }
 
+    from statsmodels.stats.multitest import multipletests
+
     method_map = {
         "bonferroni": "bonferroni",
         "holm": "holm",
@@ -87,7 +93,7 @@ def main() -> None:
         "by": "fdr_by",
     }
     for key, method in method_map.items():
-        output["correction"][key] = [float(v) for v in stats.multipletests(PVALS, alpha=0.05, method=method)[1]]  # type: ignore[union-attr]
+        output["correction"][key] = [float(v) for v in multipletests(PVALS, alpha=0.05, method=method)[1]]
 
     try:
         from statsmodels.stats.stattools import durbin_watson
