@@ -85,6 +85,8 @@ export interface ResearchMetric {
   value: number | string;
   hintEn?: string;
   hintZh?: string;
+  /** Optional SI / domain unit; omitted for dimensionless quantities. */
+  unit?: string;
 }
 
 /** A chart series produced by a kernel. */
@@ -509,11 +511,40 @@ function templateRows(spec: ResearchSpec, minRows: number): Array<Record<string,
 }
 
 /** Build a manifest with research metadata, handoff contracts and a data schema. */
+/**
+ * Unambiguous (discipline, column) → SI / domain unit mappings for declarative
+ * specs that omit an explicit `unit`. Only physically determinate combinations
+ * are listed; ambiguous names (`x`, `time` in climate/geology, `intensity`) are
+ * deliberately left unannotated rather than guessed.
+ */
+const DISCIPLINE_UNIT_LEXICON: Record<string, Record<string, string>> = {
+  chem: {
+    temperature: 'K', conc: 'mol/L', potential: 'V', current: 'A',
+    time: 's', delta_h: 'kJ/mol', delta_s: 'J/(mol·K)',
+  },
+  materials: { two_theta: '°', fwhm: '°', stress: 'MPa', time: 's', cycles: '1' },
+  physics: { time: 's', velocity: 'm/s', energy: 'J', angle: 'rad', temperature: 'K' },
+  engineering: {
+    stress: 'MPa', strain: '1', depth: 'm', cohesion: 'kPa',
+    friction: '1', time: 's',
+  },
+  astro: {
+    wavelength: 'nm', flux: 'W/m²', distance: 'pc', hour_angle: 'h',
+    declination: '°', apparent_mag: 'mag', redshift: '1',
+  },
+  env: { co2: 'ppm', ch4: 'ppb' },
+  geo: { strike: '°', dip: '°' },
+  med: { dose: 'mg', concentration: 'mg/L' },
+  psych: { rt: 'ms' },
+};
+
 export function manifestFor(spec: ResearchSpec): PluginManifest {
   const properties: Record<string, ErgalicsJsonSchema> = {};
+  const lexicon = DISCIPLINE_UNIT_LEXICON[spec.discipline] ?? {};
   const units: Record<string, string> = { ...(spec.units ?? {}) };
   for (const c of spec.columns) {
-    if (c.unit && !units[c.name]) units[c.name] = c.unit;
+    if (!units[c.name] && c.unit) units[c.name] = c.unit;
+    if (!units[c.name] && lexicon[c.name]) units[c.name] = lexicon[c.name]!;
     properties[c.name] = {
       type: 'number',
       title: c.en,
@@ -843,11 +874,19 @@ export function createResearchPlugin(spec: ResearchSpec): Plugin {
     }
 
     private publish(result: ResearchRunOutput) {
+      // Methodology is written in locale-independent English so switching
+      // zh/en never changes the ResultRecord methodology fingerprint.
+      const methodology = {
+        assumptions: [spec.notesEn],
+        citations: spec.benchmarks?.length ? [...spec.benchmarks] : undefined,
+      };
       const metrics: ScienceMetric[] = result.metrics.map((m) => ({
         key: m.key,
         label: this.zh ? m.zh : m.en,
         value: typeof m.value === 'number' ? fmtMetric(m.value) : m.value,
-        hint: this.zh ? m.hintZh : m.hintEn,
+        ...(m.unit ? { unit: m.unit } : {}),
+        ...(this.zh ? (m.hintZh ? { hint: m.hintZh } : {}) : (m.hintEn ? { hint: m.hintEn } : {})),
+        methodology,
       }));
       // The resolved parameters and the seed travel with the numbers: a
       // ResultRecord that only carries the metrics the user happened to

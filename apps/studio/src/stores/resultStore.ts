@@ -184,6 +184,7 @@ export const useResultStore = create<ResultStore>((set, get) => ({
         ...(m.unit ? { unit: m.unit } : {}),
         ...(m.severity ? { severity: m.severity } : {}),
         ...(m.hint ? { hint: m.hint } : {}),
+        ...(m.methodology ? { methodology: m.methodology } : {}),
       })),
     }),
 

@@ -45,18 +45,34 @@ describe('built-in plugin manifest metadata audit', () => {
       researchWithDataSchema: research.filter((m) => m.dataSchema !== undefined).length,
       researchWithFormats: research.filter((m) => (m.formats?.length ?? 0) > 0).length,
     };
-    // Baseline measured on 2026-12-23 from the runtime BUILTIN_PLUGINS list.
+    // Baseline measured on 2026-12-23 after metadata reconciliation.
     // Raise these numbers as metadata is filled in; never let a refactor
     // silently drop declarations.
     expect(coverage.total).toBeGreaterThanOrEqual(245);
     expect(coverage.tierCounts.research).toBeGreaterThanOrEqual(106);
-    expect(coverage.tierCounts['quasi-research']).toBeGreaterThanOrEqual(87);
-    expect(coverage.tierCounts.unrated).toBeLessThanOrEqual(43);
+    expect(coverage.tierCounts['quasi-research']).toBeGreaterThanOrEqual(117);
+    expect(coverage.tierCounts.unrated ?? 0).toBe(0);
     expect(coverage.researchWithBenchmarks).toBeGreaterThanOrEqual(106);
     expect(coverage.researchReproducible).toBeGreaterThanOrEqual(106);
-    expect(coverage.researchWithUnits).toBeGreaterThanOrEqual(35);
-    expect(coverage.researchWithHandoff).toBeGreaterThanOrEqual(50);
+    expect(coverage.researchWithUnits).toBeGreaterThanOrEqual(52);
+    expect(coverage.researchWithHandoff).toBeGreaterThanOrEqual(81);
     expect(coverage.researchWithDataSchema).toBeGreaterThanOrEqual(48);
     expect(coverage.researchWithFormats).toBeGreaterThanOrEqual(87);
+  });
+
+  it('has ≥80% research plugins able to import real files on the same compute path', async () => {
+    const research = BUILTIN_PLUGINS.filter((p) => p.manifest.research?.tier === 'research');
+    let importable = 0;
+    for (const info of research) {
+      const plugin = await info.load();
+      const candidate = plugin as {
+        loadData?: unknown;
+        loadValidatedData?: unknown;
+      };
+      if (typeof candidate.loadData === 'function' || typeof candidate.loadValidatedData === 'function') {
+        importable += 1;
+      }
+    }
+    expect(importable / research.length).toBeGreaterThanOrEqual(0.8);
   });
 });

@@ -174,6 +174,7 @@ import { simAbmManifest } from './sim/abm/manifest';
 import { simSdManifest } from './sim/sysdyn/manifest';
 import { simDesManifest } from './sim/des/manifest';
 import { SPEC_PLUGIN_ENTRIES } from './registrySpecs';
+import { applyMetadataOverrides } from './metadataOverrides';
 
 export interface BuiltinPluginInfo {
   manifest: PluginManifest;
@@ -187,7 +188,7 @@ export interface BuiltinPluginInfo {
   autoload?: boolean;
 }
 
-export const BUILTIN_PLUGINS: BuiltinPluginInfo[] = [
+export const BUILTIN_PLUGINS: BuiltinPluginInfo[] = applyMetadataOverrides([
   // ---- Core data analysis ------------------------------------------------
   {
     manifest: scatterManifest,
@@ -1403,7 +1404,7 @@ export const BUILTIN_PLUGINS: BuiltinPluginInfo[] = [
   },
   // ---- Declarative research plugins (one specs.ts per discipline) --------
   ...SPEC_PLUGIN_ENTRIES,
-];
+]);
 
 export function findBuiltin(id: string): BuiltinPluginInfo | undefined {
   return BUILTIN_PLUGINS.find((p) => p.manifest.id === id);

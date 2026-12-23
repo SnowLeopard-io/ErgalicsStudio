@@ -29,6 +29,12 @@ export interface ScienceMetric {
   severity?: ScienceSeverity;
   /** One-line methodology note (tooltip). */
   hint?: string;
+  /** Structured methodological context carried into the ResultRecord. */
+  methodology?: {
+    assumptions?: string[];
+    approximations?: string[];
+    citations?: string[];
+  };
 }
 
 export interface ScienceOutputEntry {
