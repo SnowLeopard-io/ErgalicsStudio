@@ -192,8 +192,8 @@ export function validatePipeline(
   // Kahn topological sort; a non-empty remainder means a cycle.
   const queue = [...indegree.entries()].filter(([, d]) => d === 0).map(([id]) => id);
   const order: string[] = [];
-  while (queue.length) {
-    const id = queue.shift()!;
+  for (let head = 0; head < queue.length; head += 1) {
+    const id = queue[head]!;
     order.push(id);
     for (const next of adjacency.get(id) ?? []) {
       const d = indegree.get(next)! - 1;

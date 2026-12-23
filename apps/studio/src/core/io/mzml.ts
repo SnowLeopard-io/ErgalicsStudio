@@ -13,6 +13,7 @@
 // ==========================================================================
 
 import type { RawVariable } from './types';
+import { decodeUtf8 } from './text';
 
 /** PSI-MS accessions we care about (see https://www.psidev.info/mzML). */
 const ACC = {
@@ -32,11 +33,16 @@ const ACC = {
   profile: 'MS:1000128',
 } as const;
 
-/** Read one XML attribute value from a tag, case-insensitively on the name. */
+/** Read one XML attribute value from a tag; cache the per-name regex. */
+const attrRe = new Map<string, RegExp>();
 function attr(tag: string | undefined, name: string): string | undefined {
   if (!tag) return undefined;
-  const m = tag.match(new RegExp(`\\b${name}\\s*=\\s*"([^"]*)"`, 'i'));
-  return m?.[1];
+  let re = attrRe.get(name);
+  if (!re) {
+    re = new RegExp(`\\b${name}\\s*=\\s*"([^"]*)"`, 'i');
+    attrRe.set(name, re);
+  }
+  return tag.match(re)?.[1];
 }
 
 /** Decode XML entities that legally appear in cvParam/names. */
@@ -71,10 +77,6 @@ function parseCvParams(block: string): CvParam[] {
   return out;
 }
 
-function hasAccession(params: CvParam[], accession: string): boolean {
-  return params.some((p) => p.accession === accession);
-}
-
 /** base64 → bytes (works in both the browser and Node 18+). */
 function base64ToBytes(b64: string): Uint8Array {
   const clean = b64.replace(/\s+/g, '');
@@ -84,18 +86,30 @@ function base64ToBytes(b64: string): Uint8Array {
   return out;
 }
 
+/** Classify one binary array's cvParams in a single pass. */
+function arrayFlags(params: CvParam[]) {
+  let compressed = false;
+  let is64 = false;
+  let isInt32 = false;
+  for (const p of params) {
+    if (p.accession === ACC.zlib || /zlib/i.test(p.name)) compressed = true;
+    if (p.accession === ACC.float64 || /64-bit float/i.test(p.name)) is64 = true;
+    if (p.accession === ACC.int32 || /32-bit integer/i.test(p.name)) isInt32 = true;
+  }
+  return { compressed, is64, isInt32 };
+}
+
 /** Decode one mzML binary array into numbers, honouring precision + zlib. */
 async function decodeBinaryArray(
   block: string,
+  params: CvParam[],
   fallbackName: string,
 ): Promise<{ values: Float64Array; name: string } | null> {
-  const params = parseCvParams(block);
   const binMatch = block.match(/<binary\b[^>]*>([\s\S]*?)<\/binary>/i);
   if (!binMatch?.[1]) return null;
   let bytes = base64ToBytes(binMatch[1]);
+  const { compressed, is64, isInt32 } = arrayFlags(params);
 
-  const compressed = hasAccession(params, ACC.zlib) ||
-    params.some((p) => /zlib/i.test(p.name));
   if (compressed) {
     // PSI-MS "zlib compression" normally means a zlib-wrapped stream, but some
     // writers emit raw deflate. Try both so real instrument exports don't fail.
@@ -107,17 +121,14 @@ async function decodeBinaryArray(
     }
   }
 
-  const is64 = hasAccession(params, ACC.float64) ||
-    params.some((p) => /64-bit float/i.test(p.name));
-  const isInt32 = hasAccession(params, ACC.int32) ||
-    params.some((p) => /32-bit integer/i.test(p.name));
   // Default to 64-bit when precision is not declared (mzML permits readers to
   // infer it from the cvParams; most writers emit 64-bit).
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
-  const count = Math.floor(bytes.byteLength / (is64 ? 8 : 4));
+  const stride = is64 ? 8 : 4;
+  const count = Math.floor(bytes.byteLength / stride);
   const out = new Float64Array(count);
   for (let i = 0; i < count; i += 1) {
-    const off = i * (is64 ? 8 : 4);
+    const off = i * stride;
     out[i] = is64
       ? view.getFloat64(off, true)
       : isInt32
@@ -141,7 +152,7 @@ function flattenPair(a: Float64Array, b: Float64Array): Float64Array {
 
 /** Parse every `<spectrum>` / `<chromatogram>` element into a RawVariable. */
 export async function loadMzml(buffer: ArrayBuffer): Promise<RawVariable[]> {
-  const text = new TextDecoder('utf-8').decode(buffer);
+  const text = decodeUtf8(buffer);
   if (!/<mzML\b/i.test(text)) {
     throw new Error('not an mzML file: missing <mzML> root element');
   }
@@ -167,7 +178,7 @@ export async function loadMzml(buffer: ArrayBuffer): Promise<RawVariable[]> {
         (p) => p.accession === ACC.mzArray || p.accession === ACC.intensityArray ||
           p.accession === ACC.timeArray,
       )?.accession ?? '';
-      const result = await decodeBinaryArray(block, accession || 'values');
+      const result = await decodeBinaryArray(block, arrayParams, accession || 'values');
       if (result) decoded.push({ accession, name: result.name, values: result.values });
     }
 
@@ -192,22 +203,22 @@ export async function loadMzml(buffer: ArrayBuffer): Promise<RawVariable[]> {
       continue;
     }
 
-    const msLevel = parseCvParams(body).find((p) => p.accession === ACC.msLevel)?.value;
-    const rt = parseCvParams(body).find((p) => p.accession === ACC.scanStartTime)?.value;
+    const accessions = new Set(params.map((p) => p.accession));
+    const msLevel = params.find((p) => p.accession === ACC.msLevel)?.value;
+    const rt = params.find((p) => p.accession === ACC.scanStartTime)?.value;
+    const attrs: Record<string, string | number> = { kind };
+    if (msLevel) attrs.msLevel = Number(msLevel);
+    if (rt) attrs.retentionTime = Number(rt);
+    if (accessions.has(ACC.polarityPositive)) attrs.polarity = 'positive';
+    else if (accessions.has(ACC.polarityNegative)) attrs.polarity = 'negative';
+    if (accessions.has(ACC.centroid)) attrs.peakMode = 'centroid';
+    else if (accessions.has(ACC.profile)) attrs.peakMode = 'profile';
     out.push({
       name: id,
       data,
       shape: [data.length / 2, 2],
       labels,
-      attrs: {
-        kind,
-        ...(msLevel ? { msLevel: Number(msLevel) } : {}),
-        ...(rt ? { retentionTime: Number(rt) } : {}),
-        ...(hasAccession(params, ACC.polarityPositive) ? { polarity: 'positive' } : {}),
-        ...(hasAccession(params, ACC.polarityNegative) ? { polarity: 'negative' } : {}),
-        ...(hasAccession(params, ACC.centroid) ? { peakMode: 'centroid' } : {}),
-        ...(hasAccession(params, ACC.profile) ? { peakMode: 'profile' } : {}),
-      },
+      attrs,
       unit: kind === 'spectrum' ? undefined : 's',
     });
     index += 1;

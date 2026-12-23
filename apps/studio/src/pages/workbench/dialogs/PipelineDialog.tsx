@@ -7,7 +7,7 @@
 // FilePickerPanel for loading saved pipeline specs.
 // ==========================================================================
 
-import { useCallback, useEffect, useRef, useState, type CSSProperties } from 'react';
+import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import { Button, Input, Select } from '@ergalics/ui';
 import { t, useLocale, useT } from '@/i18n';
 import { Modal } from '@/components/Modal';
@@ -174,6 +174,78 @@ function PipelineSpecPickerModal({
   );
 }
 
+/** Read-only run summary: verdict, determinism check, failures and artifacts. */
+function PipelineRunView({
+  result,
+  replayCheck,
+  locale,
+}: {
+  result: PipelineRunResult;
+  replayCheck: string | null;
+  locale: string;
+}) {
+  const tt = useT();
+  return (
+    <div style={box}>
+      <div style={row}>
+        <strong style={{ color: result.ok ? 'var(--color-success)' : 'var(--color-error)' }}>
+          {tt(result.ok ? 'workbench.pipelines.pass' : 'workbench.pipelines.fail')}
+        </strong>
+        <span style={label}>{tt('workbench.pipelines.fingerprint')}</span>
+        <code style={mono}>{result.fingerprint}</code>
+        <span style={{ color: 'var(--color-text-tertiary)', fontSize: 'var(--font-size-xs)' }}>
+          {result.durationMs} ms
+        </span>
+      </div>
+      {replayCheck && <div style={{ color: 'var(--color-success)', fontSize: 'var(--font-size-sm)' }}>{replayCheck}</div>}
+      {result.failures.length > 0 && (
+        <ul style={{ margin: 0, paddingLeft: 18, color: 'var(--color-error)', fontSize: 'var(--font-size-sm)' }}>
+          {result.failures.map((f, i) => (
+            <li key={i}>
+              <code>{f.stepId}{f.port ? `.${f.port}` : ''}</code> [{f.phase}] {f.message}
+              {f.reasons?.map((r, j) => <div key={j} style={{ paddingLeft: 12 }}>{locale === 'zh-CN' ? r.zh : r.en}</div>)}
+            </li>
+          ))}
+        </ul>
+      )}
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(220px, 1fr))', gap: 8 }}>
+        {Object.entries(result.outputs).map(([key, artifact]) => (
+          <div key={key} style={{
+            padding: 8,
+            borderRadius: 'var(--radius-sm)',
+            background: 'var(--color-bg-secondary)',
+            border: '1px solid var(--color-border)',
+          }}>
+            <div style={{ fontSize: 'var(--font-size-sm)', fontWeight: 600 }}>{key}</div>
+            <div style={{ ...mono, marginTop: 4 }}>
+              {artifact.kind} · {artifact.title?.[locale === 'zh-CN' ? 'zh' : 'en'] ?? artifact.provenance.producerId}
+            </div>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+/** Parameter sweep result table. */
+function PipelineSweepView({ points }: { points: PipelineSweepPoint[] }) {
+  const tt = useT();
+  return (
+    <div style={box}>
+      <strong style={{ fontSize: 'var(--font-size-sm)' }}>{tt('workbench.pipelines.sweep')}</strong>
+      {points.map((p) => (
+        <div key={String(p.value)} style={row}>
+          <code style={{ minWidth: 60 }}>{String(p.value)}</code>
+          <span style={{ color: p.ok ? 'var(--color-success)' : 'var(--color-error)' }}>
+            {p.ok ? 'OK' : p.failures[0]?.message}
+          </span>
+          <code style={mono}>{p.fingerprint.slice(0, 24)}…</code>
+        </div>
+      ))}
+    </div>
+  );
+}
+
 export function PipelineDialog({ open, onClose }: PipelineDialogProps) {
   const tt = useT();
   const { locale } = useLocale();
@@ -194,9 +266,8 @@ export function PipelineDialog({ open, onClose }: PipelineDialogProps) {
   const [manageOpen, setManageOpen] = useState(false);
   const [specPickerOpen, setSpecPickerOpen] = useState(false);
 
-  const buildSpec = useCallback(() =>
-    withParams(loadedSpec ?? CHAINS[chainId].spec, { dropInvalid, iterations, gridSize }),
-  [loadedSpec, chainId, dropInvalid, iterations, gridSize]);
+  const buildSpec = () =>
+    withParams(loadedSpec ?? CHAINS[chainId].spec, { dropInvalid, iterations, gridSize });
 
   const buildSource = async () => {
     const chain = CHAINS[chainId];
@@ -274,6 +345,11 @@ export function PipelineDialog({ open, onClose }: PipelineDialogProps) {
     } catch (err) {
       notify('error', err instanceof Error ? err.message : String(err));
     }
+  };
+
+  const downloadSpec = () => {
+    const spec = buildSpec();
+    void downloadBlob(`${spec.id}.pipeline.json`, serializePipeline(spec), 'application/json');
   };
 
   const handleSpecChosen = (spec: PipelineSpec) => {
@@ -365,8 +441,7 @@ export function PipelineDialog({ open, onClose }: PipelineDialogProps) {
                 onClick={() => void exportToWorkspace()}>
                 {tt('workbench.pipelines.export_workspace')}
               </Button>
-              <Button unstyled className="cluster-btn"
-                onClick={() => void downloadBlob(`${buildSpec().id}.pipeline.json`, serializePipeline(buildSpec()), 'application/json')}>
+              <Button unstyled className="cluster-btn" onClick={downloadSpec}>
                 {tt('workbench.pipelines.save_json')}
               </Button>
               <Button unstyled className="cluster-btn" onClick={() => setSpecPickerOpen(true)}>
@@ -375,61 +450,8 @@ export function PipelineDialog({ open, onClose }: PipelineDialogProps) {
             </div>
           </div>
 
-          {result && (
-            <div style={box}>
-              <div style={row}>
-                <strong style={{ color: result.ok ? 'var(--color-success)' : 'var(--color-error)' }}>
-                  {tt(result.ok ? 'workbench.pipelines.pass' : 'workbench.pipelines.fail')}
-                </strong>
-                <span style={label}>{tt('workbench.pipelines.fingerprint')}</span>
-                <code style={mono}>{result.fingerprint}</code>
-                <span style={{ color: 'var(--color-text-tertiary)', fontSize: 'var(--font-size-xs)' }}>
-                  {result.durationMs} ms
-                </span>
-              </div>
-              {replayCheck && <div style={{ color: 'var(--color-success)', fontSize: 'var(--font-size-sm)' }}>{replayCheck}</div>}
-              {result.failures.length > 0 && (
-                <ul style={{ margin: 0, paddingLeft: 18, color: 'var(--color-error)', fontSize: 'var(--font-size-sm)' }}>
-                  {result.failures.map((f, i) => (
-                    <li key={i}>
-                      <code>{f.stepId}{f.port ? `.${f.port}` : ''}</code> [{f.phase}] {f.message}
-                      {f.reasons?.map((r, j) => <div key={j} style={{ paddingLeft: 12 }}>{locale === 'zh-CN' ? r.zh : r.en}</div>)}
-                    </li>
-                  ))}
-                </ul>
-              )}
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(220px, 1fr))', gap: 8 }}>
-                {Object.entries(result.outputs).map(([key, artifact]) => (
-                  <div key={key} style={{
-                    padding: 8,
-                    borderRadius: 'var(--radius-sm)',
-                    background: 'var(--color-bg-secondary)',
-                    border: '1px solid var(--color-border)',
-                  }}>
-                    <div style={{ fontSize: 'var(--font-size-sm)', fontWeight: 600 }}>{key}</div>
-                    <div style={{ ...mono, marginTop: 4 }}>
-                      {artifact.kind} · {artifact.title?.[locale === 'zh-CN' ? 'zh' : 'en'] ?? artifact.provenance.producerId}
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </div>
-          )}
-
-          {sweep && (
-            <div style={box}>
-              <strong style={{ fontSize: 'var(--font-size-sm)' }}>{tt('workbench.pipelines.sweep')}</strong>
-              {sweep.map((p) => (
-                <div key={String(p.value)} style={row}>
-                  <code style={{ minWidth: 60 }}>{String(p.value)}</code>
-                  <span style={{ color: p.ok ? 'var(--color-success)' : 'var(--color-error)' }}>
-                    {p.ok ? 'OK' : p.failures[0]?.message}
-                  </span>
-                  <code style={mono}>{p.fingerprint.slice(0, 24)}…</code>
-                </div>
-              ))}
-            </div>
-          )}
+          {result && <PipelineRunView result={result} replayCheck={replayCheck} locale={locale} />}
+          {sweep && <PipelineSweepView points={sweep} />}
         </div>
       </Modal>
 

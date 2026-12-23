@@ -7,6 +7,7 @@
 // ==========================================================================
 
 import type { RawVariable } from './types';
+import { decodeUtf8 } from './text';
 
 const scalar = (text: string, key: string): string | undefined => {
   const escaped = key.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -65,7 +66,7 @@ export function parseAtomSiteLoop(text: string): { columns: string[]; rows: stri
 
 /** Load atom coordinates from a CIF/mmCIF file. */
 export function loadCif(bytes: Uint8Array): RawVariable[] {
-  const text = new TextDecoder('utf-8').decode(bytes);
+  const text = decodeUtf8(bytes);
   const table = parseAtomSiteLoop(text);
   if (!table || table.rows.length === 0) {
     throw new Error('CIF file contains no _atom_site loop');
@@ -87,13 +88,13 @@ export function loadCif(bytes: Uint8Array): RawVariable[] {
   const data = new Float64Array(validRows.length * 3);
   const atomLabels: string[] = [];
   const typeSymbols: string[] = [];
+  const labelIdx = colIdx('label_atom_id');
+  const typeIdx = colIdx('type_symbol');
   for (let i = 0; i < validRows.length; i += 1) {
     const r = validRows[i]!;
     data[i * 3] = Number(r[coord[0]!]!);
     data[i * 3 + 1] = Number(r[coord[1]!]!);
     data[i * 3 + 2] = Number(r[coord[2]!]!);
-    const labelIdx = colIdx('label_atom_id');
-    const typeIdx = colIdx('type_symbol');
     atomLabels.push(labelIdx >= 0 ? (r[labelIdx] ?? '') : '');
     typeSymbols.push(typeIdx >= 0 ? (r[typeIdx] ?? '') : '');
   }

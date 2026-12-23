@@ -8,6 +8,7 @@
 // ==========================================================================
 
 import type { RawVariable } from './types';
+import { decodeUtf8 } from './text';
 
 /** Decode a JCAMP-DX number, including '+' digit-repeat compression. */
 export function decodeJcampNumber(token: string): number {
@@ -31,7 +32,7 @@ function tokens(line: string): string[] {
 
 /** Parse JCAMP-DX text into one [x, y] spectrum variable. */
 export function loadJcamp(bytes: Uint8Array): RawVariable[] {
-  const text = new TextDecoder('utf-8').decode(bytes);
+  const text = decodeUtf8(bytes);
   const lines = text.split(/\r?\n/);
   const meta: Record<string, string> = {};
   let dataFormat = '';

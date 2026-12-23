@@ -7,6 +7,7 @@
 // ==========================================================================
 
 import type { RawVariable } from './types';
+import { decodeUtf8 } from './text';
 
 export interface GffFeature {
   seqid: string;
@@ -75,7 +76,7 @@ export function parseGff(text: string): GffFeature[] {
 
 /** Load a GFF3/GTF file as a numeric feature interval table. */
 export function loadGff(bytes: Uint8Array): RawVariable[] {
-  const features = parseGff(new TextDecoder('utf-8').decode(bytes));
+  const features = parseGff(decodeUtf8(bytes));
   if (features.length === 0) throw new Error('GFF/GTF file contains no decodable features');
   const data = new Float64Array(features.length * 4);
   const typeCounts: Record<string, number> = {};

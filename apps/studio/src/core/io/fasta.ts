@@ -8,6 +8,7 @@
 // ==========================================================================
 
 import type { RawVariable } from './types';
+import { decodeUtf8 } from './text';
 
 const COLUMNS = [
   'length', 'A', 'C', 'G', 'T', 'N', 'gcFraction', 'meanPhred',
@@ -18,10 +19,6 @@ interface SequenceRecord {
   description: string;
   sequence: string;
   quality?: number[];
-}
-
-function decode(bytes: Uint8Array): string {
-  return new TextDecoder('utf-8').decode(bytes);
 }
 
 function parseFasta(text: string): SequenceRecord[] {
@@ -93,7 +90,7 @@ function parseFastq(text: string): SequenceRecord[] {
 
 /** Parse FASTA or FASTQ text into a per-sequence numeric composition table. */
 export function loadFasta(bytes: Uint8Array): RawVariable[] {
-  const text = decode(bytes).trim();
+  const text = decodeUtf8(bytes).trim();
   if (!text) throw new Error('empty sequence file');
   const isFastq = text.startsWith('@');
   const records = isFastq ? parseFastq(text) : parseFasta(text);

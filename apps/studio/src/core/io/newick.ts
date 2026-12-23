@@ -7,6 +7,7 @@
 // ==========================================================================
 
 import type { RawVariable } from './types';
+import { decodeUtf8 } from './text';
 
 interface TreeNode {
   id: number;
@@ -94,7 +95,7 @@ export function parseNewick(source: string): { nodes: TreeNode[]; root: TreeNode
 
 /** Load a Newick tree as an edge table with branch lengths and topology stats. */
 export function loadNewick(bytes: Uint8Array): RawVariable[] {
-  const text = new TextDecoder('utf-8').decode(bytes).trim();
+  const text = decodeUtf8(bytes).trim();
   if (!text) throw new Error('empty Newick file');
   const { nodes, root } = parseNewick(text);
   const edgeCount = nodes.length - 1;

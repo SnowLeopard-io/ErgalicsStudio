@@ -31,33 +31,23 @@ import type { RawVariable } from './types';
 export { toDataset, dataTableToCSV, sanitizeName, asFloat64 } from './types';
 export type { RawVariable, NumericArray } from './types';
 
-async function readHead(file: File, n = 512): Promise<Uint8Array | null> {
-  try {
-    const buf = await file.arrayBuffer();
-    return new Uint8Array(buf).subarray(0, n);
-  } catch {
-    return null;
-  }
-}
+// `.h5ad` / `.nwb` are HDF5 containers, so magic detection alone cannot tell
+// them apart from a plain `.h5`. For text formats the extension is likewise
+// authoritative when present (a header sniff is only a fallback).
+const EXT_PRIORITY = new Set<ScientificFormat>([
+  'h5ad', 'nwb', 'mzml', 'fasta', 'fastq', 'newick', 'jcamp', 'gff', 'cif',
+]);
 
 /** Parse a scientific-format file into its constituent numeric variables. */
 export async function loadScientificData(file: File): Promise<RawVariable[]> {
-  const head = await readHead(file);
-  const byName = scientificFormatFromName(file.name);
-  // `.h5ad` / `.nwb` are HDF5 containers, so magic detection alone cannot tell
-  // them apart from a plain `.h5`. For text formats the extension is likewise
-  // authoritative when present (a header sniff is only a fallback).
-  const textFormats = new Set<ScientificFormat>([
-    'mzml', 'fasta', 'fastq', 'newick', 'jcamp', 'gff', 'cif',
-  ]);
-  const containerByExt = byName !== null && (byName === 'h5ad' || byName === 'nwb' || textFormats.has(byName))
-    ? byName
-    : null;
-  const fmt: ScientificFormat | null =
-    containerByExt ?? (head && detectScientificFormat(head)) ?? byName;
-  if (!fmt) throw new Error(`unsupported scientific format: ${file.name}`);
-
   const buf = await file.arrayBuffer();
+  const head = new Uint8Array(buf, 0, Math.min(512, buf.byteLength));
+  const byName = scientificFormatFromName(file.name);
+  const fmt: ScientificFormat | null =
+    (byName && EXT_PRIORITY.has(byName) ? byName : null)
+    ?? detectScientificFormat(head)
+    ?? byName;
+  if (!fmt) throw new Error(`unsupported scientific format: ${file.name}`);
   let variables: RawVariable[];
   switch (fmt) {
     case 'h5ad':

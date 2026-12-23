@@ -3,6 +3,7 @@
 // ==========================================================================
 
 import { getWasm } from './wasm';
+import { decodeUtf8 } from './io/text';
 import type { SupportedFormat } from '@ergalics/plugin-sdk';
 
 export interface DetectedFormat {
@@ -348,18 +349,14 @@ export function detectScientificFormat(bytes: Uint8Array): ScientificFormat | nu
   // right, without paying a full UTF-8 decode on a large binary.
   const sample = bytes.subarray(0, 512);
   if (sample.length && sample.every((b) => b === 0x09 || b === 0x0a || b === 0x0d || (b >= 0x20 && b !== 0x7f))) {
-    try {
-      const head = new TextDecoder('utf-8').decode(sample);
-      if (/<mzML\b/i.test(head)) return 'mzml';
-      if (/^##JCAMP-DX=/im.test(head) || /^##TITLE=/im.test(head)) return 'jcamp';
-      if (/^##gff-version\s/im.test(head)) return 'gff';
-      if (/^data_[A-Za-z0-9_-]+/m.test(head) && /^_atom_site\./m.test(head)) return 'cif';
-      if (/^>[^\r\n,;\t]+/m.test(head)) return 'fasta';
-      if (/^@[^\r\n,;\t]+\r?\n[ACGTNacgtn.]+\r?\n\+/.test(head)) return 'fastq';
-      if (/^\([^)]*,[^)]*\)\s*[A-Za-z0-9_'"]*\s*:/.test(head)) return 'newick';
-    } catch {
-      /* not valid UTF-8 text — ignore */
-    }
+    const head = decodeUtf8(sample);
+    if (/<mzML\b/i.test(head)) return 'mzml';
+    if (/^##JCAMP-DX=/im.test(head) || /^##TITLE=/im.test(head)) return 'jcamp';
+    if (/^##gff-version\s/im.test(head)) return 'gff';
+    if (/^data_[A-Za-z0-9_-]+/m.test(head) && /^_atom_site\./m.test(head)) return 'cif';
+    if (/^>[^\r\n,;\t]+/m.test(head)) return 'fasta';
+    if (/^@[^\r\n,;\t]+\r?\n[ACGTNacgtn.]+\r?\n\+/.test(head)) return 'fastq';
+    if (/^\([^)]*,[^)]*\)\s*[A-Za-z0-9_'"]*\s*:/.test(head)) return 'newick';
   }
   return null;
 }

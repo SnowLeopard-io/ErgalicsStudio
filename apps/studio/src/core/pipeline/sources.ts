@@ -3,6 +3,9 @@
 //
 // Turns a project CSV data file (or a bundled sample) into the TablePayload
 // ResearchArtifact expected by the first step of a cross-plugin pipeline.
+// Delimited-text parsing delegates to the canonical parseDelimitedColumns so
+// BOM, comments, missing cells and column typing stay identical to the rest
+// of the workbench.
 // ==========================================================================
 
 import type {
@@ -11,6 +14,7 @@ import type {
   ResearchArtifact,
   TablePayload,
 } from '@ergalics/plugin-sdk/types';
+import { parseDelimitedColumns } from '@/core/data/parseDelimited';
 
 /** Built-in sample for the clean -> statistics -> chart -> export chain. */
 export const SAMPLE_XY_TABLE: TablePayload = {
@@ -47,23 +51,20 @@ function inferRole(name: string, index: number, count: number): ArtifactColumn['
   return 'value';
 }
 
-/** Parse a delimited CSV/TSV text into a numeric TablePayload with roles. */
+/** Parse delimited CSV/TSV text into a numeric TablePayload with roles. */
 export function parseCsvToTable(csv: string): TablePayload {
-  const lines = csv.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
-  if (lines.length < 2) throw new Error('CSV needs a header and at least one data row');
-  const delimiter = lines[0]!.includes('\t') ? '\t' : ',';
-  const header = lines[0]!.split(delimiter).map((h) => h.trim().replace(/^"|"$/g, ''));
-  if (header.length < 2) throw new Error('CSV needs at least two columns');
+  const parsed = parseDelimitedColumns(csv);
+  const header = parsed.columns.map((c) => c.name);
   const columns: ArtifactColumn[] = header.map((name, i) => ({
     name,
     role: inferRole(name, i, header.length),
   }));
-  const rows = lines.slice(1).map((line) =>
-    header.map((_, i) => {
-      const cell = line.split(delimiter)[i]?.trim().replace(/^"|"$/g, '') ?? '';
-      return cell === '' ? Number.NaN : Number(cell);
-    }),
-  );
+  const rows: number[][] = Array.from({ length: parsed.rows }, () => header.map(() => Number.NaN));
+  parsed.columns.forEach((col, c) => {
+    if (col.type !== 'f64') return;
+    const data = col.data as Float64Array;
+    for (let r = 0; r < parsed.rows; r += 1) rows[r]![c] = data[r]!;
+  });
   return { header, columns, rows };
 }
 
@@ -76,4 +77,3 @@ export function tableToSourceArtifact(table: TablePayload, id = 'pipeline_source
     provenance: { producerId: 'pipeline.source' },
   };
 }
-
