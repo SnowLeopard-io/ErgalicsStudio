@@ -7,15 +7,36 @@
 // stderr / plot / notify) back over postMessage (editor architecture §12).
 // ==========================================================================
 
-export const PYODIDE_VERSION = '314.0.7';
+export const PYODIDE_VERSION = '314.0.8';
 
 /**
- * Fallback Pyodide CDN root. The active runtime loads Pyodide same-origin
- * from public/pyodide (vendored by scripts/copy-pyodide.mjs) — see
- * CodeEditor.tsx, which passes `indexURL` to createCodeRuntime. This constant
- * is only the last-resort default if no indexURL is supplied.
+ * Fallback Pyodide CDN mirrors, tried in order. The active runtime loads
+ * Pyodide same-origin from public/pyodide (vendored by
+ * scripts/copy-pyodide.mjs) — these are only used if the local bundle is
+ * incomplete. fastly/gcore are usually reachable from mainland China when
+ * the main jsdelivr domain is blocked.
  */
-export const PYODIDE_INDEX_URL = `https://cdn.jsdelivr.net/pyodide/v${PYODIDE_VERSION}/full/`;
+export const PYODIDE_CDN_HOSTS = [
+  'fastly.jsdelivr.net',
+  'gcore.jsdelivr.net',
+  'cdn.jsdelivr.net',
+] as const;
+
+export const PYODIDE_INDEX_URL = `https://${PYODIDE_CDN_HOSTS[0]}/pyodide/v${PYODIDE_VERSION}/full/`;
+
+/** All CDN roots to try when the vendored local wheels are incomplete. */
+export function pyodideFallbackIndexUrls(): string[] {
+  return PYODIDE_CDN_HOSTS.map(
+    (host) => `https://${host}/pyodide/v${PYODIDE_VERSION}/full/`,
+  );
+}
+
+/** Same-origin /pyodide/ root when running in a browser, else the CDN. */
+export function defaultPyodideIndexURL(): string {
+  return typeof location !== 'undefined'
+    ? new URL('pyodide/', location.href).href
+    : PYODIDE_INDEX_URL;
+}
 
 /** Python packages to preload once the interpreter starts. numpy is the
  *  engine behind the numeric transforms; scipy/matplotlib can be appended by
@@ -67,9 +88,12 @@ export interface MountMessage {
 }
 
 /**
- * Load extra Pyodide packages into the running interpreter (the terminal's
- * `pip install <pkg>`). Pyodide ships scientific wheels as packages, so
- * installing means loading the wheel — no network index involved.
+ * Load extra packages into the running interpreter (terminal `pip install`,
+ * settings panel, boot-time pinned restore).
+ *
+ * Each entry may be a vendored wheel name (offline `pyodide.loadPackage`) or a
+ * PyPI spec such as `tabulate==0.9.0` (installed via `micropip.install`).
+ * The worker owns the routing so every surface behaves identically.
  */
 export interface LoadPackagesMessage {
   type: 'load-packages';
@@ -216,12 +240,14 @@ export interface MountResultMessage {
   error?: string;
 }
 
-/** Result of a package install (Pyodide loadPackage). */
+/** Result of a package install (Pyodide loadPackage / micropip). */
 export interface LoadPackagesResultMessage {
   type: 'load-packages-result';
   id: number;
   ok: boolean;
   loaded: string[];
+  /** Observed name → version for installed packages (used in repro locks). */
+  versions?: Record<string, string>;
   error?: string;
 }
 

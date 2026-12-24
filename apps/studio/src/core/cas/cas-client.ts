@@ -5,7 +5,7 @@
 // ==========================================================================
 
 import type { CasEvent, CasRequest, CasResult, CasWorkerFactory } from './types';
-import { PYODIDE_INDEX_URL } from '../pyodide/protocol';
+import { defaultPyodideIndexURL } from '../pyodide/protocol';
 import CasWorker from './cas-worker?worker';
 
 export interface CasPoolOptions {
@@ -46,9 +46,7 @@ export class CasPool {
     this.timeoutMs = options.timeoutMs ?? 30_000;
     // Same-origin vendored bundle first (offline / mainland China friendly);
     // the CDN constant remains the Node-test and last-resort default.
-    this.indexURL = options.indexURL ?? (
-      typeof document !== 'undefined' ? new URL('pyodide/', document.baseURI).href : PYODIDE_INDEX_URL
-    );
+    this.indexURL = options.indexURL ?? defaultPyodideIndexURL();
     // Vite turns `?worker` into a constructor; tests inject their own factory.
     this.factory = options.workerFactory ?? (() => new CasWorker());
     this.slots = Array.from({ length: size }, (_, id) => ({ id, worker: null, ready: null, busy: false }));

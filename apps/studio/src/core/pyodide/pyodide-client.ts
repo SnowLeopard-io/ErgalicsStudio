@@ -8,7 +8,7 @@
 
 import { logger } from '@ergalics/plugin-sdk';
 import {
-  PYODIDE_INDEX_URL,
+  defaultPyodideIndexURL,
   PYODIDE_LOAD_PACKAGES,
   type ListPackagesMessage,
   type PlotPayload,
@@ -74,6 +74,8 @@ export interface MountResult {
 export interface LoadPackagesResult {
   ok: boolean;
   loaded: string[];
+  /** Observed name → version for installed packages (used in repro locks). */
+  versions?: Record<string, string>;
   error?: string;
 }
 
@@ -129,8 +131,8 @@ export class PyodideClient {
    * worker kept processing the abandoned transfers — requests piled up.
    */
   private static readonly FILE_RPC_TIMEOUT_MS = 180_000;
-  /** Wheel loads (pinned install / settings install) fetch several MB each. */
-  private static readonly PACKAGE_RPC_TIMEOUT_MS = 120_000;
+  /** Wheel loads (pinned install / settings install / PyPI via micropip) fetch several MB each. */
+  private static readonly PACKAGE_RPC_TIMEOUT_MS = 300_000;
 
   private worker: Worker | null = null;
   /** Resolves once the worker has booted (Pyodide + `studio` injected). */
@@ -142,7 +144,7 @@ export class PyodideClient {
   private bootTimer: ReturnType<typeof setTimeout> | null = null;
 
   constructor(options: PyodideClientOptions = {}) {
-    this.indexURL = options.indexURL ?? PYODIDE_INDEX_URL;
+    this.indexURL = options.indexURL ?? defaultPyodideIndexURL();
     this.loadPackages = options.loadPackages ?? PYODIDE_LOAD_PACKAGES;
     this.onStdout = options.onStdout;
     this.onStderr = options.onStderr;

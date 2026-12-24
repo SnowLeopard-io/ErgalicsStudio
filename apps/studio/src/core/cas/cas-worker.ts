@@ -5,7 +5,7 @@
 // ==========================================================================
 
 import type { PyodideInterface } from 'pyodide';
-import { PYODIDE_INDEX_URL } from '../pyodide/protocol';
+import { defaultPyodideIndexURL, pyodideFallbackIndexUrls } from '../pyodide/protocol';
 import { PY_CAS_SOURCE } from './python';
 import type {
   CasEvent,
@@ -16,21 +16,47 @@ import type {
 
 let pyodide: PyodideInterface | null = null;
 let boot: Promise<PyodideInterface> | null = null;
-let indexURL = PYODIDE_INDEX_URL;
+let indexURL = defaultPyodideIndexURL();
 let sympy: Promise<void> | null = null;
 
 function post(event: CasEvent): void {
   postMessage(event);
 }
 
+async function bootFrom(url: string): Promise<PyodideInterface> {
+  const mod = await import(/* @vite-ignore */ `${url}pyodide.mjs`);
+  const instance = await mod.loadPyodide({ indexURL: url });
+  pyodide = instance;
+  indexURL = url;
+  return instance;
+}
+
+/**
+ * Boot from the same-origin bundle first; only if its sympy wheel is missing
+ * try the CDN mirrors in order so users without a proxy are not stuck on a
+ * single blocked jsdelivr domain.
+ */
 async function ensurePyodide(): Promise<PyodideInterface> {
   if (pyodide) return pyodide;
   if (!boot) {
     boot = (async () => {
-      const mod = await import(/* @vite-ignore */ `${indexURL}pyodide.mjs`);
-      const instance = await mod.loadPyodide({ indexURL });
-      pyodide = instance;
-      return instance;
+      const local = await bootFrom(indexURL);
+      try {
+        await local.loadPackage('sympy');
+        return local;
+      } catch (localErr) {
+        const failures = [`local: ${localErr instanceof Error ? localErr.message : String(localErr)}`];
+        for (const mirror of pyodideFallbackIndexUrls()) {
+          try {
+            const candidate = await bootFrom(mirror);
+            await candidate.loadPackage('sympy');
+            return candidate;
+          } catch (mirrorErr) {
+            failures.push(`${new URL(mirror).host}: ${mirrorErr instanceof Error ? mirrorErr.message : String(mirrorErr)}`);
+          }
+        }
+        throw new Error(`CAS Pyodide unavailable (local + all CDN mirrors failed):\n${failures.join('\n')}`);
+      }
     })();
     boot.catch(() => { boot = null; });
   }
@@ -40,13 +66,10 @@ async function ensurePyodide(): Promise<PyodideInterface> {
 /** Load sympy once per worker; every later CAS call reuses the same module. */
 function ensureSympy(): Promise<void> {
   if (!sympy) {
-    sympy = ensurePyodide()
-      .then((py) => py.loadPackage('sympy'))
-      .then(() => undefined)
-      .catch((err: unknown) => {
-        sympy = null;
-        throw err;
-      });
+    sympy = ensurePyodide().then(() => undefined).catch((err: unknown) => {
+      sympy = null;
+      throw err;
+    });
   }
   return sympy;
 }

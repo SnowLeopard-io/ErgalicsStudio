@@ -199,7 +199,7 @@ function offlineStarterText(): string {
     '',
     '## 4. What always needs network',
     '',
-    '- Pyodide CDN fallback (cdn.jsdelivr.net) when the vendored copy is absent',
+    '- PyPI packages installed via micropip, and Pyodide CDN mirrors (fastly / gcore / jsdelivr) when the vendored copy is absent',
     '- Model weights imported from external URLs',
     '- External links (GitHub, online help)',
     '',
