@@ -41,8 +41,16 @@ jobs:
         run: cargo clippy -p ergalics-core --all-targets --locked -- -D warnings
         working-directory: native
 
-      - name: Clippy (host bindings)
-        run: cargo clippy -p ergalics-node -p ergalics-python -p ergalics-android --all-targets --locked -- -D warnings
+      - name: Clippy (napi-rs host)
+        run: cargo clippy -p ergalics-node --all-targets --locked -- -D warnings
+        working-directory: native
+
+      - name: Clippy (PyO3 host)
+        run: cargo clippy -p ergalics-python --all-targets --locked -- -D warnings
+        working-directory: native
+
+      - name: Clippy (JNI host)
+        run: cargo clippy -p ergalics-android --all-targets --locked -- -D warnings
         working-directory: native
 
       - name: Clippy (sandbox & gpu)
