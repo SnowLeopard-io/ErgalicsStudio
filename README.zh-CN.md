@@ -170,7 +170,7 @@ Figure Studio 在 IEEE / Elsevier 模板上合成多面板图表，支持 SVG / 
 
 ## 科学计算内核
 
-工作台只是表层；上面的每一项能力都由带独立测试套件的纯 TypeScript 内核支撑。下表把科研中常见的失败模式与对应的内核逐一对应。
+工作台只是表层；上面的每一项能力都由带独立测试套件的共享 TypeScript 内核支撑，并由 Rust 核心与 WebGPU 内核加速。下表把科研中常见的失败模式与对应的内核逐一对应。
 
 | 科研痛点 | 内核提供 |
 | --- | --- |
@@ -184,6 +184,20 @@ Figure Studio 在 IEEE / Elsevier 模板上合成多面板图表，支持 SVG / 
 | 文件大到浏览器装不下 | 流式管线：增量 CSV 解析、O(1) 内存的流式统计（Welford、t-digest、HyperLogLog）与 Apache Arrow 灌入 DuckDB。 |
 | 手工化学计算偏离实验记录本 | 湿实验化学套件：覆盖全部 118 种元素的化学式解析器、方程式守恒校验（元素 + 电荷）、稀释配液计算、强电解质/混合体系/缓冲体系的酸碱与 pH 计算、产率与原子经济性、浓度单位换算——外加湿实验装置模型，带实验台上下文写入运行记录。 |
 | 均值与相关系数在相消数据上漂移 | 统计内核采用 Neumaier 补偿求和。对 `[1e16, 1, -1e16, 1]`，朴素求和得到 1，正确值为 2；均值、方差与相关系数都使用修正后的求和结果。 |
+
+### Rust 计算核心
+
+`native/` 是一个 Rust workspace：共享的 `ergalics-core` 编译为 `wasm32-unknown-unknown` 并通过 wasm-bindgen 绑定到 JS，另提供 Node（`ergalics-node`）、Python（`ergalics-python`）与 Android（`ergalics-android`）原生宿主绑定。部署到网页的版本内嵌编译好的 WASM 核心；本地未安装 Rust 工具链时改用 stub 模块，执行 TypeScript / WebGPU 路径。
+
+| 能力 | 内容 |
+| --- | --- |
+| 常驻表 / 张量句柄 | `TableHandle` / `TensorHandle` 将解析后的列保存在 Rust/WASM 线性内存或原生堆中；`ColumnView` 暴露指针、长度、偏移、步长与类型，JS 只按渲染需要切片，`drop_handle` 显式释放内存。 |
+| 原生流水线算子 | 16 个算子在 Rust 侧端到端实现：`normalize-table`、`filter-table`、`resample-table`、`ols-regression`、`histogram-from-data`、`fft-spectrum`、`smooth-series`、`series-derivative`、`interpolate-series`、`merge-series`、`matrix-to-series`、`matrix-normalize`、`heat-diffusion`、`gradient-magnitude`、`golden-section-min`、`export-bundle`，输出与 `ResearchArtifact` 兼容。 |
+| Rust DAG 执行器 | `DagSpec` 经 `execute_dag_ports` / `execute_dag_parallel_ports` 在 Rust 中调度流水线，支持 BLAKE3 内容寻址缓存、checkpoint 续跑、取消与节点级错误定位。 |
+| 显式后端分流 | 统一决策层按数据规模、算子支持度与硬件能力在 `wasm` / `native` / `gpu-f32`（带迭代精化）/ `ts` 之间选择；每次运行报告实际后端与可见的 `fallback_reason`，流程工作台显示当前后端并支持在自动 / 原生 / TS 之间切换。 |
+| 可复现执行账本 | `ExecutionRecord` 对内核清单哈希、精度契约、随机种子、实际后端、源数据指纹与参数快照构成哈希链；`verify` 可检测篡改。 |
+| 求解器与科研格式 | AMG、Newton、Newmark-β 与 HHT-α 求解器；FITS、EDF、NetCDF3、mzML 与最小 HDF5 读取器，原生宿主另支持 Arrow IPC 与 Parquet。 |
+| 确定性并行与体积门禁 | `rayon` 支撑并行矩阵乘、CSR SpMV 与按层同步的 DAG 执行，归约采用固定顺序；WASM 核心按 feature 裁剪并受 260 KB gzip 预算约束，端到端 `normalize → OLS` 基准由 CI 强制检查。 |
 
 FEM/求解器栈由以下部分组成：
 
@@ -278,13 +292,13 @@ WGSL 内核库——radix-2 FFT、稀疏 SpMV、矩阵乘、k-means、D2Q9 格�
 | Vitest 单元测试 | 数据与 I/O、统计内核、插件与沙箱、GPU 计算、Git 适配器、工作区 VFS、科学输出记录、三种模式的 IR 往返。 |
 | 11 个 Playwright E2E 脚本 | 冒烟、UI、3D、插件、WebGPU、积木 / 代码模式、AI 样例与科研模块。 |
 | L4 验收门禁 | 30 张证据卡，每张要求默认结果、一次非默认运行、导出对账、刷新恢复与独立重算。对账把页面指标绑定到结果 sidecar 与产物 SHA-256；当前 30 张全部通过，`pnpm run l4:gate` 还会在发版前重新计算每个 ResultRecord 指纹。 |
-| 性能基准 | 基线保存在 `bench/`，由 CI 强制执行。 |
+| 性能基准 | 基线保存在 `bench/` 与 `native/ergalics-core/benches/numeric.rs`，由 CI 中的 `scripts/check-rust-bench.mjs` 与 `scripts/build-budget.mjs` 强制执行（含 260 KB gzip 的 WASM 核心预算）。 |
 
 ## 底层引擎
 
 | 层 | 实现 |
 | --- | --- |
-| 数值内核 | WebGPU 上的 14 个可复用 WGSL 内核；Rust 核心编译为 WebAssembly |
+| 数值内核 | WebGPU 上的 14 个可复用 WGSL 内核；Rust 核心（`ergalics-core`）编译为 WebAssembly，提供常驻数据句柄、DAG 执行、显式后端分流与可复现执行账本 |
 | Python | Pyodide 中的 CPython，独立 Worker；科学包在导入时自动安装 |
 | R | webR 运行时（R 的 WASM 构建） |
 | JavaScript / IR | 积木与代码模式共享的解释器 |
@@ -336,7 +350,7 @@ pnpm run test:e2e   # Playwright 端到端测试
 | `packages/plugin-sdk/` | 插件契约、宿主 API 类型与结果记录 |
 | `packages/plugins/` | 内置插件与插件目录 |
 | `packages/plugin-signing/` | Ed25519 签名与校验 |
-| `native/ergalics-core/` | Rust → WASM 核心 |
+| `native/` | Rust workspace：`ergalics-core`（WASM/原生内核）、`ergalics-node`、`ergalics-python`、`ergalics-android`、`ergalics-sandbox`、`ergalics-gpu`；需求见 `REQUIREMENTS.md` |
 | `deploy/` | Windows、Linux、Android 与桌面端打包 |
 | `tests/` | 单元、集成与验收测试 |
 | `bench/` | 性能基线与验收证据 |
@@ -348,6 +362,8 @@ pnpm run test:e2e   # Playwright 端到端测试
 - [四种工作模式](apps/docs/technical/04-four-working-modes.md)
 - [科研工具集](apps/docs/technical/05-research-toolset.md)
 - [测试与质量](apps/docs/guide/testing.md)
+- [原生核心与 WebGPU](apps/docs/zh-CN/guide/native-core.md)
+- [Rust 需求文档](native/REQUIREMENTS.md)
 - [文档站](https://snowleopard-io.github.io/ErgalicsStudio/app/docs/)
 
 缺陷与需求请提交到 [GitHub Issues](https://github.com/SnowLeopard-io/ErgalicsStudio/issues)。安全问题见 [`SECURITY.md`](SECURITY.md)。

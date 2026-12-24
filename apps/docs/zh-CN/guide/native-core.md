@@ -1,6 +1,6 @@
 # 原生核心与 WebGPU
 
-Rust crate `native/ergalics-core` 是平台的原生层，编译目标为 `wasm32-unknown-unknown`，并通过 wasm-bindgen 绑定到 JS。生成的绑定位于 `src/native/`。
+Rust crate `native/ergalics-core` 是平台的原生层，编译目标为 `wasm32-unknown-unknown`，并通过 wasm-bindgen 绑定到 JS。生成的绑定位于 `apps/studio/src/native/`。
 
 ## API 接口
 
@@ -66,3 +66,39 @@ pnpm run build:wasm
 插件通过 `api.gpu` 访问该服务，且必须检查 `available`——没有 WebGPU 时，`api.gpu` 为 `undefined`，插件回退到 CPU。可复用的 WGSL 模板位于 `packages/sci-kernels/src/gpu/wgsl.ts`（粒子积分、三维全对全 N 体引力、直方图、热力图、点云投影、格子玻尔兹曼碰撞/迁移、波动方程蛙跳、矩阵乘法、FFT 和 k-means 内核；每个内核都带有宿主侧打包/解包辅助函数，供 CPU 回退路径复现内核的数学计算）。
 
 示例 Particles 插件使用单缓冲区路径：上传交错排列的 `[x, y, vx, vy]` 存储缓冲区和 uniform 参数缓冲区，调度 WGSL 积分内核，回读结果并报告实际 GPU 耗时。N-Body 插件使用计算量更大的全对全路径：`[x, y, z, vx, vy, vz, mass]` 布局、`read-only-storage` 源缓冲区和 `storage` 目标缓冲区，以及**乒乓缓冲区**，使每个积分步骤都留在设备上，无须逐步回读。参见[路线图](roadmap)。
+
+## Rust 接管计算
+
+除 GPU 绑定外，`ergalics-core` 现在还负责数据常驻、流水线算子、DAG 调度与执行溯源。同一 crate 既编译为浏览器的 `wasm32-unknown-unknown` 目标，也通过 `ergalics-node`（napi-rs）、`ergalics-python`（PyO3）与 `ergalics-android`（JNI）服务原生宿主。
+
+### 表与张量句柄
+
+| 导出项 | 用途 |
+| --- | --- |
+| `csv_table_handle_js` / `json_table_handle_js` / `scientific_table_handle_js` | 将字节解析为 `u64` 句柄（JS 侧为 `bigint`），附带列描述、行数、源数据 BLAKE3 指纹与解析诊断。 |
+| `table_column_view_js` / `tensor_column_view_js` | 返回指向 Rust 所有内存的 `ColumnView { ptr, len, offset, stride, dtype }`。 |
+| `table_column_slice_js` / `table_text_slice_js` | 按范围复制数值或文本切片供渲染使用，不产生整列 JS 堆拷贝。 |
+| `tensor_register_f64_js` | 在句柄竞技场中注册带步长的 `f64` 张量。 |
+| `handle_drop_js` / `handle_count_js` | 显式释放句柄 / 查询竞技场占用数量。 |
+
+TS 侧 `apps/studio/src/core/nativeKernel.ts` 封装这些导出，并在跨越 WASM 边界前做越界校验。
+
+### 原生算子、DAG 执行与执行账本
+
+| 导出项 | 用途 |
+| --- | --- |
+| `native_kernel_list_js` / `kernel_execute_js` | 列出并调用 16 个原生流水线算子（`normalize-table`、`filter-table`、`resample-table`、`ols-regression`、`histogram-from-data`、`fft-spectrum`、`smooth-series`、`series-derivative`、`interpolate-series`、`merge-series`、`matrix-to-series`、`matrix-normalize`、`heat-diffusion`、`gradient-magnitude`、`golden-section-min`、`export-bundle`），输出与 `ResearchArtifact` 兼容。 |
+| `dag_execute_json_js` | 在 Rust 中执行 `DagSpec`，支持 BLAKE3 内容寻址缓存、checkpoint 续跑、取消与节点级错误归属（`execute_dag_ports` / `execute_dag_parallel_ports`）。 |
+| `choose_backend_js` | 按行列规模、GPU 能力与 `BackendPreference` 选择 `wasm` / `native` / `gpu-f32` / `cpu-f64` / `ts`。 |
+| `kernel_manifest_hash_js` / `execution_record_verify_js` | 计算内核清单的 BLAKE3 摘要，并校验 `ExecutionRecord` 的哈希链（内核清单哈希、精度契约、随机种子、后端、源数据指纹与参数快照）。 |
+
+`apps/studio/src/core/runtimeRouter.ts` 提供运行时配置（`preference`、`killSwitch`、`shadowCompare`、`nativeRowThreshold = 20_000`、`gpuMinElements = 1_000_000`）与可见的执行账本。`apps/studio/src/core/pipeline/nativeExecution.ts` 在全部步骤都有原生算子时把 `PipelineSpec` 编译为 `DagSpec` 交给 Rust，否则让原生算子走 `kernel_execute_js`、其余步骤留在 TypeScript。失败、取消、kill switch 或原生模块缺失都会显式降级并记录 `fallbackReason`；流程工作台显示当前后端并允许在自动 / 原生 / TS 之间切换。
+
+### 求解器、格式、并行与预算
+
+- 高阶求解器：`amg_solve_f64`、`newton_f64`、`integrate_second_order`（Newmark-β 与 HHT-α）与 `preconditioned_cg_f64`。
+- 科研格式：通过 `formats` feature 提供 FITS、EDF、NetCDF3、mzML 与最小 HDF5 读取器；非 WASM 宿主在 `native-formats` 下另提供 Arrow IPC 与 Parquet 读取器。
+- 确定性并行：`rayon`（`parallel` feature）支撑并行稠密矩阵乘、CSR SpMV 与按层同步的 DAG 执行，归约采用固定顺序。
+- 体积与性能预算：`formats` 与 `parallel` 均为可选 feature，WASM 核心约 234 KB gzip，受 `scripts/build-budget.mjs` 的 260 KB gzip 门禁约束；`native/ergalics-core/benches/numeric.rs` 中的 `pipeline_e2e_normalize_ols` 提供端到端基线，由 `scripts/check-rust-bench.mjs` 强制检查。
+
+完整需求基线与验收判据见 [`native/REQUIREMENTS.md`](../../../native/REQUIREMENTS.md)。

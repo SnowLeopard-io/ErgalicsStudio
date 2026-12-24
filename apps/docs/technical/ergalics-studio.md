@@ -1401,9 +1401,9 @@ For the algorithmic kernels, dependencies and export formats behind each tool, s
 
 ## Chapter 6 GPU Computing and Native Core
 
-### 6.1 Rust native core (source delivery) {#一、rust-原生核心-源码交付}
+### 6.1 Rust native core {#一、rust-原生核心}
 
-`native/ergalics-core` (crate version 0.1.0, edition 2021, `crate-type = ["cdylib", "rlib"]`) targets `wasm32-unknown-unknown` and is bound to `src/native` through wasm-bindgen 0.2. WebGPU bindings depend on web-sys's experimental GPU API surface (approximately forty features explicitly enabled, including GpuAdapter, GpuDevice, GpuBuffer, GpuComputePipeline, and GpuBindGroup). Dependencies are wasm-bindgen, wasm-bindgen-futures, js-sys, web-sys, console_error_panic_hook, serde, and serde_json; the release profile enables `lto`, `codegen-units = 1`, and `opt-level = 3`. Rust source is divided into five modules by responsibility:
+`native/ergalics-core` (crate version 0.1.0, edition 2021, `crate-type = ["cdylib", "rlib"]`) targets `wasm32-unknown-unknown` and is bound to `apps/studio/src/native` through wasm-bindgen 0.2. WebGPU bindings depend on web-sys's experimental GPU API surface (approximately forty features explicitly enabled, including GpuAdapter, GpuDevice, GpuBuffer, GpuComputePipeline, and GpuBindGroup). Dependencies are wasm-bindgen, wasm-bindgen-futures, js-sys, web-sys, console_error_panic_hook, serde, and serde_json; the release profile enables `lto`, `codegen-units = 1`, and `opt-level = 3`. Rust source is divided into five modules by responsibility:
 
 | Source file | Responsibility |
 | --- | --- |
@@ -1412,8 +1412,9 @@ For the algorithmic kernels, dependencies and export formats behind each tool, s
 | buffer.rs | GpuBuffer: create storage / read-only / uniform buffers with explicit usage masks, upload with write, and read back through a dedicated readback buffer with read |
 | compute.rs | KernelDescriptor and BindingDescriptor, ComputeKernel compilation, bind-group materialization and dispatching, and ComputeQueue wrapper |
 | utils.rs | Helpers such as detect_file_kind (magic-number-based file type detection) and logging |
+| numeric/ | Rust compute takeover: handle arena, native pipeline operators, DAG execution, backend dispatch, provenance ledger, advanced solvers, scientific readers and `rayon` parallelism |
 
-The crate is delivered as source with the repository and can be compiled locally; it does not participate in the production compute path. Release builds generate a placeholder module (see section V), and browser-native WebGPU performs the actual computation.
+The crate compiles to WASM for the browser and to native hosts (`ergalics-node`, `ergalics-python`, `ergalics-android`). Frontend-only builds without the Rust toolchain generate a placeholder module (see section V) and use the TypeScript/WebGPU paths instead.
 
 ### 6.2 Host-side compute services {#二、宿主侧计算服务}
 
@@ -1510,21 +1511,25 @@ The GPU path is not decorative: the `verify-webgpu` end-to-end suite drives a re
 
 ### 6.5 Build and fallback {#五、构建与降级说明}
 
-The build command chain is: `pnpm run build` runs `build:wasm` (local Rust toolchain compiles into `src/native`) → Turbo typecheck → Studio Vite build → docs build. For frontend-only builds, use `pnpm run build:web`, which starts with `make-wasm-stub.mjs`: when real build artifacts are absent, this script creates a functional placeholder module (`core_version` returns `'wasm-stub'`, `detect_file_kind` falls back to extension detection, and no GPU bindings are included), ensuring the dynamically imported chunk exists at bundle time. CI environments do not install the Rust toolchain (except the deploy workflow), so **release builds run the placeholder module**.
+The build command chain is: `pnpm run build` runs `build:wasm` (local Rust toolchain compiles into `apps/studio/src/native`) → Turbo typecheck → Studio Vite build → docs build. For frontend-only builds, use `pnpm run build:web`, which starts with `make-wasm-stub.mjs`: when real build artifacts are absent, this script creates a functional placeholder module (`core_version` returns `'wasm-stub'`, `detect_file_kind` falls back to extension detection, and no GPU bindings are included), ensuring the dynamically imported chunk exists at bundle time. CI `verify`, `stats-reference` and `e2e-smoke` use this placeholder; the `rust` job builds and gates the real WASM core, and the `deploy` / `release` workflows compile it into the published web build.
 
 Runtime fallback is handled by the loader in `src/core/wasm.ts`: if dynamic import fails, it retries 3 times (1 second apart) and eventually marks the module unavailable. Summary of the three paths:
 
 | Tier | Condition | Compute path |
 | --- | --- | --- |
-| Local full build (optional) | Run `build:wasm` locally to compile the real module | WASM bindings path |
-| Actual release build path | Build contains only the placeholder module and WebGPU is available | Browser-native WebGPU |
-| Fallback path | WebGPU unavailable | CPU implementation mathematically consistent with the kernels |
+| Deployed web build / local full build | Deploy workflow or `pnpm run build:wasm` compiled the real module | Rust WASM core (handles, native operators, DAG) and WASM GPU bindings; explicit TS fallback when unsupported |
+| CI `verify` / frontend-only build | Placeholder module and WebGPU available | Browser-native WebGPU |
+| Fallback path | WebGPU unavailable, or native kernel unsupported/failed | CPU implementation mathematically consistent with the kernels, with a visible `fallback_reason` |
 
 At every tier, the welcome page's hardware self-check reports WebGPU, WASM, and IndexedDB availability accurately; plugins perform the same mathematics on CPU without a GPU, with consistent behavior.
 
 #### 6.5.1 3D scene host and missing WebGL {#_5-1-3d-场景宿主与-webgl-缺席}
 
 3D rendering is managed centrally by the host: `createScene3D(container)` in `src/core/scene3d.ts` lazily creates a Three.js scene container and caches it per session. The host owns the rendering loop, OrbitControls, zoom, and GPU resource cleanup; plugins implement `renderToScene(scene)` (`Scene3DHandle`) to attach their meshes and lights to the scene. Only plugins declaring `renderToScene` materialize a WebGL scene on activation, so 2D plugins do not pay the WebGL context cost. When WebGL is unavailable or the 3D container is absent, affected plugins display an explicit 2D notice and continue using a 2D canvas. The AI training plugin's TF.js backend likewise falls back to CPU without WebGL—functional degradation is always explicit and observable.
+
+### 6.6 Rust compute takeover
+
+In the deployed build the Rust core owns resident `TableHandle` / `TensorHandle` data with bounded `ColumnView` slices, 16 `ResearchArtifact`-compatible pipeline operators, Rust DAG execution with BLAKE3 content-addressed caching and checkpoint resume, explicit backend routing (`wasm` / `native` / `gpu-f32` / `cpu-f64` / `ts`) with a visible `fallback_reason`, a sealed `ExecutionRecord` provenance hash chain, deterministic `rayon` parallelism, AMG / Newton / Newmark-β / HHT-α solvers, and FITS / EDF / NetCDF3 / mzML / minimal HDF5 readers (plus Arrow IPC / Parquet in native hosts). The WASM core is feature-gated under a 260 KB gzip budget with an end-to-end `normalize → OLS` benchmark enforced in CI. See article 06 and `native/REQUIREMENTS.md`.
 
 ## Chapter 7 Scientific Computing Subsystems
 

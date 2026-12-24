@@ -102,7 +102,7 @@ flowchart TB
     end
     subgraph L4["运行时层"]
         D1["插件运行时（src/plugins）：245 个内置插件 · 市场目录 · cspkg · Worker 沙箱"]
-        D2["原生核心（native/ergalics-core，Rust 源码交付；浏览器构建产物为占位桩）"]
+        D2["原生核心（native/ergalics-core，Rust 编译 WASM；纯前端构建使用占位桩）"]
         D3["语言运行时 Worker：Pyodide（Python）· vendored webR 0.6.0（R，资源缺失时回退 IR 引擎）· 内置 IR 引擎（JavaScript）"]
     end
     L1 --> B1
@@ -134,7 +134,7 @@ flowchart TB
 | 领域核心层 | 科学计算、科研工作流与可靠性内核，全部纯 TS 可 Node 单测 | 纯 TypeScript |
 | 运行时层 | 插件注册与生命周期、沙箱执行、语言运行时、原生加速 | fflate（ZIP）、lz-string（压缩）、Rust 与 wasm-bindgen 0.2 |
 
-原生核心以 Rust 源码交付，浏览器内构建产物是构建期生成的占位桩（`scripts/make-wasm-stub.mjs`）：运行时不依赖它承担计算，实际计算由浏览器原生 WebGPU（可用时）或各内核配套的 CPU 实现完成；魔数检测等宿主能力同样有纯 TS 主路径，WASM 仅作为可选辅助。
+`deploy` / `release` 工作流会把 Rust 核心编译为 WASM 并内嵌到发布的 Web 构建中，承担表/张量句柄、原生流水线算子与 Rust DAG 执行；CI `verify` 等未安装 Rust 工具链的纯前端构建则由 `scripts/make-wasm-stub.mjs` 生成占位桩，运行 TypeScript / 浏览器原生 WebGPU 路径，并在缺少 GPU 时回退到数学一致的 CPU 实现。
 
 ### 2.2 路由与页面组织
 
@@ -189,7 +189,7 @@ sequenceDiagram
 
 应用装配阶段还会执行 `initProjectStore` / `initExperimentStore` / `initLineageStore`，使项目、实验记录与血缘图在任何页面进入前就绪；`main.tsx` 另行预热插件签名模块（含公钥信任注册表）与 OPFS 迁移逻辑。
 
-欢迎页的自检结果同时决定后续行为的"档位"：WebGPU 可用则各计算内核走 GPU 加速，不可用时插件以数学一致的 CPU 实现完成同样的计算；原生核心以 Rust 源码交付、构建产物为占位桩，不参与运行时计算（详见 06 篇）。
+欢迎页的自检结果同时决定后续行为的"档位"：部署构建下已编译的 Rust WASM 核心承担受支持的流水线与 DAG 计算；纯前端占位桩构建下，WebGPU 可用则走 GPU 加速，不可用时插件以数学一致的 CPU 实现完成同样的计算，并显示当前后端与降级原因（详见 06 篇）。
 
 ### 2.4 状态管理
 
@@ -256,7 +256,7 @@ flowchart TD
 | src/hooks / src/i18n / src/styles / src/theme | 跨组件复用钩子（CPU 信息、模式同步、面板宽度）、中英双语词典与类型、全局样式表、主题基座 |
 | src/types | 插件、项目、区块、编辑器与 DataTable 契约类型 |
 | src/native | 构建生成的 WASM 绑定（不入库） |
-| native/ergalics-core | Rust 原生核心（lib、device、buffer、compute、utils），以源码交付 |
+| native/ergalics-core | Rust 原生核心（lib、device、buffer、compute、utils、numeric），编译为 WASM 与原生宿主绑定 |
 | examples | 示例数据（data）、示例项目（projects，11 个 .clproj：8 个流程示例 + 3 个插件演示）、代码模式示例（code，9 个 Python 程序） |
 | scripts | 约 50 个工程脚本：WASM 构建与占位桩生成、示例数据生成、签名 CLI、SBOM / CITATION 生成、部署合并，以及 1 个冒烟 + 13 个 verify 端到端脚本 |
 | tests | Vitest 单元测试（483 个测试文件、5864 个用例，其中 5862 通过、2 个在无 GPU 环境跳过） |
@@ -1401,9 +1401,9 @@ flowchart LR
 
 ## 第六章 GPU 计算与原生核心
 
-### 6.1 Rust 原生核心（源码交付）
+### 6.1 Rust 原生核心
 
-`native/ergalics-core`（crate 版本 0.1.0，edition 2021，`crate-type = ["cdylib", "rlib"]`）编译目标为 `wasm32-unknown-unknown`，经 wasm-bindgen 0.2 绑定到 `src/native`。WebGPU 绑定依赖 web-sys 的实验性 GPU API 面（GpuAdapter、GpuDevice、GpuBuffer、GpuComputePipeline、GpuBindGroup 等约四十项 feature 显式开启）。依赖为 wasm-bindgen、wasm-bindgen-futures、js-sys、web-sys、console_error_panic_hook、serde 与 serde_json；release profile 开启 `lto`、`codegen-units = 1` 与 `opt-level = 3`。Rust 源码按职责分为五个模块：
+`native/ergalics-core`（crate 版本 0.1.0，edition 2021，`crate-type = ["cdylib", "rlib"]`）编译目标为 `wasm32-unknown-unknown`，经 wasm-bindgen 0.2 绑定到 `apps/studio/src/native`。WebGPU 绑定依赖 web-sys 的实验性 GPU API 面（GpuAdapter、GpuDevice、GpuBuffer、GpuComputePipeline、GpuBindGroup 等约四十项 feature 显式开启）。依赖为 wasm-bindgen、wasm-bindgen-futures、js-sys、web-sys、console_error_panic_hook、serde 与 serde_json；release profile 开启 `lto`、`codegen-units = 1` 与 `opt-level = 3`。Rust 源码按职责分为五个模块：
 
 | 源文件 | 职责 |
 | --- | --- |
@@ -1412,8 +1412,9 @@ flowchart LR
 | buffer.rs | GpuBuffer：以显式 usage 掩码创建存储 / 只读 / 均匀缓冲，write 上传、read 经专用回读缓冲读回 |
 | compute.rs | KernelDescriptor 与 BindingDescriptor、ComputeKernel 编译、绑定组物化与 dispatching，ComputeQueue 封装 |
 | utils.rs | detect_file_kind 等辅助（基于魔数的文件类型检测）与日志 |
+| numeric/ | Rust 接管计算：句柄竞技场、原生流水线算子、DAG 执行、后端分派、执行账本、高阶求解器、科研格式读取器与 `rayon` 确定性并行 |
 
-该 crate 以源码形式随仓库交付并可本地编译；它不参与生产环境的计算路径——随发行版构建生成的是占位模块（见第五节），实际计算由浏览器原生 WebGPU 承担。
+该 crate 编译为浏览器 WASM 及原生宿主绑定（`ergalics-node`、`ergalics-python`、`ergalics-android`）；未安装 Rust 工具链的纯前端构建生成占位模块（见第五节），改走 TypeScript / WebGPU 路径。
 
 ### 6.2 宿主侧计算服务
 
@@ -1510,21 +1511,25 @@ GPU 路径不是摆设：`verify-webgpu` 端到端套件在无头 Edge（SwiftSh
 
 ### 6.5 构建与降级说明
 
-构建命令链为：`pnpm run build` 依次执行 `build:wasm`（本地 Rust 工具链编译进 `src/native`）→ Turbo typecheck → 工作台 Vite 构建 → 文档构建；只构建前端可用 `pnpm run build:web`，它以 `make-wasm-stub.mjs` 开头——当真实构建产物缺失时，该脚本生成一个功能占位模块（`core_version` 返回 `'wasm-stub'`，`detect_file_kind` 回退扩展名检测，不携带任何 GPU 绑定），使动态导入的分块在打包期存在。CI 环境一律不安装 Rust 工具链（deploy 工作流除外），因此**交付构建运行的是占位模块**。
+构建命令链为：`pnpm run build` 依次执行 `build:wasm`（本地 Rust 工具链编译进 `apps/studio/src/native`）→ Turbo typecheck → 工作台 Vite 构建 → 文档构建；只构建前端可用 `pnpm run build:web`，它以 `make-wasm-stub.mjs` 开头——当真实构建产物缺失时，该脚本生成一个功能占位模块（`core_version` 返回 `'wasm-stub'`，`detect_file_kind` 回退扩展名检测，不携带任何 GPU 绑定），使动态导入的分块在打包期存在。CI `verify`、`stats-reference` 与 `e2e-smoke` 使用该占位模块；`rust` job 单独构建并校验真实 WASM 核心，`deploy` / `release` 工作流则将其编译进发布的 Web 构建。
 
 运行时降级由 `src/core/wasm.ts` 的加载器兜底：动态导入失败时重试 3 次（间隔 1 秒），最终把模块标记为不可用。三级路径总结：
 
 | 档位 | 条件 | 计算路径 |
 | --- | --- | --- |
-| 本地完整构建（可选） | 本地执行 `build:wasm` 编译出真实模块 | WASM 绑定路径 |
-| 交付构建的实际路径 | 构建仅含占位模块、WebGPU 可用 | 浏览器原生 WebGPU |
-| 兜底路径 | WebGPU 不可用 | 与内核数学一致的 CPU 实现 |
+| 部署构建 / 本地完整构建 | deploy 工作流或 `pnpm run build:wasm` 编译出真实模块 | Rust WASM 核心（句柄、原生算子、DAG）与 WASM GPU 绑定；不支持时显式降级到 TS |
+| CI `verify` / 纯前端构建 | 占位模块且 WebGPU 可用 | 浏览器原生 WebGPU |
+| 兜底路径 | WebGPU 不可用，或原生算子不支持/失败 | 与内核数学一致的 CPU 实现，并给出可见的 `fallback_reason` |
 
 无论处于哪一档，欢迎页硬件自检都会如实报告 WebGPU、WASM 与 IndexedDB 的可用性；插件在无 GPU 环境下以 CPU 完成同样的数学，行为一致。
 
 #### 6.5.1 3D 场景宿主与 WebGL 缺席
 
 三维渲染由宿主统一管理：`src/core/scene3d.ts` 的 `createScene3D(container)` 惰性创建并按会话缓存一个 Three.js 场景容器，宿主持有渲染循环、OrbitControls、缩放与 GPU 资源释放；插件实现 `renderToScene(scene)`（`Scene3DHandle`）把自己的网格与灯光挂进场景，声明了 `renderToScene` 的插件才会在激活时物化 WebGL 场景，2D 插件不为此付出 WebGL 上下文成本。WebGL 不可用或 3D 容器缺席时，相关插件给出明确的 2D 提示并以 2D 画布继续工作，AI 训练插件的 TF.js 后端同样在 WebGL 缺席时回退 CPU——功能降级始终显式、可观测。
+
+### 6.6 Rust 接管计算
+
+在部署构建中，Rust 核心负责常驻 `TableHandle` / `TensorHandle` 数据与受限 `ColumnView` 切片、16 个与 `ResearchArtifact` 兼容的流水线算子、带 BLAKE3 内容寻址缓存与 checkpoint 续跑的 Rust DAG 执行、显式后端分流（`wasm` / `native` / `gpu-f32` / `cpu-f64` / `ts`）及可见 `fallback_reason`、可校验的 `ExecutionRecord` 溯源哈希链、`rayon` 确定性并行、AMG / Newton / Newmark-β / HHT-α 求解器，以及 FITS / EDF / NetCDF3 / mzML / 最小 HDF5 读取器（原生宿主另支持 Arrow IPC / Parquet）。WASM 核心按 feature 裁剪并受 260 KB gzip 预算约束，端到端 `normalize → OLS` 基准由 CI 强制检查。详见 06 篇与 `native/REQUIREMENTS.md`。
 
 ## 第七章 科学计算子系统
 
@@ -2124,7 +2129,7 @@ MIT。软件引用与归档元数据由 `CITATION.cff` 维护（由脚本从 pac
 | 03-插件系统 | 插件契约、内置插件与科研级套件总览、市场目录与两级加载、cspkg 沙箱与 Ed25519 签名、文件路由 |
 | 04-四大工作模式 | 标准、流程、积木、代码四种模式的设计与三模式互转（共享 IR） |
 | 05-科研工具集 | 七组科研工具与工业能力套件的统一能力目录、逐项职责、入口导航与工具间流转 |
-| 06-GPU计算与原生核心 | 原生核心源码交付与运行时 WebGPU/CPU 回退口径、WebGPU 计算管线、可复用 WGSL 内核 |
+| 06-GPU计算与原生核心 | Rust WASM 核心与占位桩构建口径、Rust 接管计算、运行时 WebGPU/CPU 回退、WebGPU 计算管线与可复用 WGSL 内核 |
 | 07-科学计算子系统 | 统计内核、科研二进制 I/O、出版级绘图与组图、可复现性、不确定度、建模与推断 |
 | 08-测试与质量保障 | 单元测试、端到端测试、性能基准与体积预算、CI 工作流与工程脚本 |
 | 电磁谐振特征值求解器（独立专题） | 稀疏厄密特征值求解：Lanczos / LOBPCG / Jacobi-Davidson 内核、MINRES 位移反演、真实残差认证、3D 模式场、Pyodide Worker 运行时 |

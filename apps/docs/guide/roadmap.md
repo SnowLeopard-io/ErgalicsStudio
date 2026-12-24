@@ -25,7 +25,7 @@ state, not aspirational designs.
 | Settings      | general / preferences / workspace / system / about; account, achievements, experience and ambience on separate pages | Done |
 | Perf monitor  | FPS / frame / GPU / memory / data-scale + warnings             | Done      |
 | Sharing       | link generation, project export                                | Done      |
-| Native core   | device mgmt, `GpuBuffer`, compute kernel (compile/bind-group/dispatch/run/diagnostics) | Core done |
+| Native core   | device mgmt, `GpuBuffer`, compute kernel (compile/bind-group/dispatch/run/diagnostics); Rust compute takeover — table/tensor handles, 16 native pipeline operators, Rust DAG execution with BLAKE3 caching, explicit backend routing and fallback ledger, `rayon` deterministic parallelism, AMG/Newton/Newmark/HHT solvers, FITS/EDF/NetCDF3/mzML/HDF5 readers, WASM size and E2E performance budgets | Core done |
 | GPU compute   | `api.gpu` compute surface, WGSL templates, particles / 3-D N-body / LBM fluid / wave equation / histogram / heatmap / point-cloud kernels accelerated (CPU fallback), real-device E2E verification; a `gpu.*` block family (matmul / FFT / k-means / binning / SpMV) with per-kernel telemetry in the perf panel | Done      |
 | Statistics    | descriptive stats, special functions, t-tests / ANOVA / Mann–Whitney / chi-square, effect sizes, Bonferroni & BH corrections, power analysis; surfaced as 14 Flow-mode `stats.*` blocks | Done      |
 | Experiment tracking | per-project run records (IndexedDB `runs` store), run-history dialog with A/B parameter diff (`src/stores/experimentStore.ts`, `src/core/experiment/record.ts`) | Done      |
@@ -59,6 +59,7 @@ state, not aspirational designs.
 | **M3 — Code mode** | complete | Python (Pyodide) is complete — Monaco editor, CPython Worker runtime with importable `studio` module, REPL + variable snapshots, worker interrupt, and 9 sample programs under `examples/code/`. R is complete too — a full webR runtime is vendored in `public/webr/` (auto-copied by `scripts/copy-webr.mjs` and verified by `verify-r-runtime.mjs`), falling back to the IR engine when the bundle is absent. The three-mode conversion (Block ↔ Flow ↔ Code round-trip through the shared IR) is done and pinned by a `sync-threeway` unit test. |
 | **M4 — Marketplace** | signing gate Done · registry/install Next | Package registry, versioning, and in-app install/update flows. The `.cspkg` package-signing gate (ed25519, FR-05) already shipped with the security work — see `SECURITY.md`. |
 | **M5 — CI + release** | all complete | GitHub Actions pipeline, artifact publishing, and the docs site deployed to Pages (see `.github/workflows/`). |
+| **M6 — Rust compute takeover** | core paths complete | `ergalics-core` owns resident table/tensor handles, a 16-operator vertical slice, Rust DAG execution with content-addressed caching and checkpoint resume, explicit backend routing with a visible fallback reason, a sealed `ExecutionRecord` provenance ledger, deterministic `rayon` parallelism, advanced solvers and scientific format readers. The WASM core is feature-gated under a 260 KB gzip budget and an end-to-end `normalize → OLS` benchmark is enforced in CI. See [Native core & WebGPU](native-core.md) and `native/REQUIREMENTS.md`. |
 
 ## Known limitations (honest)
 
@@ -70,5 +71,8 @@ state, not aspirational designs.
 | Sandbox isolation scope | The plugin sandbox isolates the page context (globals, DOM, stores) but workers share the origin's IndexedDB — a malicious package could still read app data. The `.cspkg` package-signing gate (ed25519, FR-05) is live (see `SECURITY.md`); the missing piece is a self-service third-party submit & install pipeline. |
 | `new Function` fallback | The legacy fallback (when Workers are unavailable) is not a security boundary; the UI warns when it is used. |
 | WebGPU availability | The WebGPU compute path requires a WebGPU-capable browser; without one the app runs in CPU-fallback mode. |
+| Rust compute coverage | Rust currently owns 16 native pipeline operators and the Rust DAG path; the rest of the 245 plugins still execute on TypeScript, Pyodide or webR. When a native kernel is unavailable or fails, the workbench falls back explicitly and shows the backend and reason. |
+| Local WASM build | The deployed web build embeds the compiled WASM core, but CI `verify` and local builds without the Rust toolchain use a stub module and run the TypeScript/WebGPU paths. Rebuilding the native WASM core requires `wasm32-unknown-unknown` and `wasm-bindgen-cli`. |
+| Cross-device GPU parity | WGSL sources are shared with hash checks, but ≤ 1 LSB pixel equality between browser WebGPU and native `ergalics-gpu` still requires verification on real GPU hardware. |
 | `studio.load` resolution | Block / Code mode resolves `studio.load(...)` via the project files registry (`setProjectFiles` + `resolveDataFile`) so project-owned files, bundled examples, and Code-mode `_FILES` share a single loader. |
 | Shared-origin storage | Workers still share the origin's IndexedDB; isolating app data from third-party plugin workers requires a separate origin (planned with the marketplace). |

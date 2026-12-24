@@ -23,7 +23,7 @@
 | 设置 | 通用 / 偏好 / 工作区 / 系统 / 关于；账户、成就、体验与氛围分设独立页面 | 已完成 |
 | 性能监控 | FPS / 帧 / GPU / 内存 / 数据规模及警告 | 已完成 |
 | 分享 | 链接生成、项目导出 | 已完成 |
-| 原生核心 | 设备管理、`GpuBuffer`、计算内核（编译/绑定组/调度/运行/诊断） | 核心已完成 |
+| 原生核心 | 设备管理、`GpuBuffer`、计算内核（编译/绑定组/调度/运行/诊断）；Rust 接管计算——表/张量句柄、16 个原生流水线算子、Rust DAG 执行与 BLAKE3 缓存、显式后端分流与降级账本、`rayon` 确定性并行、AMG/Newton/Newmark/HHT 求解器、FITS/EDF/NetCDF3/mzML/HDF5 读取器、WASM 体积与端到端性能预算 | 核心已完成 |
 | GPU 计算 | `api.gpu` 计算接口、WGSL 模板、粒子 / 三维 N 体 / LBM 流体 / 波动方程 / 直方图 / 热力图 / 点云内核加速（CPU 回退）、真实设备端到端验证；`gpu.*` 积木族（矩阵乘 / FFT / K 均值 / 分箱 / SpMV）与性能面板逐内核遥测 | 已完成 |
 | 统计 | 描述统计、特殊函数、t 检验 / ANOVA / Mann–Whitney / 卡方、效应量、Bonferroni 和 BH 校正、功效分析；以 14 个流程模式 `stats.*` 区块提供 | 已完成 |
 | 实验跟踪 | 每个项目的运行记录（IndexedDB `runs` store）、带 A/B 参数差异的运行历史对话框（`src/stores/experimentStore.ts`、`src/core/experiment/record.ts`） | 已完成 |
@@ -55,6 +55,7 @@
 | **M3 — 代码模式** | 已完成 | Python（Pyodide）已完成——Monaco 编辑器、具有可导入 `studio` 模块的 CPython Worker 运行时、REPL + 变量快照、Worker 中断，以及 `examples/code/` 下的 9 个示例程序。R 也已完成——完整的 webR 运行时已放入 `public/webr/`（由 `scripts/copy-webr.mjs` 自动复制，并由 `verify-r-runtime.mjs` 验证），缺少该包时回退到 IR 引擎。三模式转换（积木 ↔ 流程 ↔ 代码通过共享 IR 往返）已完成，并由 `sync-threeway` 单元测试保证。 |
 | **M4 — 插件市场** | 签名门禁已完成 · 注册表/安装为下一步 | 包注册表、版本管理和应用内安装/更新流程。`.cspkg` 包签名门禁（ed25519，FR-05）已随安全工作交付——见 `SECURITY.md`。 |
 | **M5 — CI + 发布** | 全部完成 | GitHub Actions 流水线、产物发布，以及部署到 Pages 的文档站（见 `.github/workflows/`）。 |
+| **M6 — Rust 接管计算** | 核心路径已完成 | `ergalics-core` 负责常驻表/张量句柄、16 个原生算子构成的纵向切片、带内容寻址缓存与 checkpoint 续跑的 Rust DAG 执行、显式后端分流与可见降级原因、可校验的 `ExecutionRecord` 执行账本、`rayon` 确定性并行、高阶求解器与科研格式读取器。WASM 核心按 feature 裁剪并受 260 KB gzip 门禁约束，端到端 `normalize → OLS` 基准由 CI 强制检查。见[原生核心与 WebGPU](native-core.md)与 `native/REQUIREMENTS.md`。 |
 
 ## 已知限制（如实列出）
 
@@ -63,5 +64,8 @@
 | 沙箱隔离范围 | 插件沙箱隔离页面上下文（全局变量、DOM、store），但 Worker 共享同源的 IndexedDB——恶意包仍可能读取应用数据。`.cspkg` 包签名门禁（ed25519，FR-05）已上线（见 `SECURITY.md`）；尚缺第三方自助提交与安装流程。 |
 | `new Function` 回退 | 旧版回退路径（Worker 不可用时）不是安全边界；使用时 UI 会警告。 |
 | WebGPU 可用性 | WebGPU 计算路径需要支持 WebGPU 的浏览器；不支持时应用以 CPU 回退模式运行。 |
+| Rust 计算覆盖范围 | Rust 目前接管 16 个原生流水线算子与 Rust DAG 路径；其余 245 个插件中的计算仍由 TypeScript、Pyodide 或 webR 执行。原生算子不可用或失败时会显式降级，并显示当前后端与原因。 |
+| 本地 WASM 构建 | 部署到网页的版本内嵌编译好的 WASM 核心，但 CI `verify` 与未安装 Rust 工具链的本地构建使用 stub 模块，走 TypeScript / WebGPU 路径。重新构建原生 WASM 核心需要 `wasm32-unknown-unknown` 目标与 `wasm-bindgen-cli`。 |
+| 跨设备 GPU 逐位一致 | WGSL 源码已共享并做哈希防漂移，但浏览器 WebGPU 与原生 `ergalics-gpu` 之间 ≤ 1 LSB 的逐像素一致性仍需在真实 GPU 硬件上验收。 |
 | `studio.load` 解析 | 积木 / 代码模式通过项目文件注册表（`setProjectFiles` + `resolveDataFile`）解析 `studio.load(...)`，使项目文件、内置示例和代码模式 `_FILES` 共享同一个加载器。 |
 | 同源存储 | Worker 仍共享源站的 IndexedDB；将应用数据隔离于第三方插件 Worker 需要独立源（随插件市场一并规划）。 |

@@ -1,10 +1,10 @@
 # 06 GPU 计算与原生核心
 
-Ergalics Studio 的计算加速由两层构成：随仓库**源码交付**的 Rust 原生核心（`native/ergalics-core`），以及宿主侧的计算服务（`src/core/gpu.ts`、`src/core/compute.ts`、`packages/sci-kernels/src/gpu/wgsl.ts`）。需要明确交付口径：随发行版的 Web 构建**不携带 Rust 编译产物**——CI 与默认 Web 构建由存根生成脚本（`scripts/make-wasm-stub.mjs`）产出一个功能占位模块；运行时的实际计算全部走**浏览器原生 WebGPU**，WebGPU 缺失时逐级降级到与 GPU 内核数学一致的纯 CPU 路径。
+Ergalics Studio 的计算加速由两层构成：Rust 原生核心（`native/ergalics-core`，编译为 WASM 及多种原生宿主绑定），以及宿主侧的计算服务（`src/core/gpu.ts`、`src/core/compute.ts`、`packages/sci-kernels/src/gpu/wgsl.ts`）。需要明确构建口径：`deploy` / `release` 工作流会把真实 Rust WASM 核心编译进发布的 Web 构建；CI `verify` 与本地纯前端构建则由存根生成脚本（`scripts/make-wasm-stub.mjs`）产出功能占位模块，走 TypeScript / 浏览器原生 WebGPU 路径。WebGPU 缺失时逐级降级到与 GPU 内核数学一致的纯 CPU 路径。
 
-## 一、Rust 原生核心（源码交付）
+## 一、Rust 原生核心
 
-`native/ergalics-core`（crate 版本 0.1.0，edition 2021，`crate-type = ["cdylib", "rlib"]`）编译目标为 `wasm32-unknown-unknown`，经 wasm-bindgen 0.2 绑定到 `src/native`。WebGPU 绑定依赖 web-sys 的实验性 GPU API 面（GpuAdapter、GpuDevice、GpuBuffer、GpuComputePipeline、GpuBindGroup 等约四十项 feature 显式开启）。依赖为 wasm-bindgen、wasm-bindgen-futures、js-sys、web-sys、console_error_panic_hook、serde 与 serde_json；release profile 开启 `lto`、`codegen-units = 1` 与 `opt-level = 3`。Rust 源码按职责分为五个模块：
+`native/ergalics-core`（crate 版本 0.1.0，edition 2021，`crate-type = ["cdylib", "rlib"]`）编译目标为 `wasm32-unknown-unknown`，经 wasm-bindgen 0.2 绑定到 `apps/studio/src/native`。WebGPU 绑定依赖 web-sys 的实验性 GPU API 面（GpuAdapter、GpuDevice、GpuBuffer、GpuComputePipeline、GpuBindGroup 等约四十项 feature 显式开启）。依赖为 wasm-bindgen、wasm-bindgen-futures、js-sys、web-sys、console_error_panic_hook、serde 与 serde_json；release profile 开启 `lto`、`codegen-units = 1` 与 `opt-level = 3`。Rust 源码按职责分为以下模块：
 
 | 源文件 | 职责 |
 | --- | --- |
@@ -13,8 +13,9 @@ Ergalics Studio 的计算加速由两层构成：随仓库**源码交付**的 Ru
 | buffer.rs | GpuBuffer：以显式 usage 掩码创建存储 / 只读 / 均匀缓冲，write 上传、read 经专用回读缓冲读回 |
 | compute.rs | KernelDescriptor 与 BindingDescriptor、ComputeKernel 编译、绑定组物化与 dispatching，ComputeQueue 封装 |
 | utils.rs | detect_file_kind 等辅助（基于魔数的文件类型检测）与日志 |
+| numeric/ | Rust 接管计算：句柄竞技场、原生流水线算子、DAG 执行、后端分派、执行账本、高阶求解器、科研格式读取器与 `rayon` 确定性并行 |
 
-该 crate 以源码形式随仓库交付并可本地编译；它不参与生产环境的计算路径——随发行版构建生成的是占位模块（见第五节），实际计算由浏览器原生 WebGPU 承担。
+该 crate 编译为浏览器 WASM 及原生宿主绑定（`ergalics-node`、`ergalics-python`、`ergalics-android`）；未安装 Rust 工具链的纯前端构建生成占位模块（见第五节），改走 TypeScript / WebGPU 路径。
 
 ## 二、宿主侧计算服务
 
@@ -111,18 +112,30 @@ GPU 路径不是摆设：`verify-webgpu` 端到端套件在无头 Edge（SwiftSh
 
 ## 五、构建与降级说明
 
-构建命令链为：`pnpm run build` 依次执行 `build:wasm`（本地 Rust 工具链编译进 `src/native`）→ Turbo typecheck → 工作台 Vite 构建 → 文档构建；只构建前端可用 `pnpm run build:web`，它以 `make-wasm-stub.mjs` 开头——当真实构建产物缺失时，该脚本生成一个功能占位模块（`core_version` 返回 `'wasm-stub'`，`detect_file_kind` 回退扩展名检测，不携带任何 GPU 绑定），使动态导入的分块在打包期存在。CI 环境一律不安装 Rust 工具链（deploy 工作流除外），因此**交付构建运行的是占位模块**。
+构建命令链为：`pnpm run build` 依次执行 `build:wasm`（本地 Rust 工具链编译进 `apps/studio/src/native`）→ Turbo typecheck → 工作台 Vite 构建 → 文档构建；只构建前端可用 `pnpm run build:web`，它以 `make-wasm-stub.mjs` 开头——当真实构建产物缺失时，该脚本生成一个功能占位模块（`core_version` 返回 `'wasm-stub'`，`detect_file_kind` 回退扩展名检测，不携带任何 GPU 绑定），使动态导入的分块在打包期存在。CI `verify`、`stats-reference` 与 `e2e-smoke` 使用该占位模块；`rust` job 单独构建并校验真实 WASM 核心（`cargo test`、clippy、bench、WASM 体积预算），`deploy` / `release` 工作流则将其编译进发布的 Web 构建。
 
 运行时降级由 `src/core/wasm.ts` 的加载器兜底：动态导入失败时重试 3 次（间隔 1 秒），最终把模块标记为不可用。三级路径总结：
 
 | 档位 | 条件 | 计算路径 |
 | --- | --- | --- |
-| 本地完整构建（可选） | 本地执行 `build:wasm` 编译出真实模块 | WASM 绑定路径 |
-| 交付构建的实际路径 | 构建仅含占位模块、WebGPU 可用 | 浏览器原生 WebGPU |
-| 兜底路径 | WebGPU 不可用 | 与内核数学一致的 CPU 实现 |
+| 部署构建 / 本地完整构建 | deploy 工作流或 `pnpm run build:wasm` 编译出真实模块 | Rust WASM 核心（句柄、原生算子、DAG）与 WASM GPU 绑定；不支持时显式降级到 TS |
+| CI `verify` / 纯前端构建 | 占位模块且 WebGPU 可用 | 浏览器原生 WebGPU |
+| 兜底路径 | WebGPU 不可用，或原生算子不支持/失败 | 与内核数学一致的 CPU 实现，并给出可见的 `fallback_reason` |
 
 无论处于哪一档，欢迎页硬件自检都会如实报告 WebGPU、WASM 与 IndexedDB 的可用性；插件在无 GPU 环境下以 CPU 完成同样的数学，行为一致。
 
 ### 5.1 3D 场景宿主与 WebGL 缺席
 
 三维渲染由宿主统一管理：`src/core/scene3d.ts` 的 `createScene3D(container)` 惰性创建并按会话缓存一个 Three.js 场景容器，宿主持有渲染循环、OrbitControls、缩放与 GPU 资源释放；插件实现 `renderToScene(scene)`（`Scene3DHandle`）把自己的网格与灯光挂进场景，声明了 `renderToScene` 的插件才会在激活时物化 WebGL 场景，2D 插件不为此付出 WebGL 上下文成本。WebGL 不可用或 3D 容器缺席时，相关插件给出明确的 2D 提示并以 2D 画布继续工作，AI 训练插件的 TF.js 后端同样在 WebGL 缺席时回退 CPU——功能降级始终显式、可观测。
+
+## 六、Rust 接管计算
+
+在部署构建中，Rust 核心对受支持的流水线切片承担默认执行路径，而不仅是 GPU 绑定库：
+
+- `numeric/handles.rs` 将解析后的表与 `f64` 张量保存在 Rust 所有内存中，只向 JS 暴露受限的 `ColumnView` 切片。
+- `numeric/ops.rs` 实现 16 个与 `ResearchArtifact` 兼容的算子；`numeric/dag.rs` 与 `numeric/parallel.rs` 在 Rust 中执行 `DagSpec`，支持 BLAKE3 内容寻址缓存、checkpoint 续跑、取消与确定性 `rayon` 并行。
+- `numeric/dispatch.rs` 与 `apps/studio/src/core/runtimeRouter.ts` 在 `wasm` / `native` / `gpu-f32`（带迭代精化）/ `cpu-f64` / `ts` 之间分流，并报告当前后端与 `fallback_reason`。
+- `numeric/provenance.rs` 对内核清单哈希、精度、种子、后端、源数据指纹与参数构成 `ExecutionRecord` 哈希链。
+- `numeric/solvers_advanced.rs` 与 `numeric/formats.rs` 提供 AMG / Newton / Newmark-β / HHT-α 求解器及 FITS / EDF / NetCDF3 / mzML / 最小 HDF5 读取器（原生宿主另支持 Arrow IPC / Parquet）。
+
+WASM 核心按 feature 裁剪并受 260 KB gzip 预算约束，端到端 `normalize → OLS` 基准由 CI 强制检查。完整导出清单与验收判据见[原生核心与 WebGPU](../guide/native-core.md)与 `native/REQUIREMENTS.md`。

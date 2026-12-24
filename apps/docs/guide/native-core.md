@@ -2,7 +2,7 @@
 
 The Rust crate `native/ergalics-core` is the native layer of the platform,
 compiled to `wasm32-unknown-unknown` and bound to JS with wasm-bindgen. The
-generated bindings live in `src/native/`.
+generated bindings live in `apps/studio/src/native/`.
 
 ## API surface
 
@@ -103,3 +103,59 @@ real GPU time. The N-Body plugin exercises the heavier all-pairs path: a
 `[x, y, z, vx, vy, vz, mass]` layout, a `read-only-storage` source buffer plus
 a `storage` destination buffer, and **ping-pong buffers** so every integration
 step stays on the device with no per-step read-back. See [Roadmap](roadmap).
+
+## Rust compute takeover
+
+Beyond GPU bindings, `ergalics-core` now owns data residency, pipeline operators,
+DAG scheduling and execution provenance. The same crate is compiled to
+`wasm32-unknown-unknown` for the browser and to native hosts through
+`ergalics-node` (napi-rs), `ergalics-python` (PyO3) and `ergalics-android` (JNI).
+
+### Table and tensor handles
+
+| Export | Purpose |
+| --- | --- |
+| `csv_table_handle_js` / `json_table_handle_js` / `scientific_table_handle_js` | Parse bytes into a `u64` handle (`bigint` in JS) with column descriptors, row count, source BLAKE3 hash and diagnostics. |
+| `table_column_view_js` / `tensor_column_view_js` | Return `ColumnView { ptr, len, offset, stride, dtype }` into Rust-owned memory. |
+| `table_column_slice_js` / `table_text_slice_js` | Copy a bounded numeric or text slice for rendering; no full-column JS heap copy. |
+| `tensor_register_f64_js` | Register a strided `f64` tensor in the handle arena. |
+| `handle_drop_js` / `handle_count_js` | Explicitly release a handle / inspect arena occupancy. |
+
+TS helpers in `apps/studio/src/core/nativeKernel.ts` wrap these exports and
+validate bounds before crossing the WASM boundary.
+
+### Native operators, DAG execution and provenance
+
+| Export | Purpose |
+| --- | --- |
+| `native_kernel_list_js` / `kernel_execute_js` | List and invoke the 16 native pipeline operators (`normalize-table`, `filter-table`, `resample-table`, `ols-regression`, `histogram-from-data`, `fft-spectrum`, `smooth-series`, `series-derivative`, `interpolate-series`, `merge-series`, `matrix-to-series`, `matrix-normalize`, `heat-diffusion`, `gradient-magnitude`, `golden-section-min`, `export-bundle`). Outputs are `ResearchArtifact`-compatible payloads. |
+| `dag_execute_json_js` | Execute a `DagSpec` in Rust with BLAKE3 content-addressed caching, checkpoint resume, cancellation and node-level error attribution (`execute_dag_ports` / `execute_dag_parallel_ports`). |
+| `choose_backend_js` | Shared backend decision (`wasm` / `native` / `gpu-f32` / `cpu-f64` / `ts`) using row/column counts, GPU availability and `BackendPreference`. |
+| `kernel_manifest_hash_js` / `execution_record_verify_js` | BLAKE3 digest over the kernel inventory and verification of a sealed `ExecutionRecord` hash chain (kernel manifest hash, precision contract, seed, backend, source hash and parameter snapshot). |
+
+`apps/studio/src/core/runtimeRouter.ts` exposes the runtime configuration
+(`preference`, `killSwitch`, `shadowCompare`, `nativeRowThreshold = 20_000`,
+`gpuMinElements = 1_000_000`) and keeps a visible execution ledger.
+`apps/studio/src/core/pipeline/nativeExecution.ts` compiles a `PipelineSpec` to
+a `DagSpec` when all steps have native kernels, or routes native steps through
+`kernel_execute_js` and keeps the rest on TypeScript. Any failure, cancellation,
+kill switch or missing native module falls back explicitly with a recorded
+`fallbackReason`; the Flow workbench displays the active backend and allows
+switching between auto, native and TS.
+
+### Solvers, formats, parallelism and budgets
+
+- Advanced solvers: `amg_solve_f64`, `newton_f64`, `integrate_second_order`
+  (Newmark-β and HHT-α) and `preconditioned_cg_f64`.
+- Scientific readers: FITS, EDF, NetCDF3, mzML and a minimal HDF5 reader behind
+  the `formats` feature; Arrow IPC and Parquet readers in `native-formats` on
+  non-WASM hosts.
+- Deterministic parallelism: `rayon` (`parallel` feature) backs parallel dense
+  matmul, CSR SpMV and level-synchronous DAG execution with fixed reduction order.
+- Budgets: `formats` and `parallel` are optional so the WASM core stays at
+  roughly 234 KB gzip against a 260 KB gzip gate in `scripts/build-budget.mjs`;
+  `pipeline_e2e_normalize_ols` in `native/ergalics-core/benches/numeric.rs`
+  provides an end-to-end baseline enforced by `scripts/check-rust-bench.mjs`.
+
+See [`native/REQUIREMENTS.md`](../../../native/REQUIREMENTS.md) for the full
+requirement baseline and acceptance criteria.

@@ -10,6 +10,10 @@ All notable changes to Ergalics Studio are documented here. The format follows [
 
 ## [Unreleased]
 
+- Rust 接管计算：新增 `TableHandle` / `TensorHandle` 句柄竞技场与 `ColumnView` 零拷贝列视图，16 个原生流水线算子、Rust DAG 执行器（BLAKE3 内容寻址缓存、checkpoint 续跑、取消与节点级错误定位）、按规模分流与显式降级、可校验的 `ExecutionRecord` 哈希链账本，以及 `rayon` 确定性并行。
+- Rust 求解器与格式：补齐 AMG、Newton、Newmark-β 与 HHT-α 求解器；FITS、EDF、NetCDF3、mzML 与最小 HDF5 读取器进入 WASM/原生核心，原生宿主另支持 Arrow IPC 与 Parquet。
+- 性能与体积门禁：feature 裁剪后 WASM 核心约 233.5 KB gzip，纳入 260 KB gzip 预算；新增端到端 `normalize → OLS` 基准并在 CI 中强制执行。流程工作台显示当前执行后端，支持自动 / 原生 / TS 切换与降级提示。
+- 文档：更新 README（中英）、原生核心与 WebGPU 指南、路线图、技术文档 06、Rust 需求文档及本变更日志；修复分屏覆盖层拦截导出菜单点击的问题。
 - 科研 I/O：统一科学数据分发器新增 mzML（质谱，base64 + zlib/raw-deflate 解压，谱图/色谱解析）与 NWB 2.x（神经科学，复用 HDF5 并标注 timeseries/units/processing 角色）读取器，支持 magic/扩展名检测与端到端测试。
 - 导出闭环：imageViewer 补齐通道直方图 CSV 导出；至此 22 个图表插件全部具备数据导出（21 个 CSV + Figure Studio 矢量，PNG 由统一画布菜单提供）。
 - 统一导入契约：为 6 个数据驱动的科研插件（bio-mendel、bio-popgen、geo-carbondating、geo-climograph、geo-pop-pyramid、psych-sdt）接入共享数据 schema，research 插件覆盖率 40% → 51%。
@@ -21,6 +25,10 @@ All notable changes to Ergalics Studio are documented here. The format follows [
 - 文件导入提示：不支持格式的提示列表改为 `allSupportedExtensions`，补齐全部新增科研格式的扩展名。
 - 代码清理：科学数据分发器改为单次读取 `File`（消除大文件双读），mzML 每个谱图仅解析一次 `cvParam` 并缓存属性正则，CIF 列索引外提，统一复用单个 UTF-8 `TextDecoder`，流水线 CSV 复用规范 `parseDelimitedColumns`，拓扑排序去 `shift()`；拆分流水线对话框展示组件。
 
+- Rust compute takeover: added a `TableHandle` / `TensorHandle` arena with zero-copy `ColumnView` slices, 16 native pipeline operators, a Rust DAG executor (BLAKE3 content-addressed caching, checkpoint resume, cancellation and node-level error attribution), size-based backend routing with explicit fallback, a verifiable `ExecutionRecord` hash chain, and deterministic `rayon` parallelism.
+- Rust solvers and formats: AMG, Newton, Newmark-β and HHT-α solvers; FITS, EDF, NetCDF3, mzML and a minimal HDF5 reader in the WASM/native core, plus Arrow IPC and Parquet in native hosts.
+- Performance and size gates: feature-gating brings the WASM core to roughly 233.5 KB gzip under a 260 KB gzip budget; a new end-to-end `normalize → OLS` benchmark is enforced in CI. The Flow workbench shows the active backend and lets users switch between auto, native and TS.
+- Docs: refreshed the English and Chinese READMEs, native-core guide, roadmap, technical document 06, Rust requirements and this changelog; fixed the split overlay blocking export-menu clicks.
 - Scientific I/O: the unified dispatcher gains mzML (mass spectrometry; base64 + zlib/raw-deflate decoding, spectrum & chromatogram parsing) and NWB 2.x (neuroscience; reuses the HDF5 loader and annotates timeseries/units/processing roles), with magic/extension detection and end-to-end tests.
 - Export closure: imageViewer gains channel-histogram CSV export; all 22 chart plugins now export data (21 via CSV + Figure Studio vector paths, PNG via the unified canvas menu).
 - Unified import contracts: 6 data-driven research plugins (bio-mendel, bio-popgen, geo-carbondating, geo-climograph, geo-pop-pyramid, psych-sdt) join shared data schemas, lifting research coverage from 40% to 51%.

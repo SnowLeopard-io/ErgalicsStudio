@@ -171,7 +171,7 @@ Projects are Git-backed (isomorphic-git over IndexedDB) with a sidebar Git panel
 
 ## The scientific computing core
 
-The workbench is the surface; the capabilities above rest on pure-TypeScript kernels with their own test suites. The table maps common research failure modes to the corresponding kernel.
+The workbench is the surface; the capabilities above rest on shared TypeScript kernels with their own test suites, accelerated by a Rust core and WebGPU kernels. The table maps common research failure modes to the corresponding kernel.
 
 | Research pain point | What the core ships |
 | --- | --- |
@@ -185,6 +185,20 @@ The workbench is the surface; the capabilities above rest on pure-TypeScript ker
 | Files too big for a browser tab | Streaming pipeline: incremental CSV parsing with O(1)-memory statistics (Welford, t-digest, HyperLogLog) and Apache Arrow ingestion into DuckDB. |
 | Hand-run chemistry drifting from the notebook | Wet-lab chemistry suite: chemical formula parser with all 118 elements, equation conservation checks (elements + charge), dilution planning, acid–base and pH calculation for strong electrolytes, mixtures and buffers, yield and atom economy, concentration unit conversion — plus a wet-experiment device model recorded into run history with bench context. |
 | Means and correlations drifting on cancelling data | Neumaier compensated summation in the statistics kernel. On `[1e16, 1, -1e16, 1]`, naive summation returns 1 where the correct result is 2; mean, variance and correlation consume the corrected sum. |
+
+### Rust compute core
+
+`native/` is a Rust workspace with a shared `ergalics-core` crate compiled to `wasm32-unknown-unknown` and bound to JS through wasm-bindgen, plus native host bindings for Node (`ergalics-node`), Python (`ergalics-python`) and Android (`ergalics-android`). The deployed web build embeds the compiled WASM core; a local build without the Rust toolchain uses a stub module and runs the TypeScript/WebGPU paths instead.
+
+| Capability | Details |
+| --- | --- |
+| Resident table & tensor handles | `TableHandle` / `TensorHandle` keep parsed columns in Rust/WASM linear memory or the native heap; `ColumnView` exposes pointer, length, offset, stride and dtype so JS slices only the rows it renders, and `drop_handle` releases memory explicitly. |
+| Native pipeline operators | 16 operators implemented end-to-end in Rust — `normalize-table`, `filter-table`, `resample-table`, `ols-regression`, `histogram-from-data`, `fft-spectrum`, `smooth-series`, `series-derivative`, `interpolate-series`, `merge-series`, `matrix-to-series`, `matrix-normalize`, `heat-diffusion`, `gradient-magnitude`, `golden-section-min` and `export-bundle` — emitting `ResearchArtifact`-compatible payloads. |
+| Rust DAG executor | `DagSpec` with `execute_dag_ports` and `execute_dag_parallel_ports` schedules pipelines in Rust with BLAKE3 content-addressed caching, checkpoint resume, cancellation and per-node error attribution. |
+| Explicit backend routing | A shared decision layer selects `wasm`, `native`, `gpu-f32` (with iterative refinement) or `ts` by data size, kernel support and hardware. Every run reports its backend and a visible `fallback_reason`; the Flow workbench shows the active backend and lets users switch between auto, native and TS. |
+| Reproducibility ledger | `ExecutionRecord` seals a hash chain of kernel manifest hash, precision contract, seed, active backend, source data fingerprint and parameter snapshot; `verify` rejects tampered records. |
+| Solvers & scientific formats | AMG, Newton, Newmark-β and HHT-α solvers; FITS, EDF, NetCDF3, mzML and a minimal HDF5 reader, plus Arrow IPC and Parquet readers in native hosts. |
+| Deterministic parallelism & budgets | `rayon`-backed parallel matmul, CSR SpMV and level-synchronous DAG execution with fixed reduction order. The WASM core is feature-gated and held under a 260 KB gzip budget; an end-to-end `normalize → OLS` benchmark is enforced in CI. |
 
 The FEM/solver stack consists of:
 
@@ -279,13 +293,13 @@ Streaming statistics (Welford, t-digest, HyperLogLog) run in the same pass, so G
 | Vitest unit suite | Data & I/O, the statistics kernel, plugins & sandbox, GPU compute, the Git adapter, the workspace VFS, science-output records and the three-mode IR round-trips. |
 | 11 Playwright E2E scripts | Smoke, UI, 3D, plugins, WebGPU, block/code modes, AI samples and research modules. |
 | L4 acceptance gate | 30 evidence cards, each requiring default results, a non-default run, export reconciliation, refresh restoration and independent recomputation. Reconciliation binds page metrics to a result sidecar and artifact SHA-256; all 30 cards pass and `pnpm run l4:gate` also recomputes every ResultRecord fingerprint before a tagged release. |
-| Performance benchmarks | Baselines live in `bench/`, enforced in CI. |
+| Performance benchmarks | Baselines live in `bench/` and `native/ergalics-core/benches/numeric.rs`, enforced in CI by `scripts/check-rust-bench.mjs` and `scripts/build-budget.mjs` (including the 260 KB gzip WASM core budget). |
 
 ## The engine underneath
 
 | Layer | Implementation |
 | --- | --- |
-| Numerical kernels | 14 reusable WGSL kernels on WebGPU; Rust core compiled to WebAssembly |
+| Numerical kernels | 14 reusable WGSL kernels on WebGPU; Rust core (`ergalics-core`) compiled to WebAssembly with native handles, DAG execution, explicit backend routing and a reproducibility ledger |
 | Python | CPython via Pyodide in a dedicated worker; scientific packages auto-install on import |
 | R | webR runtime (WASM build of R) |
 | JavaScript / IR | One interpreter shared by Block and Code modes |
@@ -341,7 +355,7 @@ pnpm run test:e2e   # Playwright end-to-end suites
 | `packages/plugin-sdk/` | Plugin contract, host API types and result records |
 | `packages/plugins/` | Built-in plugins and the plugin catalog |
 | `packages/plugin-signing/` | Ed25519 signing and verification |
-| `native/ergalics-core/` | Rust → WASM core |
+| `native/` | Rust workspace: `ergalics-core` (WASM/native kernels), `ergalics-node`, `ergalics-python`, `ergalics-android`, `ergalics-sandbox`, `ergalics-gpu`; requirements in `REQUIREMENTS.md` |
 | `deploy/` | Windows, Linux, Android and desktop packaging |
 | `tests/` | Unit, integration and acceptance suites |
 | `bench/` | Performance baselines and acceptance evidence |
@@ -353,6 +367,8 @@ pnpm run test:e2e   # Playwright end-to-end suites
 - [Four working modes](apps/docs/technical/04-four-working-modes.md)
 - [Research toolset](apps/docs/technical/05-research-toolset.md)
 - [Testing and quality](apps/docs/guide/testing.md)
+- [Native core & WebGPU](apps/docs/guide/native-core.md)
+- [Rust requirements](native/REQUIREMENTS.md)
 - [Documentation site](https://snowleopard-io.github.io/ErgalicsStudio/app/docs/)
 
 Bug reports and feature requests go to [GitHub Issues](https://github.com/SnowLeopard-io/ErgalicsStudio/issues). Security issues: see [`SECURITY.md`](SECURITY.md).
