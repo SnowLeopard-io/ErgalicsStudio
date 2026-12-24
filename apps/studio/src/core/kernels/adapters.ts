@@ -64,7 +64,7 @@ abstract class BaseKernelAdapter implements KernelAdapter {
     this.emit(makeStatusMessage(next));
   }
 
-  abstract start(): Promise<void>;
+  abstract start(onProgress?: (percent: number) => void): Promise<void>;
   abstract dispose(): Promise<void>;
   abstract interrupt(): Promise<void>;
 
@@ -326,14 +326,21 @@ export class RAdapter extends BaseKernelAdapter {
     super();
   }
 
-  async start(): Promise<void> {
+  async start(onProgress?: (percent: number) => void): Promise<void> {
     if (this.runtime) return;
     this.setState('starting');
     const { createRRuntime } = await import('@/core/r/runtime-factory');
     const created = await createRRuntime({
       ...(this.options.preferFull !== undefined ? { preferFull: this.options.preferFull } : {}),
       getStudioApi: this.options.getStudioApi,
-      ...(this.options.onProgress ? { onProgress: this.options.onProgress } : {}),
+      ...(this.options.onProgress || onProgress
+        ? {
+            onProgress: (p: number) => {
+              this.options.onProgress?.(p);
+              onProgress?.(p);
+            },
+          }
+        : {}),
     });
     this.runtime = created.runtime;
     this.versionText = created.engine;

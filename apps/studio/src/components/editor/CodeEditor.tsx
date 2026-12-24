@@ -48,6 +48,7 @@ import { CapabilityAuthorizationBar } from '@/components/CapabilityAuthorization
 import { studioDiagnostics } from '@/core/monaco/diagnostics';
 import type { DataValue } from '@ergalics/plugin-sdk/types';
 import { warmPythonRuntime } from '@/core/pyodide/code-runtime';
+import { rRuntimeLastError, warmRRuntime } from '@/core/r/runtime-warm';
 import type { REngine } from '@/core/r/types';
 import {
   executeOnKernel,
@@ -65,6 +66,7 @@ import { createWorkbenchStudioApi } from '@/editor/runtime/workbench-host';
 import type { CodeLanguage } from '@/types/editor';
 
 import { SurfaceToolbar } from './SurfaceToolbar';
+import { runCodeText } from './runCodeText';
 import { useAiPanelStore, type AiRunResult } from '@/stores/aiPanelStore';
 
 /** Keystroke → IR debounce (mirrors block mode's 120ms, slightly roomier). */
@@ -341,60 +343,67 @@ export function CodeEditor() {
     };
   }, []);
 
-  // ---- R runtime lifecycle (FR-04: full webR ⇄ builtin-IR fallback) -----
+  // ---- R runtime lifecycle (session-wide warm-up, like Python) ----------
   //
-  // Created lazily the first time a session switches to R (selecting the R
-  // tab defaults to the full runtime). If webR cannot be loaded the factory
-  // falls back to the built-in IR engine and the reason is surfaced in the
-  // console + a host notification — the editor stays usable either way.
+  // warmRRuntime shares one boot across the workbench preload and every R
+  // surface; the first load is delayed until the workspace is idle and reused
+  // for the rest of the session. Built-in IR remains the synchronous fallback
+  // when webR is unavailable or fails to boot.
 
-  /** Boot (or re-boot after an interrupt) the R runtime and store it. */
-  const bootRRuntime = async (): Promise<void> => {
-    if (rRuntimeRef.current) return;
-    setRLoadPercent(0);
-    try {
-      const adapter = getKernelAdapter('r');
-      await adapter.start();
-      rRuntimeRef.current = adapter;
-      const engine = adapter.version() === 'webr' ? 'webr' : 'builtin-ir';
-      setREngine(engine);
-      if (engine === 'builtin-ir') {
-        const msg = t('r.fallback.notice', { reason: adapter.version() });
-        useEditorStore.getState().appendConsole({ stream: 'info', text: msg });
-        useAppStore.getState().notify('warning', msg);
-      }
-    } catch {
-      setREngine('builtin-ir');
-    } finally {
-      setRLoadPercent(null);
-    }
+  const reportRFallback = () => {
+    const reason = rRuntimeLastError() ?? 'webR unavailable';
+    const msg = t('r.fallback.notice', { reason });
+    useEditorStore.getState().appendConsole({ stream: 'info', text: msg });
+    useAppStore.getState().notify('warning', msg);
   };
 
   /** Interrupt + restart: a fresh runtime can never be wedged by the old run. */
   const restartRRuntime = async (): Promise<void> => {
     rRuntimeRef.current = null;
     setREngine(null);
-    try {
-      await getKernelAdapter('r').restart();
-    } catch {
-      /* a dying adapter cannot block the restart */
+    setRLoadPercent(0);
+    const ok = await warmRRuntime({ restart: true, onProgress: setRLoadPercent });
+    setRLoadPercent(null);
+    if (ok) {
+      rRuntimeRef.current = getKernelAdapter('r');
+      setREngine('webr');
+      useEditorStore.getState().appendConsole({ stream: 'info', text: t('r.restart.done') });
+    } else {
+      setREngine('builtin-ir');
+      reportRFallback();
     }
-    await bootRRuntime();
-    useEditorStore.getState().appendConsole({ stream: 'info', text: t('r.restart.done') });
   };
 
   useEffect(() => {
     if (language !== 'r') return;
-    let cancelled = false;
-    void bootRRuntime().then(() => {
-      // The session switched away from R while booting — drop the local ref.
-      if (cancelled) {
+    let alive = true;
+    const adapter = getKernelAdapter('r');
+    if (adapter.version() === 'webr') {
+      rRuntimeRef.current = adapter;
+      setREngine('webr');
+      return () => {
+        alive = false;
         rRuntimeRef.current = null;
         setREngine(null);
-      }
-    });
+      };
+    }
+    setRLoadPercent(0);
+    void warmRRuntime({
+      onProgress: (percent) => {
+        if (alive) setRLoadPercent(percent);
+      },
+    })
+      .then((ok) => {
+        if (!alive) return;
+        rRuntimeRef.current = ok ? getKernelAdapter('r') : null;
+        setREngine(ok ? 'webr' : 'builtin-ir');
+        if (!ok) reportRFallback();
+      })
+      .finally(() => {
+        if (alive) setRLoadPercent(null);
+      });
     return () => {
-      cancelled = true;
+      alive = false;
       rRuntimeRef.current = null;
       setREngine(null);
       setRLoadPercent(null);
@@ -549,50 +558,6 @@ export function CodeEditor() {
   };
 
 
-  /** Run JavaScript text through the IR interpreter (block-mode engine). */
-  const runViaIR = async (code: string, lang: CodeLanguage): Promise<{ ok: boolean; outputs: Record<string, DataValue> }> => {
-    const { program, rawCount } = parseCodeToIR(code, lang);
-    if (rawCount > 0) {
-      useEditorStore
-        .getState()
-        .appendConsole({ stream: 'stderr', text: t('editor.run.unsupported_notice', { count: rawCount, lang: lang === 'r' ? 'R' : 'JavaScript' }) });
-    }
-    const result = await interpret(program, createWorkbenchStudioApi());
-    if (result.ok) {
-      useEditorStore.getState().setVariables(result.variables);
-      return { ok: true, outputs: result.variables };
-    }
-    const msg = result.error?.message ?? 'run failed';
-    useEditorStore.getState().setError(msg);
-    useEditorStore.getState().appendConsole({ stream: 'stderr', text: msg });
-    return { ok: false, outputs: {} };
-  };
-
-  /** Run R through the shared KernelAdapter; direct IR is only a last resort. */
-  const runR = async (code: string): Promise<{ ok: boolean; outputs: Record<string, DataValue> }> => {
-    if (!rRuntimeRef.current) return runViaIR(code, 'r');
-    const result = await executeOnKernel('r', {
-      code,
-      files: await collectFiles(),
-      inputs: kernelValueBus.list(),
-    });
-    if (result.stdout) {
-      useEditorStore
-        .getState()
-        .appendConsole({ stream: 'stdout', text: `${t('r.console.full_prefix')} ${result.stdout}` });
-    }
-    const outputs = kernelValuesToDataValues(result.values);
-    if (result.ok) {
-      if (Object.keys(outputs).length > 0) useEditorStore.getState().setVariables(outputs);
-      kernelValueBus.replace(result.values);
-      return { ok: true, outputs };
-    }
-    const msg = result.error ?? 'run failed';
-    useEditorStore.getState().setError(msg);
-    useEditorStore.getState().appendConsole({ stream: 'stderr', text: msg });
-    return { ok: false, outputs: {} };
-  };
-
   const run = async () => {
     const editor = editorRef.current;
     if (!editor || isRunning) return;
@@ -600,71 +565,9 @@ export function CodeEditor() {
     // JS runs on the in-process interpreter.
     if (language === 'python' && !runtimeRef.current) return;
     if (language === 'r' && !rRuntimeRef.current) return;
-    const code = editor.getValue();
-    const startedAt = Date.now();
-    // The run belongs to the project it was started in: a long simulation the
-    // user switches away from must not write its outputs into the new project.
-    const runProjectId = useProjectStore.getState().project?.id ?? null;
-    // Output lands in the global terminal drawer; bring it up so the user
-    // actually sees the run happen (the open state is persisted, so a later
-    // reload keeps the terminal where the user left it).
-    if (!useAppStore.getState().terminalOpen) useAppStore.getState().setTerminalOpen(true);
-    useEditorStore.getState().setRunning(true);
-    useEditorStore.getState().clearConsole();
-    useEditorStore.getState().setError(null);
-    useEditorStore.getState().setVariables({});
-    clearHostPreview();
-    let ok = false;
-    let outputs: Record<string, DataValue> = {};
-    try {
-      if (language === 'python') {
-        const staged = await collectFiles();
-        const result = await executeOnKernel('python', { code, files: staged, inputs: kernelValueBus.list() });
-        // The kernel adapter collects print()/stderr into result.stdout/stderr
-        // while the interpreter runs. Forward them here: the terminal drawer
-        // renders editorStore.console, and nothing else bridges this adapter's
-        // message stream to it — without this, a successful script produced
-        // variables and result files but an empty terminal.
-        if (result.stdout) {
-          useEditorStore.getState().appendConsole({ stream: 'stdout', text: result.stdout });
-        }
-        if (result.ok) {
-          ok = true;
-          outputs = kernelValuesToDataValues(result.values);
-          kernelValueBus.replace(result.values);
-          useEditorStore.getState().setVariables(outputs);
-          saveRunOutputs(result.files, result.binaryFiles, staged, runProjectId);
-        } else {
-          const msg = result.stderr || result.error || 'run failed';
-          useEditorStore.getState().setError(result.error ?? msg);
-          useEditorStore.getState().appendConsole({ stream: 'stderr', text: msg });
-        }
-      } else if (language === 'r') {
-        const rResult = await runR(code);
-        ok = rResult.ok;
-        outputs = rResult.outputs;
-      } else {
-        const irResult = await runViaIR(code, language);
-        ok = irResult.ok;
-        outputs = irResult.outputs;
-      }
-    } catch (err) {
-      const msg = err instanceof Error ? err.message : String(err);
-      useEditorStore.getState().setError(msg);
-      useEditorStore.getState().appendConsole({ stream: 'stderr', text: msg });
-    } finally {
-      useEditorStore.getState().setRunning(false);
-      // Experiment tracking: record every finished attempt (successes and
-      // failures alike) so the run history reflects real research practice.
-      void useExperimentStore.getState().recordRun({
-        source: 'code',
-        params: { codeChars: code.length, language },
-        inputsHash: hashString(`${language}:${code}`),
-        metrics: numericMetrics(outputs),
-        durationMs: Date.now() - startedAt,
-        failed: !ok,
-      });
-    }
+    // Shared with CodeFileEditor so split panes and the full code surface run
+    // through the exact same kernel/console/history pipeline.
+    await runCodeText(editor.getValue(), language, { rAdapter: rRuntimeRef.current });
   };
 
   /** Persist the live code-mode buffer into its bound workspace file. */
@@ -878,21 +781,21 @@ export function CodeEditor() {
               ? rEngine === 'webr'
                 ? t('r.engine.badge.full')
                 : t('r.engine.badge.builtin')
-              : 'IR'}
+              : 'JS'}
         </span>
 
         <div className="be-toolbar-spacer" />
 
-        <div className={`be-status-pill ${isRunning ? 'is-running' : engineReady ? 'is-idle' : 'is-loading'}`}>
+        <div className={`be-status-pill ${isRunning ? 'is-running' : rBooting || !engineReady ? 'is-loading' : 'is-idle'}`}>
           <span className="be-status-dot" />
           <span className="be-status-text">
             {isRunning
               ? t('editor.status.running')
-              : engineReady
-                ? t('editor.status.ready')
-                : rBooting
-                  ? t('r.loading.full', { percent: rLoadPercent ?? 0 })
-                  : t('editor.loading_runtime')}
+              : rBooting
+                ? t('r.loading.full', { percent: rLoadPercent ?? 0 })
+                : engineReady
+                  ? t('editor.status.ready')
+                  : t(language === 'r' ? 'r.loading.starting' : 'editor.loading_runtime')}
           </span>
         </div>
         </div>

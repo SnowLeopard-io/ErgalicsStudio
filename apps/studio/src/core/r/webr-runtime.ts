@@ -313,6 +313,42 @@ export function studioBridgeSource(): string {
   ].join('\n');
 }
 
+/** Encode a JS string as an R string literal.
+ *
+ *  `JSON.stringify` is NOT safe here: for non-BMP characters (emoji in docs,
+ *  comments or CSV cells) it emits surrogate pairs such as `\ud83d\ude00`,
+ *  which R's parser rejects with "invalid \\u escape". A single bad file in a
+ *  batched `evalRVoid` would then abort the whole injection and leave
+ *  `studio$.files` empty, making `studio.load()` fail with "file not found".
+ *  R understands `\UXXXXXXXX` for code points above U+FFFF and accepts raw
+ *  UTF-8 for the rest. */
+export function rStringLiteral(text: string): string {
+  let out = '"';
+  for (const ch of text) {
+    const cp = ch.codePointAt(0) ?? 0;
+    if (cp === 0) {
+      out += ' '; // R strings cannot contain NUL
+    } else if (ch === '\\') {
+      out += '\\\\';
+    } else if (ch === '"') {
+      out += '\\"';
+    } else if (ch === '\n') {
+      out += '\\n';
+    } else if (ch === '\r') {
+      out += '\\r';
+    } else if (ch === '\t') {
+      out += '\\t';
+    } else if (cp < 0x20 || cp === 0x7f) {
+      out += `\\x${cp.toString(16).padStart(2, '0')}`;
+    } else if (cp > 0xffff) {
+      out += `\\U${cp.toString(16).padStart(8, '0')}`;
+    } else {
+      out += ch;
+    }
+  }
+  return `${out}"`;
+}
+
 export class WebRRuntime implements RLanguageRuntime {
   readonly isFullRuntime = true;
   readonly engine = 'webr' as const;
@@ -461,13 +497,15 @@ export class WebRRuntime implements RLanguageRuntime {
     src: string,
   ): Promise<{ stdout: string; error?: string }> {
     if (typeof webr.evalRString === 'function') {
-      const code = JSON.stringify(src); // a double-quoted literal is valid R
-      const sent = JSON.stringify(WebRRuntime.ERR_SENTINEL);
+      const code = rStringLiteral(src);
+      const sent = rStringLiteral(WebRRuntime.ERR_SENTINEL);
+      // `invisible(...)` stops capture.output from printing the value of the
+      // last expression (e.g. `library(studio)` emitted an extra "NULL").
       const wrapped =
         `local({.err <- NULL;` +
-        `.o <- capture.output(tryCatch(` +
+        `.o <- capture.output(invisible(tryCatch(` +
         `eval(parse(text=${code}), envir=globalenv()),` +
-        `error=function(e){.err <<- conditionMessage(e); NULL}));` +
+        `error=function(e){.err <<- conditionMessage(e); NULL})));` +
         `paste0(paste(.o, collapse="\n"), if (!is.null(.err)) paste0("\n", ${sent}, .err))})`;
       const ret = await webr.evalRString(wrapped);
       const i = ret.indexOf(WebRRuntime.ERR_SENTINEL);
@@ -530,24 +568,40 @@ export class WebRRuntime implements RLanguageRuntime {
     }
   }
 
-  /** Publish the project's data files to `studio$.files` as R strings.
-   *  JSON string literals are valid R literals (both escape with backslash),
-   *  so the text never round-trips through the WASM filesystem. */
+  /** Publish the project's data files to `studio$.files` as R strings so the
+   *  text never round-trips through the WASM filesystem. Files are staged in
+   *  small batches with a per-file fallback: one pathological file can no
+   *  longer abort the whole injection and leave `studio.load()` empty. */
   private async injectFiles(
     webr: WebRInstance,
     files: Record<string, string> | undefined,
   ): Promise<void> {
     const entries = Object.entries(files ?? {});
-    const lines = ['studio$.files <- list()'];
-    for (const [name, text] of entries) {
-      lines.push(`studio$.files[[${JSON.stringify(name)}]] <- ${JSON.stringify(text)}`);
+    const BATCH = 20;
+    const lines = entries.map(
+      ([name, text]) =>
+        `studio$.files[[${rStringLiteral(name)}]] <- ${rStringLiteral(text)}`,
+    );
+    try {
+      await webr.evalRVoid(['studio$.files <- list()'].join('\n'));
+    } catch {
+      /* bridge not ready — staging will fail quietly below */
     }
     // Never let file staging mask the user's own error: a failure here just
-    // means `studio.load()` reports "file not found".
-    try {
-      await webr.evalRVoid(lines.join('\n'));
-    } catch {
-      /* best effort */
+    // means `studio.load()` reports "file not found" for that file.
+    for (let i = 0; i < lines.length; i += BATCH) {
+      const batch = lines.slice(i, i + BATCH);
+      try {
+        await webr.evalRVoid(batch.join('\n'));
+      } catch {
+        for (const line of batch) {
+          try {
+            await webr.evalRVoid(line);
+          } catch {
+            /* skip this single file */
+          }
+        }
+      }
     }
   }
 

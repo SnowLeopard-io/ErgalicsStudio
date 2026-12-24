@@ -164,7 +164,8 @@ export interface KernelAdapter {
   readonly id: KernelId;
   readonly name: string;
   readonly capabilities: KernelCapabilities;
-  start(): Promise<void>;
+  /** Optional boot-progress hook used by the full R runtime (0–100). */
+  start(onProgress?: (percent: number) => void): Promise<void>;
   restart(): Promise<void>;
   dispose(): Promise<void>;
   interrupt(): Promise<void>;

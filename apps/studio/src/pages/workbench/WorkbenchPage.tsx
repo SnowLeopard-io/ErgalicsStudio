@@ -17,6 +17,7 @@ import { useProjectStore, getLastOpenedProjectId } from '@/stores/projectStore';
 import { usePluginStore } from '@/stores/pluginStore';
 import { useEditorStore } from '@/stores/editorStore';
 import { subscribePythonOutput, warmPythonRuntime } from '@/core/pyodide/code-runtime';
+import { warmRRuntime } from '@/core/r/runtime-warm';
 import { loadWasm } from '@/core/wasm';
 import { initBlockSystem } from '@/blocks';
 import { useFlowSync } from '@/stores/useFlowSync';
@@ -113,15 +114,20 @@ export default function WorkbenchPage() {
     // page load (restoreStarted guard), so re-running here cannot happen.
   }, [t]);
 
-  // One-time Python runtime warm-up once the workspace is idle. The
-  // interpreter is session-wide (core/pyodide/code-runtime), so this is the
-  // only load the user pays for in this session; later code/notebook/solver
-  // runs reuse the booted interpreter (or the now-cached /pyodide/ assets).
+  // One-time runtime warm-ups once the workspace is idle. Both interpreters
+  // are session-wide (core/pyodide/code-runtime, core/r/runtime-warm), so
+  // this is the only load the user pays for in this session; later runs reuse
+  // the booted interpreter (or the now-cached WASM assets). R starts later
+  // than Python so the two downloads do not compete on a cold cache.
   useEffect(() => {
     // Delayed on purpose: the first seconds belong to the workspace chunks
-    // and the plugin registry, not to a 30 MB interpreter download.
-    const timer = window.setTimeout(() => void warmPythonRuntime({ silent: true }), 6000);
-    return () => window.clearTimeout(timer);
+    // and the plugin registry, not to a multi-MB interpreter download.
+    const pyTimer = window.setTimeout(() => void warmPythonRuntime({ silent: true }), 6000);
+    const rTimer = window.setTimeout(() => void warmRRuntime(), 12000);
+    return () => {
+      window.clearTimeout(pyTimer);
+      window.clearTimeout(rTimer);
+    };
   }, []);
 
   // Global stdout/stderr → console bridge. Subscribed once at the workbench
