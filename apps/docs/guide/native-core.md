@@ -157,5 +157,5 @@ switching between auto, native and TS.
   `pipeline_e2e_normalize_ols` in `native/ergalics-core/benches/numeric.rs`
   provides an end-to-end baseline enforced by `scripts/check-rust-bench.mjs`.
 
-See [`native/REQUIREMENTS.md`](../../../native/REQUIREMENTS.md) for the full
-requirement baseline and acceptance criteria.
+See `native/REQUIREMENTS.md` for the full requirement baseline and acceptance
+criteria.

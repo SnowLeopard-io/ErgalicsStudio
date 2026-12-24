@@ -101,4 +101,4 @@ TS 侧 `apps/studio/src/core/nativeKernel.ts` 封装这些导出，并在跨越 
 - 确定性并行：`rayon`（`parallel` feature）支撑并行稠密矩阵乘、CSR SpMV 与按层同步的 DAG 执行，归约采用固定顺序。
 - 体积与性能预算：`formats` 与 `parallel` 均为可选 feature，WASM 核心约 234 KB gzip，受 `scripts/build-budget.mjs` 的 260 KB gzip 门禁约束；`native/ergalics-core/benches/numeric.rs` 中的 `pipeline_e2e_normalize_ols` 提供端到端基线，由 `scripts/check-rust-bench.mjs` 强制检查。
 
-完整需求基线与验收判据见 [`native/REQUIREMENTS.md`](../../../native/REQUIREMENTS.md)。
+完整需求基线与验收判据见 `native/REQUIREMENTS.md`。
