@@ -253,3 +253,220 @@ pub fn stat_chi_square_sf(x: f64, k: f64) -> f64 {
 pub fn stat_f_sf(x: f64, d1: f64, d2: f64) -> f64 {
     f_sf(x, d1, d2)
 }
+
+// --- P4: native runtime, handles, DAG and scientific readers -----------------
+
+fn table_to_js(table: ergalics_core::numeric::io::ColumnarTable) -> ColumnarTableJs {
+    ColumnarTableJs {
+        rows: table.rows as u32,
+        source_hash: table.source_hash,
+        columns: table
+            .columns
+            .into_iter()
+            .map(|c| ColumnJs {
+                name: c.name,
+                kind: match c.kind {
+                    ergalics_core::numeric::io::ColumnKind::Float => "float".into(),
+                    ergalics_core::numeric::io::ColumnKind::Text => "text".into(),
+                },
+                data_json: match c.kind {
+                    ergalics_core::numeric::io::ColumnKind::Float => {
+                        serde_json::to_string(&c.numeric).unwrap_or_default()
+                    }
+                    ergalics_core::numeric::io::ColumnKind::Text => {
+                        serde_json::to_string(&c.text).unwrap_or_default()
+                    }
+                },
+            })
+            .collect(),
+        diagnostics: table.diagnostics,
+    }
+}
+
+#[napi]
+pub fn parse_scientific_columnar(input: Buffer) -> Result<ColumnarTableJs> {
+    let table = ergalics_core::numeric::formats::parse_scientific(&input).map_err(to_napi)?;
+    Ok(table_to_js(table))
+}
+
+#[napi]
+pub fn register_csv_handle(input: Buffer, delimiter: u8, has_header: bool) -> Result<String> {
+    let table = parse_csv_columnar(
+        &input,
+        &ParseOptions {
+            delimiter,
+            has_header,
+            chunk_rows: 65_536,
+        },
+        None,
+    )
+    .map_err(to_napi)?;
+    let info = ergalics_core::numeric::handles::register_table(table);
+    serde_json::to_string(&info).map_err(|_| to_napi(NumericError::DimensionMismatch))
+}
+
+#[napi]
+pub fn register_tensor_f64(values: Vec<f64>, rows: u32, cols: u32) -> Result<String> {
+    let id = ergalics_core::numeric::handles::register_tensor_f64(
+        values,
+        vec![rows as usize, cols as usize],
+    )
+    .map_err(to_napi)?;
+    Ok(id.to_string())
+}
+
+#[napi]
+pub fn table_column_slice(
+    handle: String,
+    column: u32,
+    offset: u32,
+    limit: Option<u32>,
+) -> Result<String> {
+    let id = handle
+        .parse::<u64>()
+        .map_err(|_| to_napi(NumericError::DimensionMismatch))?;
+    let vals = ergalics_core::numeric::handles::column_slice_f64(
+        id,
+        column as usize,
+        offset as usize,
+        limit.map(|v| v as usize),
+    )
+    .map_err(to_napi)?;
+    serde_json::to_string(&vals).map_err(|_| to_napi(NumericError::DimensionMismatch))
+}
+
+#[napi]
+pub fn handle_drop(handle: String) -> Result<bool> {
+    let id = handle
+        .parse::<u64>()
+        .map_err(|_| to_napi(NumericError::DimensionMismatch))?;
+    Ok(ergalics_core::numeric::handles::drop_handle(id))
+}
+
+#[napi]
+pub fn handle_count() -> u32 {
+    ergalics_core::numeric::handles::handle_count() as u32
+}
+
+#[napi]
+pub fn native_kernel_list_json() -> String {
+    serde_json::to_string(ergalics_core::numeric::ops::NATIVE_KERNELS)
+        .unwrap_or_else(|_| "[]".into())
+}
+
+#[napi]
+pub fn kernel_manifest_hash() -> String {
+    ergalics_core::numeric::provenance::kernel_manifest_hash()
+}
+
+#[napi]
+pub fn kernel_execute_json(
+    kind: String,
+    params_json: String,
+    inputs_json: String,
+) -> Result<String> {
+    let params: serde_json::Value = serde_json::from_str(&params_json).unwrap_or_default();
+    let inputs: std::collections::BTreeMap<String, String> =
+        serde_json::from_str(&inputs_json).map_err(|_| to_napi(NumericError::DimensionMismatch))?;
+    let out = ergalics_core::numeric::ops::execute_kernel_ports(&kind, &params, &inputs)
+        .map_err(to_napi)?;
+    serde_json::to_string(&out).map_err(|_| to_napi(NumericError::DimensionMismatch))
+}
+
+#[napi]
+pub fn dag_execute_json(spec_json: String, checkpoint_json: String) -> Result<String> {
+    let spec: ergalics_core::numeric::dag::DagSpec =
+        serde_json::from_str(&spec_json).map_err(|_| to_napi(NumericError::DimensionMismatch))?;
+    let mut checkpoint: ergalics_core::numeric::dag::DagCheckpoint =
+        if checkpoint_json.is_empty() || checkpoint_json == "null" {
+            Default::default()
+        } else {
+            serde_json::from_str(&checkpoint_json)
+                .map_err(|_| to_napi(NumericError::DimensionMismatch))?
+        };
+    let cancelled = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
+    let cancelled_clone = cancelled.clone();
+    let record = ergalics_core::numeric::provenance::ExecutionRecord::new(
+        42,
+        "native",
+        "f64",
+        ergalics_core::numeric::parallel::parallel_threads(),
+        "",
+    );
+    let report = ergalics_core::numeric::parallel::execute_dag_parallel_ports(
+        &spec,
+        &mut checkpoint,
+        |node, inputs| {
+            ergalics_core::numeric::ops::execute_kernel_ports(&node.kind, &node.params, inputs)
+        },
+        move || cancelled_clone.load(std::sync::atomic::Ordering::Relaxed),
+        record,
+    )
+    .map_err(to_napi)?;
+    serde_json::to_string(&report).map_err(|_| to_napi(NumericError::DimensionMismatch))
+}
+
+#[napi]
+pub fn choose_backend_json(
+    kernel_id: String,
+    rows: u32,
+    cols: u32,
+    has_gpu: bool,
+    preference: String,
+) -> Result<String> {
+    let pref = match preference.as_str() {
+        "native" => ergalics_core::numeric::dispatch::BackendPreference::Native,
+        "wasm" => ergalics_core::numeric::dispatch::BackendPreference::Wasm,
+        "gpu" => ergalics_core::numeric::dispatch::BackendPreference::Gpu,
+        "cpu" => ergalics_core::numeric::dispatch::BackendPreference::Cpu,
+        "ts" => ergalics_core::numeric::dispatch::BackendPreference::Ts,
+        _ => ergalics_core::numeric::dispatch::BackendPreference::Auto,
+    };
+    let decision = ergalics_core::numeric::dispatch::choose_backend(
+        &kernel_id,
+        rows as usize,
+        cols as usize,
+        has_gpu,
+        true,
+        pref,
+    );
+    serde_json::to_string(&decision).map_err(|_| to_napi(NumericError::DimensionMismatch))
+}
+
+#[napi]
+pub fn verify_execution_record_json(record_json: String) -> Result<bool> {
+    let record: ergalics_core::numeric::provenance::ExecutionRecord =
+        serde_json::from_str(&record_json).map_err(|_| to_napi(NumericError::DimensionMismatch))?;
+    Ok(record.verify())
+}
+
+#[napi]
+pub fn parallel_threads() -> u32 {
+    ergalics_core::numeric::parallel::parallel_threads() as u32
+}
+
+#[napi]
+pub fn matmul_f64_parallel(a: Vec<f64>, b: Vec<f64>, n: u32) -> Result<Vec<f64>> {
+    ergalics_core::numeric::parallel::matmul_dense_parallel_f64(&a, &b, n as usize).map_err(to_napi)
+}
+
+#[napi]
+pub fn amg_solve_f64_js(
+    row_ptr: Vec<u32>,
+    col_idx: Vec<u32>,
+    values: Vec<f64>,
+    b: Vec<f64>,
+    tol: f64,
+    max_iter: u32,
+) -> Result<SolveResultJs> {
+    let m = csr(row_ptr, col_idx, values, b.len())?;
+    let sol =
+        ergalics_core::numeric::solvers_advanced::amg_solve_f64(&m, &b, tol, max_iter as usize)
+            .map_err(to_napi)?;
+    Ok(SolveResultJs {
+        solution: sol.solution,
+        iterations: sol.iterations as u32,
+        residual: sol.residual,
+        converged: sol.converged,
+    })
+}

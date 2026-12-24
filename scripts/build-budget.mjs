@@ -44,12 +44,15 @@ const FIRST_SCREEN_BUDGET_KB = 700;
 // the entry. The registry currently declares ~30 tools; a hard floor catches
 // a broken lazy() convention before the count can drift downward unnoticed.
 const MIN_LAZY_RESEARCH_CHUNKS = 20;
+// RS-10.9: Rust WASM core budget (gzip transfer size, ratchet ~10% above 233.5 KB).
+const WASM_MAX_GZIP_KB = 260;
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const args = process.argv.slice(2);
 const dirArg = args.indexOf('--dir');
 const outDir = path.resolve(root, dirArg >= 0 ? args[dirArg + 1] : path.join('apps', 'studio', 'dist'));
 const updateBaseline = args.includes('--update-budget-baseline');
+const wasmOnly = args.includes('--wasm-only');
 const baselineFile = path.join(root, 'budget-baseline.json');
 
 function fail(msg) {
@@ -57,7 +60,7 @@ function fail(msg) {
   process.exit(1);
 }
 
-if (!existsSync(path.join(outDir, 'index.html'))) {
+if (!wasmOnly && !existsSync(path.join(outDir, 'index.html'))) {
   fail(`${outDir} has no index.html — run \`npm run build:web\` first.`);
 }
 
@@ -70,7 +73,7 @@ function scanAssets(dir) {
     const full = path.join(dir, entry);
     const st = statSync(full);
     if (st.isDirectory()) out.push(...scanAssets(full));
-    else if (entry.endsWith('.js')) {
+    else if (entry.endsWith('.js') || entry.endsWith('.wasm')) {
       const buf = readFileSync(full);
       out.push({ file: rel(full), raw: buf.length, gzip: gzipSync(buf, { level: 9 }).length });
     }
@@ -78,11 +81,11 @@ function scanAssets(dir) {
   return out;
 }
 
-const assets = scanAssets(outDir);
+const assets = wasmOnly ? [] : scanAssets(outDir);
 const byFile = new Map(assets.map((a) => [a.file, a]));
 
 // ---- 1. first-screen set: entry script + modulepreloads in index.html -----
-const html = readFileSync(path.join(outDir, 'index.html'), 'utf8');
+const html = wasmOnly ? '<html></html>' : readFileSync(path.join(outDir, 'index.html'), 'utf8');
 const eager = new Set();
 
 // Attribute lookup inside one already-extracted tag. No HTML-matching
@@ -125,11 +128,23 @@ const eagerJs = [...eager].filter((f) => f.endsWith('.js')).map((f) => byFile.ge
 const firstScreenGzipKb = eagerJs.reduce((s, a) => s + a.gzip, 0) / 1024;
 
 // ---- 2. lazy chunks ---------------------------------------------------------
-const lazyAssets = assets.filter((a) => !eager.has(a.file));
+const lazyAssets = assets.filter((a) => !eager.has(a.file) && a.file.endsWith('.js'));
+// RS-10.9 budgets only the Rust core WASM (dist also ships third-party
+// runtimes such as Pyodide, WebR, DuckDB and Draco, which are outside this gate).
+let wasmAssets = assets.filter((a) => /(^|\/)ergalics_core_bg[^/]*\.wasm$/.test(a.file));
+// When Vite emits WASM under a hashed asset name or the caller checks the
+// source artifact directly, fall back to the built core in src/native/.
+if (wasmAssets.length === 0) {
+  const corePath = path.join(root, 'apps', 'studio', 'src', 'native', 'ergalics_core_bg.wasm');
+  if (existsSync(corePath)) {
+    const buf = readFileSync(corePath);
+    wasmAssets = [{ file: 'apps/studio/src/native/ergalics_core_bg.wasm', raw: buf.length, gzip: gzipSync(buf, { level: 9 }).length }];
+  }
+}
 
 // ---- 3. lazy-loading integrity (toolRegistry) ------------------------------
 const registryPath = path.join(root, 'apps', 'studio', 'src', 'pages', 'research', 'toolRegistry.ts');
-const registry = readFileSync(registryPath, 'utf8');
+const registry = wasmOnly ? '' : readFileSync(registryPath, 'utf8');
 const toolRe = /tool\(\s*'([a-z0-9][a-z0-9-]*)'\s*,\s*(\(\)\s*=>\s*import\()/g;
 const tools = [];
 let tm;
@@ -156,7 +171,14 @@ const report = {
     chunk_count: lazyAssets.length,
     research_page_chunks: pageChunks.length,
     total_gzip_kb: round1(lazyAssets.reduce((s, a) => s + a.gzip, 0) / 1024),
-    pass: pageChunks.length >= MIN_LAZY_RESEARCH_CHUNKS && nonLazy.length === 0,
+    pass: wasmOnly || (pageChunks.length >= MIN_LAZY_RESEARCH_CHUNKS && nonLazy.length === 0),
+  },
+  wasm: {
+    max_gzip_kb: WASM_MAX_GZIP_KB,
+    files: wasmAssets.map((a) => ({ file: a.file, raw_kb: round1(a.raw / 1024), gzip_kb: round1(a.gzip / 1024) })),
+    raw_kb: round1(wasmAssets.reduce((s, a) => s + a.raw, 0) / 1024),
+    gzip_kb: round1(wasmAssets.reduce((s, a) => s + a.gzip, 0) / 1024),
+    pass: wasmAssets.length === 0 || wasmAssets.every((a) => a.gzip <= WASM_MAX_GZIP_KB * 1024),
   },
   integrity: {
     registry_tools: tools.length,
@@ -178,6 +200,7 @@ for (const f of report.first_screen.files) {
 }
 process.stdout.write(`  lazy chunks          : ${report.lazy.chunk_count} (research pages: ${report.lazy.research_page_chunks})  ${report.lazy.pass ? 'PASS' : 'FAIL'}\n`);
 process.stdout.write(`  lazy integrity       : ${report.integrity.lazy_registry_tools}/${report.integrity.registry_tools} tools dynamic-import  ${report.integrity.pass ? 'PASS' : 'FAIL'}\n`);
+process.stdout.write(`  Rust WASM core       : ${kb(report.wasm.gzip_kb)} / ${WASM_MAX_GZIP_KB} KB gzip (raw ${kb(report.wasm.raw_kb)})  ${report.wasm.pass ? 'PASS' : 'FAIL'}\n`);
 if (nonLazy.length) process.stdout.write(`      non-lazy tools: ${nonLazy.join(', ')}\n`);
 process.stdout.write(`  report               : ${rel(outReport)}\n`);
 
@@ -213,6 +236,10 @@ if (!report.integrity.pass) {
 }
 if (!report.lazy.pass) {
   process.stderr.write(`\n[budget] only ${report.lazy.research_page_chunks} research page chunks (< ${MIN_LAZY_RESEARCH_CHUNKS}) — lazy loading may be broken (FR-06).\n`);
+  breached = true;
+}
+if (!report.wasm.pass) {
+  process.stderr.write(`\n[budget] Rust WASM core ${kb(report.wasm.gzip_kb)} exceeds ${WASM_MAX_GZIP_KB} KB gzip (RS-10.9).\n`);
   breached = true;
 }
 

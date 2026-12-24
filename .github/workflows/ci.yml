@@ -76,6 +76,9 @@ jobs:
       - name: Build WASM core
         run: node scripts/build-wasm.mjs
 
+      - name: WASM size budget (RS-10.9)
+        run: node scripts/build-budget.mjs --wasm-only
+
   verify:
     runs-on: ubuntu-latest
     steps:
