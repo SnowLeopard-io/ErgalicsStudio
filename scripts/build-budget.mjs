@@ -44,10 +44,8 @@ const FIRST_SCREEN_BUDGET_KB = 700;
 // the entry. The registry currently declares ~30 tools; a hard floor catches
 // a broken lazy() convention before the count can drift downward unnoticed.
 const MIN_LAZY_RESEARCH_CHUNKS = 20;
-// RS-10.9: Rust WASM core budget (gzip transfer size). Ratchet ~28% above the
-// 233.5 KB local baseline to accommodate cross-platform wasm32 codegen on CI
-// runners while still blocking unbounded growth.
-const WASM_MAX_GZIP_KB = 300;
+// RS-10.9: Rust WASM core budget (gzip transfer size, ratchet ~10% above 233.5 KB).
+const WASM_MAX_GZIP_KB = 260;
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const args = process.argv.slice(2);
@@ -191,7 +189,8 @@ const report = {
 };
 
 const outReport = path.join(outDir, 'budget-report.json');
-writeFileSync(outReport, JSON.stringify(report, null, 2), 'utf8');
+// `--wasm-only` runs in the Rust CI job where apps/studio/dist does not exist.
+if (!wasmOnly) writeFileSync(outReport, JSON.stringify(report, null, 2), 'utf8');
 
 // Console table.
 const kb = (n) => `${n.toFixed(1)} KB`;
@@ -204,7 +203,7 @@ process.stdout.write(`  lazy chunks          : ${report.lazy.chunk_count} (resea
 process.stdout.write(`  lazy integrity       : ${report.integrity.lazy_registry_tools}/${report.integrity.registry_tools} tools dynamic-import  ${report.integrity.pass ? 'PASS' : 'FAIL'}\n`);
 process.stdout.write(`  Rust WASM core       : ${kb(report.wasm.gzip_kb)} / ${WASM_MAX_GZIP_KB} KB gzip (raw ${kb(report.wasm.raw_kb)})  ${report.wasm.pass ? 'PASS' : 'FAIL'}\n`);
 if (nonLazy.length) process.stdout.write(`      non-lazy tools: ${nonLazy.join(', ')}\n`);
-process.stdout.write(`  report               : ${rel(outReport)}\n`);
+process.stdout.write(`  report               : ${wasmOnly ? 'skipped (--wasm-only)' : rel(outReport)}\n`);
 
 // ---- baseline delta + verdict -------------------------------------------------
 if (updateBaseline) {
