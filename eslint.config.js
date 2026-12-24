@@ -142,4 +142,13 @@ export default tseslint.config(
       '@typescript-eslint/no-require-imports': 'off',
     },
   },
+  {
+    // examples/code/*.js are IR DSL samples (studio, setSeed, range, sum, …)
+    // executed by the in-app interpreter, not Node/browser modules.
+    files: ['examples/code/*.js'],
+    rules: {
+      'no-undef': 'off',
+      '@typescript-eslint/no-unused-vars': 'off',
+    },
+  },
 );

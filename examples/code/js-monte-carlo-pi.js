@@ -20,8 +20,8 @@ print(`pi estimate from ${n} samples: ${pi_est}`);
 print(`error: ${Math.abs(pi_est - Math.PI)}`);
 
 // Scatter the samples, color-coded by hit (1) / miss (0)
+// studio.random(n, 123) already provides the `x` column (same seed as xs).
 let df = studio.random(n, 123);
-df = studio.addColumn(df, 'x', xs);
 df = studio.addColumn(df, 'y', ys);
 df = studio.addColumn(df, 'inside', inside);
 studio.plot('scatter', df, { x: 'x', y: 'y', color: 'inside' });
