@@ -26,6 +26,8 @@ interface UseMonacoEditorOptions {
   readOnly?: boolean;
   onChange?: (value: string) => void;
   onSave?: () => void;
+  /** Notebook-style Ctrl/⌘+Enter run action (only bound when provided). */
+  onRun?: () => void;
   /** Project file path this editor edits; when set, cursor moves report to
    *  the breadcrumb store so the VS Code-style trail follows the active file. */
   breadcrumbPath?: string;
@@ -92,6 +94,9 @@ export function useMonacoEditor(
     reportCursor();
     editor.addCommand(monaco.KeyMod.CtrlCmd | monaco.KeyCode.KeyS, () => {
       optsRef.current.onSave?.();
+    });
+    editor.addCommand(monaco.KeyMod.CtrlCmd | monaco.KeyCode.Enter, () => {
+      optsRef.current.onRun?.();
     });
 
     // studio.* completions for every language this editor may host. Providers

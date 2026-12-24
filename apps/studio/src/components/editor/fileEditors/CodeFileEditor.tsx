@@ -12,7 +12,9 @@ import { Button, IconButton } from '@ergalics/ui';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type * as MonacoNS from 'monaco-editor';
 import { useT } from '@/i18n';
+import { PlayIcon, StopIcon } from '@/components/icons';
 import { useAppStore, editorTabKey } from '@/stores/appStore';
+import { useEditorStore } from '@/stores/editorStore';
 import { useProjectStore, getProjectRepoPath } from '@/stores/projectStore';
 import { registerEditorFlush } from '@/stores/editorFlush';
 import { useWorkspaceSymbols } from '@/hooks/useWorkspaceSymbols';
@@ -26,20 +28,23 @@ import {
   navigateChange,
 } from '@/core/workbench/diffText';
 import { useMonacoEditor } from './useMonacoEditor';
-import { monacoLanguageFor, readRepoFileText } from './shared';
-import { editorStoreOpenInMode } from './openInMode';
+import { monacoLanguageFor, codeLanguageForFile, readRepoFileText } from './shared';
+import { interruptCodeRun, runCodeText } from '../runCodeText';
 
 const PUSH_DEBOUNCE_MS = 300;
 
-/** Monaco language → editorStore CodeLanguage ("open in code mode" bridge). */
-function toCodeLanguage(monacoLang: string): 'python' | 'r' | 'js' {
-  if (monacoLang === 'r') return 'r';
-  if (monacoLang === 'javascript') return 'js';
-  return 'python';
-}
-
-export function CodeFileEditor({ path }: { path: string }) {
+export function CodeFileEditor({
+  path,
+  breadcrumbPath = path,
+}: {
+  path: string;
+  breadcrumbPath?: string;
+}) {
   const t = useT();
+  // Session-backed buffers (code samples rendered in a split pane) use a
+  // virtual `sample:` path: never write them to the project tree or query git
+  // for them. Their content is bridged back to the editor session on unmount.
+  const isVirtualBuffer = path.startsWith('sample:');
   const state = useAppStore((s) => s.editorFiles[editorTabKey(path)]);
   const fileOpsVersion = useAppStore((s) => s.fileOpsVersion);
   const revealNonce = useAppStore((s) => s.revealTarget?.nonce ?? 0);
@@ -71,6 +76,7 @@ export function CodeFileEditor({ path }: { path: string }) {
   const [showExternalDiff, setShowExternalDiff] = useState(false);
 
   const save = useCallback(() => {
+    if (isVirtualBuffer) return;
     const cur = useAppStore.getState().editorFiles[editorTabKey(path)];
     if (cur?.externalChange) {
       useAppStore.getState().notify('warning', t('external.change_desc', { path }));
@@ -81,7 +87,11 @@ export function CodeFileEditor({ path }: { path: string }) {
     void saveEditorFile(path);
     // editorRef is a stable ref object returned by useMonacoEditor below.
     // eslint-disable-next-line react-hooks/exhaustive-deps -- intentional dep subset: other captured values are read-only snapshots and must not retrigger this effect
-  }, [flush, saveEditorFile, path, t]);
+  }, [flush, saveEditorFile, path, t, isVirtualBuffer]);
+
+  const isRunning = useEditorStore((s) => s.isRunning);
+  const runnableLanguage = codeLanguageForFile(path);
+  const runActionRef = useRef<() => void>(() => {});
 
   const editorRef = useMonacoEditor(containerRef, {
     language: monacoLang,
@@ -95,8 +105,27 @@ export function CodeFileEditor({ path }: { path: string }) {
       }, PUSH_DEBOUNCE_MS);
     },
     onSave: save,
-    breadcrumbPath: path,
+    onRun: () => runActionRef.current(),
+    breadcrumbPath,
   });
+
+  // Run this file's live Monaco buffer through the same kernel/console/history
+  // pipeline as the full code surface — essential in split mode, where both
+  // panes render CodeFileEditor instead of the code-mode surface with its run
+  // toolbar and REPL. One shared kernel means one run at a time.
+  const handleRun = useCallback(() => {
+    if (isRunning) {
+      if (runnableLanguage) void interruptCodeRun(runnableLanguage);
+      return;
+    }
+    if (!runnableLanguage) return;
+    const code =
+      editorRef.current?.getValue() ??
+      useAppStore.getState().editorFiles[editorTabKey(path)]?.payload ??
+      '';
+    void runCodeText(code, runnableLanguage);
+  }, [editorRef, isRunning, path, runnableLanguage]);
+  runActionRef.current = handleRun;
 
   // ---- R2.2 Git gutter markers + hunk actions ---------------------------
   const [hunks, setHunks] = useState<DiffHunk[]>([]);
@@ -109,6 +138,10 @@ export function CodeFileEditor({ path }: { path: string }) {
   const gutterRef = useRef<MonacoNS.editor.IEditorDecorationsCollection | null>(null);
 
   useEffect(() => {
+    if (isVirtualBuffer) {
+      setHunks([]);
+      return;
+    }
     const project = useProjectStore.getState().project;
     if (!project) {
       setHunks([]);
@@ -126,7 +159,7 @@ export function CodeFileEditor({ path }: { path: string }) {
     return () => {
       alive = false;
     };
-  }, [path, fileOpsVersion]);
+  }, [path, fileOpsVersion, isVirtualBuffer]);
 
   useEffect(() => {
     const editor = editorRef.current;
@@ -223,6 +256,7 @@ export function CodeFileEditor({ path }: { path: string }) {
   // buffer (another surface saved this file), reload it. A dirty buffer wins
   // — the user's unsaved edits must never be silently replaced.
   useEffect(() => {
+    if (isVirtualBuffer) return;
     if (fileOpsVersion === opsSnapshot.current) return;
     opsSnapshot.current = fileOpsVersion;
     const cur = useAppStore.getState().editorFiles[editorTabKey(path)];
@@ -261,7 +295,7 @@ export function CodeFileEditor({ path }: { path: string }) {
         }));
       }
     });
-  }, [fileOpsVersion, path, updateEditorFile, t]);
+  }, [fileOpsVersion, path, updateEditorFile, t, isVirtualBuffer]);
 
   // Search-result navigation: reveal + highlight the target line whenever a
   // new jump is requested for this path (the nonce makes repeated jumps to
@@ -316,19 +350,6 @@ export function CodeFileEditor({ path }: { path: string }) {
     return <BrokenFileView name={state.name} payload={state.payload} />;
   }
 
-  const openInCodeMode = () => {
-    // Read the LIVE Monaco value (the store copy is debounced by 300 ms), so
-    // opening the mode right after typing never hands over stale text.
-    const code = editorRef.current?.getValue() ?? state.payload;
-    flush(code);
-    editorStoreOpenInMode({
-      mode: 'code',
-      language: toCodeLanguage(monacoLang),
-      code,
-      path,
-    });
-  };
-
   return (
     <div className="central-file-editor">
       {state.externalChange && (
@@ -382,31 +403,42 @@ export function CodeFileEditor({ path }: { path: string }) {
           )}
         </div>
       )}
-      <div className="central-file-editor-toolbar">
-        <SaveButton dirty={state.dirty} onSave={save} />
-        <Button size="sm" onClick={openInCodeMode} title={t('workbench.editor.open_in_mode_code')}>
-          {t('workbench.editor.open_in_mode')}
-        </Button>
-        {hunks.length > 0 && (
-          <>
-            <IconButton
-              title={t('gutter.prev_change')}
-              onClick={() => jumpChange(-1)}
+      {(runnableLanguage !== null || hunks.length > 0) && (
+        <div className="central-file-editor-toolbar">
+          {runnableLanguage !== null && (
+            <Button
+              unstyled
+              className="be-run-btn"
+              title={t('editor.run.hint')}
+              onClick={handleRun}
             >
-              ↑
-            </IconButton>
-            <IconButton
-              title={t('gutter.next_change')}
-              onClick={() => jumpChange(1)}
-            >
-              ↓
-            </IconButton>
-            <Button size="sm" onClick={openDiff} title={t('diff.open')}>
-              {t('diff.open')}
+              <span className="be-run-icon">
+                {isRunning ? <StopIcon size={12} /> : <PlayIcon size={12} />}
+              </span>
+              <span>{isRunning ? t('editor.stop') : t('editor.run')}</span>
             </Button>
-          </>
-        )}
-      </div>
+          )}
+          {hunks.length > 0 && (
+            <>
+              <IconButton
+                title={t('gutter.prev_change')}
+                onClick={() => jumpChange(-1)}
+              >
+                ↑
+              </IconButton>
+              <IconButton
+                title={t('gutter.next_change')}
+                onClick={() => jumpChange(1)}
+              >
+                ↓
+              </IconButton>
+              <Button size="sm" onClick={openDiff} title={t('diff.open')}>
+                {t('diff.open')}
+              </Button>
+            </>
+          )}
+        </div>
+      )}
       <div ref={containerRef} className="central-file-editor-monaco" />
       {hunkMenu && (
         <div className="gutter-menu" style={{ left: hunkMenu.x, top: hunkMenu.y }} role="menu">
