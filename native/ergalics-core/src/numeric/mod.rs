@@ -5,8 +5,10 @@
 pub mod cg;
 pub mod cholesky;
 pub mod contract;
+pub mod dag;
 pub mod dense;
 pub mod fft;
+pub mod io;
 pub mod kmeans;
 pub mod solvers;
 pub mod sparse;

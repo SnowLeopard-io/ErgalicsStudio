@@ -17,7 +17,33 @@ export interface WasmModule {
   core_version(): string;
   /** Numeric `FileKind` enum (0=Magic, 1=Extension, 2=Unknown) — see `@/native/ergalics_core`. */
   detect_file_kind(prefix: Uint8Array): number | undefined;
-  log(message: string): void;
+  /** Renamed from `log` to avoid a WASM symbol collision with `f64::log`. */
+  native_log(message: string): void;
+  /** Zero-copy linear-memory views (present on the native core build). */
+  wasm_memory?: () => WebAssembly.Memory;
+  alloc_f64?: (len: number) => number;
+  alloc_f32?: (len: number) => number;
+  dealloc_f64?: (ptr: number, len: number) => void;
+  dealloc_f32?: (ptr: number, len: number) => void;
+  solve_csr_f64_view?: (
+    rowPtrAddr: number,
+    colIdxAddr: number,
+    valuesAddr: number,
+    bAddr: number,
+    xAddr: number,
+    rows: number,
+    nnz: number,
+    tol: number,
+    maxIter: number,
+  ) => number;
+  /** Pure-Rust numerical / IO / DAG exports. */
+  blake3_hash_js?: (input: Uint8Array) => string;
+  detect_data_format_js?: (prefix: Uint8Array) => string;
+  csv_columnar_js?: (input: Uint8Array, delimiter: number, hasHeader: boolean) => unknown;
+  dag_validate_js?: (specJson: string) => string;
+  stat_log_gamma?: (x: number) => number;
+  stat_normal_cdf?: (x: number, mu: number, sigma: number) => number;
+  stat_student_t_cdf?: (t: number, df: number) => number;
   /** Compute surface (present on the native core build). */
   GpuBuffer?: typeof GpuBuffer;
   ComputeKernel?: typeof ComputeKernel;

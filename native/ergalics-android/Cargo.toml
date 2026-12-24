@@ -1,0 +1,15 @@
+[package]
+name = "ergalics-android"
+version = "0.1.0"
+edition = "2021"
+description = "JNI bindings exposing ergalics-core numerical kernels to Android Capacitor"
+license = "MIT"
+
+[lib]
+crate-type = ["cdylib"]
+
+[dependencies]
+blake3 = "1"
+ergalics-core = { path = "../ergalics-core" }
+jni = "0.21"
+serde_json = "1"

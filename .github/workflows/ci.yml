@@ -37,24 +37,24 @@ jobs:
         run: cargo fmt --all -- --check
         working-directory: native
 
-      - name: Clippy (host, incl. tests & benches)
-        run: cargo clippy --all-targets --locked -- -D warnings
+      - name: Clippy (host, all crates incl. tests & benches)
+        run: cargo clippy --workspace --all-targets --locked -- -D warnings
         working-directory: native
 
-      - name: Clippy (wasm32 lib)
-        run: cargo clippy --target wasm32-unknown-unknown --lib --locked -- -D warnings
+      - name: Clippy (wasm32 core lib)
+        run: cargo clippy --target wasm32-unknown-unknown --lib -p ergalics-core --locked -- -D warnings
         working-directory: native
 
       - name: Unit tests
-        run: cargo test --locked
+        run: cargo test --workspace --locked
         working-directory: native
 
       - name: Performance budget (Rust)
         run: cargo bench --bench numeric --locked -- --output-format bencher | node ../scripts/check-rust-bench.mjs
         working-directory: native
 
-      - name: Check (wasm32)
-        run: cargo check --target wasm32-unknown-unknown --locked
+      - name: Check (wasm32 core)
+        run: cargo check --target wasm32-unknown-unknown -p ergalics-core --locked
         working-directory: native
 
       - name: Build WASM core

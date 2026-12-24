@@ -1,0 +1,15 @@
+[package]
+name = "ergalics-python"
+version = "0.1.0"
+edition = "2021"
+description = "PyO3 bindings exposing ergalics-core numerical kernels to Python / Pyodide hosts"
+license = "MIT"
+
+[lib]
+name = "ergalics_core_py"
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+blake3 = "1"
+ergalics-core = { path = "../ergalics-core" }
+pyo3 = "0.24"

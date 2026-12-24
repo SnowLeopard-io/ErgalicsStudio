@@ -1,5 +1,5 @@
 [workspace]
-members = ["ergalics-core"]
+members = ["ergalics-core", "ergalics-node", "ergalics-python", "ergalics-android"]
 resolver = "2"
 
 [profile.release]

@@ -314,12 +314,28 @@ export function alloc_f32(len: number): number;
  */
 export function alloc_f64(len: number): number;
 
+/**
+ * BLAKE3 hex digest of arbitrary bytes (content-addressed artifact key).
+ */
+export function blake3_hash_js(input: Uint8Array): string;
+
 export function cg_solve_f64_js(row_ptr: Uint32Array, col_idx: Uint32Array, values: Float64Array, b: Float64Array, tol: number, max_iter: number): any;
 
 /**
  * Version of the native core.
  */
 export function core_version(): string;
+
+/**
+ * Parse CSV/TSV into columnar TypedArray-friendly buffers.
+ * Returns `{ rows, sourceHash, diagnostics, columns: [{ name, kind, data }] }`.
+ */
+export function csv_columnar_js(input: Uint8Array, delimiter: number, has_header: boolean): any;
+
+/**
+ * Validate a pipeline DAG JSON spec; returns the topological order as JSON.
+ */
+export function dag_validate_js(spec_json: string): string;
 
 /**
  * Release an allocation made by `alloc_f32`.
@@ -338,6 +354,12 @@ export function dealloc_f32(ptr: number, len: number): void;
  * be released more than once.
  */
 export function dealloc_f64(ptr: number, len: number): void;
+
+/**
+ * Detect scientific data format from a byte prefix.
+ * Returns `"csv" | "json" | "arrow" | "parquet" | "unknown"`.
+ */
+export function detect_data_format_js(prefix: Uint8Array): string;
 
 /**
  * Detect whether a byte prefix matches a known magic number.
@@ -431,6 +453,35 @@ export type InitInput = RequestInfo | URL | Response | BufferSource | WebAssembl
 
 export interface InitOutput {
     readonly memory: WebAssembly.Memory;
+    readonly __wbg_gpudevicemanager_free: (a: number, b: number) => void;
+    readonly __wbg_gpuinfo_free: (a: number, b: number) => void;
+    readonly gpudevicemanager_acquire: (a: any, b: number) => any;
+    readonly gpudevicemanager_device: (a: number) => any;
+    readonly gpudevicemanager_info: (a: number) => number;
+    readonly gpuinfo_backend: (a: number) => [number, number];
+    readonly gpuinfo_name: (a: number) => [number, number];
+    readonly detect_file_kind: (a: number, b: number) => number;
+    readonly native_log: (a: number, b: number) => void;
+    readonly __wbg_gpucsrmatrix_free: (a: number, b: number) => void;
+    readonly gpucsrmatrix_col_idx_buffer: (a: number) => number;
+    readonly gpucsrmatrix_cols: (a: number) => number;
+    readonly gpucsrmatrix_compile_dot_kernel: (a: any) => [number, number, number];
+    readonly gpucsrmatrix_device: (a: number) => any;
+    readonly gpucsrmatrix_new: (a: any, b: number, c: number, d: number, e: number, f: number, g: number, h: number, i: number) => [number, number, number];
+    readonly gpucsrmatrix_row_ptr_buffer: (a: number) => number;
+    readonly gpucsrmatrix_rows: (a: number) => number;
+    readonly gpucsrmatrix_spmv_kernel: (a: number) => number;
+    readonly gpucsrmatrix_values_buffer: (a: number) => number;
+    readonly __wbg_gpubuffer_free: (a: number, b: number) => void;
+    readonly gpubuffer_buffer: (a: number) => any;
+    readonly gpubuffer_create_readable_storage: (a: any, b: number) => [number, number, number];
+    readonly gpubuffer_create_storage: (a: any, b: number) => [number, number, number];
+    readonly gpubuffer_create_uniform: (a: any, b: number) => [number, number, number];
+    readonly gpubuffer_new: (a: any, b: number, c: number, d: number, e: number) => [number, number, number];
+    readonly gpubuffer_read: (a: number) => any;
+    readonly gpubuffer_size: (a: number) => number;
+    readonly gpubuffer_usage: (a: number) => number;
+    readonly gpubuffer_write: (a: number, b: any, c: number, d: number, e: number) => [number, number];
     readonly __wbg_bindingdescriptor_free: (a: number, b: number) => void;
     readonly __wbg_computekernel_free: (a: number, b: number) => void;
     readonly __wbg_computequeue_free: (a: number, b: number) => void;
@@ -457,59 +508,13 @@ export interface InitOutput {
     readonly kerneldescriptor_new: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number, i: number, j: number) => number;
     readonly kerneldescriptor_workgroup_size: (a: number) => [number, number];
     readonly computequeue_new: (a: any) => number;
-    readonly __wbg_gpucsrmatrix_free: (a: number, b: number) => void;
-    readonly gpucsrmatrix_col_idx_buffer: (a: number) => number;
-    readonly gpucsrmatrix_cols: (a: number) => number;
-    readonly gpucsrmatrix_compile_dot_kernel: (a: any) => [number, number, number];
-    readonly gpucsrmatrix_device: (a: number) => any;
-    readonly gpucsrmatrix_new: (a: any, b: number, c: number, d: number, e: number, f: number, g: number, h: number, i: number) => [number, number, number];
-    readonly gpucsrmatrix_row_ptr_buffer: (a: number) => number;
-    readonly gpucsrmatrix_rows: (a: number) => number;
-    readonly gpucsrmatrix_spmv_kernel: (a: number) => number;
-    readonly gpucsrmatrix_values_buffer: (a: number) => number;
-    readonly __wbg_gpucgresult_free: (a: number, b: number) => void;
-    readonly __wbg_gpuconjugategradient_free: (a: number, b: number) => void;
-    readonly f32_to_bytes: (a: number, b: number) => [number, number];
-    readonly gpucgresult_converged: (a: number) => number;
-    readonly gpucgresult_iterations: (a: number) => number;
-    readonly gpucgresult_residual: (a: number) => number;
-    readonly gpucgresult_solution: (a: number) => [number, number];
-    readonly gpuconjugategradient_b_scale: (a: number) => number;
-    readonly gpuconjugategradient_matrix: (a: number) => number;
-    readonly gpuconjugategradient_new: (a: number, b: number, c: number) => [number, number, number];
-    readonly gpuconjugategradient_rows: (a: number) => number;
-    readonly gpuconjugategradient_solve: (a: number, b: number, c: number) => any;
-    readonly gpuconjugategradient_x_buffer: (a: number) => number;
-    readonly readback_to_f32: (a: number, b: number) => [number, number];
-    readonly u32_to_bytes: (a: number, b: number) => [number, number];
-    readonly __wbg_gpubuffer_free: (a: number, b: number) => void;
     readonly core_version: () => [number, number];
-    readonly detect_file_kind: (a: number, b: number) => number;
-    readonly gpubuffer_buffer: (a: number) => any;
-    readonly gpubuffer_create_readable_storage: (a: any, b: number) => [number, number, number];
-    readonly gpubuffer_create_storage: (a: any, b: number) => [number, number, number];
-    readonly gpubuffer_create_uniform: (a: any, b: number) => [number, number, number];
-    readonly gpubuffer_new: (a: any, b: number, c: number, d: number, e: number) => [number, number, number];
-    readonly gpubuffer_read: (a: number) => any;
-    readonly gpubuffer_size: (a: number) => number;
-    readonly gpubuffer_usage: (a: number) => number;
-    readonly gpubuffer_write: (a: number, b: any, c: number, d: number, e: number) => [number, number];
-    readonly native_log: (a: number, b: number) => void;
     readonly start: () => void;
-    readonly __wbg_gpudevicemanager_free: (a: number, b: number) => void;
-    readonly __wbg_gpuinfo_free: (a: number, b: number) => void;
-    readonly gpudevicemanager_acquire: (a: any, b: number) => any;
-    readonly gpudevicemanager_device: (a: number) => any;
-    readonly gpudevicemanager_info: (a: number) => number;
-    readonly gpuinfo_backend: (a: number) => [number, number];
-    readonly gpuinfo_name: (a: number) => [number, number];
-    readonly solve_csr_f64_view: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number, i: number) => number;
-    readonly alloc_f32: (a: number) => number;
-    readonly alloc_f64: (a: number) => number;
-    readonly dealloc_f32: (a: number, b: number) => void;
-    readonly dealloc_f64: (a: number, b: number) => void;
-    readonly wasm_memory: () => any;
+    readonly blake3_hash_js: (a: number, b: number) => [number, number];
     readonly cg_solve_f64_js: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number, i: number, j: number) => [number, number, number];
+    readonly csv_columnar_js: (a: number, b: number, c: number, d: number) => [number, number, number];
+    readonly dag_validate_js: (a: number, b: number) => [number, number, number, number];
+    readonly detect_data_format_js: (a: number, b: number) => [number, number];
     readonly dominant_eigenvalue_f64_js: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: bigint) => [number, number, number];
     readonly fft_forward_f64: (a: number, b: number, c: number, d: number) => [number, number, number, number];
     readonly fft_inverse_f64: (a: number, b: number, c: number, d: number) => [number, number, number, number];
@@ -524,6 +529,27 @@ export interface InitOutput {
     readonly stat_normal_inv: (a: number, b: number, c: number) => number;
     readonly stat_student_t_cdf: (a: number, b: number) => number;
     readonly stat_student_t_inv: (a: number, b: number) => number;
+    readonly __wbg_gpucgresult_free: (a: number, b: number) => void;
+    readonly __wbg_gpuconjugategradient_free: (a: number, b: number) => void;
+    readonly f32_to_bytes: (a: number, b: number) => [number, number];
+    readonly gpucgresult_converged: (a: number) => number;
+    readonly gpucgresult_iterations: (a: number) => number;
+    readonly gpucgresult_residual: (a: number) => number;
+    readonly gpucgresult_solution: (a: number) => [number, number];
+    readonly gpuconjugategradient_b_scale: (a: number) => number;
+    readonly gpuconjugategradient_matrix: (a: number) => number;
+    readonly gpuconjugategradient_new: (a: number, b: number, c: number) => [number, number, number];
+    readonly gpuconjugategradient_rows: (a: number) => number;
+    readonly gpuconjugategradient_solve: (a: number, b: number, c: number) => any;
+    readonly gpuconjugategradient_x_buffer: (a: number) => number;
+    readonly readback_to_f32: (a: number, b: number) => [number, number];
+    readonly solve_csr_f64_view: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number, i: number) => number;
+    readonly u32_to_bytes: (a: number, b: number) => [number, number];
+    readonly alloc_f32: (a: number) => number;
+    readonly alloc_f64: (a: number) => number;
+    readonly dealloc_f32: (a: number, b: number) => void;
+    readonly dealloc_f64: (a: number, b: number) => void;
+    readonly wasm_memory: () => any;
     readonly wasm_bindgen_7301e6974b544165___convert__closures_____invoke___wasm_bindgen_7301e6974b544165___JsValue__core_6a51abefd5362b2___result__Result_____wasm_bindgen_7301e6974b544165___JsError___true_: (a: number, b: number, c: any) => [number, number];
     readonly wasm_bindgen_7301e6974b544165___convert__closures_____invoke___wasm_bindgen_7301e6974b544165___sys__JsNullable_web_sys_be21f329f69c381a___features__gen_GpuAdapter__GpuAdapter___core_6a51abefd5362b2___result__Result_____wasm_bindgen_7301e6974b544165___JsError___true_: (a: number, b: number, c: any) => [number, number];
     readonly wasm_bindgen_7301e6974b544165___convert__closures_____invoke___wasm_bindgen_7301e6974b544165___sys__JsNullable_web_sys_be21f329f69c381a___features__gen_GpuAdapter__GpuAdapter___core_6a51abefd5362b2___result__Result_____wasm_bindgen_7301e6974b544165___JsError___true__2: (a: number, b: number, c: any) => [number, number];

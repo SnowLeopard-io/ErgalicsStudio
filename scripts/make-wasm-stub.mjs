@@ -32,7 +32,7 @@ export function detect_file_kind() {
   return undefined; // fall back to extension-based detection
 }
 
-export function log() {}
+export function native_log() {}
 `;
 
 /** Ensure the import target exists. Returns true when a stub was written. */
