@@ -47,6 +47,18 @@ import { useSurfaceChrome } from '@/stores/surfaceChromeStore';
 import { useIndustrialChrome } from '@/stores/industrialChromeStore';
 import { ChevronLeftIcon, ChevronRightIcon } from '@/components/icons';
 
+/** In split mode the focused group's front tab drives this sidebar; outside
+ *  split mode the main group's activeTab does. Shared by file info, result
+ *  preview and the flow node inspector so they never disagree. */
+function focusedCanvasKey(s: {
+  activeTab: string | null;
+  canvasSplit: { focus?: 'primary' | 'secondary'; active: string | null } | null;
+}): string | null {
+  return s.canvasSplit?.focus === 'secondary' && s.canvasSplit.active
+    ? s.canvasSplit.active
+    : s.activeTab;
+}
+
 /** Introduction card for the suite currently embedded in the central canvas:
  *  identity (icon / name / group), full registry description, data
  *  requirements and embedded-mode notes, with actions to open the standalone
@@ -244,11 +256,7 @@ export function RightPanel() {
   // a suite tab → suite intro, no tab → plugin parameters. In split mode the
   // focused group's front tab drives it, so file info follows the pane the
   // user is looking at.
-  const activeTabKey = useAppStore((s) =>
-    s.canvasSplit?.focus === 'secondary' && s.canvasSplit.active
-      ? s.canvasSplit.active
-      : s.activeTab,
-  );
+  const activeTabKey = useAppStore(focusedCanvasKey);
   const filePreview: FilePreviewState | null = useAppStore((s) =>
     activeTabKey?.startsWith('file:') ? (s.filePreviews[activeTabKey] ?? null) : null,
   );
@@ -377,10 +385,7 @@ export function RightPanel() {
   const surfaceActive = useAppStore((s) => {
     if (s.mode !== 'code' && s.mode !== 'block') return false;
     // Follow the focused split group's front tab, not always the primary's.
-    const key =
-      s.canvasSplit?.focus === 'secondary' && s.canvasSplit.active
-        ? s.canvasSplit.active
-        : s.activeTab;
+    const key = focusedCanvasKey(s);
     // Plugin canvas in front (no active tab) → the plugin panel takes over.
     if (key === null) return false;
     // 必须激活的是编辑面标签本身。打开文件预览时 mode 仍保留上一次的
@@ -393,10 +398,7 @@ export function RightPanel() {
    *  itself stays free of side panes). Same tab-foreground caveat. */
   const flowActive = useAppStore((s) => {
     if (s.mode !== 'flow') return false;
-    const key =
-      s.canvasSplit?.focus === 'secondary' && s.canvasSplit.active
-        ? s.canvasSplit.active
-        : s.activeTab;
+    const key = focusedCanvasKey(s);
     return (
       key !== null &&
       s.canvasTabs.some(

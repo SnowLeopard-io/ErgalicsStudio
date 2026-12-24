@@ -914,6 +914,9 @@ export const useAppStore = create<AppStore>((set, get) => {
       const routed = routeTabToFocusedGroup(
         {
           ...s,
+          // The preview tab is being replaced; never leave activeTab pointing
+          // at a key that was just removed from canvasTabs and split.tabs.
+          activeTab: s.activeTab === fileKey ? null : s.activeTab,
           canvasSplit: s.canvasSplit
             ? { ...s.canvasSplit, tabs: s.canvasSplit.tabs.filter((k) => k !== fileKey) }
             : null,

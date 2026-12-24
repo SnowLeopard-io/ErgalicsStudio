@@ -191,8 +191,14 @@ export async function refreshFilePreviewBlob(path: string): Promise<void> {
   } catch {
     return;
   }
-  if (!useAppStore.getState().canvasTabs.some((tab) => tab.key === key)) return;
+  const before = useAppStore.getState();
+  if (!before.canvasTabs.some((tab) => tab.key === key) || !before.filePreviews[key]) return;
   const blobUrl = URL.createObjectURL(new Blob([bytes as BlobPart], { type: mime }));
+  // The tab/preview may have been closed while the async VFS read was running.
+  if (!useAppStore.getState().filePreviews[key]) {
+    URL.revokeObjectURL(blobUrl);
+    return;
+  }
   useAppStore.getState().setFilePreviewBlobUrl(key, blobUrl);
 }
 
