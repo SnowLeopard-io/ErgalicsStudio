@@ -1,13 +1,14 @@
 import { Button } from '@ergalics/ui';
-import { Suspense, useEffect, useMemo, useRef, useState, type JSX } from 'react';
+import { Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type JSX } from 'react';
 import { createPortal } from 'react-dom';
 import { useShallow } from 'zustand/react/shallow';
 import { lazyRetry } from '@/core/lazyRetry';
 import { td, useT, useLocale } from '@/i18n';
 import { usePluginStore, setHostContainers, rerenderActivePlugin } from '@/stores/pluginStore';
 import { useProjectStore, getProjectRepoPath } from '@/stores/projectStore';
-import { useAppStore, fileTabKey, type CanvasTab } from '@/stores/appStore';
+import { useAppStore, fileTabKey, editorTabKey, type CanvasTab } from '@/stores/appStore';
 import { useEditorStore } from '@/stores/editorStore';
+import type { CodeLanguage } from '@/types/editor';
 import { flushEditorFile } from '@/stores/editorFlush';
 import {
   CloseIcon,
@@ -22,7 +23,7 @@ import {
   ClockIcon,
 } from '@/components/icons';
 import { syncSurfaceTabSession } from '@/components/editor/fileEditors/openInMode';
-import { DragGhost, dragGhost, hideNativeDragImage, type DragGhostHandle } from '@/components/editor/DragGhost';
+import { DragGhost, dragGhost, hideNativeDragImage, TAB_DRAG_MIME, type DragGhostHandle } from '@/components/editor/DragGhost';
 import { fileIcon } from '@/components/FilePicker';
 import { HandoffBanner } from '@/components/HandoffUI';
 import { EditorBreadcrumb } from '@/components/EditorBreadcrumb';
@@ -57,7 +58,14 @@ import { Modal } from '@/components/Modal';
 import { logger } from '@ergalics/plugin-sdk';
 import { getTool } from '@/pages/research/toolRegistry';
 import { getVfs } from '@/core/vfs';
-import { openProjectPreview, toProjectPath } from '@/core/workspace/open-file';
+import {
+  openProjectEditorTab,
+  openProjectFile as openProjectFileByPath,
+  openProjectPreview,
+  toProjectPath,
+} from '@/core/workspace/open-file';
+import { vfsBasename } from '@/core/vfs/path';
+import { codeLanguageForFile, editorKindForFile } from '@/components/editor/fileEditors/shared';
 import {
   PreviewOverlay,
   PreviewLoading,
@@ -86,6 +94,40 @@ import { DataEditorDock } from '@/components/data-editor/DataEditorHost';
 import { useFileRouting } from './useFileRouting';
 import { ModeIcon } from '@/components/WorkbenchModes';
 
+
+/** Damping for dragging the split divider (exponential half-life + settle). */
+const SPLIT_DRAG_HALF_LIFE_MS = 45;
+const SPLIT_DRAG_EPSILON = 0.0005;
+
+/** Virtual editor-file path for a code sample rendered in a split pane.
+ *  `sample:` marks it as session-backed (never written to the project tree);
+ *  the suffix follows the session language so Monaco / the run pipeline pick
+ *  Python, R or JavaScript for sample buffers alike. */
+const SAMPLE_BUFFER_PREFIX = 'sample:';
+function splitSampleBufferPath(sessionId: string, language: CodeLanguage): string {
+  const ext = language === 'r' ? '.r' : language === 'js' ? '.js' : '.py';
+  return `${SAMPLE_BUFFER_PREFIX}${sessionId}${ext}`;
+}
+
+/** Buffer path for a code surface that can render as CodeFileEditor in split
+ *  mode — either a real workspace file or a session-backed code sample.
+ *  Flow/Blockly surfaces and unbound code mode share one global session and
+ *  cannot split. */
+function splitSurfaceBufferPath(tab: CanvasTab | undefined): string | null {
+  if (!tab || tab.kind !== 'surface' || tab.mode !== 'code') return null;
+  if (tab.path && codeLanguageForFile(vfsBasename(tab.path))) return tab.path;
+  if (tab.sessionId && !tab.path) {
+    const language = useEditorStore.getState().sessions.find((s) => s.id === tab.sessionId)?.language ?? 'python';
+    return splitSampleBufferPath(tab.sessionId, language);
+  }
+  return null;
+}
+
+function isSplittableTab(tab: CanvasTab | undefined): boolean {
+  if (!tab) return false;
+  if (tab.kind === 'file' || tab.kind === 'editor') return true;
+  return splitSurfaceBufferPath(tab) !== null;
+}
 
 export function CentralArea() {
   const t = useT();
@@ -200,13 +242,13 @@ export function CentralArea() {
       return pa - pb;
     });
   }, [canvasTabs, editorTabMeta]);
-  const breadcrumbPath = (() => {
-    const tab = canvasTabs.find((t) => t.key === activeTab);
+  const tabBreadcrumbPath = (tab: CanvasTab | undefined): string => {
     if (!tab) return '';
     if (tab.kind === 'editor' || tab.kind === 'file') return tab.path;
     if (tab.kind === 'surface') return tab.path ?? '';
     return filePreviews[tab.key]?.path ?? '';
-  })();
+  };
+  const breadcrumbPath = tabBreadcrumbPath(canvasTabs.find((t) => t.key === activeTab));
   const activateTab = useAppStore((s) => s.activateTab);
   const closeTab = useAppStore((s) => s.closeTab);
   const {
@@ -287,7 +329,17 @@ export function CentralArea() {
   const reorderSplitTabs = useAppStore((s) => s.reorderSplitTabs);
   const removeSplitTab = useAppStore((s) => s.removeSplitTab);
   const splitContainerRef = useRef<HTMLDivElement | null>(null);
-  const splitDividerRef = useRef<{ start: number; startRatio: number; size: number; sign: 1 | -1 } | null>(null);
+  const splitDividerRef = useRef<{
+    start: number;
+    startRatio: number;
+    size: number;
+    sign: 1 | -1;
+    target: number;
+    current: number;
+    last: number;
+    active: boolean;
+    raf: number | null;
+  } | null>(null);
   // True while the dragged tab came from the secondary group's strip.
   const dragFromSplit = useRef(false);
   // Live drag ghost: a portalled, pointer-events-none card that follows the
@@ -472,7 +524,9 @@ export function CentralArea() {
     dragTabKey.current = key;
     dragFromSplit.current = false;
     e.currentTarget.classList.add('is-drag-source');
-    e.dataTransfer.setData('text/plain', key); // Firefox needs data to start a drag
+    // Custom MIME satisfies Firefox's dragstart requirement without exposing
+    // the raw tab key as text/plain (Monaco would insert it on a missed drop).
+    e.dataTransfer.setData(TAB_DRAG_MIME, key);
     e.dataTransfer.effectAllowed = 'move';
     hideNativeDragImage(e.dataTransfer);
     dragGhostRef.current?.start(label, glyph, e.clientX, e.clientY);
@@ -513,7 +567,7 @@ export function CentralArea() {
         settle();
         return;
       }
-      if (tab.kind === 'file' || tab.kind === 'editor') {
+      if (isSplittableTab(tab)) {
         if (toSecondary) {
           // Both groups must keep at least one tab, otherwise the split would
           // render an empty pane.
@@ -533,7 +587,7 @@ export function CentralArea() {
         }
         settle(fromTab);
       } else {
-        // Tool / suite / surface / settings tabs are singletons — their
+        // Tool / suite / flow / block / settings tabs are singletons — their
         // content cannot mount twice.
         useAppStore.getState().notify('info', t('ux.split.unsupported'));
         settle();
@@ -546,8 +600,13 @@ export function CentralArea() {
       return;
     }
     const prevActive = useAppStore.getState().activeTab;
-    await openProjectPreview(rel);
-    const key = fileTabKey(rel);
+    // Dropping a source file into a split group must open an EDITABLE editor
+    // tab, not a read-only text preview — otherwise one pane shows a <pre>
+    // while the other has a real Monaco buffer.
+    const editable = !!editorKindForFile(vfsBasename(rel));
+    if (editable) await openProjectEditorTab(rel);
+    else await openProjectPreview(rel);
+    const key = editable ? editorTabKey(rel) : fileTabKey(rel);
     if (toSecondary) {
       // The split needs content on both sides; with nothing left in the main
       // group just open the file there instead of creating an empty pane.
@@ -561,10 +620,11 @@ export function CentralArea() {
         return;
       }
       openSplit(key, side);
-      // The preview open activates the new tab; hand the primary pane back to
-      // whatever was in front so only the secondary pane changes.
+      // The open activates the new tab; hand the primary pane back to whatever
+      // was in front so only the secondary pane changes. Set activeTab directly
+      // (not activateTab) so the split's focus stays on the drop target.
       if (prevActive && prevActive !== key) {
-        useAppStore.getState().activateTab(prevActive);
+        useAppStore.setState({ activeTab: prevActive });
       }
     } else {
       // Main-group half: normal open, and pull it out of the split if it was
@@ -575,6 +635,39 @@ export function CentralArea() {
     settle(key);
   };
 
+  /** Exponential smoothing toward the pointer's target ratio, so resizing
+   *  the split pans feels weighted (like the canvas pan damping) instead of
+   *  snapping 1:1 to every pointermove. */
+  const tickDivider = useCallback(() => {
+    const drag = splitDividerRef.current;
+    if (!drag) return;
+    drag.raf = null;
+    const now = performance.now();
+    const dt = Math.min(100, Math.max(0, now - drag.last));
+    drag.last = now;
+    const alpha = 1 - Math.pow(0.5, dt / SPLIT_DRAG_HALF_LIFE_MS);
+    drag.current += (drag.target - drag.current) * alpha;
+    if (Math.abs(drag.target - drag.current) < SPLIT_DRAG_EPSILON) {
+      drag.current = drag.target;
+      setSplitRatio(drag.current);
+      if (!drag.active) splitDividerRef.current = null;
+      return;
+    }
+    setSplitRatio(drag.current);
+    drag.raf = window.requestAnimationFrame(tickDivider);
+  }, [setSplitRatio]);
+
+  useEffect(
+    () => () => {
+      const drag = splitDividerRef.current;
+      if (drag?.raf !== null && drag?.raf !== undefined) {
+        window.cancelAnimationFrame(drag.raf);
+      }
+      splitDividerRef.current = null;
+    },
+    [],
+  );
+
   const onDividerDown = (e: React.PointerEvent<HTMLDivElement>) => {
     if (e.button !== 0 || !canvasSplit) return;
     e.preventDefault();
@@ -582,22 +675,36 @@ export function CentralArea() {
     const container = splitContainerRef.current;
     if (!container) return;
     const rect = container.getBoundingClientRect();
+    if (splitDividerRef.current?.raf != null) {
+      window.cancelAnimationFrame(splitDividerRef.current.raf);
+    }
     splitDividerRef.current = {
       start: e.clientX,
       startRatio: canvasSplit.ratio,
       size: rect.width,
       // Secondary on the left: dragging right shrinks the primary pane.
       sign: canvasSplit.side === 'left' ? -1 : 1,
+      target: canvasSplit.ratio,
+      current: canvasSplit.ratio,
+      last: performance.now(),
+      active: true,
+      raf: null,
     };
   };
   const onDividerMove = (e: React.PointerEvent<HTMLDivElement>) => {
     const drag = splitDividerRef.current;
-    if (!drag || drag.size <= 0) return;
+    if (!drag?.active || drag.size <= 0) return;
     const delta = (e.clientX - drag.start) * drag.sign;
-    setSplitRatio(Math.min(0.92, Math.max(0.08, drag.startRatio + delta / drag.size)));
+    drag.target = Math.min(0.92, Math.max(0.08, drag.startRatio + delta / drag.size));
+    if (drag.raf === null) drag.raf = window.requestAnimationFrame(tickDivider);
   };
   const onDividerUp = (e: React.PointerEvent<HTMLDivElement>) => {
-    splitDividerRef.current = null;
+    const drag = splitDividerRef.current;
+    if (drag) {
+      drag.active = false;
+      // Let the damping settle to the exact target; no rAF means no motion left.
+      if (drag.raf === null) splitDividerRef.current = null;
+    }
     try {
       e.currentTarget.releasePointerCapture(e.pointerId);
     } catch {
@@ -625,6 +732,14 @@ export function CentralArea() {
       activateTab(backToMain);
       return;
     }
+    // An internal tab drop that missed the split bands and tab strips: reject
+    // cleanly rather than letting the editor treat it as a text drop.
+    if (Array.from(e.dataTransfer.types).includes(TAB_DRAG_MIME)) {
+      dragTabKey.current = null;
+      dragFromSplit.current = false;
+      if (settleGhost) dragGhost.finish();
+      return;
+    }
     const files = Array.from(e.dataTransfer.files);
     let opened = false;
     for (const file of files) {
@@ -638,7 +753,7 @@ export function CentralArea() {
       // also set text/plain and must be ignored silently.
       const rel = await resolveProjectPath(e.dataTransfer.getData('text/plain'));
       if (rel) {
-        await openProjectPreview(rel);
+        await openProjectFileByPath(rel);
         opened = true;
       }
     }
@@ -767,6 +882,22 @@ export function CentralArea() {
       // each own an editor session, so keeping hidden surfaces
       // alive would let them fight over the active IR.
       if (!forceMount && tab.key !== activeKey) return null;
+      // In split mode every code surface (file-bound or code sample) renders
+      // as the same CodeFileEditor so both panes are editable and look
+      // identical without competing for the shared editor session or portal
+      // a second run toolbar into the right sidebar. The buffer is bridged
+      // back to the editor session on split close.
+      const bufferPath = renderSplit ? splitSurfaceBufferPath(tab) : null;
+      if (bufferPath) {
+        return (
+          <Suspense fallback={<PreviewLoading />}>
+            <LazyCodeFileEditor
+              path={bufferPath}
+              breadcrumbPath={tab.path ?? ''}
+            />
+          </Suspense>
+        );
+      }
       const Cmp =
         tab.mode === 'flow'
           ? LazyFlowSurface
@@ -796,6 +927,34 @@ export function CentralArea() {
   // Render-side only: during the collapse frame canvasSplit is still set but
   // the main group has no tabs, so treat it as single-pane to avoid a flash.
   const renderSplit = splitActive && mainTabs.length > 0;
+  // Both split panes use the same plain file editor (CodeFileEditor) so the
+  // two sides stay symmetrical. Code surfaces share one global
+  // `activeSessionId` and cannot coexist in two panes, so file-bound code
+  // surfaces AND code samples borrow an appStore.editorFiles buffer for the
+  // duration of the split; the final buffer is written back to its session on
+  // split close.
+  const splitSurfaceBuffers = useMemo(() => {
+    const sessions = useEditorStore.getState().sessions;
+    const out: { path: string; sessionId: string; name: string }[] = [];
+    for (const tab of canvasTabs) {
+      const path = splitSurfaceBufferPath(tab);
+      if (!path) continue;
+      const isSample = path.startsWith(SAMPLE_BUFFER_PREFIX);
+      const session = isSample
+        ? sessions.find((s) => s.id === (tab.kind === 'surface' ? tab.sessionId : undefined))
+        : sessions.find((s) => s.filePath === path);
+      if (!session) continue;
+      out.push({
+        path,
+        sessionId: session.id,
+        name: isSample && tab.kind === 'surface' ? (tab.label ?? path) : vfsBasename(path),
+      });
+    }
+    return out;
+  }, [canvasTabs]);
+  const splitSurfacePathsKey = splitSurfaceBuffers
+    .map((b) => `${b.path}\0${b.sessionId}`)
+    .join('\0');
   const splitActiveKey =
     canvasSplit?.active && splitKeys.includes(canvasSplit.active)
       ? canvasSplit.active
@@ -811,6 +970,14 @@ export function CentralArea() {
   // tab as focused until the layout actually switches to single-pane.
   const renderSplitKeys = renderSplit ? splitKeys : [];
   const renderPrimaryActive = renderSplit ? primaryActive : activeTab;
+  // Each split group keeps its own VS Code-style breadcrumb (file path +
+  // enclosing symbols) directly under its tab strip, matching single-pane mode.
+  const primaryBreadcrumbPath = tabBreadcrumbPath(
+    mainTabs.find((t) => t.key === primaryActive),
+  );
+  const secondaryBreadcrumbPath = tabBreadcrumbPath(
+    splitTabsList.find((t) => t.key === splitActiveKey),
+  );
   // Peer-group layout: while split is active the main strip shrinks to the
   // primary column and the secondary group's strip sits in the same top row.
   const primaryPct = canvasSplit ? Math.round(canvasSplit.ratio * 100) : 50;
@@ -818,6 +985,54 @@ export function CentralArea() {
   // primary pane ends (or where the secondary begins, when it sits left).
   const splitEdgePct =
     canvasSplit && canvasSplit.side === 'left' ? 100 - primaryPct : primaryPct;
+
+  useLayoutEffect(() => {
+    if (!renderSplit) return;
+    const app = useAppStore.getState();
+    const editor = useEditorStore.getState();
+    const buffers = { ...app.editorFiles };
+    let changed = false;
+    for (const b of splitSurfaceBuffers) {
+      const key = editorTabKey(b.path);
+      if (buffers[key]) continue;
+      const session = editor.sessions.find((s) => s.id === b.sessionId);
+      buffers[key] = {
+        name: b.name,
+        path: b.path,
+        editor: 'code',
+        payload: session?.lastCode ?? '',
+        dirty: false,
+      };
+      changed = true;
+    }
+    if (changed) useAppStore.setState({ editorFiles: buffers });
+    return () => {
+      const editorNow = useEditorStore.getState();
+      const virtualKeys: string[] = [];
+      for (const b of splitSurfaceBuffers) {
+        const key = editorTabKey(b.path);
+        // Flush pending 300ms debounces before reading the final buffer.
+        flushEditorFile(key);
+        if (b.path.startsWith(SAMPLE_BUFFER_PREFIX)) virtualKeys.push(key);
+        const payload = useAppStore.getState().editorFiles[key]?.payload;
+        if (payload === undefined) continue;
+        const session = editorNow.sessions.find((s) => s.id === b.sessionId);
+        if (!session || session.lastCode === payload) continue;
+        const language = codeLanguageForFile(b.path);
+        if (language) editorNow.applyLanguageWithCode(session.id, language, payload);
+      }
+      // Virtual sample buffers are transient split state; drop them when the
+      // split ends so they never accumulate in editorFiles.
+      if (virtualKeys.length > 0) {
+        useAppStore.setState((s) => {
+          const next = { ...s.editorFiles };
+          for (const key of virtualKeys) delete next[key];
+          return { editorFiles: next };
+        });
+      }
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- splitSurfaceBuffers changes are tracked by its stable joined key
+  }, [renderSplit, splitSurfacePathsKey]);
 
   // Split mode never leaves the plugin canvas in front (one host only). If
   // the main group runs out of tabs — e.g. the user closed the last one —
@@ -837,6 +1052,393 @@ export function CentralArea() {
     const fallback = mainTabs[0];
     if (fallback) activateTab(fallback.key);
   }, [splitActive, activeTab, mainTabs, splitTabsList, removeSplitTab, activateTab]);
+
+  /** Unified icon for both split tab strips: code files use the code-mode
+   *  glyph, other files use their file-kind glyph. */
+  const splitTabIcon = (tab: CanvasTab, label: string): JSX.Element | string => {
+    if (tab.kind === 'surface') return <ModeIcon kind={tab.mode} />;
+    const path = 'path' in tab ? tab.path : '';
+    if (path && codeLanguageForFile(vfsBasename(path))) return <ModeIcon kind="code" />;
+    return fileIcon(label);
+  };
+
+  const primaryTabRow = (
+    <div className="central-tab-row">
+    <div
+      ref={setTabStripEl}
+      className="central-tool-tabs"
+      role="tablist"
+      aria-label={t('suite.tabs')}
+      onKeyDown={(e) => {
+        // Roving-tabindex tabs: Arrow keys move focus between tabs, and
+        // Enter/Space activates the focused one. Without this the strip
+        // was mouse-only — a keyboard user could never reach an open
+        // file/suite tab.
+        const tabs = Array.from(
+          e.currentTarget.querySelectorAll<HTMLElement>('[role="tab"]'),
+        );
+        const i = tabs.indexOf(document.activeElement as HTMLElement);
+        if (i < 0) return;
+        let next = -1;
+        if (e.key === 'ArrowRight') next = (i + 1) % tabs.length;
+        else if (e.key === 'ArrowLeft') next = (i - 1 + tabs.length) % tabs.length;
+        else if (e.key === 'Home') next = 0;
+        else if (e.key === 'End') next = tabs.length - 1;
+        if (next >= 0) {
+          e.preventDefault();
+          tabs[next]?.focus();
+          tabs[next]?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+        }
+      }}
+    >
+      {/* 插件画布标签：点击回到插件视图（不关闭其他标签）。插件被
+          自动停用时标签仍然显示——点击会重新激活它。 */}
+      {pluginTabEntry && (
+        <div
+          role="tab"
+          aria-selected={activeTab === null && pluginTabEntry.id === activeId}
+          tabIndex={activeTab === null && pluginTabEntry.id === activeId ? 0 : -1}
+          className={`central-tool-tab plugin-tab${
+            activeTab === null && pluginTabEntry.id === activeId ? ' active' : ''
+          }`}
+          title={pluginTabEntry.name}
+          onClick={openPluginCanvas}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter' || e.key === ' ') {
+              e.preventDefault();
+              openPluginCanvas();
+            }
+          }}
+        >
+          <span className="central-tool-tab-icon" aria-hidden="true">
+            <PluginIcon id={pluginTabEntry.id} fallback={pluginTabEntry.icon} />
+          </span>
+          <span className="central-tool-tab-name">{pluginTabEntry.name}</span>
+        </div>
+      )}
+      {sortedTabs
+        .filter((tab) => !renderSplitKeys.includes(tab.key))
+        .map((tab) => {
+        const active = tab.key === renderPrimaryActive;
+        const label = tabLabel(tab);
+        // Editor tabs surface unsaved edits with a dirty dot, and their
+        // close button routes through the save/discard confirmation.
+        const dirty = tab.kind === 'editor' && (editorTabMeta.get(tab.key)?.dirty ?? false);
+        // Shared by the × button and middle-click close.
+        const requestClose = () => requestCloseTab(tab);
+        return (
+          <div
+            key={tab.key}
+            data-tab-key={tab.key}
+            role="tab"
+            aria-selected={active}
+            tabIndex={active ? 0 : -1}
+            className={`central-tool-tab${active ? ' active' : ''}${
+              tab.kind === 'file' ? ' file-tab' : ''
+            }${tab.kind === 'editor' ? ' editor-tab' : ''}${
+              editorTabMeta.get(tab.key)?.external ? ' tab-external' : ''
+            }${
+              dragOverTabKey === tab.key && dragTabKey.current !== tab.key ? ' drop-target' : ''
+            }${landedKey === tab.key ? ' is-landed' : ''}${
+              closingKeys.has(tab.key) ? ' is-closing' : ''
+            }`}
+            title={label}
+            onClick={() => {
+              activateTab(tab.key);
+              // File-bound code surfaces share one mounted editor: move
+              // the active session to this tab's own file session.
+              syncSurfaceTabSession(tab);
+            }}
+            onContextMenu={(e) => {
+              e.preventDefault();
+              // Snapshot the visible tab order so "close to the right"
+              // is stable even though closing mutates canvasTabs.
+              setTabMenu({ key: tab.key, x: e.clientX, y: e.clientY });
+            }}
+            onAuxClick={(e) => {
+              // VS Code convention: middle-click closes the tab without
+              // activating it first.
+              if (e.button === 1) {
+                e.preventDefault();
+                requestClose();
+              }
+            }}
+            draggable
+            onDragStart={(e) => {
+              beginTabDrag(
+                tab.key,
+                label,
+                tab.kind === 'file' || tab.kind === 'editor' ? fileIcon(label) : '◫',
+                e,
+              );
+            }}
+            onDragEnd={(e) => {
+              e.currentTarget.classList.remove('is-drag-source');
+              dragTabKey.current = null;
+              dragFromSplit.current = false;
+              setDragOverTabKey(null);
+              clearSplitDrag();
+              // A drop already called land(), whose animation owns the
+              // teardown; finish() is a no-op there.
+              dragGhostRef.current?.finish();
+            }}
+            onDragOver={(e) => {
+              if (!dragTabKey.current) return;
+              e.preventDefault();
+              e.dataTransfer.dropEffect = 'move';
+              if (dragOverTabKey !== tab.key) setDragOverTabKey(tab.key);
+            }}
+            onDragLeave={(e) => {
+              // Child elements (icon/name spans) fire dragleave while
+              // crossing; only clear when actually leaving the tab.
+              if (!e.currentTarget.contains(e.relatedTarget as Node) && dragOverTabKey === tab.key) {
+                setDragOverTabKey(null);
+              }
+            }}
+            onDrop={(e) => {
+              e.preventDefault();
+              const from = dragTabKey.current;
+              const fromSplit = dragFromSplit.current;
+              dragTabKey.current = null;
+              dragFromSplit.current = false;
+              setDragOverTabKey(null);
+              if (from && from !== tab.key) {
+                dragGhostRef.current?.land();
+                markLanded(from);
+                if (fromSplit) {
+                  // Dragged out of the secondary group: back to this one.
+                  removeSplitTab(from);
+                  activateTab(from);
+                } else {
+                  captureTabPositions();
+                  markDropped(from);
+                  reorderTabs(from, tab.key);
+                }
+              }
+            }}
+            onKeyDown={(e) => {
+              // The tablist handler already handles arrows; here we only
+              // forward Enter/Space so the focused tab can be activated
+              // without a pointer (Space/Enter do not fire onClick on a
+              // non-button element).
+              if (e.key === 'Enter' || e.key === ' ') {
+                e.preventDefault();
+                activateTab(tab.key);
+                syncSurfaceTabSession(tab);
+              }
+            }}
+          >
+            {tab.kind === 'tool' &&
+              (() => {
+                const def = getTool(tab.id);
+                return def ? (
+                  <span className="central-tool-tab-icon" aria-hidden="true">
+                    <ToolIcon kind={def.icon} size={12} />
+                  </span>
+                ) : null;
+              })()}
+            {tab.kind === 'settings' && (
+              <span className="central-tool-tab-icon" aria-hidden="true">
+                <SettingsIcon size={12} />
+              </span>
+            )}
+            {renderSplit && (tab.kind === 'editor' || tab.kind === 'surface') && (
+              <span className="central-tool-tab-icon" aria-hidden="true">
+                {splitTabIcon(tab, label)}
+              </span>
+            )}
+            {!renderSplit && tab.kind === 'surface' && (
+              <span className="central-tool-tab-icon" aria-hidden="true">
+                <ModeIcon kind={tab.mode} />
+              </span>
+            )}
+            {dirty && (
+              <Button unstyled
+                className="central-editor-dirty-dot"
+                aria-label={t('suite.close')}
+                title={t('suite.close')}
+                onClick={(e) => { e.stopPropagation(); requestClose(); }}
+              />
+            )}
+            <span className="central-tool-tab-name">{label}</span>
+            {editorTabMeta.get(tab.key)?.pinned && (
+              <span className="tab-pin" title={t('tab.pin')}>■</span>
+            )}
+            {!editorTabMeta.get(tab.key)?.pinned && (
+            <Button unstyled
+              className="central-tool-tab-close"
+              aria-label={t('suite.close')}
+              title={t('suite.close')}
+              onClick={(e) => {
+                e.stopPropagation();
+                requestClose();
+              }}
+            >
+              <CloseIcon size={10} />
+            </Button>
+            )}
+          </div>
+        );
+      })}
+      {tabMenu && (() => {
+        const visible = sortedTabs.filter((tab) => !renderSplitKeys.includes(tab.key));
+        const idx = visible.findIndex((tab) => tab.key === tabMenu.key);
+        const others = visible.filter((tab) => tab.key !== tabMenu.key).map((tab) => tab.key);
+        const right = idx >= 0 ? visible.slice(idx + 1).map((tab) => tab.key) : [];
+        const isEditor = tabMenu.key.startsWith('editor:');
+        const path = isEditor ? tabMenu.key.slice(7) : '';
+        return (
+          <div className="gutter-menu" style={{ left: tabMenu.x, top: tabMenu.y }} role="menu">
+            {isEditor && (
+              <Button unstyled
+                role="menuitem"
+                onClick={() => {
+                  if (path) useAppStore.getState().toggleTabPin(path);
+                  setTabMenu(null);
+                }}
+              >
+                {editorTabMeta.get(tabMenu.key)?.pinned ? t('tab.unpin') : t('tab.pin')}
+              </Button>
+            )}
+            {others.length > 0 && (
+              <Button unstyled role="menuitem" onClick={() => closeTabsInBatch(others)}>
+                {t('tab.close_others')}
+              </Button>
+            )}
+            {right.length > 0 && (
+              <Button unstyled role="menuitem" onClick={() => closeTabsInBatch(right)}>
+                {t('tab.close_right')}
+              </Button>
+            )}
+          </div>
+        );
+      })()}
+    </div>
+    </div>
+  );
+
+  const secondaryTabStrip = (
+        <div
+          className="central-tool-tabs canvas-split-tabs"
+          role="tablist"
+          aria-label={t('suite.tabs')}
+          onDragOver={(e) => {
+            if (!dragTabKey.current) return;
+            e.preventDefault();
+            e.dataTransfer.dropEffect = 'move';
+          }}
+          onDrop={(e) => {
+            const from = dragTabKey.current;
+            if (!from || !canvasSplit) return;
+            e.preventDefault();
+            dragTabKey.current = null;
+            clearSplitDrag();
+            if (dragFromSplit.current) return;
+            const draggedTab = useAppStore.getState().canvasTabs.find((x) => x.key === from);
+            if (!isSplittableTab(draggedTab)) {
+              useAppStore.getState().notify('info', t('ux.split.unsupported'));
+              dragGhostRef.current?.finish();
+              return;
+            }
+            // Do not strip the main group of its last tab.
+            if (mainTabs.length <= 1) {
+              useAppStore.getState().notify('info', t('ux.split.need_two'));
+              dragGhostRef.current?.finish();
+              return;
+            }
+            dragGhostRef.current?.land();
+            markLanded(from);
+            addSplitTab(from);
+            setSplitActive(from);
+          }}
+        >
+          {splitTabsList.map((tab) => {
+            const isActive = tab.key === splitActiveKey;
+            return (
+              <span
+                key={tab.key}
+                data-tab-key={tab.key}
+                className={`central-tool-tab canvas-split-tab${isActive ? ' active' : ''}${
+                  tab.kind === 'file' ? ' file-tab' : ''
+                }${tab.kind === 'editor' ? ' editor-tab' : ''}${
+                  landedKey === tab.key ? ' is-landed' : ''
+                }${closingKeys.has(tab.key) ? ' is-closing' : ''}`}
+                title={tabLabel(tab)}
+                role="tab"
+                aria-selected={isActive}
+                tabIndex={isActive ? 0 : -1}
+                draggable
+                onClick={() => {
+                  // Group-local focus: the main group keeps its own front
+                  // tab, so switching here never disturbs it.
+                  setSplitActive(tab.key);
+                  syncSurfaceTabSession(tab);
+                }}
+                onDragStart={(e) => {
+                  beginTabDrag(
+                    tab.key,
+                    tabLabel(tab),
+                    tab.kind === 'file' || tab.kind === 'editor'
+                      ? fileIcon(tabLabel(tab))
+                      : '◫',
+                    e,
+                  );
+                  // Override the main-group default: this tab came from
+                  // the secondary group.
+                  dragFromSplit.current = true;
+                }}
+                onDragEnd={() => {
+                  dragTabKey.current = null;
+                  dragFromSplit.current = false;
+                  clearSplitDrag();
+                  dragGhostRef.current?.finish();
+                }}
+                onDragOver={(e) => {
+                  if (!dragTabKey.current) return;
+                  e.preventDefault();
+                  e.dataTransfer.dropEffect = 'move';
+                }}
+                onDrop={(e) => {
+                  const from = dragTabKey.current;
+                  if (!from || from === tab.key) return;
+                  e.preventDefault();
+                  e.stopPropagation();
+                  dragTabKey.current = null;
+                  dragGhostRef.current?.land();
+                  markLanded(from);
+                  if (dragFromSplit.current) reorderSplitTabs(from, tab.key);
+                  else addSplitTab(from);
+                  dragFromSplit.current = false;
+                }}
+              >
+                <span className="central-tool-tab-icon" aria-hidden="true">
+                  {splitTabIcon(tab, tabLabel(tab))}
+                </span>
+                <span className="central-tool-tab-name">{tabLabel(tab)}</span>
+                <Button unstyled
+                  className="central-tool-tab-close"
+                  aria-label={t('suite.close')}
+                  title={t('suite.close')}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    requestCloseTab(tab);
+                  }}
+                >
+                  <CloseIcon size={10} />
+                </Button>
+              </span>
+            );
+          })}
+          <Button unstyled
+            className="split-unsplit-btn"
+            aria-label={t('ux.split.close')}
+            title={t('ux.split.close')}
+            onClick={closeSplit}
+          >
+            ⧉
+          </Button>
+        </div>
+  );
 
   return (
     <div className="central-wrap" ref={wrapRef}>
@@ -872,7 +1474,7 @@ export function CentralArea() {
         const dragKey = dragTabKey.current;
         const draggedTab = dragKey ? canvasTabs.find((tab) => tab.key === dragKey) : null;
         const splittable = draggedTab
-          ? draggedTab.kind === 'file' || draggedTab.kind === 'editor'
+          ? isSplittableTab(draggedTab)
           : dragKey === null &&
             e.dataTransfer.files.length === 0 &&
             Array.from(e.dataTransfer.types).includes('text/plain');
@@ -919,261 +1521,6 @@ export function CentralArea() {
           activeTab 为 null 即插件画布处于前台。 */}
       {(canvasTabs.length > 0 || pluginTabEntry) && (
         <div className="central-overlay-stack">
-          {/* One row, two editor groups: with split active the main strip takes
-              the primary share and the secondary group's strip takes the rest,
-              separated by the same 6px gap as the pane divider below — both
-              rows use identical flex bases, so the strips always line up with
-              the divider (VS Code editor-group layout). */}
-          <div className={`central-tab-row${renderSplit ? ' is-split' : ''}`}>
-          <div
-            ref={setTabStripEl}
-            className="central-tool-tabs"
-            style={renderSplit ? { flex: `0 1 ${primaryPct}%` } : undefined}
-            role="tablist"
-            aria-label={t('suite.tabs')}
-            onKeyDown={(e) => {
-              // Roving-tabindex tabs: Arrow keys move focus between tabs, and
-              // Enter/Space activates the focused one. Without this the strip
-              // was mouse-only — a keyboard user could never reach an open
-              // file/suite tab.
-              const tabs = Array.from(
-                e.currentTarget.querySelectorAll<HTMLElement>('[role="tab"]'),
-              );
-              const i = tabs.indexOf(document.activeElement as HTMLElement);
-              if (i < 0) return;
-              let next = -1;
-              if (e.key === 'ArrowRight') next = (i + 1) % tabs.length;
-              else if (e.key === 'ArrowLeft') next = (i - 1 + tabs.length) % tabs.length;
-              else if (e.key === 'Home') next = 0;
-              else if (e.key === 'End') next = tabs.length - 1;
-              if (next >= 0) {
-                e.preventDefault();
-                tabs[next]?.focus();
-                tabs[next]?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
-              }
-            }}
-          >
-            {/* 插件画布标签：点击回到插件视图（不关闭其他标签）。插件被
-                自动停用时标签仍然显示——点击会重新激活它。 */}
-            {pluginTabEntry && (
-              <div
-                role="tab"
-                aria-selected={activeTab === null && pluginTabEntry.id === activeId}
-                tabIndex={activeTab === null && pluginTabEntry.id === activeId ? 0 : -1}
-                className={`central-tool-tab plugin-tab${
-                  activeTab === null && pluginTabEntry.id === activeId ? ' active' : ''
-                }`}
-                title={pluginTabEntry.name}
-                onClick={openPluginCanvas}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter' || e.key === ' ') {
-                    e.preventDefault();
-                    openPluginCanvas();
-                  }
-                }}
-              >
-                <span className="central-tool-tab-icon" aria-hidden="true">
-                  <PluginIcon id={pluginTabEntry.id} fallback={pluginTabEntry.icon} />
-                </span>
-                <span className="central-tool-tab-name">{pluginTabEntry.name}</span>
-              </div>
-            )}
-            {sortedTabs
-              .filter((tab) => !renderSplitKeys.includes(tab.key))
-              .map((tab) => {
-              const active = tab.key === renderPrimaryActive;
-              const label = tabLabel(tab);
-              // Editor tabs surface unsaved edits with a dirty dot, and their
-              // close button routes through the save/discard confirmation.
-              const dirty = tab.kind === 'editor' && (editorTabMeta.get(tab.key)?.dirty ?? false);
-              // Shared by the × button and middle-click close.
-              const requestClose = () => requestCloseTab(tab);
-              return (
-                <div
-                  key={tab.key}
-                  data-tab-key={tab.key}
-                  role="tab"
-                  aria-selected={active}
-                  tabIndex={active ? 0 : -1}
-                  className={`central-tool-tab${active ? ' active' : ''}${
-                    tab.kind === 'file' ? ' file-tab' : ''
-                  }${tab.kind === 'editor' ? ' editor-tab' : ''}${
-                    editorTabMeta.get(tab.key)?.external ? ' tab-external' : ''
-                  }${
-                    dragOverTabKey === tab.key && dragTabKey.current !== tab.key ? ' drop-target' : ''
-                  }${landedKey === tab.key ? ' is-landed' : ''}${
-                    closingKeys.has(tab.key) ? ' is-closing' : ''
-                  }`}
-                  title={label}
-                  onClick={() => {
-                    activateTab(tab.key);
-                    // File-bound code surfaces share one mounted editor: move
-                    // the active session to this tab's own file session.
-                    syncSurfaceTabSession(tab);
-                  }}
-                  onContextMenu={(e) => {
-                    e.preventDefault();
-                    // Snapshot the visible tab order so "close to the right"
-                    // is stable even though closing mutates canvasTabs.
-                    setTabMenu({ key: tab.key, x: e.clientX, y: e.clientY });
-                  }}
-                  onAuxClick={(e) => {
-                    // VS Code convention: middle-click closes the tab without
-                    // activating it first.
-                    if (e.button === 1) {
-                      e.preventDefault();
-                      requestClose();
-                    }
-                  }}
-                  draggable
-                  onDragStart={(e) => {
-                    beginTabDrag(
-                      tab.key,
-                      label,
-                      tab.kind === 'file' || tab.kind === 'editor' ? fileIcon(label) : '◫',
-                      e,
-                    );
-                  }}
-                  onDragEnd={(e) => {
-                    e.currentTarget.classList.remove('is-drag-source');
-                    dragTabKey.current = null;
-                    dragFromSplit.current = false;
-                    setDragOverTabKey(null);
-                    clearSplitDrag();
-                    // A drop already called land(), whose animation owns the
-                    // teardown; finish() is a no-op there.
-                    dragGhostRef.current?.finish();
-                  }}
-                  onDragOver={(e) => {
-                    if (!dragTabKey.current) return;
-                    e.preventDefault();
-                    e.dataTransfer.dropEffect = 'move';
-                    if (dragOverTabKey !== tab.key) setDragOverTabKey(tab.key);
-                  }}
-                  onDragLeave={(e) => {
-                    // Child elements (icon/name spans) fire dragleave while
-                    // crossing; only clear when actually leaving the tab.
-                    if (!e.currentTarget.contains(e.relatedTarget as Node) && dragOverTabKey === tab.key) {
-                      setDragOverTabKey(null);
-                    }
-                  }}
-                  onDrop={(e) => {
-                    e.preventDefault();
-                    const from = dragTabKey.current;
-                    const fromSplit = dragFromSplit.current;
-                    dragTabKey.current = null;
-                    dragFromSplit.current = false;
-                    setDragOverTabKey(null);
-                    if (from && from !== tab.key) {
-                      dragGhostRef.current?.land();
-                      markLanded(from);
-                      if (fromSplit) {
-                        // Dragged out of the secondary group: back to this one.
-                        removeSplitTab(from);
-                        activateTab(from);
-                      } else {
-                        captureTabPositions();
-                        markDropped(from);
-                        reorderTabs(from, tab.key);
-                      }
-                    }
-                  }}
-                  onKeyDown={(e) => {
-                    // The tablist handler already handles arrows; here we only
-                    // forward Enter/Space so the focused tab can be activated
-                    // without a pointer (Space/Enter do not fire onClick on a
-                    // non-button element).
-                    if (e.key === 'Enter' || e.key === ' ') {
-                      e.preventDefault();
-                      activateTab(tab.key);
-                      syncSurfaceTabSession(tab);
-                    }
-                  }}
-                >
-                  {tab.kind === 'tool' &&
-                    (() => {
-                      const def = getTool(tab.id);
-                      return def ? (
-                        <span className="central-tool-tab-icon" aria-hidden="true">
-                          <ToolIcon kind={def.icon} size={12} />
-                        </span>
-                      ) : null;
-                    })()}
-                  {tab.kind === 'settings' && (
-                    <span className="central-tool-tab-icon" aria-hidden="true">
-                      <SettingsIcon size={12} />
-                    </span>
-                  )}
-                  {tab.kind === 'surface' && (
-                    <span className="central-tool-tab-icon" aria-hidden="true">
-                      <ModeIcon kind={tab.mode} />
-                    </span>
-                  )}
-                  {dirty && (
-                    <Button unstyled
-                      className="central-editor-dirty-dot"
-                      aria-label={t('suite.close')}
-                      title={t('suite.close')}
-                      onClick={(e) => { e.stopPropagation(); requestClose(); }}
-                    />
-                  )}
-                  <span className="central-tool-tab-name">{label}</span>
-                  {editorTabMeta.get(tab.key)?.pinned && (
-                    <span className="tab-pin" title={t('tab.pin')}>■</span>
-                  )}
-                  {!editorTabMeta.get(tab.key)?.pinned && (
-                  <Button unstyled
-                    className="central-tool-tab-close"
-                    aria-label={t('suite.close')}
-                    title={t('suite.close')}
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      requestClose();
-                    }}
-                  >
-                    <CloseIcon size={10} />
-                  </Button>
-                  )}
-                </div>
-              );
-            })}
-            {tabMenu && (() => {
-              const visible = sortedTabs.filter((tab) => !renderSplitKeys.includes(tab.key));
-              const idx = visible.findIndex((tab) => tab.key === tabMenu.key);
-              const others = visible.filter((tab) => tab.key !== tabMenu.key).map((tab) => tab.key);
-              const right = idx >= 0 ? visible.slice(idx + 1).map((tab) => tab.key) : [];
-              const isEditor = tabMenu.key.startsWith('editor:');
-              const path = isEditor ? tabMenu.key.slice(7) : '';
-              return (
-                <div className="gutter-menu" style={{ left: tabMenu.x, top: tabMenu.y }} role="menu">
-                  {isEditor && (
-                    <Button unstyled
-                      role="menuitem"
-                      onClick={() => {
-                        if (path) useAppStore.getState().toggleTabPin(path);
-                        setTabMenu(null);
-                      }}
-                    >
-                      {editorTabMeta.get(tabMenu.key)?.pinned ? t('tab.unpin') : t('tab.pin')}
-                    </Button>
-                  )}
-                  {others.length > 0 && (
-                    <Button unstyled role="menuitem" onClick={() => closeTabsInBatch(others)}>
-                      {t('tab.close_others')}
-                    </Button>
-                  )}
-                  {right.length > 0 && (
-                    <Button unstyled role="menuitem" onClick={() => closeTabsInBatch(right)}>
-                      {t('tab.close_right')}
-                    </Button>
-                  )}
-                </div>
-              );
-            })()}
-          </div>
-          {/* Secondary group's strip: same row, same height, split by the same
-              6px gap as the pane divider below. Its tabs switch independently
-              of the main group and can be dragged back out. */}
           {/* Keep controls outside the bitmap and the tablist. */}
           {activeTab === null && activePlugin && (
             <PluginExportMenu
@@ -1183,121 +1530,6 @@ export function CentralArea() {
               onToggleFullscreen={toggleFullscreen}
             />
           )}
-          {renderSplit && canvasSplit && (
-            <>
-              <div className="canvas-split-gap" aria-hidden="true" />
-              <div
-                className="canvas-split-tabs"
-                onDragOver={(e) => {
-                  if (!dragTabKey.current) return;
-                  e.preventDefault();
-                  e.dataTransfer.dropEffect = 'move';
-                }}
-                onDrop={(e) => {
-                  const from = dragTabKey.current;
-                  if (!from || !canvasSplit) return;
-                  e.preventDefault();
-                  dragTabKey.current = null;
-                  clearSplitDrag();
-                  if (dragFromSplit.current) return;
-                  // Do not strip the main group of its last tab.
-                  if (mainTabs.length <= 1) {
-                    useAppStore.getState().notify('info', t('ux.split.need_two'));
-                    dragGhostRef.current?.finish();
-                    return;
-                  }
-                  dragGhostRef.current?.land();
-                  markLanded(from);
-                  addSplitTab(from);
-                  setSplitActive(from);
-                }}
-              >
-                {splitTabsList.map((tab) => {
-                  const isActive = tab.key === splitActiveKey;
-                  return (
-                    <span
-                      key={tab.key}
-                      className={`canvas-split-tab${isActive ? ' is-active' : ''}${
-                        landedKey === tab.key ? ' is-landed' : ''
-                      }${closingKeys.has(tab.key) ? ' is-closing' : ''}`}
-                      title={tabLabel(tab)}
-                      role="tab"
-                      aria-selected={isActive}
-                      draggable
-                      onClick={() => {
-                        // Group-local focus: the main group keeps its own front
-                        // tab, so switching here never disturbs it.
-                        setSplitActive(tab.key);
-                      }}
-                      onDragStart={(e) => {
-                        beginTabDrag(
-                          tab.key,
-                          tabLabel(tab),
-                          tab.kind === 'file' || tab.kind === 'editor'
-                            ? fileIcon(tabLabel(tab))
-                            : '◫',
-                          e,
-                        );
-                        // Override the main-group default: this tab came from
-                        // the secondary group.
-                        dragFromSplit.current = true;
-                      }}
-                      onDragEnd={() => {
-                        dragTabKey.current = null;
-                        dragFromSplit.current = false;
-                        clearSplitDrag();
-                        dragGhostRef.current?.finish();
-                      }}
-                      onDragOver={(e) => {
-                        if (!dragTabKey.current) return;
-                        e.preventDefault();
-                        e.dataTransfer.dropEffect = 'move';
-                      }}
-                      onDrop={(e) => {
-                        const from = dragTabKey.current;
-                        if (!from || from === tab.key) return;
-                        e.preventDefault();
-                        e.stopPropagation();
-                        dragTabKey.current = null;
-                        dragGhostRef.current?.land();
-                        markLanded(from);
-                        if (dragFromSplit.current) reorderSplitTabs(from, tab.key);
-                        else addSplitTab(from);
-                        dragFromSplit.current = false;
-                      }}
-                    >
-                      <span className="canvas-split-tab-name">{tabLabel(tab)}</span>
-                      <Button unstyled
-                        className="central-tool-tab-close"
-                        aria-label={t('suite.close')}
-                        title={t('suite.close')}
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          requestCloseTab(tab);
-                        }}
-                      >
-                        <CloseIcon size={10} />
-                      </Button>
-                    </span>
-                  );
-                })}
-                <Button unstyled
-                  className="split-unsplit-btn"
-                  aria-label={t('ux.split.close')}
-                  title={t('ux.split.close')}
-                  onClick={closeSplit}
-                >
-                  ⧉
-                </Button>
-              </div>
-            </>
-          )}
-          </div>
-          {/* VS Code-style breadcrumb sits directly under the tab strip:
-              file path + enclosing symbols at the cursor. Only for file-backed
-              editor tabs (tool/plugin surfaces have no meaningful path).
-              Hidden while split is active so both group strips share one row. */}
-          {breadcrumbPath && !renderSplit && <EditorBreadcrumb path={breadcrumbPath} />}
           {/* 工具标签保持挂载（display 切换），关闭标签才会卸载并回收其
               blob URL；文件/表面编辑器只挂载当前标签——Monaco/Blockly
               实例太重，多文件同时存活是卡顿的主因，缓冲区在 store 里。 */}
@@ -1315,6 +1547,8 @@ export function CentralArea() {
                 className="canvas-split-primary"
                 style={{ flex: `0 1 ${primaryPct}%` }}
               >
+                {primaryTabRow}
+                {primaryBreadcrumbPath && <EditorBreadcrumb path={primaryBreadcrumbPath} />}
                 {mainTabs.map((tab) => (
                   <div
                     key={tab.key}
@@ -1337,15 +1571,14 @@ export function CentralArea() {
                 onPointerUp={onDividerUp}
                 onPointerCancel={onDividerUp}
               />
-              {/* Secondary group: every tab it owns keeps its own pane; the
-                  focused one is visible. Dropping a main-group tab here moves
-                  it into this group. */}
+              {/* Secondary group: its own tab bar directly above its panes.
+                  Dropping a main-group tab here moves it into this group. */}
               <div
                 className="canvas-split-secondary"
                 onDragOver={(e) => {
                   if (!dragTabKey.current) return;
                   const t0 = useAppStore.getState().canvasTabs.find((x) => x.key === dragTabKey.current);
-                  if (!t0 || (t0.kind !== 'file' && t0.kind !== 'editor')) return;
+                  if (!isSplittableTab(t0)) return;
                   e.preventDefault();
                   e.dataTransfer.dropEffect = 'move';
                   e.stopPropagation();
@@ -1356,7 +1589,11 @@ export function CentralArea() {
                   e.preventDefault();
                   e.stopPropagation();
                   const t0 = useAppStore.getState().canvasTabs.find((x) => x.key === from);
-                  if (!t0 || (t0.kind !== 'file' && t0.kind !== 'editor')) return;
+                  if (!isSplittableTab(t0)) {
+                    useAppStore.getState().notify('info', t('ux.split.unsupported'));
+                    dragGhostRef.current?.finish();
+                    return;
+                  }
                   dragTabKey.current = null;
                   clearSplitDrag();
                   if (dragFromSplit.current) return;
@@ -1370,6 +1607,8 @@ export function CentralArea() {
                   addSplitTab(from);
                 }}
               >
+                {secondaryTabStrip}
+                {secondaryBreadcrumbPath && <EditorBreadcrumb path={secondaryBreadcrumbPath} />}
                 {splitTabsList.map((tab) => (
                   <div
                     key={tab.key}
@@ -1381,18 +1620,22 @@ export function CentralArea() {
               </div>
             </div>
           ) : (
-            canvasTabs.map((tab) => (
-              <div
-                key={tab.key}
-                className={`central-tab-pane${
-                  tab.key === activeTab
-                    ? ` is-active${closingKeys.has(tab.key) ? ' is-pane-closing' : ''}`
-                    : ' tab-hidden'
-                }`}
-              >
-                {renderTabPane(tab, activeTab)}
-              </div>
-            ))
+            <>
+              {primaryTabRow}
+              {breadcrumbPath && <EditorBreadcrumb path={breadcrumbPath} />}
+              {canvasTabs.map((tab) => (
+                <div
+                  key={tab.key}
+                  className={`central-tab-pane${
+                    tab.key === activeTab
+                      ? ` is-active${closingKeys.has(tab.key) ? ' is-pane-closing' : ''}`
+                      : ' tab-hidden'
+                  }`}
+                >
+                  {renderTabPane(tab, activeTab)}
+                </div>
+              ))}
+            </>
           )}
         </div>
       )}

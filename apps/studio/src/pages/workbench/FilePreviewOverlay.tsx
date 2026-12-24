@@ -10,6 +10,7 @@ import { downloadBlob } from '@/core/download';
 import { getVfs } from '@/core/vfs';
 import { fmtSize } from './format';
 import { imageMime, listWorkspaceImages } from '@/core/workspace/images';
+import { refreshFilePreviewBlob } from '@/core/workspace/open-file';
 
 /** True when a markdown image src must not be touched (external / inline). */
 function isExternalImgSrc(src: string): boolean {
@@ -170,20 +171,12 @@ export function PreviewOverlay({ preview }: { preview: FilePreviewState }) {
     };
   }, []);
 
-  // Revoke the binary blob URL when the overlay unmounts (the store also
-  // revokes on close, so this guards the mode-switch / new-file path).
-  useEffect(() => {
-    return () => {
-      if (preview.blobUrl) {
-        try {
-          URL.revokeObjectURL(preview.blobUrl);
-        } catch {
-          /* already revoked */
-        }
-      }
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- intentional dep subset: other captured values are read-only snapshots and must not retrigger this effect
-  }, []);
+  // Blob URLs are owned by appStore.filePreviews (revoked on replacement, tab
+  // close and welcome reset). Do NOT revoke on unmount here: split panes
+  // unmount/remount every pane when a group forms or collapses, which would
+  // invalidate the URL still referenced by the store and leave the other
+  // pane's <img> broken.
+  const recoveredPathsRef = useRef(new Set<string>());
 
   const saveMarkdown = async () => {
     if (!project) return;
@@ -375,7 +368,19 @@ export function PreviewOverlay({ preview }: { preview: FilePreviewState }) {
       body = (
         <div className="central-file-media">
           {preview.blobUrl ? (
-            <img src={preview.blobUrl} alt={preview.name} />
+            <img
+              src={preview.blobUrl}
+              alt={preview.name}
+              onError={() => {
+                // Last-resort self-heal for a revoked/stale blob URL (e.g. a
+                // session that predates the split lifetime fix): re-read the
+                // bytes from VFS and install a fresh URL without stealing
+                // focus from the other pane. Once per path per mount.
+                if (recoveredPathsRef.current.has(preview.path)) return;
+                recoveredPathsRef.current.add(preview.path);
+                void refreshFilePreviewBlob(preview.path);
+              }}
+            />
           ) : (
             <PreviewLoading />
           )}

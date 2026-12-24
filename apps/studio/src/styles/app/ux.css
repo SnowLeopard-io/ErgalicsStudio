@@ -1758,14 +1758,21 @@
   min-height: 0;
 }
 .split-divider {
-  flex: 0 0 6px;
+  flex: 0 0 1px;
   cursor: col-resize;
   position: relative;
   z-index: 5;
-  background: transparent;
+  background: var(--color-border);
+  border: none;
   order: 2;
 }
-/* Invisible sash until hovered (VS Code): a hairline appears on the gap. */
+/* Wider invisible hit target so the 1px sash is still easy to grab. */
+.split-divider::before {
+  content: '';
+  position: absolute;
+  inset: 0 -4px;
+}
+/* VS Code-style hairline: subtle at rest, accent while resizing. */
 .split-divider::after {
   content: '';
   position: absolute;
@@ -1790,17 +1797,10 @@
 }
 .canvas-split.side-left .canvas-split-secondary {
   order: 1;
-  border-right: 1px solid var(--color-border);
 }
 .canvas-split.side-left .canvas-split-primary {
   order: 3;
 }
-/* The seam itself carries the group divider so no void shows between panes. */
-.split-divider {
-  background: var(--color-canvas);
-  border-left: 1px solid var(--color-border);
-}
-
 /* Secondary group's strip: a flex segment of the shared tab row, split from
    the main strip by the same 6px gap as the pane divider, so both rows line
    up at any ratio. */
@@ -1829,13 +1829,24 @@
   border-radius: 0;
 }
 
-.workbench-body:has(> .panel-edge-left) > .central-wrap:not(:fullscreen) .central-tab-row {
+.workbench-body:has(> .panel-edge-left) > .central-wrap:not(:fullscreen) .central-tab-row,
+.workbench-body:has(> .panel-edge-left) > .central-wrap:not(:fullscreen) .canvas-split {
   padding-inline-start: var(--panel-reopen-width);
 }
 
 .workbench-body:has(> .panel-edge-right) > .central-wrap:not(:fullscreen) .central-tab-row,
-.central-wrap:fullscreen:has(> .panel-edge-right) .central-tab-row {
+.central-wrap:fullscreen:has(> .panel-edge-right) .central-tab-row,
+.workbench-body:has(> .panel-edge-right) > .central-wrap:not(:fullscreen) .canvas-split,
+.central-wrap:fullscreen:has(> .panel-edge-right) .canvas-split {
   padding-inline-end: var(--panel-reopen-width);
+}
+/* Inside a split column the tab bar belongs to that column, so outer panel
+   padding is handled by .canvas-split rather than by the nested tab row. */
+.canvas-split-primary > .central-tab-row {
+  padding-inline: 0;
+}
+.canvas-split-secondary > .canvas-split-tabs {
+  flex: none;
 }
 
 .central-tab-row > .central-tool-tabs {
@@ -1848,21 +1859,11 @@
   background: var(--color-bg-elevated);
   border-bottom: 1px solid var(--color-border);
 }
+/* The secondary strip shares .central-tool-tabs with the primary one so
+   both tab bars are visually identical; only the flex sizing differs. */
 .canvas-split-tabs {
   flex: 1 1 0;
   min-width: 0;
-  display: flex;
-  align-items: stretch;
-  gap: 2px;
-  height: var(--central-tabs-height);
-  padding: 0 var(--space-2);
-  border-bottom: 1px solid var(--color-border);
-  background: var(--color-bg-elevated);
-  overflow-x: auto;
-  scrollbar-width: none;
-}
-.canvas-split-tabs::-webkit-scrollbar {
-  display: none;
 }
 .central-drop-hint {
   position: absolute;
@@ -1951,36 +1952,14 @@
     transform: scale(1.05);
   }
 }
+/* Secondary tabs carry .central-tool-tab for the exact same look as the
+   primary strip; .canvas-split-tab is kept only as an animation hook. */
 .canvas-split-tab {
   flex: 0 0 auto;
-  max-width: 180px;
-  min-width: 0;
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 0 6px 0 10px;
-  border-bottom: 2px solid transparent;
-  color: var(--color-text-secondary);
-  font-size: var(--font-size-xs);
-  cursor: pointer;
-  user-select: none;
-}
-.canvas-split-tab:hover {
-  color: var(--color-text-primary);
-  background: color-mix(in srgb, var(--color-text-primary) 6%, transparent);
-}
-.canvas-split-tab.is-active {
-  border-bottom-color: var(--color-accent);
-  color: var(--color-text-primary);
-  background: var(--color-bg-elevated);
-}
-.canvas-split-tab-name {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 .split-unsplit-btn {
   margin-left: auto;
+  margin-right: 6px;
   align-self: center;
   display: inline-flex;
   align-items: center;
@@ -2317,7 +2296,8 @@
    档同步缩放）——VS Code 编辑区同款布局，标签条独占一行，画布/窗格占满
    其余空间，互不重叠�?*/
 .central:has(> .central-overlay-stack > .central-tab-row) > .central-plugin-host,
-.central:has(> .central-overlay-stack > .central-tool-tabs) > .central-plugin-host {
+.central:has(> .central-overlay-stack > .central-tool-tabs) > .central-plugin-host,
+.central:has(> .central-overlay-stack > .canvas-split) > .central-plugin-host {
   inset: calc(var(--central-tabs-height) + 1px) 0 0 0;
 }
 

@@ -40,6 +40,7 @@ export interface WorkbenchSession {
     ratio: number;
     tabs: string[];
     active: string | null;
+    focus?: 'primary' | 'secondary';
   };
   savedAt: number;
 }
@@ -141,6 +142,7 @@ export function sanitizeWorkbenchSession(raw: unknown): WorkbenchSession | null 
             typeof rawCanvasSplit.active === 'string' && splitTabs.includes(rawCanvasSplit.active)
               ? rawCanvasSplit.active
               : splitTabs[0]!,
+          focus: rawCanvasSplit.focus === 'primary' ? ('primary' as const) : ('secondary' as const),
         }
       : undefined;
   return {

@@ -6,6 +6,8 @@ import { flushEditorFile } from './editorFlush';
 import { useSettingsStore } from './settingsStore';
 import type { PluginHostStatus } from '@ergalics/plugin-sdk';
 import type { WorkbenchMode } from '@/types/editor';
+import { codeLanguageForFile } from '@/components/editor/fileEditors/shared';
+import { vfsBasename } from '@/core/vfs/path';
 
 /** Decode a base64 payload (worker binary output) into raw bytes. */
 function base64ToBytes(base64: string): Uint8Array {
@@ -274,12 +276,14 @@ interface AppStore {
   /** Canvas split (drag-to-edge): a secondary editor group beside the main
    *  tab area, with its own tab list and active tab. Persisted per project.
    *  `side` = which edge the group sits on; `ratio` = the main group's share
-   *  (0.08–0.92). Always side-by-side. */
+   *  (0.08–0.92). `focus` records the last-focused group so newly opened
+   *  files land in the pane the user is actually looking at. */
   canvasSplit: {
     side: 'left' | 'right';
     ratio: number;
     tabs: string[];
     active: string | null;
+    focus?: 'primary' | 'secondary';
   } | null;
   /** Open (or re-target) the split, moving `key` into the secondary group. */
   openSplit: (key: string, side?: 'left' | 'right') => void;
@@ -341,6 +345,8 @@ interface AppStore {
   setSidebarView: (view: SidebarView) => void;
   /** Open (or refresh) a file preview tab in the central canvas. */
   openFilePreview: (preview: FilePreviewState) => void;
+  /** Swap a broken/stale binary preview blob URL without changing tab focus. */
+  setFilePreviewBlobUrl: (key: string, blobUrl: string) => void;
   /** Open (or focus) an editable file tab (design doc P1). Replaces a plain
    *  preview tab for the same path — one representation per file. */
   openFileEditor: (state: { path: string; name: string; editor: FileEditorKind; payload: string; broken?: boolean }) => void;
@@ -501,6 +507,47 @@ const persistPanelPrefs = (s: {
     /* private mode — prefs simply do not persist */
   }
 };
+
+type CanvasSplitState = AppStore['canvasSplit'];
+
+/**
+ * Route an opened/activated tab into the last-focused split group.
+ * New files follow the pane the user is working in (VS Code behavior);
+ * the main group keeps its own front tab when the secondary is focused.
+ */
+function routeTabToFocusedGroup(
+  s: AppStore,
+  key: string,
+  allowSplit = true,
+): { canvasSplit: CanvasSplitState; activeTab: string | null } {
+  const split = s.canvasSplit;
+  if (!split) return { canvasSplit: null, activeTab: key };
+  // Mode surfaces share one editor session per mode, so two surface panes
+  // would fight over the active IR/buffer. Keep them in the main group.
+  if (!allowSplit) {
+    return {
+      canvasSplit: {
+        ...split,
+        tabs: split.tabs.filter((k) => k !== key),
+        focus: 'primary',
+      },
+      activeTab: key,
+    };
+  }
+  const inSplit = split.tabs.includes(key);
+  if (inSplit || split.focus === 'secondary') {
+    return {
+      canvasSplit: {
+        ...split,
+        tabs: inSplit ? split.tabs : [...split.tabs, key],
+        active: key,
+        focus: 'secondary',
+      },
+      activeTab: s.activeTab,
+    };
+  }
+  return { canvasSplit: { ...split, focus: 'primary' }, activeTab: key };
+}
 
 export const useAppStore = create<AppStore>((set, get) => {
   const panelPrefs = loadPanelPrefs();
@@ -710,9 +757,21 @@ export const useAppStore = create<AppStore>((set, get) => {
       // mode instead of spawning a second generic one.
       if (!path) {
         const existing = s.canvasTabs.find((tab) => tab.kind === 'surface' && tab.mode === mode);
-        if (existing) return { mode, activeTab: existing.key };
+        if (existing) {
+          const routed = routeTabToFocusedGroup(s, existing.key, false);
+          return {
+            mode,
+            activeTab: routed.activeTab,
+            ...(routed.canvasSplit ? { canvasSplit: routed.canvasSplit } : {}),
+          };
+        }
       }
       const exists = s.canvasTabs.some((tab) => tab.key === key);
+      // A file-bound code surface can live in either split group (rendered as
+      // CodeFileEditor while split is active); flow/block surfaces stay main.
+      const splittableSurface =
+        mode === 'code' && !!path && !!codeLanguageForFile(vfsBasename(path));
+      const routed = routeTabToFocusedGroup(s, key, splittableSurface);
       return {
         mode,
         canvasTabs: exists
@@ -722,7 +781,8 @@ export const useAppStore = create<AppStore>((set, get) => {
                 : tab,
             )
           : [...s.canvasTabs, { kind: 'surface' as const, key, mode, path }],
-        activeTab: key,
+        activeTab: routed.activeTab,
+        ...(routed.canvasSplit ? { canvasSplit: routed.canvasSplit } : {}),
       };
     });
     // The surface tab covers the plugin canvas; stop its rendering loop.
@@ -748,12 +808,16 @@ export const useAppStore = create<AppStore>((set, get) => {
     const key = `sample:${mode}:${sessionId}`;
     set((s) => {
       const exists = s.canvasTabs.some((tab) => tab.key === key);
+      // Code samples can live in either split pane (they render as
+      // CodeFileEditor while split is active); flow/block surfaces stay in
+      // the main group because their canvas is a singleton.
+      const routed = routeTabToFocusedGroup(s, key, mode === 'code');
       return {
         mode,
         canvasTabs: exists
           ? s.canvasTabs
           : [...s.canvasTabs, { kind: 'surface' as const, key, mode, sessionId, label }],
-        activeTab: key,
+        ...routed,
       };
     });
     deactivatePluginLazy();
@@ -781,30 +845,53 @@ export const useAppStore = create<AppStore>((set, get) => {
   /** Open (or refresh) a file preview tab in the canvas area. Re-opening the
    *  same path replaces its state (revoking a replaced binary blob URL so
    *  memory is not leaked) and activates its tab; other tabs stay open and
-   *  mounted — switching tabs never discards their state. */
+   *  mounted — switching tabs never discards their state.
+   *
+   *  Two-phase binary opens call this first without `blobUrl` (placeholder)
+   *  and again with the bytes. Never revoke an existing blob URL on the
+   *  placeholder pass: split panes and concurrent opens all share the same
+   *  `filePreviews` map, and revoking a live URL makes the other pane's
+   *  <img> fail to load. */
   openFilePreview: (preview) => {
     const key = fileTabKey(preview.path);
     set((s) => {
       const old = s.filePreviews[key];
-      if (old?.blobUrl && preview.blobUrl !== old.blobUrl) {
+      const next = preview.blobUrl || !old?.blobUrl ? preview : { ...preview, blobUrl: old.blobUrl };
+      if (old?.blobUrl && next.blobUrl && next.blobUrl !== old.blobUrl) {
         try {
           URL.revokeObjectURL(old.blobUrl);
         } catch {
           /* already revoked / not a usable URL */
         }
       }
+      const routed = routeTabToFocusedGroup(s, key);
       return {
-        filePreviews: { ...s.filePreviews, [key]: preview },
+        filePreviews: { ...s.filePreviews, [key]: next },
         canvasTabs: s.canvasTabs.some((tab) => tab.key === key)
           ? s.canvasTabs
           : [...s.canvasTabs, { kind: 'file' as const, key, path: preview.path }],
-        activeTab: key,
+        activeTab: routed.activeTab,
+        ...(routed.canvasSplit ? { canvasSplit: routed.canvasSplit } : {}),
       };
     });
     // The file preview overlays the plugin canvas — an active plugin would
     // keep painting underneath (and visually hide the preview) otherwise.
     deactivatePluginLazy();
   },
+
+  setFilePreviewBlobUrl: (key, blobUrl) =>
+    set((s) => {
+      const old = s.filePreviews[key];
+      if (!old || old.blobUrl === blobUrl) return s;
+      if (old.blobUrl) {
+        try {
+          URL.revokeObjectURL(old.blobUrl);
+        } catch {
+          /* already revoked / not a usable URL */
+        }
+      }
+      return { filePreviews: { ...s.filePreviews, [key]: { ...old, blobUrl } } };
+    }),
 
   /** Open (or focus) an editable file tab. A plain preview tab for the same
    *  path is replaced (one representation per file); an already-open editor
@@ -824,6 +911,15 @@ export const useAppStore = create<AppStore>((set, get) => {
             tab.key === key && tab.kind === 'editor' ? { ...tab, editor: state.editor } : tab,
           )
         : [...canvasTabs, { kind: 'editor' as const, key, path: state.path, editor: state.editor }];
+      const routed = routeTabToFocusedGroup(
+        {
+          ...s,
+          canvasSplit: s.canvasSplit
+            ? { ...s.canvasSplit, tabs: s.canvasSplit.tabs.filter((k) => k !== fileKey) }
+            : null,
+        },
+        key,
+      );
       return {
         canvasTabs: nextTabs,
         filePreviews: Object.fromEntries(
@@ -852,7 +948,8 @@ export const useAppStore = create<AppStore>((set, get) => {
                 ...(state.broken ? { broken: true } : {}),
               },
             },
-        activeTab: key,
+        activeTab: routed.activeTab,
+        ...(routed.canvasSplit ? { canvasSplit: routed.canvasSplit } : {}),
       };
     });
     deactivatePluginLazy();
@@ -1017,7 +1114,22 @@ export const useAppStore = create<AppStore>((set, get) => {
   activateTab: (key) => {
     const tab = get().canvasTabs.find((t) => t.key === key);
     if (!tab) return;
-    set(tab.kind === 'surface' ? { activeTab: key, mode: tab.mode } : { activeTab: key });
+    set((s) => {
+      const inSplit = s.canvasSplit?.tabs.includes(key) ?? false;
+      return {
+        ...(tab.kind === 'surface' ? { mode: tab.mode } : {}),
+        activeTab: key,
+        ...(s.canvasSplit
+          ? {
+              canvasSplit: {
+                ...s.canvasSplit,
+                focus: inSplit ? ('secondary' as const) : ('primary' as const),
+                ...(inSplit ? { active: key } : {}),
+              },
+            }
+          : {}),
+      };
+    });
     // Tool embeds AND file previews both replace the plugin canvas — the
     // active plugin must stop painting (GPU/CPU + visibility) either way.
     deactivatePluginLazy();
@@ -1306,25 +1418,27 @@ export const useAppStore = create<AppStore>((set, get) => {
           ? s.canvasSplit.tabs
           : [...(s.canvasSplit?.tabs ?? []), key],
         active: key,
+        focus: 'secondary',
       },
     })),
   setSplitActive: (key) =>
     set((s) =>
       s.canvasSplit?.tabs.includes(key)
-        ? { canvasSplit: { ...s.canvasSplit, active: key } }
+        ? { canvasSplit: { ...s.canvasSplit, active: key, focus: 'secondary' } }
         : s,
     ),
   addSplitTab: (key) =>
     set((s) => {
       if (!s.canvasSplit) return s;
       if (s.canvasSplit.tabs.includes(key)) {
-        return { canvasSplit: { ...s.canvasSplit, active: key } };
+        return { canvasSplit: { ...s.canvasSplit, active: key, focus: 'secondary' } };
       }
       return {
         canvasSplit: {
           ...s.canvasSplit,
           tabs: [...s.canvasSplit.tabs, key],
           active: key,
+          focus: 'secondary',
         },
       };
     }),
@@ -1335,7 +1449,7 @@ export const useAppStore = create<AppStore>((set, get) => {
       if (tabs.length === 0) return { canvasSplit: null };
       const active =
         s.canvasSplit.active === key ? (tabs[tabs.length - 1] ?? null) : s.canvasSplit.active;
-      return { canvasSplit: { ...s.canvasSplit, tabs, active } };
+      return { canvasSplit: { ...s.canvasSplit, tabs, active, focus: 'primary' } };
     }),
   reorderSplitTabs: (fromKey, toKey) =>
     set((s) => {

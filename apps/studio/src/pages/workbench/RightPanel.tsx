@@ -241,8 +241,14 @@ export function RightPanel() {
   const rightPanelOpen = useAppStore((s) => s.rightPanelOpen);
   const toggleRightPanel = useAppStore((s) => s.toggleRightPanel);
   // Active canvas tab drives what this panel shows: a file tab → file info,
-  // a suite tab → suite intro, no tab → plugin parameters.
-  const activeTabKey = useAppStore((s) => s.activeTab);
+  // a suite tab → suite intro, no tab → plugin parameters. In split mode the
+  // focused group's front tab drives it, so file info follows the pane the
+  // user is looking at.
+  const activeTabKey = useAppStore((s) =>
+    s.canvasSplit?.focus === 'secondary' && s.canvasSplit.active
+      ? s.canvasSplit.active
+      : s.activeTab,
+  );
   const filePreview: FilePreviewState | null = useAppStore((s) =>
     activeTabKey?.startsWith('file:') ? (s.filePreviews[activeTabKey] ?? null) : null,
   );
@@ -370,24 +376,34 @@ export function RightPanel() {
    *  result preview instead of handing control back to the plugin params. */
   const surfaceActive = useAppStore((s) => {
     if (s.mode !== 'code' && s.mode !== 'block') return false;
+    // Follow the focused split group's front tab, not always the primary's.
+    const key =
+      s.canvasSplit?.focus === 'secondary' && s.canvasSplit.active
+        ? s.canvasSplit.active
+        : s.activeTab;
     // Plugin canvas in front (no active tab) → the plugin panel takes over.
-    if (s.activeTab === null) return false;
+    if (key === null) return false;
     // 必须激活的是编辑面标签本身。打开文件预览时 mode 仍保留上一次的
     // code/block，只看 mode 会让“结果预览/变量”顶掉文件信息面板。
     return s.canvasTabs.some(
-      (tab) => tab.key === s.activeTab && tab.kind === 'surface' && tab.mode === s.mode,
+      (tab) => tab.key === key && tab.kind === 'surface' && tab.mode === s.mode,
     );
   });
   /** Flow mode puts its node parameter inspector in this sidebar (the canvas
    *  itself stays free of side panes). Same tab-foreground caveat. */
-  const flowActive = useAppStore(
-    (s) =>
-      s.mode === 'flow' &&
-      s.activeTab !== null &&
+  const flowActive = useAppStore((s) => {
+    if (s.mode !== 'flow') return false;
+    const key =
+      s.canvasSplit?.focus === 'secondary' && s.canvasSplit.active
+        ? s.canvasSplit.active
+        : s.activeTab;
+    return (
+      key !== null &&
       s.canvasTabs.some(
-        (tab) => tab.key === s.activeTab && tab.kind === 'surface' && tab.mode === 'flow',
-      ),
-  );
+        (tab) => tab.key === key && tab.kind === 'surface' && tab.mode === 'flow',
+      )
+    );
+  });
   /** Stable ref setter for the surface-toolbar portal host (see SurfaceToolbar). */
   const setToolbarHost = useSurfaceChrome((s) => s.setHost);
   /** Pipeline tool hosts its node inspector / actions in this global sidebar. */

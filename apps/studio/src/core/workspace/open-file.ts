@@ -173,6 +173,30 @@ export async function openProjectPreview(
 }
 
 /**
+ * Repair an image preview whose blob URL was revoked/stale. Re-reads the file
+ * from VFS and swaps in a fresh URL on the store without touching tab focus
+ * or the split layout (used by the <img> onError recovery path).
+ */
+export async function refreshFilePreviewBlob(path: string): Promise<void> {
+  const rel = toProjectPath(path);
+  const project = useProjectStore.getState().project;
+  if (!rel || !project) return;
+  const key = fileTabKey(rel);
+  const existing = useAppStore.getState().filePreviews[key];
+  if (!existing || existing.kind !== 'image' || !existing.blobUrl) return;
+  const { mime } = classifyFile(basename(rel));
+  let bytes: Uint8Array;
+  try {
+    bytes = await getVfs().readFileBinary(getProjectRepoPath(project), rel);
+  } catch {
+    return;
+  }
+  if (!useAppStore.getState().canvasTabs.some((tab) => tab.key === key)) return;
+  const blobUrl = URL.createObjectURL(new Blob([bytes as BlobPart], { type: mime }));
+  useAppStore.getState().setFilePreviewBlobUrl(key, blobUrl);
+}
+
+/**
  * Open an editable file as a plain editor tab (Monaco / Blockly / DAG source).
  * Only used for tabs whose payload failed its format check — valid block/flow
  * files open in their canvas surface instead.

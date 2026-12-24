@@ -49,6 +49,13 @@ export const dragGhost: DragGhostHandle = {
   isActive: () => activeHandle?.isActive() ?? false,
 };
 
+/** Custom MIME type for internal canvas-tab drags.
+ *  Never put internal tab keys in `text/plain`: a drop that misses a split
+ *  band lands on Monaco (or any text input), which would insert the raw key
+ *  straight into the document. A custom type still satisfies Firefox's
+ *  `setData` requirement while being invisible to text editors. */
+export const TAB_DRAG_MIME = 'application/x-ergalics-tab';
+
 /** 1x1 transparent image used to suppress the browser's static drag image;
  *  the live DragGhost renders the pointer-following preview instead. */
 let transparentDragImage: HTMLImageElement | null = null;
