@@ -75,6 +75,9 @@ export function CodeFileEditor({
 
   const [showExternalDiff, setShowExternalDiff] = useState(false);
 
+  // Indirect through a ref so save() can read the live Monaco instance without
+  // capturing a variable declared later (useMonacoEditor needs onSave now).
+  const saveRef = useRef<() => void>(() => {});
   const save = useCallback(() => {
     if (isVirtualBuffer) return;
     const cur = useAppStore.getState().editorFiles[editorTabKey(path)];
@@ -85,9 +88,10 @@ export function CodeFileEditor({
     const editor = editorRef.current;
     if (editor) flush(editor.getValue());
     void saveEditorFile(path);
-    // editorRef is a stable ref object returned by useMonacoEditor below.
+    // editorRef is exposed via saveRef after useMonacoEditor mounts.
     // eslint-disable-next-line react-hooks/exhaustive-deps -- intentional dep subset: other captured values are read-only snapshots and must not retrigger this effect
   }, [flush, saveEditorFile, path, t, isVirtualBuffer]);
+  saveRef.current = save;
 
   const isRunning = useEditorStore((s) => s.isRunning);
   const runnableLanguage = codeLanguageForFile(path);
@@ -104,7 +108,7 @@ export function CodeFileEditor({
         updateEditorFile(path, value);
       }, PUSH_DEBOUNCE_MS);
     },
-    onSave: save,
+    onSave: () => saveRef.current(),
     onRun: () => runActionRef.current(),
     breadcrumbPath,
   });
@@ -344,15 +348,18 @@ export function CodeFileEditor({
     // eslint-disable-next-line react-hooks/exhaustive-deps -- intentional dep subset: other captured values are read-only snapshots and must not retrigger this effect
   }, [flush, path]);
 
-  if (!state) return null;
-
-  if (state.broken) {
+  // Do NOT return null before the editor DOM mounts. Split panes seed virtual
+  // sample buffers in CentralArea's useLayoutEffect, which runs AFTER this
+  // component's first render: returning null there left containerRef empty so
+  // useMonacoEditor (create-once effect) never created Monaco at all. Rendering
+  // the container unconditionally lets the value-sync effect fill in the seed.
+  if (state?.broken) {
     return <BrokenFileView name={state.name} payload={state.payload} />;
   }
 
   return (
     <div className="central-file-editor">
-      {state.externalChange && (
+      {state?.externalChange && (
         <div className="external-prompt" role="alert">
           <strong>{t('external.change_title')}</strong>
           <span>{t('external.change_desc', { path })}</span>

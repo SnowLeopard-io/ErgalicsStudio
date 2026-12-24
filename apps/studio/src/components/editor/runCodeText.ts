@@ -27,6 +27,8 @@ import {
 import { parseCodeToIR } from '@/editor/code/parse';
 import { interpret } from '@/editor/runtime/interpreter';
 import { createWorkbenchStudioApi } from '@/editor/runtime/workbench-host';
+import { warmRRuntime } from '@/core/r/runtime-warm';
+import { logger } from '@ergalics/plugin-sdk';
 import type { CodeLanguage } from '@/types/editor';
 
 export interface CodeRunResult {
@@ -36,10 +38,26 @@ export interface CodeRunResult {
 }
 
 export interface CodeRunOptions {
-  /** Full webR adapter when available; null falls back to the built-in IR. */
+  /** Optional explicit full webR adapter; otherwise resolved from the registry. */
   rAdapter?: KernelAdapter | null;
   /** Optional label recorded in experiment history. */
   label?: string;
+}
+
+/**
+ * Resolve the session's booted webR adapter without triggering a download.
+ * Every surface (code mode, split file editors, assistant panel) should use
+ * the full engine whenever preload succeeded and fall back to built-in IR
+ * otherwise — never silently downgrade just because a caller omitted an arg.
+ */
+function fullRAdapter(explicit?: KernelAdapter | null): KernelAdapter | null {
+  if (explicit?.version() === 'webr') return explicit;
+  try {
+    const adapter = getKernelAdapter('r');
+    return adapter.version() === 'webr' ? adapter : null;
+  } catch {
+    return null;
+  }
 }
 
 /** Persist only files a run actually produced (not the staged input echo). */
@@ -104,6 +122,7 @@ export async function runCodeText(
 
   let ok = false;
   let outputs: Record<string, DataValue> = {};
+  const rAdapter = language === 'r' ? fullRAdapter(opts.rAdapter) : null;
   try {
     if (language === 'python') {
       const staged = await collectRuntimeFiles();
@@ -122,13 +141,15 @@ export async function runCodeText(
         outputs = kernelValuesToDataValues(result.values);
         kernelValueBus.replace(result.values);
         useEditorStore.getState().setVariables(outputs);
-        void saveRunOutputs(result.files, result.binaryFiles, staged, runProjectId);
+        void saveRunOutputs(result.files, result.binaryFiles, staged, runProjectId).catch((err) => {
+          logger.warn('code-run', `failed to save produced files: ${String(err)}`);
+        });
       } else {
         const msg = result.stderr || result.error || 'run failed';
         useEditorStore.getState().setError(result.error ?? msg);
         useEditorStore.getState().appendConsole({ stream: 'stderr', text: msg });
       }
-    } else if (language === 'r' && opts.rAdapter) {
+    } else if (language === 'r' && rAdapter) {
       const result = await executeOnKernel('r', {
         code,
         files: await collectRuntimeFiles(),
@@ -171,6 +192,8 @@ export async function runCodeText(
       metrics: numericMetrics(outputs),
       durationMs: Date.now() - startedAt,
       failed: !ok,
+    }).catch((err) => {
+      logger.warn('code-run', `failed to record run: ${String(err)}`);
     });
   }
   return { ok, outputs };
@@ -178,9 +201,13 @@ export async function runCodeText(
 
 /** Interrupt a running kernel without touching the live editor buffer. */
 export async function interruptCodeRun(language: CodeLanguage): Promise<void> {
-  const id = language === 'r' ? 'r' : 'python';
-  const adapter = getKernelAdapter(id);
-  if (adapter.capabilities.interrupt) await adapter.interrupt();
-  if (id === 'r' && adapter.version() === 'webr') await adapter.restart();
+  if (language === 'r' && fullRAdapter()) {
+    // Route a full-R restart through the session-wide warm-up so progress,
+    // single-flight and fallback state stay in sync with CodeEditor.
+    await warmRRuntime({ restart: true });
+  } else {
+    const adapter = getKernelAdapter(language === 'r' ? 'r' : 'python');
+    if (adapter.capabilities.interrupt) await adapter.interrupt();
+  }
   useEditorStore.getState().setRunning(false);
 }
