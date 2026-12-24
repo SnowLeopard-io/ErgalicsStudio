@@ -152,7 +152,10 @@ impl ComputeKernel {
     /// The bind group layout is built from the descriptor's binding entries
     /// (visibility + buffer layout), so shaders that read/write storage
     /// buffers or uniforms can be compiled and bound.
-    pub fn compile(device: GpuDevice, descriptor: KernelDescriptor) -> Result<ComputeKernel, JsValue> {
+    pub fn compile(
+        device: GpuDevice,
+        descriptor: KernelDescriptor,
+    ) -> Result<ComputeKernel, JsValue> {
         let shader_module_desc = GpuShaderModuleDescriptor::new(&descriptor.wgsl);
         let shader: GpuShaderModule = device.create_shader_module(&shader_module_desc);
 
@@ -163,23 +166,35 @@ impl ComputeKernel {
             if binding.buffer_type != "none" {
                 let buffer_layout = GpuBufferBindingLayout::new();
                 match binding.buffer_type.as_str() {
-                    "uniform" => GpuBufferBindingLayout::set_type(&buffer_layout, GpuBufferBindingType::Uniform),
-                    "storage" => GpuBufferBindingLayout::set_type(&buffer_layout, GpuBufferBindingType::Storage),
-                    _ => GpuBufferBindingLayout::set_type(&buffer_layout, GpuBufferBindingType::ReadOnlyStorage),
+                    "uniform" => GpuBufferBindingLayout::set_type(
+                        &buffer_layout,
+                        GpuBufferBindingType::Uniform,
+                    ),
+                    "storage" => GpuBufferBindingLayout::set_type(
+                        &buffer_layout,
+                        GpuBufferBindingType::Storage,
+                    ),
+                    _ => GpuBufferBindingLayout::set_type(
+                        &buffer_layout,
+                        GpuBufferBindingType::ReadOnlyStorage,
+                    ),
                 }
                 if binding.has_dynamic_offset {
                     GpuBufferBindingLayout::set_has_dynamic_offset(&buffer_layout, true);
                 }
                 if binding.min_binding_size > 0.0 {
-                    GpuBufferBindingLayout::set_min_binding_size_f64(&buffer_layout, binding.min_binding_size);
+                    GpuBufferBindingLayout::set_min_binding_size_f64(
+                        &buffer_layout,
+                        binding.min_binding_size,
+                    );
                 }
                 GpuBindGroupLayoutEntry::set_buffer(&entry, &buffer_layout);
             }
             layout_entries.push(entry);
         }
 
-        let bind_group_layout: GpuBindGroupLayout = device
-            .create_bind_group_layout(&GpuBindGroupLayoutDescriptor::new(&layout_entries))?;
+        let bind_group_layout: GpuBindGroupLayout =
+            device.create_bind_group_layout(&GpuBindGroupLayoutDescriptor::new(&layout_entries))?;
 
         let layouts = [js_sys::JsNullable::wrap(bind_group_layout.clone())];
         let pipeline_layout_desc = GpuPipelineLayoutDescriptor::new(&layouts);
@@ -234,7 +249,8 @@ impl ComputeKernel {
             &GpuCommandEncoderDescriptor::new(),
         );
         {
-            let pass = encoder.begin_compute_pass_with_descriptor(&web_sys::GpuComputePassDescriptor::new());
+            let pass = encoder
+                .begin_compute_pass_with_descriptor(&web_sys::GpuComputePassDescriptor::new());
             GpuComputePassEncoder::set_pipeline(&pass, &self.pipeline);
             GpuComputePassEncoder::set_bind_group(&pass, 0, Some(&bind_group));
             GpuComputePassEncoder::dispatch_workgroups_with_workgroup_count_y_and_workgroup_count_z(

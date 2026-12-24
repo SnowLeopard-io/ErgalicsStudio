@@ -123,7 +123,9 @@ impl GpuConjugateGradient {
         let device = matrix.device();
         let rows = matrix.rows();
         if b.len() != rows as usize {
-            return Err(JsValue::from_str("b length must equal the matrix row count"));
+            return Err(JsValue::from_str(
+                "b length must equal the matrix row count",
+            ));
         }
         let mut b_scale: f32 = 0.0;
         for value in b {
@@ -157,7 +159,7 @@ impl GpuConjugateGradient {
         ap.write(&queue, f32_slice(&zero), 0)?;
 
         // Workgroup geometry: 64 threads per workgroup (matches the kernels).
-        let workgroups = (rows + 63) / 64;
+        let workgroups = rows.div_ceil(64);
         let partials = GpuBuffer::create_storage(device.clone(), workgroups * 2 * 4)?;
 
         // Uniform blocks. `vec_params` is rewritten before every vector
@@ -303,9 +305,13 @@ impl GpuConjugateGradient {
             self.ap.buffer().into(),
             self.spmv_params.buffer().into(),
         ]))?;
-        self.matrix
-            .spmv_kernel()
-            .dispatch(&self.device.queue(), spmv_bind, self.workgroups, 1, 1)?;
+        self.matrix.spmv_kernel().dispatch(
+            &self.device.queue(),
+            spmv_bind,
+            self.workgroups,
+            1,
+            1,
+        )?;
 
         let dot_bind = self.dot_kernel.bind_group(&js_array(&[
             self.p.buffer().into(),
@@ -400,11 +406,17 @@ pub fn readback_to_f32(bytes: &[u8]) -> Vec<f32> {
 /// Public helper: f32 slice → little-endian bytes (for manual uploads).
 #[wasm_bindgen]
 pub fn f32_to_bytes(values: &[f32]) -> Vec<u8> {
-    values.iter().flat_map(|value| value.to_le_bytes()).collect()
+    values
+        .iter()
+        .flat_map(|value| value.to_le_bytes())
+        .collect()
 }
 
 /// Public helper: u32 slice → little-endian bytes.
 #[wasm_bindgen]
 pub fn u32_to_bytes(values: &[u32]) -> Vec<u8> {
-    values.iter().flat_map(|value| value.to_le_bytes()).collect()
+    values
+        .iter()
+        .flat_map(|value| value.to_le_bytes())
+        .collect()
 }

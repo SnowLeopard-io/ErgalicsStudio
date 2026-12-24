@@ -305,9 +305,39 @@ export class KernelDescriptor {
 }
 
 /**
+ * Allocate `len` f32 values in WASM linear memory and return the byte offset.
+ */
+export function alloc_f32(len: number): number;
+
+/**
+ * Allocate `len` f64 values in WASM linear memory and return the byte offset.
+ */
+export function alloc_f64(len: number): number;
+
+export function cg_solve_f64_js(row_ptr: Uint32Array, col_idx: Uint32Array, values: Float64Array, b: Float64Array, tol: number, max_iter: number): any;
+
+/**
  * Version of the native core.
  */
 export function core_version(): string;
+
+/**
+ * Release an allocation made by `alloc_f32`.
+ *
+ * # Safety
+ * `ptr` must come from `alloc_f32` with exactly `len` elements and must not
+ * be released more than once.
+ */
+export function dealloc_f32(ptr: number, len: number): void;
+
+/**
+ * Release an allocation made by `alloc_f64`.
+ *
+ * # Safety
+ * `ptr` must come from `alloc_f64` with exactly `len` elements and must not
+ * be released more than once.
+ */
+export function dealloc_f64(ptr: number, len: number): void;
 
 /**
  * Detect whether a byte prefix matches a known magic number.
@@ -317,15 +347,36 @@ export function core_version(): string;
  */
 export function detect_file_kind(prefix: Uint8Array): FileKind | undefined;
 
+export function dominant_eigenvalue_f64_js(row_ptr: Uint32Array, col_idx: Uint32Array, values: Float64Array, rows: number, seed: bigint): number;
+
 /**
  * Public helper: f32 slice → little-endian bytes (for manual uploads).
  */
 export function f32_to_bytes(values: Float32Array): Uint8Array;
 
 /**
- * Log helper writing through to the browser console.
+ * Forward FFT returning interleaved `[re0, im0, re1, im1, ...]`.
  */
-export function log(message: string): void;
+export function fft_forward_f64(real: Float64Array, imag: Float64Array): Float64Array;
+
+/**
+ * Inverse FFT returning interleaved `[re0, im0, re1, im1, ...]`.
+ */
+export function fft_inverse_f64(real: Float64Array, imag: Float64Array): Float64Array;
+
+export function gmres_solve_f64_js(row_ptr: Uint32Array, col_idx: Uint32Array, values: Float64Array, b: Float64Array, tol: number, restart: number, max_iter: number): any;
+
+export function kmeans_f64(points: Float64Array, n: number, dim: number, k: number, max_iter: number, seed: bigint): any;
+
+export function matmul_f64(a: Float64Array, b: Float64Array, n: number): Float64Array;
+
+/**
+ * Log helper writing through to the browser console.
+ * Exported as `native_log` to avoid a WASM symbol collision with `f64::log`.
+ */
+export function native_log(message: string): void;
+
+export function pcg_solve_f64_js(row_ptr: Uint32Array, col_idx: Uint32Array, values: Float64Array, b: Float64Array, tol: number, max_iter: number): any;
 
 /**
  * Public helper: readback bytes → f32 vector (TS-layer convenience).
@@ -333,30 +384,53 @@ export function log(message: string): void;
 export function readback_to_f32(bytes: Uint8Array): Float32Array;
 
 /**
+ * Solve `A · x = b` directly on shared WASM memory views (no JS↔WASM copies).
+ *
+ * Layout: `row_ptr` and `col_idx` are `u32` arrays of lengths `rows + 1` and
+ * `nnz`; `values`, `b`, `x` are `f64` arrays of lengths `nnz`, `rows`, `rows`.
+ * Returns the number of iterations, or 0 on error / non-convergence.
+ *
+ * # Safety
+ * All five pointers must be valid, aligned for their element types, and point
+ * to readable (or writable for `x_addr`) regions of the declared lengths for
+ * the duration of this call.
+ */
+export function solve_csr_f64_view(row_ptr_addr: number, col_idx_addr: number, values_addr: number, b_addr: number, x_addr: number, rows: number, nnz: number, tol: number, max_iter: number): number;
+
+/**
  * Initialize the WASM module. Sets up panic hook so Rust panics
  * surface as console errors instead of silent corruption.
  */
 export function start(): void;
+
+export function stat_chi_square_sf(x: number, k: number): number;
+
+export function stat_f_sf(x: number, d1: number, d2: number): number;
+
+export function stat_log_gamma(x: number): number;
+
+export function stat_normal_cdf(x: number, mu: number, sigma: number): number;
+
+export function stat_normal_inv(p: number, mu: number, sigma: number): number;
+
+export function stat_student_t_cdf(t: number, df: number): number;
+
+export function stat_student_t_inv(p: number, df: number): number;
 
 /**
  * Public helper: u32 slice → little-endian bytes.
  */
 export function u32_to_bytes(values: Uint32Array): Uint8Array;
 
+/**
+ * Return the WASM module's linear memory for zero-copy TypedArray views.
+ */
+export function wasm_memory(): any;
+
 export type InitInput = RequestInfo | URL | Response | BufferSource | WebAssembly.Module;
 
 export interface InitOutput {
     readonly memory: WebAssembly.Memory;
-    readonly __wbg_gpucsrmatrix_free: (a: number, b: number) => void;
-    readonly gpucsrmatrix_col_idx_buffer: (a: number) => number;
-    readonly gpucsrmatrix_cols: (a: number) => number;
-    readonly gpucsrmatrix_compile_dot_kernel: (a: any) => [number, number, number];
-    readonly gpucsrmatrix_device: (a: number) => any;
-    readonly gpucsrmatrix_new: (a: any, b: number, c: number, d: number, e: number, f: number, g: number, h: number, i: number) => [number, number, number];
-    readonly gpucsrmatrix_row_ptr_buffer: (a: number) => number;
-    readonly gpucsrmatrix_rows: (a: number) => number;
-    readonly gpucsrmatrix_spmv_kernel: (a: number) => number;
-    readonly gpucsrmatrix_values_buffer: (a: number) => number;
     readonly __wbg_bindingdescriptor_free: (a: number, b: number) => void;
     readonly __wbg_computekernel_free: (a: number, b: number) => void;
     readonly __wbg_computequeue_free: (a: number, b: number) => void;
@@ -383,6 +457,16 @@ export interface InitOutput {
     readonly kerneldescriptor_new: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number, i: number, j: number) => number;
     readonly kerneldescriptor_workgroup_size: (a: number) => [number, number];
     readonly computequeue_new: (a: any) => number;
+    readonly __wbg_gpucsrmatrix_free: (a: number, b: number) => void;
+    readonly gpucsrmatrix_col_idx_buffer: (a: number) => number;
+    readonly gpucsrmatrix_cols: (a: number) => number;
+    readonly gpucsrmatrix_compile_dot_kernel: (a: any) => [number, number, number];
+    readonly gpucsrmatrix_device: (a: number) => any;
+    readonly gpucsrmatrix_new: (a: any, b: number, c: number, d: number, e: number, f: number, g: number, h: number, i: number) => [number, number, number];
+    readonly gpucsrmatrix_row_ptr_buffer: (a: number) => number;
+    readonly gpucsrmatrix_rows: (a: number) => number;
+    readonly gpucsrmatrix_spmv_kernel: (a: number) => number;
+    readonly gpucsrmatrix_values_buffer: (a: number) => number;
     readonly __wbg_gpucgresult_free: (a: number, b: number) => void;
     readonly __wbg_gpuconjugategradient_free: (a: number, b: number) => void;
     readonly f32_to_bytes: (a: number, b: number) => [number, number];
@@ -398,17 +482,9 @@ export interface InitOutput {
     readonly gpuconjugategradient_x_buffer: (a: number) => number;
     readonly readback_to_f32: (a: number, b: number) => [number, number];
     readonly u32_to_bytes: (a: number, b: number) => [number, number];
-    readonly __wbg_gpudevicemanager_free: (a: number, b: number) => void;
-    readonly __wbg_gpuinfo_free: (a: number, b: number) => void;
-    readonly detect_file_kind: (a: number, b: number) => number;
-    readonly gpudevicemanager_acquire: (a: any, b: number) => any;
-    readonly gpudevicemanager_device: (a: number) => any;
-    readonly gpudevicemanager_info: (a: number) => number;
-    readonly gpuinfo_backend: (a: number) => [number, number];
-    readonly gpuinfo_name: (a: number) => [number, number];
-    readonly log: (a: number, b: number) => void;
     readonly __wbg_gpubuffer_free: (a: number, b: number) => void;
     readonly core_version: () => [number, number];
+    readonly detect_file_kind: (a: number, b: number) => number;
     readonly gpubuffer_buffer: (a: number) => any;
     readonly gpubuffer_create_readable_storage: (a: any, b: number) => [number, number, number];
     readonly gpubuffer_create_storage: (a: any, b: number) => [number, number, number];
@@ -418,13 +494,42 @@ export interface InitOutput {
     readonly gpubuffer_size: (a: number) => number;
     readonly gpubuffer_usage: (a: number) => number;
     readonly gpubuffer_write: (a: number, b: any, c: number, d: number, e: number) => [number, number];
+    readonly native_log: (a: number, b: number) => void;
     readonly start: () => void;
-    readonly wasm_bindgen_ceea5db779a800a0___convert__closures_____invoke___wasm_bindgen_ceea5db779a800a0___JsValue__core_6a51abefd5362b2___result__Result_____wasm_bindgen_ceea5db779a800a0___JsError___true_: (a: number, b: number, c: any) => [number, number];
-    readonly wasm_bindgen_ceea5db779a800a0___convert__closures_____invoke___wasm_bindgen_ceea5db779a800a0___sys__JsNullable_web_sys_ae4fac7e44779e73___features__gen_GpuAdapter__GpuAdapter___core_6a51abefd5362b2___result__Result_____wasm_bindgen_ceea5db779a800a0___JsError___true_: (a: number, b: number, c: any) => [number, number];
-    readonly wasm_bindgen_ceea5db779a800a0___convert__closures_____invoke___wasm_bindgen_ceea5db779a800a0___sys__JsNullable_web_sys_ae4fac7e44779e73___features__gen_GpuAdapter__GpuAdapter___core_6a51abefd5362b2___result__Result_____wasm_bindgen_ceea5db779a800a0___JsError___true__2: (a: number, b: number, c: any) => [number, number];
-    readonly wasm_bindgen_ceea5db779a800a0___convert__closures_____invoke___wasm_bindgen_ceea5db779a800a0___sys__JsNullable_web_sys_ae4fac7e44779e73___features__gen_GpuAdapter__GpuAdapter___core_6a51abefd5362b2___result__Result_____wasm_bindgen_ceea5db779a800a0___JsError___true__3: (a: number, b: number, c: any) => [number, number];
-    readonly wasm_bindgen_ceea5db779a800a0___convert__closures_____invoke___wasm_bindgen_ceea5db779a800a0___sys__JsNullable_web_sys_ae4fac7e44779e73___features__gen_GpuAdapter__GpuAdapter___core_6a51abefd5362b2___result__Result_____wasm_bindgen_ceea5db779a800a0___JsError___true__4: (a: number, b: number, c: any) => [number, number];
-    readonly wasm_bindgen_ceea5db779a800a0___convert__closures_____invoke___js_sys_d987f6aa547559fc___Function_fn_wasm_bindgen_ceea5db779a800a0___JsValue_____wasm_bindgen_ceea5db779a800a0___sys__Undefined___js_sys_d987f6aa547559fc___Function_fn_wasm_bindgen_ceea5db779a800a0___JsValue_____wasm_bindgen_ceea5db779a800a0___sys__Undefined_______true_: (a: number, b: number, c: any, d: any) => void;
+    readonly __wbg_gpudevicemanager_free: (a: number, b: number) => void;
+    readonly __wbg_gpuinfo_free: (a: number, b: number) => void;
+    readonly gpudevicemanager_acquire: (a: any, b: number) => any;
+    readonly gpudevicemanager_device: (a: number) => any;
+    readonly gpudevicemanager_info: (a: number) => number;
+    readonly gpuinfo_backend: (a: number) => [number, number];
+    readonly gpuinfo_name: (a: number) => [number, number];
+    readonly solve_csr_f64_view: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number, i: number) => number;
+    readonly alloc_f32: (a: number) => number;
+    readonly alloc_f64: (a: number) => number;
+    readonly dealloc_f32: (a: number, b: number) => void;
+    readonly dealloc_f64: (a: number, b: number) => void;
+    readonly wasm_memory: () => any;
+    readonly cg_solve_f64_js: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number, i: number, j: number) => [number, number, number];
+    readonly dominant_eigenvalue_f64_js: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: bigint) => [number, number, number];
+    readonly fft_forward_f64: (a: number, b: number, c: number, d: number) => [number, number, number, number];
+    readonly fft_inverse_f64: (a: number, b: number, c: number, d: number) => [number, number, number, number];
+    readonly gmres_solve_f64_js: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number, i: number, j: number, k: number) => [number, number, number];
+    readonly kmeans_f64: (a: number, b: number, c: number, d: number, e: number, f: number, g: bigint) => [number, number, number];
+    readonly matmul_f64: (a: number, b: number, c: number, d: number, e: number) => [number, number, number, number];
+    readonly pcg_solve_f64_js: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number, i: number, j: number) => [number, number, number];
+    readonly stat_chi_square_sf: (a: number, b: number) => number;
+    readonly stat_f_sf: (a: number, b: number, c: number) => number;
+    readonly stat_log_gamma: (a: number) => number;
+    readonly stat_normal_cdf: (a: number, b: number, c: number) => number;
+    readonly stat_normal_inv: (a: number, b: number, c: number) => number;
+    readonly stat_student_t_cdf: (a: number, b: number) => number;
+    readonly stat_student_t_inv: (a: number, b: number) => number;
+    readonly wasm_bindgen_7301e6974b544165___convert__closures_____invoke___wasm_bindgen_7301e6974b544165___JsValue__core_6a51abefd5362b2___result__Result_____wasm_bindgen_7301e6974b544165___JsError___true_: (a: number, b: number, c: any) => [number, number];
+    readonly wasm_bindgen_7301e6974b544165___convert__closures_____invoke___wasm_bindgen_7301e6974b544165___sys__JsNullable_web_sys_be21f329f69c381a___features__gen_GpuAdapter__GpuAdapter___core_6a51abefd5362b2___result__Result_____wasm_bindgen_7301e6974b544165___JsError___true_: (a: number, b: number, c: any) => [number, number];
+    readonly wasm_bindgen_7301e6974b544165___convert__closures_____invoke___wasm_bindgen_7301e6974b544165___sys__JsNullable_web_sys_be21f329f69c381a___features__gen_GpuAdapter__GpuAdapter___core_6a51abefd5362b2___result__Result_____wasm_bindgen_7301e6974b544165___JsError___true__2: (a: number, b: number, c: any) => [number, number];
+    readonly wasm_bindgen_7301e6974b544165___convert__closures_____invoke___wasm_bindgen_7301e6974b544165___sys__JsNullable_web_sys_be21f329f69c381a___features__gen_GpuAdapter__GpuAdapter___core_6a51abefd5362b2___result__Result_____wasm_bindgen_7301e6974b544165___JsError___true__3: (a: number, b: number, c: any) => [number, number];
+    readonly wasm_bindgen_7301e6974b544165___convert__closures_____invoke___wasm_bindgen_7301e6974b544165___sys__JsNullable_web_sys_be21f329f69c381a___features__gen_GpuAdapter__GpuAdapter___core_6a51abefd5362b2___result__Result_____wasm_bindgen_7301e6974b544165___JsError___true__4: (a: number, b: number, c: any) => [number, number];
+    readonly wasm_bindgen_7301e6974b544165___convert__closures_____invoke___js_sys_925c18b853d8a43c___Function_fn_wasm_bindgen_7301e6974b544165___JsValue_____wasm_bindgen_7301e6974b544165___sys__Undefined___js_sys_925c18b853d8a43c___Function_fn_wasm_bindgen_7301e6974b544165___JsValue_____wasm_bindgen_7301e6974b544165___sys__Undefined_______true_: (a: number, b: number, c: any, d: any) => void;
     readonly __wbindgen_malloc: (a: number, b: number) => number;
     readonly __wbindgen_realloc: (a: number, b: number, c: number, d: number) => number;
     readonly __wbindgen_exn_store: (a: number) => void;

@@ -6,10 +6,7 @@
 
 use wasm_bindgen::prelude::*;
 use wasm_bindgen_futures::JsFuture;
-use web_sys::{
-    Gpu, GpuAdapter, GpuAdapterInfo, GpuDevice, GpuPowerPreference,
-    GpuRequestAdapterOptions,
-};
+use web_sys::{Gpu, GpuAdapterInfo, GpuDevice, GpuPowerPreference, GpuRequestAdapterOptions};
 
 /// Information about the current GPU adapter.
 #[wasm_bindgen]
@@ -17,7 +14,6 @@ use web_sys::{
 pub struct GpuInfo {
     name: String,
     backend: String,
-    adapter: Option<GpuAdapter>,
 }
 
 #[wasm_bindgen]
@@ -49,10 +45,10 @@ impl GpuDeviceManager {
         options.set_power_preference(GpuPowerPreference::HighPerformance);
         options.set_force_fallback_adapter(force_cpu_fallback);
 
-        let adapter_nullable = JsFuture::from(gpu.request_adapter_with_options(&options))
-            .await?
-            .into_option()
-            .ok_or_else(|| JsValue::from_str("no GPU adapter found"))?;
+        let adapter_value = JsFuture::from(gpu.request_adapter_with_options(&options)).await?;
+        let adapter_nullable = adapter_value
+            .dyn_into::<web_sys::GpuAdapter>()
+            .map_err(|_| JsValue::from_str("no GPU adapter found"))?;
 
         let device: GpuDevice = JsFuture::from(adapter_nullable.request_device()).await?;
 
@@ -64,7 +60,6 @@ impl GpuDeviceManager {
             info: GpuInfo {
                 name,
                 backend: "webgpu".to_string(),
-                adapter: Some(adapter_nullable),
             },
         })
     }
@@ -105,12 +100,4 @@ fn adapter_name(info: &GpuAdapterInfo) -> String {
             name
         }
     }
-}
-
-/// Check whether WebGPU is available in the current navigator.
-pub fn webgpu_available(navigator: &web_sys::Navigator) -> bool {
-    js_sys::Reflect::get(navigator, &JsValue::from_str("gpu"))
-        .ok()
-        .map(|v| !v.is_undefined() && !v.is_null())
-        .unwrap_or(false)
 }

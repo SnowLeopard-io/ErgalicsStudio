@@ -1,0 +1,43 @@
+{
+  "schema": 1,
+  "updated_from_environment": {
+    "rustc": "1.100.1",
+    "platform": "win32",
+    "arch": "x64",
+    "cpu": "11th Gen Intel(R) Core(TM) i7-1165G7 @ 2.80GHz",
+    "profile": "release",
+    "date": "2026-12-24"
+  },
+  "metrics": {
+    "rust.matmul_256x256x256_f64_ms": {
+      "value": 2.4044,
+      "unit": "ms",
+      "direction": "down",
+      "workload": "256x256x256 dense f64, seed=7",
+      "ci_max_ms": 20.0,
+      "ts_baseline_gflops": 0.17,
+      "rust_gflops": 33.5
+    },
+    "rust.csr_matvec_65536_f64_ms": {
+      "value": 0.126,
+      "unit": "ms",
+      "direction": "down",
+      "workload": "SPD tridiagonal CSR n=65536, cond_shift=10",
+      "ci_max_ms": 1.0
+    },
+    "rust.cg_65536_f64_tol1e-9_ms": {
+      "value": 6.1634,
+      "unit": "ms",
+      "direction": "down",
+      "workload": "SPD tridiagonal CSR n=65536, tol=1e-9, seed=17",
+      "ci_max_ms": 50.0
+    },
+    "rust.cholesky_256_f64_ms": {
+      "value": 1.2904,
+      "unit": "ms",
+      "direction": "down",
+      "workload": "256x256 dense SPD Cholesky, seed=23",
+      "ci_max_ms": 12.0
+    }
+  }
+}

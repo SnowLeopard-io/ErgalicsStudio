@@ -61,7 +61,7 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
 /// - 2 `c`        read-only storage, f32
 /// - 3 `d`        read-only storage, f32
 /// - 4 `partials` read_write storage, f32, length 2 × workgroupCount
-///                ([0..nw) = a·b, [nw..2·nw) = c·d)
+///   `([0..nw) = a·b, [nw..2·nw) = c·d)`
 /// - 5 uniform    struct { n: u32, workgroups: u32, _pad: u32 ×2 }
 const DOT_WGSL: &str = r#"
 struct Params {
@@ -145,10 +145,8 @@ impl GpuCsrMatrix {
             return Err(JsValue::from_str("colIdx and values lengths differ"));
         }
         let queue = device.queue();
-        let row_ptr_buf = GpuBuffer::create_readable_storage(
-            device.clone(),
-            (row_ptr.len() as u32) * 4,
-        )?;
+        let row_ptr_buf =
+            GpuBuffer::create_readable_storage(device.clone(), (row_ptr.len() as u32) * 4)?;
         row_ptr_buf.write(&queue, u32_slice(row_ptr), 0)?;
         let col_idx_buf =
             GpuBuffer::create_readable_storage(device.clone(), (col_idx.len() as u32) * 4)?;
@@ -247,24 +245,20 @@ impl GpuCsrMatrix {
 /// Byte view of a `&[u32]` for `GpuBuffer::write`.
 pub(crate) fn u32_slice(slice: &[u32]) -> &[u8] {
     // little-endian on wasm32 targets — matches GPU scalar layouts.
-    unsafe {
-        std::slice::from_raw_parts(slice.as_ptr() as *const u8, slice.len() * 4)
-    }
+    unsafe { std::slice::from_raw_parts(slice.as_ptr() as *const u8, slice.len() * 4) }
 }
 
 /// Byte view of a `&[f32]` for `GpuBuffer::write`.
 pub(crate) fn f32_slice(slice: &[f32]) -> &[u8] {
-    unsafe {
-        std::slice::from_raw_parts(slice.as_ptr() as *const u8, slice.len() * 4)
-    }
+    unsafe { std::slice::from_raw_parts(slice.as_ptr() as *const u8, slice.len() * 4) }
 }
 
 /// Parse an f32 vector out of a GPU readback byte buffer.
 pub(crate) fn bytes_to_f32(bytes: &[u8]) -> Vec<f32> {
     bytes
-        .chunks_exact(4)
-        .map(|chunk| {
-            f32::from_le_bytes([chunk[0], chunk[1], chunk[2], chunk[3]])
-        })
+        .as_chunks::<4>()
+        .0
+        .iter()
+        .map(|chunk| f32::from_le_bytes(*chunk))
         .collect()
 }

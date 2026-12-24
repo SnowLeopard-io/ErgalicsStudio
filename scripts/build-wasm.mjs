@@ -52,7 +52,7 @@ async function main() {
 
   if (!checkWasmBindgen()) {
     console.log('Installing wasm-bindgen-cli…');
-    run('cargo install wasm-bindgen-cli --locked');
+    run('cargo install wasm-bindgen-cli --locked --version 0.2.127');
   }
 
   rmSync(outDir, { recursive: true, force: true });

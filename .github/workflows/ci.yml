@@ -13,6 +13,53 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  rust:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup Rust
+        uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: 1.100.1
+          components: rustfmt, clippy
+          targets: wasm32-unknown-unknown
+
+      - name: Cache Rust
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: native
+
+      - name: Install wasm-bindgen-cli
+        run: cargo install wasm-bindgen-cli --locked --version 0.2.127
+
+      - name: Format check
+        run: cargo fmt --all -- --check
+        working-directory: native
+
+      - name: Clippy (host, incl. tests & benches)
+        run: cargo clippy --all-targets --locked -- -D warnings
+        working-directory: native
+
+      - name: Clippy (wasm32 lib)
+        run: cargo clippy --target wasm32-unknown-unknown --lib --locked -- -D warnings
+        working-directory: native
+
+      - name: Unit tests
+        run: cargo test --locked
+        working-directory: native
+
+      - name: Performance budget (Rust)
+        run: cargo bench --bench numeric --locked -- --output-format bencher | node ../scripts/check-rust-bench.mjs
+        working-directory: native
+
+      - name: Check (wasm32)
+        run: cargo check --target wasm32-unknown-unknown --locked
+        working-directory: native
+
+      - name: Build WASM core
+        run: pnpm run build:wasm
+
   verify:
     runs-on: ubuntu-latest
     steps:

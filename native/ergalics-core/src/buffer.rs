@@ -31,7 +31,12 @@ pub struct GpuBuffer {
 impl GpuBuffer {
     /// Create a buffer of `size` bytes with an explicit usage mask.
     #[wasm_bindgen(constructor)]
-    pub fn new(device: GpuDevice, label: String, size: u32, usage: u32) -> Result<GpuBuffer, JsValue> {
+    pub fn new(
+        device: GpuDevice,
+        label: String,
+        size: u32,
+        usage: u32,
+    ) -> Result<GpuBuffer, JsValue> {
         let descriptor = GpuBufferDescriptor::new(size, usage);
         descriptor.set_label(&label);
         let buffer = GpuDevice::create_buffer(&device, &descriptor)?;
@@ -53,9 +58,7 @@ impl GpuBuffer {
             device,
             "storage".to_string(),
             size,
-            gpu_buffer_usage::STORAGE
-                | gpu_buffer_usage::COPY_DST
-                | gpu_buffer_usage::COPY_SRC,
+            gpu_buffer_usage::STORAGE | gpu_buffer_usage::COPY_DST | gpu_buffer_usage::COPY_SRC,
         )
     }
 
@@ -66,9 +69,7 @@ impl GpuBuffer {
             device,
             "readable-storage".to_string(),
             size,
-            gpu_buffer_usage::STORAGE
-                | gpu_buffer_usage::COPY_DST
-                | gpu_buffer_usage::COPY_SRC,
+            gpu_buffer_usage::STORAGE | gpu_buffer_usage::COPY_DST | gpu_buffer_usage::COPY_SRC,
         )
     }
 
@@ -114,7 +115,10 @@ impl GpuBuffer {
     /// This copies the buffer into a temporary `MAP_READ | COPY_DST` readback
     /// buffer, maps that, and returns the bytes.
     pub async fn read(&self) -> Result<Vec<u8>, JsValue> {
-        let descriptor = GpuBufferDescriptor::new(self.size, gpu_buffer_usage::MAP_READ | gpu_buffer_usage::COPY_DST);
+        let descriptor = GpuBufferDescriptor::new(
+            self.size,
+            gpu_buffer_usage::MAP_READ | gpu_buffer_usage::COPY_DST,
+        );
         descriptor.set_label("readback");
         let readback = GpuDevice::create_buffer(&self.device, &descriptor)?;
         let encoder = GpuDevice::create_command_encoder_with_descriptor(

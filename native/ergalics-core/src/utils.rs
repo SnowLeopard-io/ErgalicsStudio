@@ -38,7 +38,9 @@ pub fn detect_file_kind(prefix: &[u8]) -> Option<FileKind> {
 }
 
 /// Log helper writing through to the browser console.
-#[wasm_bindgen]
+/// Exported as `native_log` to avoid a WASM symbol collision with `f64::log`.
+#[cfg(target_arch = "wasm32")]
+#[wasm_bindgen(js_name = "native_log")]
 pub fn log(message: &str) {
     web_sys::console::log_1(&JsValue::from_str(message));
 }
