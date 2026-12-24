@@ -111,3 +111,215 @@ export function validateDagNative(specJson: string): string[] | null {
     return null;
   }
 }
+
+// --- P4: handle-based table / tensor arena (RS-10.1) -------------------------
+
+export interface NativeColumnView {
+  ptr: number;
+  len: number;
+  offset: number;
+  stride: number;
+  dtype: 'f64' | 'text';
+}
+
+export interface NativeTableHandle {
+  handleId: number;
+  rows: number;
+  columns: Array<{ name: string; kind: 'f64' | 'text'; rows: number }>;
+  sourceHash: string;
+  diagnostics: string[];
+  /** Bounded numeric slice for rendering; never serializes whole columns. */
+  columnSlice(column: number, offset?: number, limit?: number): number[] | null;
+  textSlice(column: number, offset?: number, limit?: number): string[] | null;
+  /** Zero-copy view into WASM linear memory; caller must guard against memory.grow. */
+  columnView(column: number): NativeColumnView | null;
+  /** Explicitly release Rust-owned buffers. */
+  drop(): boolean;
+}
+
+function wrapTableHandle(info: unknown): NativeTableHandle | null {
+  const wasm = getWasm();
+  if (!wasm?.handle_drop_js || !info || typeof info !== 'object') return null;
+  const raw = info as {
+    handleId: number;
+    rows: number;
+    columns: Array<{ name: string; kind: 'f64' | 'text'; rows: number }>;
+    sourceHash: string;
+    diagnostics: string[];
+  };
+  const id = BigInt(raw.handleId);
+  let released = false;
+  return {
+    handleId: raw.handleId,
+    rows: raw.rows,
+    columns: raw.columns,
+    sourceHash: raw.sourceHash,
+    diagnostics: raw.diagnostics ?? [],
+    columnSlice(column, offset = 0, limit = 256) {
+      return wasm.table_column_slice_js?.(id, column, offset, limit) ?? null;
+    },
+    textSlice(column, offset = 0, limit = 256) {
+      return wasm.table_text_slice_js?.(id, column, offset, limit) ?? null;
+    },
+    columnView(column) {
+      return (wasm.table_column_view_js?.(id, column) as NativeColumnView | undefined) ?? null;
+    },
+    drop() {
+      if (released) return false;
+      released = true;
+      return wasm.handle_drop_js!(id);
+    },
+  };
+}
+
+export function parseCsvHandle(
+  input: Uint8Array,
+  delimiter = 44,
+  hasHeader = true,
+): NativeTableHandle | null {
+  const wasm = getWasm();
+  if (!wasm?.csv_table_handle_js) return null;
+  return wrapTableHandle(wasm.csv_table_handle_js(input, delimiter, hasHeader));
+}
+
+export function parseJsonHandle(input: Uint8Array): NativeTableHandle | null {
+  const wasm = getWasm();
+  if (!wasm?.json_table_handle_js) return null;
+  return wrapTableHandle(wasm.json_table_handle_js(input));
+}
+
+export function parseScientificHandle(input: Uint8Array): NativeTableHandle | null {
+  const wasm = getWasm();
+  if (!wasm?.scientific_table_handle_js) return null;
+  return wrapTableHandle(wasm.scientific_table_handle_js(input));
+}
+
+export function registerTensorF64(values: Float64Array, rows: number, cols: number): number | null {
+  const wasm = getWasm();
+  if (!wasm?.tensor_register_f64_js) return null;
+  return Number(wasm.tensor_register_f64_js(values, rows, cols));
+}
+
+export function tensorColumnView(handle: number, column: number): NativeColumnView | null {
+  const wasm = getWasm();
+  if (!wasm?.tensor_column_view_js) return null;
+  return (wasm.tensor_column_view_js(BigInt(handle), column) as NativeColumnView | undefined) ?? null;
+}
+
+export function dropNativeHandle(handle: number): boolean {
+  return getWasm()?.handle_drop_js?.(BigInt(handle)) ?? false;
+}
+
+export function nativeHandleCount(): number {
+  return getWasm()?.handle_count_js?.() ?? 0;
+}
+
+// --- P4: native kernel / DAG / provenance (RS-10.2, RS-10.3, RS-10.7) -------
+
+export interface NativeDagNode {
+  id: string;
+  kind: string;
+  params?: Record<string, unknown>;
+  inputs?: Array<{ port: string; from_node: string; from_port: string }>;
+  outputs?: string[];
+  payload?: string;
+}
+
+export interface NativeDagSpec {
+  nodes: NativeDagNode[];
+  outputs?: string[];
+}
+
+export interface NativeNodeTrace {
+  node: string;
+  hash: string;
+  cache_hit: boolean;
+  elapsed_ns: number;
+}
+
+export interface NativeDagReport {
+  artifacts: Record<string, string>;
+  trace: NativeNodeTrace[];
+  resumed: number;
+  checkpoint: { completed: Record<string, unknown> };
+  record: NativeExecutionRecord;
+}
+
+export interface NativeExecutionRecord {
+  schema: number;
+  kernel_manifest_hash: string;
+  engine_version: string;
+  seed: number;
+  backend: string;
+  precision: string;
+  threads: number;
+  source_hash: string;
+  params: Record<string, string>;
+  nodes: Array<{
+    node: string;
+    kind: string;
+    hash: string;
+    backend: string;
+    precision: string;
+    threads: number;
+    cache_hit: boolean;
+    elapsed_ns: number;
+  }>;
+  chain_hash: string;
+}
+
+export function nativeKernelList(): string[] {
+  const wasm = getWasm();
+  if (!wasm?.native_kernel_list_js) return [];
+  try {
+    return JSON.parse(wasm.native_kernel_list_js()) as string[];
+  } catch {
+    return [];
+  }
+}
+
+export function kernelManifestHash(): string | null {
+  return getWasm()?.kernel_manifest_hash_js?.() ?? null;
+}
+
+export function chooseBackendNative(
+  kernelId: string,
+  rows: number,
+  cols: number,
+  hasGpu: boolean,
+  hasNative: boolean,
+  preference: string,
+): string | null {
+  return getWasm()?.choose_backend_js?.(kernelId, rows, cols, hasGpu, hasNative, preference) ?? null;
+}
+
+export function executeKernelNative(
+  kind: string,
+  params: Record<string, unknown>,
+  inputs: Record<string, string>,
+): Record<string, unknown> | null {
+  const wasm = getWasm();
+  if (!wasm?.kernel_execute_js) return null;
+  try {
+    return JSON.parse(wasm.kernel_execute_js(kind, JSON.stringify(params), JSON.stringify(inputs))) as Record<string, unknown>;
+  } catch {
+    return null;
+  }
+}
+
+export function executeDagNative(
+  spec: NativeDagSpec,
+  checkpointJson = 'null',
+): NativeDagReport | null {
+  const wasm = getWasm();
+  if (!wasm?.dag_execute_json_js) return null;
+  try {
+    return JSON.parse(wasm.dag_execute_json_js(JSON.stringify(spec), checkpointJson)) as NativeDagReport;
+  } catch {
+    return null;
+  }
+}
+
+export function verifyExecutionRecordNative(record: NativeExecutionRecord): boolean {
+  return getWasm()?.execution_record_verify_js?.(JSON.stringify(record)) ?? false;
+}

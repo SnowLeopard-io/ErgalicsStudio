@@ -321,6 +321,8 @@ export function blake3_hash_js(input: Uint8Array): string;
 
 export function cg_solve_f64_js(row_ptr: Uint32Array, col_idx: Uint32Array, values: Float64Array, b: Float64Array, tol: number, max_iter: number): any;
 
+export function choose_backend_js(kernel_id: string, rows: number, cols: number, has_gpu: boolean, has_native: boolean, preference: string): string;
+
 /**
  * Version of the native core.
  */
@@ -331,6 +333,18 @@ export function core_version(): string;
  * Returns `{ rows, sourceHash, diagnostics, columns: [{ name, kind, data }] }`.
  */
 export function csv_columnar_js(input: Uint8Array, delimiter: number, has_header: boolean): any;
+
+/**
+ * Parse CSV into the Rust handle arena; returns a table descriptor without
+ * copying whole columns into JS values.
+ */
+export function csv_table_handle_js(input: Uint8Array, delimiter: number, has_header: boolean): any;
+
+/**
+ * Execute a native-supported DAG entirely in Rust, returning JSON
+ * `{ artifacts, trace, resumed, checkpoint, record }`.
+ */
+export function dag_execute_json_js(spec_json: string, checkpoint_json: string): string;
 
 /**
  * Validate a pipeline DAG JSON spec; returns the topological order as JSON.
@@ -371,6 +385,8 @@ export function detect_file_kind(prefix: Uint8Array): FileKind | undefined;
 
 export function dominant_eigenvalue_f64_js(row_ptr: Uint32Array, col_idx: Uint32Array, values: Float64Array, rows: number, seed: bigint): number;
 
+export function execution_record_verify_js(record_json: string): boolean;
+
 /**
  * Public helper: f32 slice → little-endian bytes (for manual uploads).
  */
@@ -388,9 +404,27 @@ export function fft_inverse_f64(real: Float64Array, imag: Float64Array): Float64
 
 export function gmres_solve_f64_js(row_ptr: Uint32Array, col_idx: Uint32Array, values: Float64Array, b: Float64Array, tol: number, restart: number, max_iter: number): any;
 
+export function handle_count_js(): number;
+
+export function handle_drop_js(handle: bigint): boolean;
+
+/**
+ * Parse JSON records into the Rust handle arena.
+ */
+export function json_table_handle_js(input: Uint8Array): any;
+
+/**
+ * Execute one native kernel with JSON artifact inputs; returns JSON port map.
+ */
+export function kernel_execute_js(kind: string, params_json: string, inputs_json: string): string;
+
+export function kernel_manifest_hash_js(): string;
+
 export function kmeans_f64(points: Float64Array, n: number, dim: number, k: number, max_iter: number, seed: bigint): any;
 
 export function matmul_f64(a: Float64Array, b: Float64Array, n: number): Float64Array;
+
+export function native_kernel_list_js(): string;
 
 /**
  * Log helper writing through to the browser console.
@@ -404,6 +438,11 @@ export function pcg_solve_f64_js(row_ptr: Uint32Array, col_idx: Uint32Array, val
  * Public helper: readback bytes → f32 vector (TS-layer convenience).
  */
 export function readback_to_f32(bytes: Uint8Array): Float32Array;
+
+/**
+ * Parse a dedicated scientific format (FITS/EDF/NetCDF3/mzML) into the handle arena.
+ */
+export function scientific_table_handle_js(input: Uint8Array): any;
 
 /**
  * Solve `A · x = b` directly on shared WASM memory views (no JS↔WASM copies).
@@ -440,6 +479,22 @@ export function stat_student_t_cdf(t: number, df: number): number;
 export function stat_student_t_inv(p: number, df: number): number;
 
 /**
+ * Bounded numeric column slice for grid rendering (offset + limit rows).
+ */
+export function table_column_slice_js(handle: bigint, column: number, offset: number, limit?: number | null): any;
+
+/**
+ * Zero-copy descriptor of a numeric column or strided tensor column.
+ */
+export function table_column_view_js(handle: bigint, column: number): any;
+
+export function table_text_slice_js(handle: bigint, column: number, offset: number, limit?: number | null): any;
+
+export function tensor_column_view_js(handle: bigint, column: number): any;
+
+export function tensor_register_f64_js(values: Float64Array, rows: number, cols: number): bigint;
+
+/**
  * Public helper: u32 slice → little-endian bytes.
  */
 export function u32_to_bytes(values: Uint32Array): Uint8Array;
@@ -453,9 +508,45 @@ export type InitInput = RequestInfo | URL | Response | BufferSource | WebAssembl
 
 export interface InitOutput {
     readonly memory: WebAssembly.Memory;
+    readonly blake3_hash_js: (a: number, b: number) => [number, number];
+    readonly cg_solve_f64_js: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number, i: number, j: number) => [number, number, number];
+    readonly choose_backend_js: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number) => [number, number, number, number];
+    readonly csv_columnar_js: (a: number, b: number, c: number, d: number) => [number, number, number];
+    readonly csv_table_handle_js: (a: number, b: number, c: number, d: number) => [number, number, number];
+    readonly dag_execute_json_js: (a: number, b: number, c: number, d: number) => [number, number, number, number];
+    readonly dag_validate_js: (a: number, b: number) => [number, number, number, number];
+    readonly detect_data_format_js: (a: number, b: number) => [number, number];
+    readonly detect_file_kind: (a: number, b: number) => number;
+    readonly dominant_eigenvalue_f64_js: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: bigint) => [number, number, number];
+    readonly execution_record_verify_js: (a: number, b: number) => number;
+    readonly fft_forward_f64: (a: number, b: number, c: number, d: number) => [number, number, number, number];
+    readonly fft_inverse_f64: (a: number, b: number, c: number, d: number) => [number, number, number, number];
+    readonly gmres_solve_f64_js: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number, i: number, j: number, k: number) => [number, number, number];
+    readonly handle_count_js: () => number;
+    readonly handle_drop_js: (a: bigint) => number;
+    readonly json_table_handle_js: (a: number, b: number) => [number, number, number];
+    readonly kernel_execute_js: (a: number, b: number, c: number, d: number, e: number, f: number) => [number, number, number, number];
+    readonly kernel_manifest_hash_js: () => [number, number];
+    readonly kmeans_f64: (a: number, b: number, c: number, d: number, e: number, f: number, g: bigint) => [number, number, number];
+    readonly matmul_f64: (a: number, b: number, c: number, d: number, e: number) => [number, number, number, number];
+    readonly native_kernel_list_js: () => [number, number];
+    readonly native_log: (a: number, b: number) => void;
+    readonly pcg_solve_f64_js: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number, i: number, j: number) => [number, number, number];
+    readonly scientific_table_handle_js: (a: number, b: number) => [number, number, number];
+    readonly stat_chi_square_sf: (a: number, b: number) => number;
+    readonly stat_f_sf: (a: number, b: number, c: number) => number;
+    readonly stat_log_gamma: (a: number) => number;
+    readonly stat_normal_cdf: (a: number, b: number, c: number) => number;
+    readonly stat_normal_inv: (a: number, b: number, c: number) => number;
+    readonly stat_student_t_cdf: (a: number, b: number) => number;
+    readonly stat_student_t_inv: (a: number, b: number) => number;
+    readonly table_column_slice_js: (a: bigint, b: number, c: number, d: number) => [number, number, number];
+    readonly table_column_view_js: (a: bigint, b: number) => [number, number, number];
+    readonly table_text_slice_js: (a: bigint, b: number, c: number, d: number) => [number, number, number];
+    readonly tensor_register_f64_js: (a: number, b: number, c: number, d: number) => [bigint, number, number];
+    readonly tensor_column_view_js: (a: bigint, b: number) => [number, number, number];
     readonly __wbg_gpucgresult_free: (a: number, b: number) => void;
     readonly __wbg_gpuconjugategradient_free: (a: number, b: number) => void;
-    readonly __wbg_gpucsrmatrix_free: (a: number, b: number) => void;
     readonly f32_to_bytes: (a: number, b: number) => [number, number];
     readonly gpucgresult_converged: (a: number) => number;
     readonly gpucgresult_iterations: (a: number) => number;
@@ -467,17 +558,14 @@ export interface InitOutput {
     readonly gpuconjugategradient_rows: (a: number) => number;
     readonly gpuconjugategradient_solve: (a: number, b: number, c: number) => any;
     readonly gpuconjugategradient_x_buffer: (a: number) => number;
-    readonly gpucsrmatrix_col_idx_buffer: (a: number) => number;
-    readonly gpucsrmatrix_cols: (a: number) => number;
-    readonly gpucsrmatrix_compile_dot_kernel: (a: any) => [number, number, number];
-    readonly gpucsrmatrix_device: (a: number) => any;
-    readonly gpucsrmatrix_new: (a: any, b: number, c: number, d: number, e: number, f: number, g: number, h: number, i: number) => [number, number, number];
-    readonly gpucsrmatrix_row_ptr_buffer: (a: number) => number;
-    readonly gpucsrmatrix_rows: (a: number) => number;
-    readonly gpucsrmatrix_spmv_kernel: (a: number) => number;
-    readonly gpucsrmatrix_values_buffer: (a: number) => number;
     readonly readback_to_f32: (a: number, b: number) => [number, number];
+    readonly solve_csr_f64_view: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number, i: number) => number;
     readonly u32_to_bytes: (a: number, b: number) => [number, number];
+    readonly alloc_f32: (a: number) => number;
+    readonly alloc_f64: (a: number) => number;
+    readonly dealloc_f32: (a: number, b: number) => void;
+    readonly dealloc_f64: (a: number, b: number) => void;
+    readonly wasm_memory: () => any;
     readonly __wbg_bindingdescriptor_free: (a: number, b: number) => void;
     readonly __wbg_computekernel_free: (a: number, b: number) => void;
     readonly __wbg_computequeue_free: (a: number, b: number) => void;
@@ -499,7 +587,6 @@ export interface InitOutput {
     readonly computekernel_run: (a: number, b: any, c: any, d: number, e: number, f: number) => [number, number];
     readonly computekernel_workgroup_size: (a: number) => [number, number];
     readonly computequeue_submit: (a: number, b: number, c: number) => void;
-    readonly detect_file_kind: (a: number, b: number) => number;
     readonly gpubuffer_buffer: (a: number) => any;
     readonly gpubuffer_create_readable_storage: (a: any, b: number) => [number, number, number];
     readonly gpubuffer_create_storage: (a: any, b: number) => [number, number, number];
@@ -514,41 +601,25 @@ export interface InitOutput {
     readonly kerneldescriptor_label: (a: number) => [number, number];
     readonly kerneldescriptor_new: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number, i: number, j: number) => number;
     readonly kerneldescriptor_workgroup_size: (a: number) => [number, number];
-    readonly native_log: (a: number, b: number) => void;
     readonly computequeue_new: (a: any) => number;
+    readonly __wbg_gpucsrmatrix_free: (a: number, b: number) => void;
+    readonly gpucsrmatrix_col_idx_buffer: (a: number) => number;
+    readonly gpucsrmatrix_cols: (a: number) => number;
+    readonly gpucsrmatrix_compile_dot_kernel: (a: any) => [number, number, number];
+    readonly gpucsrmatrix_device: (a: number) => any;
+    readonly gpucsrmatrix_new: (a: any, b: number, c: number, d: number, e: number, f: number, g: number, h: number, i: number) => [number, number, number];
+    readonly gpucsrmatrix_row_ptr_buffer: (a: number) => number;
+    readonly gpucsrmatrix_rows: (a: number) => number;
+    readonly gpucsrmatrix_spmv_kernel: (a: number) => number;
+    readonly gpucsrmatrix_values_buffer: (a: number) => number;
     readonly __wbg_gpudevicemanager_free: (a: number, b: number) => void;
     readonly __wbg_gpuinfo_free: (a: number, b: number) => void;
-    readonly blake3_hash_js: (a: number, b: number) => [number, number];
-    readonly cg_solve_f64_js: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number, i: number, j: number) => [number, number, number];
-    readonly csv_columnar_js: (a: number, b: number, c: number, d: number) => [number, number, number];
-    readonly dag_validate_js: (a: number, b: number) => [number, number, number, number];
-    readonly detect_data_format_js: (a: number, b: number) => [number, number];
-    readonly dominant_eigenvalue_f64_js: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: bigint) => [number, number, number];
-    readonly fft_forward_f64: (a: number, b: number, c: number, d: number) => [number, number, number, number];
-    readonly fft_inverse_f64: (a: number, b: number, c: number, d: number) => [number, number, number, number];
-    readonly gmres_solve_f64_js: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number, i: number, j: number, k: number) => [number, number, number];
+    readonly core_version: () => [number, number];
     readonly gpudevicemanager_acquire: (a: any, b: number) => any;
     readonly gpudevicemanager_device: (a: number) => any;
     readonly gpudevicemanager_info: (a: number) => number;
     readonly gpuinfo_backend: (a: number) => [number, number];
     readonly gpuinfo_name: (a: number) => [number, number];
-    readonly kmeans_f64: (a: number, b: number, c: number, d: number, e: number, f: number, g: bigint) => [number, number, number];
-    readonly matmul_f64: (a: number, b: number, c: number, d: number, e: number) => [number, number, number, number];
-    readonly pcg_solve_f64_js: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number, i: number, j: number) => [number, number, number];
-    readonly solve_csr_f64_view: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number, i: number) => number;
-    readonly stat_chi_square_sf: (a: number, b: number) => number;
-    readonly stat_f_sf: (a: number, b: number, c: number) => number;
-    readonly stat_log_gamma: (a: number) => number;
-    readonly stat_normal_cdf: (a: number, b: number, c: number) => number;
-    readonly stat_normal_inv: (a: number, b: number, c: number) => number;
-    readonly stat_student_t_cdf: (a: number, b: number) => number;
-    readonly stat_student_t_inv: (a: number, b: number) => number;
-    readonly alloc_f32: (a: number) => number;
-    readonly alloc_f64: (a: number) => number;
-    readonly dealloc_f32: (a: number, b: number) => void;
-    readonly dealloc_f64: (a: number, b: number) => void;
-    readonly wasm_memory: () => any;
-    readonly core_version: () => [number, number];
     readonly start: () => void;
     readonly wasm_bindgen_f598396c62aa2a06___convert__closures_____invoke___wasm_bindgen_f598396c62aa2a06___JsValue__core_6a51abefd5362b2___result__Result_____wasm_bindgen_f598396c62aa2a06___JsError___true_: (a: number, b: number, c: any) => [number, number];
     readonly wasm_bindgen_f598396c62aa2a06___convert__closures_____invoke___wasm_bindgen_f598396c62aa2a06___sys__JsNullable_web_sys_939bd6440180300c___features__gen_GpuAdapter__GpuAdapter___core_6a51abefd5362b2___result__Result_____wasm_bindgen_f598396c62aa2a06___JsError___true_: (a: number, b: number, c: any) => [number, number];

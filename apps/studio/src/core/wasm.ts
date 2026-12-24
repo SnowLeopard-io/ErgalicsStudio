@@ -44,6 +44,30 @@ export interface WasmModule {
   stat_log_gamma?: (x: number) => number;
   stat_normal_cdf?: (x: number, mu: number, sigma: number) => number;
   stat_student_t_cdf?: (t: number, df: number) => number;
+  /** P4: handle arena, native DAG execution and runtime decisions. */
+  csv_table_handle_js?: (input: Uint8Array, delimiter: number, hasHeader: boolean) => unknown;
+  json_table_handle_js?: (input: Uint8Array) => unknown;
+  scientific_table_handle_js?: (input: Uint8Array) => unknown;
+  table_column_view_js?: (handle: bigint, column: number) => unknown;
+  table_column_slice_js?: (handle: bigint, column: number, offset: number, limit?: number) => number[];
+  table_text_slice_js?: (handle: bigint, column: number, offset: number, limit?: number) => string[];
+  tensor_register_f64_js?: (values: Float64Array, rows: number, cols: number) => bigint;
+  tensor_column_view_js?: (handle: bigint, column: number) => unknown;
+  handle_drop_js?: (handle: bigint) => boolean;
+  handle_count_js?: () => number;
+  dag_execute_json_js?: (specJson: string, checkpointJson: string) => string;
+  kernel_execute_js?: (kind: string, paramsJson: string, inputsJson: string) => string;
+  native_kernel_list_js?: () => string;
+  kernel_manifest_hash_js?: () => string;
+  execution_record_verify_js?: (recordJson: string) => boolean;
+  choose_backend_js?: (
+    kernelId: string,
+    rows: number,
+    cols: number,
+    hasGpu: boolean,
+    hasNative: boolean,
+    preference: string,
+  ) => string;
   /** Compute surface (present on the native core build). */
   GpuBuffer?: typeof GpuBuffer;
   ComputeKernel?: typeof ComputeKernel;

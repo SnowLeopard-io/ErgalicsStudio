@@ -27,6 +27,8 @@ import { DataFilePickerModal } from '@/components/DataFilePickerModal';
 import { useAppStore } from '@/stores/appStore';
 import { useProjectStore } from '@/stores/projectStore';
 import { executePipeline, validatePipeline } from '@/core/pipeline/engine';
+import { executePipelineWithBackend } from '@/core/pipeline/nativeExecution';
+import { backendLabel, getRuntimeConfig, setRuntimeConfig, type BackendPreference, type ComputeBackend } from '@/core/runtimeRouter';
 import { EXAMPLE_PIPELINE_REGISTRY } from '@/core/pipeline/examples';
 import { PIPELINE_EXAMPLES, type PipelineExample } from '@/core/pipeline/modules';
 import { exportPipelineFigures } from '@/core/pipeline/figures';
@@ -42,7 +44,7 @@ import {
   registerPipelineBlocks,
 } from '@/editor/flow/pipelineAdapter';
 import type { BlockGraphState } from '@/types/block';
-import type { PipelineSpec, PipelineSweepPoint } from '@/core/pipeline/types';
+import type { PipelineRunResult, PipelineSpec, PipelineSweepPoint } from '@/core/pipeline/types';
 import {
   PipelineRunView,
   PipelineSpecPickerModal,
@@ -96,6 +98,7 @@ export default function PipelineWorkbenchPage() {
   const [sourceName, setSourceName] = useState('');
   const [flowGraph, setFlowGraph] = useState<BlockGraphState>(EMPTY_GRAPH);
   const [lastRun, setLastRun] = useState<LastRun | null>(null);
+  const [runtimePreference, setRuntimePreference] = useState<BackendPreference>(() => getRuntimeConfig().preference);
   const [exportedPaths, setExportedPaths] = useState<string[]>([]);
   const [replayCheck, setReplayCheck] = useState<string | null>(null);
   const [sweep, setSweep] = useState<{ target: NonNullable<ReturnType<typeof inferSweepTarget>>; points: PipelineSweepPoint[] } | null>(null);
@@ -194,7 +197,7 @@ export default function PipelineWorkbenchPage() {
     setBusy(true);
     try {
       const sources = await buildSourceArtifact(sourceName, sourcePort, notify);
-      const result = await executePipeline(target, EXAMPLE_PIPELINE_REGISTRY, sources);
+      const result = await executePipelineWithBackend(target, EXAMPLE_PIPELINE_REGISTRY, sources);
       setLastRun({ spec: target, sources, result });
       if (!result.ok && result.failures[0]) {
         notify('error', tt('workbench.pipelines.failed_at', {
@@ -322,11 +325,27 @@ export default function PipelineWorkbenchPage() {
 
   const inspector = <div className="pipe-wb-inspector"><ParamEditor /></div>;
 
+  const nativeResult = lastRun?.result as (PipelineRunResult & { backend?: ComputeBackend; fallbackReason?: string }) | undefined;
+
   const diagnostics = (
     <div className="pipe-wb-status">
       <span className="pipe-wb-status-count">
         {tt('workbench.pipelines.step_edge_count', { steps: spec.steps.length, edges: spec.edges.length })}
       </span>
+      <button
+        type="button"
+        className="pipe-wb-data-chip"
+        title={locale === 'zh-CN' ? '点击切换计算后端（自动 / 原生 / TS）' : 'Click to switch compute backend (auto / native / TS)'}
+        onClick={() => {
+          const order: BackendPreference[] = ['auto', 'native', 'ts'];
+          const next = order[(order.indexOf(runtimePreference) + 1) % order.length]!;
+          setRuntimePreference(next);
+          setRuntimeConfig({ preference: next });
+        }}
+      >
+        {backendLabel(nativeResult?.backend ?? (runtimePreference === 'ts' ? 'ts' : 'wasm'), locale)}
+        {nativeResult?.fallbackReason ? ` · ${locale === 'zh-CN' ? '降级' : 'fallback'}` : ''}
+      </button>
       {rejected.length > 0 && (
         <span className="pipe-wb-warn" title={rejected.map((r) => `${r.from.step}.${r.from.port} → ${r.to.step}.${r.to.port}: ${localizePipelineMessage(r.reason, td)}`).join('\n')}>
           {tt('workbench.pipelines.rejected_edges', { count: rejected.length })}
