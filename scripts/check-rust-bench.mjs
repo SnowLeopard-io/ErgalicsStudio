@@ -27,7 +27,9 @@ const sameLine = new RegExp(
   `^test\\s+(\\S+)\\s+\\.\\.\\.\\s+bench:\\s+${value}\\s*${unit}\\/iter`,
   'gm',
 );
-const nameLine = /^test\s+(\S+)\s+\.\.\.\s*$/gm;
+// Criterion may print baseline-load diagnostics between `test <name> ... `
+// and `bench: ...`, so the name prefix must not require end-of-line.
+const nameLine = /^test\s+(\S+)\s+\.\.\./gm;
 
 function record(name, raw, u) {
   const ms = Number(raw.replace(/,/g, '')) * unitToMs[u];
