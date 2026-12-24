@@ -340,6 +340,19 @@ textarea::-webkit-resizer {
   max-width: min(560px, calc(100vw - 32px));
 }
 
+/* A Python traceback or stack dump must never flood the screen: cap to a few
+   lines; the concise final exception line is what matters in a toast. */
+.toast-message {
+  min-width: 0;
+  flex: 1;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 4;
+  line-clamp: 4;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+}
+
 @keyframes toast-in {
   from {
     opacity: 0;

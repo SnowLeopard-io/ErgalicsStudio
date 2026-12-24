@@ -1,13 +1,16 @@
-import { Button, Select } from '@ergalics/ui';
+import { Button, Input } from '@ergalics/ui';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { useT } from '@/i18n';
+import { useT, type TranslationKey } from '@/i18n';
 import { useAppStore } from '@/stores/appStore';
 import { Modal } from '@/components/Modal';
 import {
   VENDORED_PYTHON_PACKAGES,
-  getPinnedPythonPackages,
-  addPinnedPythonPackages,
+  getPinnedPythonPackageEntries,
+  parsePackageSpec,
+  upsertPinnedPythonPackages,
   removePinnedPythonPackage,
+  subscribePinnedPythonPackages,
+  type PinnedPythonPackage,
 } from '@/core/pyodide/python-packages';
 import {
   abortPythonBoot,
@@ -17,6 +20,7 @@ import {
   warmPythonRuntime,
 } from '@/core/pyodide/code-runtime';
 import { usePythonRuntimeStatus } from '@/core/pyodide/runtime-status';
+import { UNSUPPORTED_STDLIB_PREFIX } from '@/core/pyodide/pyodide-error';
 
 interface LoadedPackage {
   name: string;
@@ -25,6 +29,21 @@ interface LoadedPackage {
 
 const BOOT_TIMEOUT_MS = 90_000;
 
+type Translator = (key: TranslationKey, params?: Record<string, string | number>) => string;
+
+/** Turn worker install errors into short, actionable messages (no tracebacks). */
+function describeInstallError(error: string, name: string, tr: Translator): string {
+  if (error.startsWith(UNSUPPORTED_STDLIB_PREFIX)) {
+    return tr('store2.py_err_unsupported', {
+      name: error.slice(UNSUPPORTED_STDLIB_PREFIX.length).trim(),
+    });
+  }
+  if (/can't fetch metadata for|could not find a package named|no matching distribution/i.test(error)) {
+    return tr('store2.py_err_not_found', { name });
+  }
+  return tr('store2.py_err_generic', { detail: error });
+}
+
 /**
  * Settings → Python 环境。
  *
@@ -32,13 +51,16 @@ const BOOT_TIMEOUT_MS = 90_000;
  * and what the live interpreter currently holds in memory. Pyodide cannot
  * unload a wheel from a running interpreter, so uninstalling drops the pin
  * and takes effect at the next restart.
+ *
+ * Both vendored wheels (offline) and arbitrary PyPI specs (micropip, pure
+ * Python / WASM wheels only) can be installed.
  */
 export default function PythonPackagesPanel() {
   const t = useT();
   const notify = useAppStore((s) => s.notify);
-  const [pinned, setPinned] = useState<string[]>(() => getPinnedPythonPackages());
+  const [pinned, setPinned] = useState<PinnedPythonPackage[]>(() => getPinnedPythonPackageEntries());
   const [loaded, setLoaded] = useState<LoadedPackage[] | null>(null);
-  const [pick, setPick] = useState<string>('');
+  const [spec, setSpec] = useState<string>('');
   const [busy, setBusy] = useState(false);
   const [restartOpen, setRestartOpen] = useState(false);
   /** True once the user cancelled the boot — its `false` result must not be
@@ -74,13 +96,13 @@ export default function PythonPackagesPanel() {
     void refresh();
   }, [phase, refresh]);
 
-  // Default picker choice: first vendored package that is not pinned yet.
-  useEffect(() => {
-    setPick((cur) => {
-      if (cur && !pinned.includes(cur)) return cur;
-      return VENDORED_PYTHON_PACKAGES.find((p) => p !== 'numpy' && !pinned.includes(p)) ?? '';
-    });
-  }, [pinned]);
+  // A `pip install` in the terminal (or a boot restore) updates the pinned
+  // list and the live interpreter without remounting this panel. Subscribe so
+  // both tables stay in sync across surfaces.
+  useEffect(() => subscribePinnedPythonPackages(() => {
+    setPinned(getPinnedPythonPackageEntries());
+    void refresh();
+  }), [refresh]);
 
   const boot = async () => {
     cancelledRef.current = false;
@@ -114,16 +136,23 @@ export default function PythonPackagesPanel() {
   };
 
   const doInstall = async () => {
-    if (!pick) return;
+    const raw = spec.trim();
+    if (!raw) return;
+    const parsed = parsePackageSpec(raw);
+    if (!parsed) {
+      notify('error', t('store2.py_invalid_spec'));
+      return;
+    }
     setBusy(true);
     try {
-      const result = await installPythonPackages([pick]);
+      const result = await installPythonPackages([parsed.spec]);
       if (result.ok) {
-        setPinned(addPinnedPythonPackages([pick]));
-        notify('success', t('store2.py_installed', { name: pick }));
+        setPinned(upsertPinnedPythonPackages([parsed], result.versions));
+        setSpec('');
+        notify('success', t('store2.py_installed', { name: parsed.name }));
         await refresh();
       } else {
-        notify('error', result.error || t('store2.py_install_failed'));
+        notify('error', describeInstallError(result.error || t('store2.py_install_failed'), parsed.name, t));
       }
     } catch (err) {
       notify('error', err instanceof Error ? err.message : String(err));
@@ -133,7 +162,8 @@ export default function PythonPackagesPanel() {
   };
 
   const doUnpin = (name: string) => {
-    setPinned(removePinnedPythonPackage(name));
+    removePinnedPythonPackage(name);
+    setPinned(getPinnedPythonPackageEntries());
     notify('info', t('store2.py_unpinned', { name }));
   };
 
@@ -151,16 +181,16 @@ export default function PythonPackagesPanel() {
     }
   };
 
-  const installable = VENDORED_PYTHON_PACKAGES.filter(
-    (p) => p !== 'numpy' && !pinned.includes(p),
-  );
+  const pinnedNames = new Set(pinned.map((p) => p.name));
   const loadedNames = new Set((loaded ?? []).map((p) => p.name));
+  const loadedVersion = (name: string): string =>
+    loaded?.find((p) => p.name === name)?.version ?? '';
   // Packages the live interpreter still holds although they are no longer
   // pinned/restored at boot. A restart is the only way to unload a wheel, so
   // this is what enables the restart button (auto-imported packages qualify
   // too — restarting frees them and is never wrong).
   const pendingRemoval = (loaded ?? []).filter(
-    (p) => p.name !== 'numpy' && !pinned.includes(p.name),
+    (p) => p.name !== 'numpy' && !pinnedNames.has(p.name),
   );
   /** A boot is in flight — ours or one started by another surface. */
   const booting = busy || phase === 'loading';
@@ -180,21 +210,38 @@ export default function PythonPackagesPanel() {
           <p className="settings-hint">{t('store2.py_installed_empty')}</p>
         ) : (
           <table className="sweep-table">
+            <thead>
+              <tr>
+                <th>{t('store2.py_col_name')}</th>
+                <th>{t('store2.py_col_version')}</th>
+                <th>{t('store2.py_col_source')}</th>
+                <th />
+              </tr>
+            </thead>
             <tbody>
-              {pinned.map((name) => (
-                <tr key={name}>
+              {pinned.map((p) => (
+                <tr key={p.name}>
                   <td className="py-name">
-                    {name}
+                    {p.name}
+                    {p.spec !== p.name && (
+                      <span className="settings-hint"> {p.spec}</span>
+                    )}
                     {/* The boot installs pinned wheels before announcing
                         "ready", so once the list is loaded a missing entry
                         means the install genuinely failed at boot (a failed
                         install used to be swallowed as a console warning). */}
-                    {loaded !== null && !loadedNames.has(name) && (
+                    {loaded !== null && !loadedNames.has(p.name) && (
                       <span className="settings-hint py-missing">{t('store2.py_missing')}</span>
                     )}
                   </td>
+                  <td>{(p.version ?? loadedVersion(p.name)) || '—'}</td>
+                  <td>
+                    {p.source === 'vendored'
+                      ? t('store2.py_src_vendored')
+                      : t('store2.py_src_pypi')}
+                  </td>
                   <td className="py-action">
-                    <Button size="sm" onClick={() => doUnpin(name)}>
+                    <Button size="sm" onClick={() => doUnpin(p.name)}>
                       {t('store2.py_uninstall')}
                     </Button>
                   </td>
@@ -209,25 +256,24 @@ export default function PythonPackagesPanel() {
       <div className="settings-row">
         <label className="settings-label">{t('store2.py_install')}</label>
         <div className="py-inline">
-          <Select
+          <Input
             className="settings-control"
-            value={pick}
-            onChange={(e) => setPick(e.target.value)}
-          >
-            {pick === '' && <option value="">{t('store2.py_all_installed')}</option>}
-            {installable.map((p) => (
-              <option key={p} value={p}>
-                {p}
-              </option>
-            ))}
-          </Select>
+            value={spec}
+            onChange={(e) => setSpec(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' && !busy && spec.trim()) void doInstall();
+            }}
+            placeholder={t('store2.py_spec_placeholder')}
+            aria-label={t('store2.py_install')}
+          />
           <Button
-            disabled={busy || pick === ''}
+            disabled={busy || !spec.trim()}
             onClick={() => void doInstall()}
           >
             {t('store2.py_install_btn')}
           </Button>
         </div>
+        <p className="settings-hint">{t('store2.py_vendored_hint', { names: VENDORED_PYTHON_PACKAGES.join(', ') })}</p>
       </div>
 
       {/* 当前会话已加载 */}
@@ -275,7 +321,7 @@ export default function PythonPackagesPanel() {
                   <td>
                     {p.name === 'numpy'
                       ? t('store2.py_src_core')
-                      : pinned.includes(p.name)
+                      : pinnedNames.has(p.name)
                         ? t('store2.py_src_pinned')
                         : t('store2.py_src_auto')}
                   </td>

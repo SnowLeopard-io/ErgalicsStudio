@@ -1219,6 +1219,18 @@ h3.settings-section-title {
   gap: var(--space-2);
 }
 
+.python-packages .py-inline .settings-control {
+  flex: 1;
+  min-width: 0;
+  width: auto;
+}
+
+/* Keep the install helper line under the input column, not the label rail. */
+.python-packages .settings-row > .settings-hint {
+  grid-column: 2;
+  margin: 0;
+}
+
 .python-packages .sweep-table {
   margin: var(--space-3) 0 var(--space-2);
 }

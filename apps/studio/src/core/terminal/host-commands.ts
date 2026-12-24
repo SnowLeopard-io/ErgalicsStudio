@@ -19,13 +19,15 @@ import { useProjectStore, getProjectRepoPath } from '@/stores/projectStore';
 import { getGitAdapter } from '@/core/git';
 import {
   installPythonPackages,
+  listPythonPackages,
   mountWorkspaceFiles,
   warmPythonRuntime,
 } from '@/core/pyodide/code-runtime';
 import { openWorkspaceFile, toProjectPath } from '@/core/workspace/open-file';
 import { projectFileExists, writeProjectFile } from '@/core/workspace/project-files';
 import { splitArgs, type ReplCommand } from '@/core/pyodide/repl-commands';
-import { VENDORED_PYTHON_PACKAGES, addPinnedPythonPackages } from '@/core/pyodide/python-packages';
+import { addPinnedPythonPackages, parsePackageSpec } from '@/core/pyodide/python-packages';
+import { UNSUPPORTED_STDLIB_PREFIX } from '@/core/pyodide/pyodide-error';
 
 export interface HostCommandContext {
   /** Append a line to the calling terminal session. */
@@ -90,40 +92,56 @@ export async function runHostCommand(
     case 'pip': {
       const tokens = splitArgs(cmd.arg);
       if (tokens[0] === 'list') {
-        const { out, err } = (await ctx.runPython?.(
-          `import sys\nprint('\\n'.join(sorted(m for m in sys.modules if not m.startswith('_'))))`,
-        )) ?? { out: '', err: 'interpreter not ready' };
-        if (out) ctx.append('info', out);
-        if (err) ctx.append('stderr', err);
+        const result = await listPythonPackages();
+        if (!result.ok) {
+          ctx.append('stderr', `pip: ${result.error ?? 'interpreter not ready'}`);
+          return true;
+        }
+        const lines = Object.entries(result.packages)
+          .sort(([a], [b]) => a.localeCompare(b))
+          .map(([name, version]) => `${name}==${version}`);
+        ctx.append('info', lines.length ? lines.join('\n') : 'pip: no packages installed');
         return true;
       }
-      const requested = tokens.filter((x) => x && x !== 'install');
+      const sub = tokens[0];
+      if (sub !== 'install') {
+        ctx.append('stderr', 'pip: usage — pip install <package[==version]> | pip list');
+        return true;
+      }
+      const requested = tokens.slice(1).filter((x) => x && !x.startsWith('-'));
       if (!requested.length) {
-        ctx.append('stderr', 'pip: usage — pip install <package> | pip list');
+        ctx.append('stderr', 'pip: usage — pip install <package[==version]> | pip list');
         return true;
       }
-      // Only the vendored wheels can be installed offline; anything else would
-      // send Pyodide fetching a missing <name>.whl from the app origin (and a
-      // SPA fallback server would happily serve index.html for it). Terminal
-      // installs are pinned too, so they survive a page reload like the
-      // settings panel's installs.
-      const packages = requested.filter((name) =>
-        (VENDORED_PYTHON_PACKAGES as readonly string[]).includes(name),
-      );
-      const refused = requested.filter((name) => !packages.includes(name));
-      for (const name of refused) {
-        ctx.append(
-          'stderr',
-          `pip: '${name}' is not vendored offline — available: ${VENDORED_PYTHON_PACKAGES.join(', ')}`,
+      const specs = requested
+        .map((raw) => parsePackageSpec(raw))
+        .filter((s): s is NonNullable<typeof s> => s !== null);
+      for (const raw of requested) {
+        if (!parsePackageSpec(raw)) {
+          ctx.append('stderr', `pip: invalid package spec '${raw}'`);
+        }
+      }
+      if (!specs.length) return true;
+      // Vendored wheels load offline; other PEP 508 specs go through micropip
+      // (PyPI, pure-Python / WASM wheels only). Successful installs are pinned
+      // so they survive a page reload like the settings panel's installs.
+      const result = await installPythonPackages(specs.map((s) => s.spec));
+      if (result.loaded.length > 0) {
+        const loaded = new Set(result.loaded);
+        addPinnedPythonPackages(
+          specs.filter((s) => loaded.has(s.name)).map((s) => s.spec),
+          result.versions,
         );
       }
-      if (!packages.length) return true;
-      const result = await installPythonPackages(packages);
       if (result.ok) {
-        addPinnedPythonPackages(packages);
-        ctx.append('info', `installed ${result.loaded.join(', ')} (persisted across reloads)`);
+        const suffix = result.loaded.length ? result.loaded.join(', ') : 'nothing new';
+        ctx.append('info', `installed ${suffix} (persisted across reloads)`);
       } else {
-        ctx.append('stderr', `pip: ${result.error ?? 'install failed'}`);
+        const error = result.error ?? 'install failed';
+        const message = error.startsWith(UNSUPPORTED_STDLIB_PREFIX)
+          ? `'${error.slice(UNSUPPORTED_STDLIB_PREFIX.length).trim()}' is a CPython stdlib module not provided by Pyodide (and not on PyPI)`
+          : error;
+        ctx.append('stderr', `pip: ${message}`);
       }
       return true;
     }

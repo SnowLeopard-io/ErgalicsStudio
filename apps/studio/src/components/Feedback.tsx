@@ -149,7 +149,7 @@ export function ToastStack() {
             if (e.key === 'Enter' || e.key === 'Escape') dismiss(n.id);
           }}
         >
-          {n.message}
+          <span className="toast-message">{n.message}</span>
           {n.action && (
             <Button unstyled
               className="toast-action"
