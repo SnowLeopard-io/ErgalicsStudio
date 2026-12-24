@@ -19,6 +19,19 @@ import {
   type DelimitedNameScheme,
 } from '@/core/data/parseDelimited';
 import { STUDIO_PYTHON_SOURCE } from './studio.py';
+import { normalizePackageName, parsePackageSpec } from './python-packages';
+import {
+  PYODIDE_UNSUPPORTED_STDLIB,
+  summarizePythonError,
+  unsupportedStdlibError,
+} from './pyodide-error';
+import {
+  chooseWheelMirror,
+  isWheelResponse,
+  resolveLockedClosure,
+  type LockfilePackage,
+  type PyodideLockfile,
+} from './lockfile-wheels';
 import {
   collectWorkspaceOutputs,
   mountWorkspace,
@@ -29,8 +42,10 @@ import {
 } from './workspace-files';
 import {
   type CapabilityResultMessage,
-  PYODIDE_INDEX_URL,
+  defaultPyodideIndexURL,
+  PYODIDE_CDN_HOSTS,
   PYODIDE_LOAD_PACKAGES,
+  pyodideFallbackIndexUrls,
   type CollectMessage,
   type ListPackagesMessage,
   type LoadPackagesMessage,
@@ -51,12 +66,12 @@ let ready = false;
 /** In-flight bootstrap, so concurrent init/run/repl share one `loadPyodide`. */
 let bootstrap: Promise<PyodideInterface> | null = null;
 /**
- * The indexURL the interpreter was (or is being) booted from. `init` owns it;
- * `run`/`repl` read it instead of hardcoding the CDN, otherwise a run that
- * races ahead of `init` would silently load Pyodide from the public CDN and
- * break offline/self-hosted setups.
+ * The indexURL the interpreter was (or is being) booted from. Starts on the
+ * same-origin /pyodide/ bundle so a `run`/`repl` racing ahead of `init` never
+ * silently loads Pyodide from a public CDN (which fails without a proxy in
+ * mainland China). `init` owns it thereafter.
  */
-let activeIndexURL: string = PYODIDE_INDEX_URL;
+let activeIndexURL: string = defaultPyodideIndexURL();
 
 // ---- host-facing side effects -------------------------------------------
 
@@ -200,11 +215,116 @@ function ensurePyodide(indexURL: string): Promise<PyodideInterface> {
  * Forget a half-initialised interpreter so a second bootstrap can start from
  * a different origin (local bundle → public CDN fallback).
  */
+let lockfileCache: { indexURL: string; lock: PyodideLockfile } | null = null;
+let localWheelCache: Map<string, boolean> | null = null;
+
 function resetBootstrap(): void {
   pyodide = null;
   bootstrap = null;
   ready = false;
-  activeIndexURL = PYODIDE_INDEX_URL;
+  activeIndexURL = defaultPyodideIndexURL();
+  lockfileCache = null;
+  localWheelCache = null;
+}
+
+/** Fetch the active runtime's pyodide-lock.json once (same-origin by default). */
+async function loadPyodideLockfile(indexURL: string): Promise<PyodideLockfile> {
+  if (lockfileCache?.indexURL === indexURL) return lockfileCache.lock;
+  const res = await fetch(new URL('pyodide-lock.json', indexURL));
+  if (!res.ok) throw new Error(`Cannot load pyodide-lock.json: HTTP ${res.status}`);
+  const lock = (await res.json()) as PyodideLockfile;
+  lockfileCache = { indexURL, lock };
+  localWheelCache = null;
+  return lock;
+}
+
+/** Whether a wheel file is already vendored at the active indexURL. */
+async function isLocalWheelAvailable(fileName: string, indexURL: string): Promise<boolean> {
+  if (!localWheelCache) localWheelCache = new Map();
+  const cached = localWheelCache.get(fileName);
+  if (cached !== undefined) return cached;
+  let ok = false;
+  try {
+    const res = await fetch(new URL(fileName, indexURL), { method: 'HEAD' });
+    ok = isWheelResponse(res);
+  } catch {
+    ok = false;
+  }
+  localWheelCache.set(fileName, ok);
+  return ok;
+}
+
+/** Check a PEP 508 spec against the exact version pinned in pyodide-lock.json. */
+function lockVersionMatches(py: PyodideInterface, spec: string, version: string): boolean {
+  try {
+    const code =
+      `__import__('packaging.requirements', fromlist=['Requirement'])` +
+      `.Requirement(${JSON.stringify(spec)}).specifier.contains(${JSON.stringify(version)}, prereleases=True)`;
+    const result = py.runPython(code);
+    return result === true || String(result) === 'True';
+  } catch {
+    return false;
+  }
+}
+
+interface LockedInstallOutcome {
+  loaded: string[];
+  remaining: string[];
+  errors: string[];
+}
+
+/**
+ * Install Pyodide-official packages (including compiled C/C++/Rust WASM
+ * wheels) from pyodide-lock.json. Vendored wheels load same-origin; missing
+ * ones are fetched from the configured Pyodide mirrors as wheel URLs.
+ */
+async function installLockedPackages(
+  py: PyodideInterface,
+  specs: string[],
+  lock: PyodideLockfile,
+): Promise<LockedInstallOutcome> {
+  const loaded: string[] = [];
+  const remaining: string[] = [];
+  const errors: string[] = [];
+  const locked: string[] = [];
+
+  for (const spec of specs) {
+    const parsed = parsePackageSpec(spec);
+    const entry = parsed ? lock.packages[parsed.name] : undefined;
+    if (!parsed || !entry || !lockVersionMatches(py, spec, entry.version)) {
+      remaining.push(spec);
+    } else {
+      locked.push(parsed.name);
+    }
+  }
+  if (locked.length === 0) return { loaded, remaining, errors };
+
+  try {
+    const closure = resolveLockedClosure(lock, locked);
+    const local: string[] = [];
+    const missing: LockfilePackage[] = [];
+    for (const pkg of closure) {
+      if (await isLocalWheelAvailable(pkg.file_name, activeIndexURL)) local.push(pkg.name);
+      else missing.push(pkg);
+    }
+    if (local.length > 0) await py.loadPackage(local);
+    if (missing.length > 0) {
+      const mirror = await chooseWheelMirror(missing.map((p) => p.file_name));
+      if (!mirror) {
+        errors.push(
+          `Cannot download ${missing.length} Pyodide wheel(s) from ${PYODIDE_CDN_HOSTS.join(', ')} — network unavailable`,
+        );
+      } else {
+        await py.loadPackage('micropip');
+        const urls = missing.map((p) => `${mirror.root}${p.file_name}`);
+        await py.runPythonAsync(`import micropip as _mp\nawait _mp.install(${JSON.stringify(urls)})`);
+      }
+    }
+    if (errors.length === 0) loaded.push(...locked);
+  } catch (err) {
+    errors.push(summarizePythonError(err instanceof Error ? err.message : String(err)));
+  }
+  return { loaded, remaining, errors };
 }
 
 /** Boot the interpreter: load packages, register the bridge, inject `studio`. */
@@ -219,18 +339,34 @@ async function init(indexURL: string, loadPackages: string[]): Promise<void> {
     await py.loadPackage(loadPackages);
   } catch (err) {
     // A fresh checkout vendors Pyodide at dev-start; a blocked mirror can leave
-    // the local bundle without its numpy wheel. Fall back to the public CDN so
-    // code mode still works when the network is available (offline users get a
-    // clear runtime error instead of a broken dev server).
-    const isLocal = indexURL.startsWith(location.origin);
-    if (!isLocal || indexURL === PYODIDE_INDEX_URL) throw err;
+    // the local bundle without its numpy wheel. Try the CDN mirrors in order so
+    // users without a proxy still get a working runtime when one is reachable,
+    // and an aggregated error naming every failed origin when none is.
+    const isLocal = typeof location !== 'undefined' && indexURL.startsWith(location.origin);
+    if (!isLocal) throw err;
+    const localErr = err instanceof Error ? err.message : String(err);
+    const mirrors = pyodideFallbackIndexUrls();
     postNotify(
       'warning',
-      `Local Pyodide wheels are incomplete (${err instanceof Error ? err.message : String(err)}); falling back to the CDN`,
+      `Local Pyodide wheels are incomplete (${localErr}); trying ${mirrors.length} CDN mirrors …`,
     );
-    resetBootstrap();
-    py = await ensurePyodide(PYODIDE_INDEX_URL);
-    await py.loadPackage(loadPackages);
+    const failures = [`local: ${localErr}`];
+    let booted: PyodideInterface | null = null;
+    for (const mirror of mirrors) {
+      resetBootstrap();
+      try {
+        const candidate = await ensurePyodide(mirror);
+        await candidate.loadPackage(loadPackages);
+        booted = candidate;
+        break;
+      } catch (mirrorErr) {
+        failures.push(`${new URL(mirror).host}: ${mirrorErr instanceof Error ? mirrorErr.message : String(mirrorErr)}`);
+      }
+    }
+    if (!booted) {
+      throw new Error(`Local Pyodide wheels are incomplete and all CDN mirrors failed:\n${failures.join('\n')}`);
+    }
+    py = booted;
   }
 
   // JS side of `studio_bridge`: Python's studio.plot / studio.print /
@@ -676,38 +812,134 @@ async function handleCollect(msg: CollectMessage): Promise<void> {
 }
 
 /**
- * Install extra packages into the live interpreter (terminal `pip install`).
- * Pyodide wheels are loaded from the same-origin /pyodide bundle, so this
- * works offline like everything else.
+ * Snapshot of every installed package (name → version).
+ *
+ * `pyodide.loadedPackages` only knows wheels loaded by `loadPackage`;
+ * `micropip.install` writes into site-packages and is visible through
+ * `importlib.metadata`. Merging both gives the settings panel and repro locks
+ * a single authoritative package list.
+ */
+function collectInstalledVersions(py: PyodideInterface): Record<string, string> {
+  const raw = (py as { loadedPackages?: Record<string, string> }).loadedPackages ?? {};
+  const merged: Record<string, string> = {};
+  for (const [name, version] of Object.entries(raw)) {
+    merged[normalizePackageName(name)] = version;
+  }
+  try {
+    const json = String(
+      py.runPython(
+        `import json as _json, re as _re\nfrom importlib import metadata as _md\n` +
+          `_json.dumps({_re.sub(r'[-_.]+', '-', d.metadata['Name'].lower()): d.version ` +
+          `for d in _md.distributions() if d.metadata.get('Name')})`,
+      ) ?? '{}',
+    );
+    for (const [name, version] of Object.entries(JSON.parse(json) as Record<string, string>)) {
+      merged[normalizePackageName(name)] = version;
+    }
+  } catch {
+    /* importlib.metadata is best-effort; loadedPackages still covers Pyodide wheels */
+  }
+  return merged;
+}
+
+/** Install PyPI specs via the vendored micropip wheel. */
+async function installWithMicropip(py: PyodideInterface, specs: string[]): Promise<string[]> {
+  if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+    throw new Error(
+      'PyPI packages require a network connection — offline mode supports vendored wheels only',
+    );
+  }
+  await py.loadPackage('micropip');
+  // micropip 0.11.x returns None from install(); read the interpreter's
+  // distribution metadata instead of iterating the return value.
+  await py.runPythonAsync(
+    `import micropip as _mp\nawait _mp.install(${JSON.stringify(specs)})`,
+  );
+  const installed = collectInstalledVersions(py);
+  return specs
+    .map((spec) => parsePackageSpec(spec)?.name)
+    .filter((name): name is string => !!name && name in installed);
+}
+
+/**
+ * Install packages into the live interpreter.
+ *
+ * Vendored names load from the same-origin /pyodide bundle (offline); any
+ * other PEP 508 spec goes through micropip (PyPI, pure-Python / WASM wheels
+ * only). Every surface — terminal, settings, boot restore — shares this route.
  */
 async function handleLoadPackages(msg: LoadPackagesMessage): Promise<void> {
   const loaded: string[] = [];
+  const errors: string[] = [];
   try {
     const py = await ensurePyodide(activeIndexURL);
-    for (const name of msg.packages) {
-      await py.loadPackage(name);
-      loaded.push(name);
+    const vendored: string[] = [];
+    const pypi: string[] = [];
+    for (const raw of msg.packages) {
+      const parsed = parsePackageSpec(raw);
+      if (!parsed) {
+        errors.push(`invalid package spec "${raw}"`);
+        continue;
+      }
+      if (parsed.source === 'vendored') vendored.push(parsed.name);
+      else if (PYODIDE_UNSUPPORTED_STDLIB.has(parsed.name)) {
+        errors.push(unsupportedStdlibError(parsed.name));
+      } else pypi.push(parsed.spec);
     }
-    postMessage({ type: 'load-packages-result', id: msg.id, ok: true, loaded });
+    for (const name of vendored) {
+      try {
+        await py.loadPackage(name);
+        loaded.push(name);
+      } catch (err) {
+        errors.push(`${name}: ${summarizePythonError(err instanceof Error ? err.message : String(err))}`);
+      }
+    }
+    if (pypi.length > 0) {
+      // All 357 Pyodide-official packages (including compiled WASM wheels) go
+      // through lockfile resolution first; anything else is a pure-Python PyPI
+      // wheel installed by micropip.
+      let remaining = pypi;
+      try {
+        const lock = await loadPyodideLockfile(activeIndexURL);
+        const outcome = await installLockedPackages(py, pypi, lock);
+        loaded.push(...outcome.loaded);
+        errors.push(...outcome.errors);
+        remaining = outcome.remaining;
+      } catch {
+        // Lockfile unavailable (e.g. custom indexURL) — still allow PyPI wheels.
+      }
+      if (remaining.length > 0) {
+        try {
+          const installed = await installWithMicropip(py, remaining);
+          for (const name of installed) loaded.push(normalizePackageName(name));
+        } catch (err) {
+          errors.push(summarizePythonError(err instanceof Error ? err.message : String(err)));
+        }
+      }
+    }
+    postMessage({
+      type: 'load-packages-result',
+      id: msg.id,
+      ok: errors.length === 0,
+      loaded,
+      versions: collectInstalledVersions(py),
+      error: errors.length > 0 ? errors.join('; ') : undefined,
+    });
   } catch (err) {
-    const message = err instanceof Error ? err.message : String(err);
+    const message = summarizePythonError(err instanceof Error ? err.message : String(err));
     postMessage({ type: 'load-packages-result', id: msg.id, ok: false, loaded, error: message });
   }
 }
 
-/**
- * Report the packages the interpreter currently has loaded
- * (`pyodide.loadedPackages`, name → version) for the settings storage panel.
- */
+/** Report the packages the interpreter currently has (name → version). */
 async function handleListPackages(msg: ListPackagesMessage): Promise<void> {
   try {
     const py = await ensurePyodide(activeIndexURL);
-    const raw = (py as { loadedPackages?: Record<string, string> }).loadedPackages ?? {};
     postMessage({
       type: 'list-packages-result',
       id: msg.id,
       ok: true,
-      packages: { ...raw },
+      packages: collectInstalledVersions(py),
     });
   } catch (err) {
     const message = err instanceof Error ? err.message : String(err);
@@ -725,7 +957,7 @@ self.addEventListener('message', (ev: MessageEvent<WorkerRequest>) => {
     // rejection — the host then sat on "starting Python" until its 60s boot
     // timeout. Post an explicit init-failed so the host fails fast, drops the
     // dead worker and rejects every queued request.
-    init(msg.indexURL ?? PYODIDE_INDEX_URL, msg.loadPackages ?? PYODIDE_LOAD_PACKAGES).catch((err: unknown) => {
+    init(msg.indexURL ?? defaultPyodideIndexURL(), msg.loadPackages ?? PYODIDE_LOAD_PACKAGES).catch((err: unknown) => {
       const message = err instanceof Error ? err.message : String(err);
       postNotify('error', `Pyodide failed to start: ${message}`);
       postMessage({ type: 'init-failed', error: message });
