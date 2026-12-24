@@ -66,7 +66,10 @@ jobs:
         working-directory: native
 
       - name: Performance budget (Rust)
-        run: cargo bench --bench numeric --locked -- --output-format bencher | node ../scripts/check-rust-bench.mjs
+        run: |
+          cargo bench --bench numeric --locked -- --output-format bencher > /tmp/rust-bench.txt 2>&1
+          cat /tmp/rust-bench.txt
+          node ../scripts/check-rust-bench.mjs < /tmp/rust-bench.txt
         working-directory: native
 
       - name: Check (wasm32 core)

@@ -16,7 +16,9 @@ for await (const chunk of process.stdin) input += chunk;
 // Criterion's BencherReport uses `print!` for the `test <name> ... ` prefix and
 // `println!` for `bench: ...`. When stdout is a pipe, line buffering can split
 // the pair across two lines; normalize CRLF/ANSI and accept both layouts.
-const normalized = input.replace(/\x1b\[[0-9;]*m/g, '').replace(/\r\n?/g, '\n');
+const esc = String.fromCharCode(27);
+const ansi = new RegExp(`${esc}\\[[0-9;]*m`, 'g');
+const normalized = input.replace(ansi, '').replace(/\r\n?/g, '\n');
 const measured = new Map();
 const unitToMs = { ns: 1e-6, us: 1e-3, 'µs': 1e-3, ms: 1, s: 1e3 };
 const value = '([\\d,]+(?:\\.\\d+)?)';
@@ -26,7 +28,6 @@ const sameLine = new RegExp(
   'gm',
 );
 const nameLine = /^test\s+(\S+)\s+\.\.\.\s*$/gm;
-const benchLine = new RegExp(`^bench:\\s+${value}\\s*${unit}\\/iter`, 'gm');
 
 function record(name, raw, u) {
   const ms = Number(raw.replace(/,/g, '')) * unitToMs[u];
@@ -62,15 +63,20 @@ for (const [metric, spec] of Object.entries(baseline.metrics)) {
   if (!ok) failed += 1;
 }
 
+function reportDiagnostic(label) {
+  const lines = normalized.split('\n').filter((l) => /bench:|^test\s/i.test(l)).slice(0, 12);
+  if (!lines.length) return;
+  console.error(`  ${label}:\n` + lines.map((l) => `    ${l}`).join('\n'));
+  console.error(`::error title=Rust benchmark output::${lines.join(' | ').slice(0, 1200)}`);
+}
+
 if (measured.size === 0) {
   console.error('✗ no benchmark results parsed; check cargo bench flags');
-  const lines = normalized.split('\n').filter((l) => /bench:|^test\s/i.test(l)).slice(0, 12);
-  if (lines.length) console.error('  raw lines:\n' + lines.map((l) => `    ${l}`).join('\n'));
+  reportDiagnostic('raw lines');
   process.exit(1);
 }
 if (failed > 0) {
-  const lines = normalized.split('\n').filter((l) => /bench:|^test\s/i.test(l)).slice(0, 12);
-  if (lines.length) console.error('  parsed lines:\n' + lines.map((l) => `    ${l}`).join('\n'));
+  reportDiagnostic('parsed lines');
   process.exit(1);
 }
 console.log('✓ Rust performance budget passed.');
