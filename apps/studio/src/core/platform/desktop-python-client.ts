@@ -8,6 +8,7 @@
 
 import { logger } from '@ergalics/plugin-sdk';
 import type { VariableSnapshot } from '../pyodide/protocol';
+import { parsePackageSpec } from '../pyodide/python-packages';
 import { desktopBridge, type DesktopPythonApi } from './index';
 
 interface DesktopPythonClientOptions {
@@ -117,15 +118,70 @@ export class DesktopPythonClient {
     return { ok: true };
   }
 
-  /** Desktop edition: CPython has no Pyodide wheels — installing is a no-op. */
-  async installPackages(packages: string[]): Promise<{ ok: boolean; loaded: string[]; error?: string }> {
-    return { ok: true, loaded: packages };
+  /**
+   * Desktop edition: run the real interpreter's `python -m pip install` in a
+   * subprocess so terminal `pip install` and the settings panel work against
+   * the local CPython environment, not a virtual Pyodide wheel list.
+   */
+  async installPackages(packages: string[]): Promise<{
+    ok: boolean;
+    loaded: string[];
+    versions?: Record<string, string>;
+    error?: string;
+  }> {
+    const specs = packages
+      .map(parsePackageSpec)
+      .filter((s): s is NonNullable<typeof s> => s !== null);
+    if (specs.length !== packages.length || specs.length === 0) {
+      return { ok: false, loaded: [], error: 'invalid package spec' };
+    }
+    const sessionId = await this.ensureSession();
+    const code = [
+      'import json as _json, subprocess as _sp, sys as _sys',
+      `_r = _sp.run([_sys.executable, '-m', 'pip', 'install', *${JSON.stringify(specs.map((s) => s.spec))}], capture_output=True, text=True)`,
+      `print('__ERGALICS_PIP__' + _json.dumps({'ok': _r.returncode == 0, 'out': _r.stdout[-4000:], 'err': _r.stderr[-4000:]}))`,
+    ].join('\n');
+    try {
+      const res = await this.api.repl(sessionId, code);
+      const line = res.text.split('\n').find((l) => l.includes('__ERGALICS_PIP__'));
+      if (!line) {
+        return { ok: false, loaded: [], error: res.error || 'pip install produced no result' };
+      }
+      const json = line.slice(line.indexOf('__ERGALICS_PIP__') + '__ERGALICS_PIP__'.length);
+      const payload = JSON.parse(json) as { ok: boolean; out?: string; err?: string };
+      if (!payload.ok) {
+        return { ok: false, loaded: [], error: (payload.err || payload.out || 'pip install failed').trim() };
+      }
+      const versions = await this.listPackages();
+      return {
+        ok: true,
+        loaded: specs.map((s) => s.name),
+        versions: versions.packages,
+      };
+    } catch (err) {
+      this.sessionId = null;
+      return { ok: false, loaded: [], error: err instanceof Error ? err.message : String(err) };
+    }
   }
 
-  /** Desktop edition: real CPython imports straight from site-packages —
-   *  there is no Pyodide loadedPackages snapshot to report. */
+  /** Desktop edition: real CPython imports straight from site-packages. */
   async listPackages(): Promise<{ ok: boolean; packages: Record<string, string>; error?: string }> {
-    return { ok: true, packages: {} };
+    const sessionId = await this.ensureSession();
+    const code = [
+      'import json as _json, re as _re',
+      'from importlib import metadata as _md',
+      `print('__ERGALICS_PKGS__' + _json.dumps({_re.sub(r'[-_.]+', '-', d.metadata['Name'].lower()): d.version for d in _md.distributions() if d.metadata.get('Name')}))`,
+    ].join('\n');
+    try {
+      const res = await this.api.repl(sessionId, code);
+      const line = res.text.split('\n').find((l) => l.includes('__ERGALICS_PKGS__'));
+      if (!line) return { ok: false, packages: {}, error: res.error || 'package list unavailable' };
+      const json = line.slice(line.indexOf('__ERGALICS_PKGS__') + '__ERGALICS_PKGS__'.length);
+      return { ok: true, packages: JSON.parse(json) as Record<string, string> };
+    } catch (err) {
+      this.sessionId = null;
+      return { ok: false, packages: {}, error: err instanceof Error ? err.message : String(err) };
+    }
   }
 
   /** Desktop edition: a fresh CPython session is the cleanest reset. */

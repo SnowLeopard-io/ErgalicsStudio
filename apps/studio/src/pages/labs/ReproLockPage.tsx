@@ -42,6 +42,8 @@ import { asFloat64 } from '@/blocks/ops';
 import { attestationToJson } from '@/core/build/provenance';
 import { buildSupplement, verifySupplementBundle } from '@/core/package/supplement';
 import { getSessionAuditKey } from '@/core/result/auditSignature';
+import { getPinnedPythonPackageEntries } from '@/core/pyodide/python-packages';
+import { PYODIDE_VERSION } from '@/core/pyodide/protocol';
 import { usePlanStore } from '@/stores/planStore';
 import { ExportArtifacts } from '@/components/ExportArtifacts';
 import { fmt } from '../research/researchUi';
@@ -52,13 +54,20 @@ import { ResearchPageHead } from '@/pages/research/ResearchPageHead';
  * Best-effort runtime + dependency fingerprint from the live browser
  * environment (FR-11). Only numeric-critical engines we can observe without
  * importing them are listed; everything else stays unknown on verify.
+ *
+ * Pinned Python packages with an observed version are recorded as
+ * `python:<name>` dependencies (vendored wheels as well as micropip/PyPI
+ * installs), so a lock detects environment drift when a package changes.
  */
-function collectEnvironment(): { runtime: LockVersions['runtime']; dependencies: LockDependency[] } {
+async function collectEnvironment(): Promise<{
+  runtime: LockVersions['runtime'];
+  dependencies: LockDependency[];
+}> {
   const nav = typeof navigator !== 'undefined' ? navigator : undefined;
   const runtime: LockVersions['runtime'] = {
     browser: nav?.userAgent ? nav.userAgent.slice(0, 120) : undefined,
     wasm: typeof WebAssembly !== 'undefined' ? 'wasm-2.0' : 'none',
-    pyodide: undefined, // not loaded until code mode runs; unknown on purpose
+    pyodide: PYODIDE_VERSION,
   };
   const dependencies: LockDependency[] = [
     // The reserved `app` entry is written by buildLock; report the live build
@@ -68,6 +77,9 @@ function collectEnvironment(): { runtime: LockVersions['runtime']; dependencies:
   ];
   if (typeof navigator !== 'undefined' && 'gpu' in navigator) {
     dependencies.push({ name: 'webgpu', version: 'available' });
+  }
+  for (const pkg of getPinnedPythonPackageEntries()) {
+    if (pkg.version) dependencies.push({ name: `python:${pkg.name}`, version: pkg.version });
   }
   return { runtime, dependencies };
 }
@@ -127,10 +139,10 @@ export default function ReproLockPage() {
     });
   };
 
-  const handleBuild = () => {
+  const handleBuild = async () => {
     if (!project) return;
     const chosen = runs.filter((r) => selected.has(r.id));
-    const env = collectEnvironment();
+    const env = await collectEnvironment();
     const l = buildLock(project, {
       runs: chosen,
       runIds: chosen.map((r) => r.id),
@@ -156,7 +168,7 @@ export default function ReproLockPage() {
       } catch {
         // Block mode may never have been opened — the bundle is still valid.
       }
-      const env = collectEnvironment();
+      const env = await collectEnvironment();
       const bytes = await buildSupplement(project, {
         runs,
         runIds: [...selected],
@@ -208,7 +220,7 @@ export default function ReproLockPage() {
         return;
       }
       setLock(l);
-      const env = collectEnvironment();
+      const env = await collectEnvironment();
       setVerify(verifyLock(l, project, { runs, versions: { runtime: env.runtime }, dependencies: env.dependencies }));
       setRepro(null);
       if (l.lockVersion < 2) {
@@ -313,7 +325,7 @@ export default function ReproLockPage() {
         </div>
 
         <div className="sweep-actions">
-          <Button variant="primary" disabled={selected.size === 0} onClick={handleBuild}>
+          <Button variant="primary" disabled={selected.size === 0} onClick={() => void handleBuild()}>
             {t('reprolock.build')}
           </Button>
           <ExportArtifacts

@@ -51,7 +51,7 @@ const REQUIRED_PACKAGES = ['numpy'];
  * pyodide-worker.ts). Kept optional: a mirror hiccup degrades to "the first
  * import falls back to a clear ImportError", never to a broken build.
  */
-const OPTIONAL_PACKAGES = ['scipy', 'pandas', 'matplotlib', 'sympy'];
+const OPTIONAL_PACKAGES = ['scipy', 'pandas', 'matplotlib', 'sympy', 'micropip'];
 
 // Tried in order; first 200 wins. fastly/gcore mirrors are usually reachable
 // from mainland China when the jsdelivr main domain is not.

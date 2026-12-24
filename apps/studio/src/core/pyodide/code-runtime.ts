@@ -17,7 +17,7 @@ import { useProjectStore } from '@/stores/projectStore';
 import { collectProjectFiles, collectRuntimeFiles } from '@/core/dataFiles';
 import { logger } from '@ergalics/plugin-sdk';
 import { createCodeRuntime, type CodeRuntime } from './runtime';
-import { getPinnedPythonPackages } from './python-packages';
+import { getPinnedPythonPackageEntries } from './python-packages';
 import {
   pythonRuntimeBegin,
   pythonRuntimeCancel,
@@ -122,7 +122,9 @@ export async function resetPythonRuntime(): Promise<boolean> {
  * the settings panel never misses wheels that are still loading.
  */
 function installPinnedPackages(rt: CodeRuntime): Promise<void> {
-  const pinned = getPinnedPythonPackages().filter((p) => p !== 'numpy');
+  const pinned = getPinnedPythonPackageEntries()
+    .filter((p) => !(p.source === 'vendored' && p.name === 'numpy'))
+    .map((p) => p.spec);
   if (pinned.length === 0) return Promise.resolve();
   return rt.installPackages(pinned).then(
     (r) => {
@@ -270,7 +272,7 @@ export async function mountWorkspaceFiles(force = false): Promise<boolean> {
  */
 export async function installPythonPackages(
   packages: string[],
-): Promise<{ ok: boolean; loaded: string[]; error?: string }> {
+): Promise<{ ok: boolean; loaded: string[]; versions?: Record<string, string>; error?: string }> {
   const ok = await warmPythonRuntime({ silent: true });
   if (!ok) return { ok: false, loaded: [], error: 'Python runtime is not available' };
   return getPythonRuntime().installPackages(packages);
