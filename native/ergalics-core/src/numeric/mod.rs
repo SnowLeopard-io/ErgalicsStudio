@@ -2,17 +2,20 @@
 //! and `cargo test`. No `web_sys` / `wasm-bindgen` dependency lives here so
 //! every kernel can be validated on the host target with deterministic inputs.
 
+pub mod autodiff;
 pub mod cg;
 pub mod cholesky;
 pub mod contract;
 pub mod dag;
 pub mod dense;
 pub mod fft;
+pub mod geometry;
 pub mod io;
 pub mod kmeans;
 pub mod solvers;
 pub mod sparse;
 pub mod stats;
+pub mod store;
 #[cfg(target_arch = "wasm32")]
 pub mod view;
 

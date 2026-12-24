@@ -1,0 +1,13 @@
+[package]
+name = "ergalics-gpu"
+version = "0.1.0"
+edition = "2021"
+description = "Native wgpu unified compute/render pipeline sharing WGSL with the browser WebGPU path"
+license = "MIT"
+
+[dependencies]
+blake3 = "1"
+wgpu = "25"
+
+[dev-dependencies]
+tokio = { version = "1", features = ["rt"] }
