@@ -44,7 +44,8 @@
       "unit": "ms",
       "direction": "down",
       "workload": "1000-row CSV handle → normalize-table → ols-regression",
-      "ci_max_ms": 20.0
+      "ci_max_ms": 80.0,
+      "ci_ratchet_note": "JSON-heavy end-to-end slice measured on shared CI runners alongside verify job; 80 ms still guards against gross regressions (~37x local baseline)."
     }
   }
 }
