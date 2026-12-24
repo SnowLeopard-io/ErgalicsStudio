@@ -564,7 +564,9 @@ export function CodeEditor() {
     // Python needs the Pyodide worker; R needs its runtime (full or builtin);
     // JS runs on the in-process interpreter.
     if (language === 'python' && !runtimeRef.current) return;
-    if (language === 'r' && !rRuntimeRef.current) return;
+    // R always has a runnable engine: webR after a successful preload, or the
+    // built-in IR on fallback. No ref guard here — a failed webR download must
+    // never silently disable the Run button.
     // Shared with CodeFileEditor so split panes and the full code surface run
     // through the exact same kernel/console/history pipeline.
     await runCodeText(editor.getValue(), language, { rAdapter: rRuntimeRef.current });

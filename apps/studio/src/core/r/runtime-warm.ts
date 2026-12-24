@@ -36,6 +36,9 @@ export function rRuntimeLastError(): string | null {
 
 /** Warm (or return the already-booted) full R runtime. Never rejects. */
 export function warmRRuntime(opts: WarmROptions = {}): Promise<boolean> {
+  // A restart must not dispose the adapter while an earlier boot is still
+  // writing to it: wait for that boot to settle, then tear down cleanly.
+  const previousBoot = opts.restart ? boot : null;
   if (opts.restart) {
     bootSeq += 1;
     boot = null;
@@ -57,6 +60,7 @@ export function warmRRuntime(opts: WarmROptions = {}): Promise<boolean> {
   const task = (async () => {
     let timer: number | null = null;
     try {
+      if (previousBoot) await previousBoot.catch(() => false);
       if (opts.restart) await adapter.dispose();
       const timeout = new Promise<never>((_, reject) => {
         timer = window.setTimeout(
@@ -66,7 +70,10 @@ export function warmRRuntime(opts: WarmROptions = {}): Promise<boolean> {
       });
       await Promise.race([
         adapter.start((percent) => {
-          for (const l of progressListeners) l(percent);
+          // Ignore stale progress from a superseded boot.
+          if (seq === bootSeq) {
+            for (const l of progressListeners) l(percent);
+          }
         }),
         timeout,
       ]);

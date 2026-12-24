@@ -583,7 +583,7 @@ export class WebRRuntime implements RLanguageRuntime {
         `studio$.files[[${rStringLiteral(name)}]] <- ${rStringLiteral(text)}`,
     );
     try {
-      await webr.evalRVoid(['studio$.files <- list()'].join('\n'));
+      await webr.evalRVoid('studio$.files <- list()');
     } catch {
       /* bridge not ready — staging will fail quietly below */
     }
