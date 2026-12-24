@@ -269,3 +269,214 @@ pub fn dag_validate_js(spec_json: &str) -> Result<String, JsValue> {
     let order = validate_dag(&spec).map_err(to_js_err)?;
     serde_json::to_string(&order).map_err(|_| to_js_err(NumericError::DimensionMismatch))
 }
+
+// --- RS-10.1: handle-based table / tensor arena -----------------------------
+
+fn table_info_to_js(info: crate::numeric::handles::TableHandleInfo) -> JsValue {
+    let obj = Object::new();
+    let _ = Reflect::set(&obj, &"handleId".into(), &(info.handle_id as f64).into());
+    let _ = Reflect::set(&obj, &"rows".into(), &(info.rows as f64).into());
+    let _ = Reflect::set(&obj, &"sourceHash".into(), &info.source_hash.into());
+    let _ = Reflect::set(
+        &obj,
+        &"diagnostics".into(),
+        &Array::from_iter(info.diagnostics.into_iter().map(JsValue::from)),
+    );
+    let cols = Array::new();
+    for col in info.columns {
+        let c = Object::new();
+        let _ = Reflect::set(&c, &"name".into(), &col.name.into());
+        let _ = Reflect::set(&c, &"kind".into(), &col.kind.into());
+        let _ = Reflect::set(&c, &"rows".into(), &(col.rows as f64).into());
+        cols.push(&c);
+    }
+    let _ = Reflect::set(&obj, &"columns".into(), &cols);
+    obj.into()
+}
+
+fn view_to_js(view: crate::numeric::handles::ColumnView) -> JsValue {
+    let obj = Object::new();
+    let _ = Reflect::set(&obj, &"ptr".into(), &(view.ptr as f64).into());
+    let _ = Reflect::set(&obj, &"len".into(), &(view.len as f64).into());
+    let _ = Reflect::set(&obj, &"offset".into(), &(view.offset as f64).into());
+    let _ = Reflect::set(&obj, &"stride".into(), &(view.stride as f64).into());
+    let _ = Reflect::set(&obj, &"dtype".into(), &view.dtype.into());
+    obj.into()
+}
+
+/// Parse CSV into the Rust handle arena; returns a table descriptor without
+/// copying whole columns into JS values.
+#[wasm_bindgen]
+pub fn csv_table_handle_js(
+    input: Vec<u8>,
+    delimiter: u8,
+    has_header: bool,
+) -> Result<JsValue, JsValue> {
+    let opts = ParseOptions {
+        delimiter,
+        has_header,
+        chunk_rows: 65_536,
+    };
+    let table = parse_csv_columnar(&input, &opts, None).map_err(to_js_err)?;
+    Ok(table_info_to_js(crate::numeric::handles::register_table(
+        table,
+    )))
+}
+
+/// Parse JSON records into the Rust handle arena.
+#[wasm_bindgen]
+pub fn json_table_handle_js(input: Vec<u8>) -> Result<JsValue, JsValue> {
+    let table = crate::numeric::io::parse_json_columnar(&input, None).map_err(to_js_err)?;
+    Ok(table_info_to_js(crate::numeric::handles::register_table(
+        table,
+    )))
+}
+
+/// Parse a dedicated scientific format (FITS/EDF/NetCDF3/mzML) into the handle arena.
+#[wasm_bindgen]
+pub fn scientific_table_handle_js(input: Vec<u8>) -> Result<JsValue, JsValue> {
+    let table = crate::numeric::formats::parse_scientific(&input).map_err(to_js_err)?;
+    Ok(table_info_to_js(crate::numeric::handles::register_table(
+        table,
+    )))
+}
+
+/// Zero-copy descriptor of a numeric column or strided tensor column.
+#[wasm_bindgen]
+pub fn table_column_view_js(handle: u64, column: usize) -> Result<JsValue, JsValue> {
+    crate::numeric::handles::column_view(handle, column)
+        .map(view_to_js)
+        .map_err(to_js_err)
+}
+
+/// Bounded numeric column slice for grid rendering (offset + limit rows).
+#[wasm_bindgen]
+pub fn table_column_slice_js(
+    handle: u64,
+    column: usize,
+    offset: usize,
+    limit: Option<usize>,
+) -> Result<JsValue, JsValue> {
+    let vals = crate::numeric::handles::column_slice_f64(handle, column, offset, limit)
+        .map_err(to_js_err)?;
+    Ok(Array::from_iter(vals.into_iter().map(JsValue::from)).into())
+}
+
+#[wasm_bindgen]
+pub fn table_text_slice_js(
+    handle: u64,
+    column: usize,
+    offset: usize,
+    limit: Option<usize>,
+) -> Result<JsValue, JsValue> {
+    let vals = crate::numeric::handles::column_slice_text(handle, column, offset, limit)
+        .map_err(to_js_err)?;
+    Ok(Array::from_iter(vals.into_iter().map(JsValue::from)).into())
+}
+
+#[wasm_bindgen]
+pub fn tensor_register_f64_js(values: Vec<f64>, rows: usize, cols: usize) -> Result<u64, JsValue> {
+    crate::numeric::handles::register_tensor_f64(values, vec![rows, cols]).map_err(to_js_err)
+}
+
+#[wasm_bindgen]
+pub fn tensor_column_view_js(handle: u64, column: usize) -> Result<JsValue, JsValue> {
+    crate::numeric::handles::column_view(handle, column)
+        .map(view_to_js)
+        .map_err(to_js_err)
+}
+
+#[wasm_bindgen]
+pub fn handle_drop_js(handle: u64) -> bool {
+    crate::numeric::handles::drop_handle(handle)
+}
+
+#[wasm_bindgen]
+pub fn handle_count_js() -> usize {
+    crate::numeric::handles::handle_count()
+}
+
+// --- RS-10.2 / 10.3 / 10.7: native DAG execution ----------------------------
+
+/// Execute a native-supported DAG entirely in Rust, returning JSON
+/// `{ artifacts, trace, resumed, checkpoint, record }`.
+#[wasm_bindgen]
+pub fn dag_execute_json_js(spec_json: &str, checkpoint_json: &str) -> Result<String, JsValue> {
+    let spec: DagSpec =
+        serde_json::from_str(spec_json).map_err(|_| to_js_err(NumericError::DimensionMismatch))?;
+    let mut checkpoint: crate::numeric::dag::DagCheckpoint =
+        if checkpoint_json.is_empty() || checkpoint_json == "null" {
+            Default::default()
+        } else {
+            serde_json::from_str(checkpoint_json)
+                .map_err(|_| to_js_err(NumericError::DimensionMismatch))?
+        };
+    let seed = 42;
+    let record = crate::numeric::provenance::ExecutionRecord::new(seed, "wasm", "f64", 1, "");
+    let report = crate::numeric::dag::execute_dag_ports(
+        &spec,
+        &mut checkpoint,
+        |node, inputs| crate::numeric::ops::execute_kernel_ports(&node.kind, &node.params, inputs),
+        || false,
+        record,
+    )
+    .map_err(to_js_err)?;
+    serde_json::to_string(&report).map_err(|_| to_js_err(NumericError::DimensionMismatch))
+}
+
+/// Execute one native kernel with JSON artifact inputs; returns JSON port map.
+#[wasm_bindgen]
+pub fn kernel_execute_js(
+    kind: &str,
+    params_json: &str,
+    inputs_json: &str,
+) -> Result<String, JsValue> {
+    let params: serde_json::Value =
+        serde_json::from_str(params_json).unwrap_or(serde_json::Value::Object(Default::default()));
+    let inputs: std::collections::BTreeMap<String, String> = serde_json::from_str(inputs_json)
+        .map_err(|_| to_js_err(NumericError::DimensionMismatch))?;
+    let out =
+        crate::numeric::ops::execute_kernel_ports(kind, &params, &inputs).map_err(to_js_err)?;
+    serde_json::to_string(&out).map_err(|_| to_js_err(NumericError::DimensionMismatch))
+}
+
+#[wasm_bindgen]
+pub fn native_kernel_list_js() -> String {
+    serde_json::to_string(crate::numeric::ops::NATIVE_KERNELS).unwrap_or_else(|_| "[]".into())
+}
+
+#[wasm_bindgen]
+pub fn kernel_manifest_hash_js() -> String {
+    crate::numeric::provenance::kernel_manifest_hash()
+}
+
+#[wasm_bindgen]
+pub fn execution_record_verify_js(record_json: &str) -> bool {
+    serde_json::from_str::<crate::numeric::provenance::ExecutionRecord>(record_json)
+        .map(|r| r.verify())
+        .unwrap_or(false)
+}
+
+// --- RS-10.4 / 10.6: backend decision --------------------------------------
+
+#[wasm_bindgen]
+pub fn choose_backend_js(
+    kernel_id: &str,
+    rows: usize,
+    cols: usize,
+    has_gpu: bool,
+    has_native: bool,
+    preference: &str,
+) -> Result<String, JsValue> {
+    let pref = match preference {
+        "native" => crate::numeric::dispatch::BackendPreference::Native,
+        "wasm" => crate::numeric::dispatch::BackendPreference::Wasm,
+        "gpu" => crate::numeric::dispatch::BackendPreference::Gpu,
+        "cpu" => crate::numeric::dispatch::BackendPreference::Cpu,
+        "ts" => crate::numeric::dispatch::BackendPreference::Ts,
+        _ => crate::numeric::dispatch::BackendPreference::Auto,
+    };
+    let decision =
+        crate::numeric::dispatch::choose_backend(kernel_id, rows, cols, has_gpu, has_native, pref);
+    serde_json::to_string(&decision).map_err(|_| to_js_err(NumericError::DimensionMismatch))
+}

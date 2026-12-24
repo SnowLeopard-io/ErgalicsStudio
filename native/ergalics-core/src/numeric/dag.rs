@@ -1,6 +1,7 @@
 //! Deterministic DAG validation, content-addressed caching, incremental
 //! recompute and checkpoint resume for research pipelines.
 
+use super::provenance::{ExecutionRecord, NodeRecord};
 use super::NumericError;
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet, HashMap, VecDeque};
@@ -21,6 +22,12 @@ pub struct DagNode {
     pub params: serde_json::Value,
     #[serde(default)]
     pub inputs: Vec<DagInput>,
+    /// Declared output port names; defaults to `["out"]` for legacy callers.
+    #[serde(default)]
+    pub outputs: Vec<String>,
+    /// Serialized artifact payload for `kind == "source"` nodes.
+    #[serde(default)]
+    pub payload: Option<String>,
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
@@ -236,12 +243,129 @@ where
 }
 
 fn output_ports(node: &DagNode) -> Vec<String> {
+    if !node.outputs.is_empty() {
+        return node.outputs.clone();
+    }
     let mut ports = BTreeSet::new();
     ports.insert("out".to_string());
     for input in &node.inputs {
         ports.insert(input.port.clone());
     }
     ports.into_iter().collect()
+}
+
+/// Full execution report with per-port artifacts, checkpoint and provenance.
+#[derive(Serialize, Deserialize, Clone, Debug)]
+pub struct DagExecutionReport {
+    pub artifacts: BTreeMap<String, String>,
+    pub trace: Vec<NodeTrace>,
+    pub resumed: usize,
+    pub checkpoint: DagCheckpoint,
+    pub record: ExecutionRecord,
+}
+
+/// Execute a DAG whose kernel returns artifacts keyed by output port name.
+/// `should_cancel` is polled before each node; returning true aborts cleanly
+/// with `NumericError::Cancelled` while preserving the checkpoint.
+pub fn execute_dag_ports<F, C>(
+    spec: &DagSpec,
+    checkpoint: &mut DagCheckpoint,
+    kernel: F,
+    should_cancel: C,
+    mut record: ExecutionRecord,
+) -> Result<DagExecutionReport, NumericError>
+where
+    F: Fn(&DagNode, &BTreeMap<String, String>) -> Result<BTreeMap<String, String>, NumericError>,
+    C: Fn() -> bool,
+{
+    let order = validate_dag(spec)?;
+    let by_id: BTreeMap<&str, &DagNode> = spec.nodes.iter().map(|n| (n.id.as_str(), n)).collect();
+    let mut hashes: BTreeMap<String, String> = BTreeMap::new();
+    let mut artifacts: BTreeMap<String, String> = BTreeMap::new();
+    let mut trace = Vec::with_capacity(order.len());
+    let mut resumed = 0;
+
+    for id in order {
+        if should_cancel() {
+            return Err(NumericError::Cancelled);
+        }
+        let node = by_id[id.as_str()];
+        let mut input_hashes = BTreeMap::new();
+        let mut input_artifacts = BTreeMap::new();
+        for input in &node.inputs {
+            let src_key = format!("{}:{}", input.from_node, input.from_port);
+            let src_hash = hashes
+                .get(&src_key)
+                .ok_or(NumericError::DimensionMismatch)?;
+            let src_artifact = artifacts
+                .get(&src_key)
+                .ok_or(NumericError::DimensionMismatch)?;
+            input_hashes.insert(src_key.clone(), src_hash.clone());
+            input_artifacts.insert(input.port.clone(), src_artifact.clone());
+        }
+        let hash = node_hash(node, &input_hashes);
+        let ports = output_ports(node);
+        let cache_key = format!("{id}@{}", &hash[..16]);
+        let (node_outputs, elapsed_ns, cache_hit) =
+            if let Some(entry) = checkpoint.completed.get(&cache_key) {
+                resumed += 1;
+                let decoded: BTreeMap<String, String> = serde_json::from_str(&entry.artifact)
+                    .map_err(|_| NumericError::DimensionMismatch)?;
+                (decoded, entry.elapsed_ns, true)
+            } else {
+                let start = std::time::Instant::now();
+                let produced = if node.kind == "source" {
+                    let payload = node.payload.clone().unwrap_or_else(|| "null".to_string());
+                    BTreeMap::from([("out".to_string(), payload)])
+                } else {
+                    kernel(node, &input_artifacts)?
+                };
+                let elapsed = start.elapsed().as_nanos() as u64;
+                let serialized = serde_json::to_string(&produced)
+                    .map_err(|_| NumericError::DimensionMismatch)?;
+                checkpoint.completed.insert(
+                    cache_key,
+                    CacheEntry {
+                        hash: hash.clone(),
+                        artifact: serialized,
+                        elapsed_ns: elapsed,
+                    },
+                );
+                (produced, elapsed, false)
+            };
+        for port in &ports {
+            let key = format!("{id}:{port}");
+            let value = node_outputs
+                .get(port)
+                .or_else(|| node_outputs.get("out"))
+                .ok_or(NumericError::DimensionMismatch)?;
+            hashes.insert(key.clone(), hash.clone());
+            artifacts.insert(key, value.clone());
+        }
+        record.push_node(NodeRecord {
+            node: id.clone(),
+            kind: node.kind.clone(),
+            hash: hash.clone(),
+            backend: "rust".into(),
+            precision: "f64".into(),
+            threads: 1,
+            cache_hit,
+            elapsed_ns,
+        });
+        trace.push(NodeTrace {
+            node: id.clone(),
+            hash,
+            cache_hit,
+            elapsed_ns,
+        });
+    }
+    Ok(DagExecutionReport {
+        artifacts,
+        trace,
+        resumed,
+        checkpoint: checkpoint.clone(),
+        record: record.seal(),
+    })
 }
 
 pub fn save_checkpoint(path: &Path, checkpoint: &DagCheckpoint) -> Result<(), NumericError> {
@@ -300,6 +424,8 @@ mod tests {
                     kind: "const".into(),
                     params: serde_json::json!({"v": 2}),
                     inputs: vec![],
+                    outputs: vec![],
+                    payload: None,
                 },
                 DagNode {
                     id: "b".into(),
@@ -310,6 +436,8 @@ mod tests {
                         from_node: "a".into(),
                         from_port: "out".into(),
                     }],
+                    outputs: vec![],
+                    payload: None,
                 },
                 DagNode {
                     id: "c".into(),
@@ -320,6 +448,8 @@ mod tests {
                         from_node: "b".into(),
                         from_port: "out".into(),
                     }],
+                    outputs: vec![],
+                    payload: None,
                 },
             ],
             outputs: vec!["c".into()],
@@ -413,6 +543,8 @@ mod tests {
                 from_node: "c".into(),
                 from_port: "out".into(),
             }],
+            outputs: vec![],
+            payload: None,
         });
         assert_eq!(
             execute_dag(&failing, &mut cp, kernel),

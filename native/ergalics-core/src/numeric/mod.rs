@@ -8,11 +8,19 @@ pub mod cholesky;
 pub mod contract;
 pub mod dag;
 pub mod dense;
+pub mod dispatch;
 pub mod fft;
+pub mod formats;
 pub mod geometry;
+pub mod handles;
 pub mod io;
 pub mod kmeans;
+pub mod ops;
+#[cfg(feature = "parallel")]
+pub mod parallel;
+pub mod provenance;
 pub mod solvers;
+pub mod solvers_advanced;
 pub mod sparse;
 pub mod stats;
 pub mod store;
@@ -66,6 +74,7 @@ pub enum NumericError {
     NotPositiveDefinite,
     ZeroRightHandSide,
     MaxIterationsExceeded,
+    Cancelled,
 }
 
 impl core::fmt::Display for NumericError {
@@ -77,6 +86,7 @@ impl core::fmt::Display for NumericError {
             Self::NotPositiveDefinite => "matrix is not symmetric positive definite",
             Self::ZeroRightHandSide => "right-hand side is zero",
             Self::MaxIterationsExceeded => "solver did not converge within max_iter",
+            Self::Cancelled => "execution cancelled",
         };
         f.write_str(msg)
     }

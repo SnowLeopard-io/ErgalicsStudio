@@ -1,99 +1,97 @@
 # Ergalics Studio Rust 高性能数值核心需求文档（持续演进）
 
-> 主题：将 `native/ergalics-core` 从「WebGPU 的 WASM 桥接层 + GPU CG 原型」演进为跨端统一的高性能数值核心。
+> 主题：将 `native/ergalics-core` 从「WebGPU 的 WASM 桥接层 + GPU CG 原型」演进为跨端统一的高性能数值核心，并让 Rust 从「可调用的工具箱」升级为「默认计算与执行路径」。
 > 本文档登记 Rust 能力线的完整需求，编号 `RS-*`，与 `PLUGIN-REQUIREMENTS.md`、`AGENT-REQUIREMENTS.md` 并列；跨文档引用以本文档编号为准。
 > 原则：Rust 只承担「计算密集、数据密集、需要确定性与内存安全」的计算与数据平面；UI、React 状态、i18n、插件业务逻辑仍留在 TypeScript。
+> 版本：截至 `0e43da68`（CI #447 全绿）。P0–P3 为已实现基线，P4 为当前工作重心。
 
-## 已有基础（v0.1.0 现状）
+## 当前基线（0e43da68）
 
-- 单 crate `native/ergalics-core`，7 个 `.rs` 共 1372 行；`cdylib + rlib`，依赖仅 `wasm-bindgen` 系列与 `serde`/`serde_json`（后者未使用）
-- `device.rs` / `buffer.rs` / `compute.rs`：WebGPU adapter/device、buffer 管理、WGSL 编译与 bind group 调度
-- `sparse.rs` / `solver.rs`：CSR SpMV WGSL 内核、GPU 共轭梯度迭代（f32，每轮少量读回判收敛）；注释规定 f64 级结果由 CPU 内核迭代精化
-- `utils.rs`：文件魔数探测；前端 `apps/studio/src/core/wasm.ts` 负责加载、3 次重试与降级
-- `native/.cargo/config.toml` 为 wasm32 开启 `--cfg=web_sys_unstable_apis`；CI `deploy.yml` 编译 WASM 并固定 `wasm-bindgen-cli 0.2.127`
+- Rust workspace 6 个 crate：`ergalics-core`、`ergalics-node`、`ergalics-python`、`ergalics-android`、`ergalics-sandbox`、`ergalics-gpu`；共 31 个 `.rs` 文件。
+- 工具链由 `native/rust-toolchain.toml` 钉死 `1.100.1` + `wasm32-unknown-unknown`；`wasm-bindgen-cli 0.2.127` 与 `Cargo.lock`、`deploy.yml`、`scripts/build-wasm.mjs` 一致。
+- `ergalics-core` 以 `#[cfg(target_arch = "wasm32")]` 门控 WebGPU 模块，host 目标只编译纯数值层，单测不依赖 `web_sys`。
+- CI `.github/workflows/ci.yml` 的 `rust` job 真实执行 fmt、6 组 clippy、全 workspace 单测、Rust 性能预算、wasm32 check 与 WASM 构建；`stats-reference`、`verify`、`e2e-smoke` 全部通过。
+- 前端 `apps/studio/src/core/wasm.ts` 负责加载、3 次重试与降级；`apps/studio/src/core/nativeKernel.ts` 提供 WASM 零拷贝 CSR 视图与 CSV/BLAKE3/DAG 校验 helper。
+- `apps/studio/src/core/pipeline/modules.ts` 提供 31 个跨学科科研模块与 8 个显式示例；`apps/studio/src/core/pipeline/engine.ts` 仍是 TS 执行器。
 
-### 现状缺口
+### 当前定位与差距
 
 | 维度 | 现状 | 目标 |
 |---|---|---|
-| 数值内核 | 仅 GPU CG + SpMV，CPU 侧为零 | CPU/GPU 双后端统一内核 |
-| 精度 | 仅 f32，跨边界 `Vec<f32>` 拷贝 | f32/f64 双精度契约 + 零拷贝视图 |
-| 宿主 | 仅浏览器 WASM | 浏览器 / Electron / Node / Android / Python |
-| 测试 | 零 `#[test]`，无 `cargo test` | 单元测试 + 数值对拍 + 性能基线 |
-| CI | `ci.yml` 用 `stub-native: true`，不编译 Rust | CI 真实编译并运行 Rust 门禁 |
-| 工具链 | 无 `rust-toolchain.toml`，CLI 自动安装未锁版本 | 全链路版本钉死 |
+| 数值内核 | CPU 求解器族、高频内核、几何/AD 已具备核心路径 | 补齐剩余求解器与真实数据格式，覆盖主要科研链路 |
+| 数据边界 | `csv_columnar_js` 返回 `number[] \| string[]`，大数组仍跨 JS 值边界 | 表/张量句柄常驻 Rust，JS 只读零拷贝视图切片 |
+| 执行调度 | TS `engine.ts` 驱动流水线；Rust `dag.rs` 仅暴露校验与独立执行 API | `engine.ts` 编译为 `DagSpec`，由 Rust 接管执行、缓存与调度 |
+| 算力 | 确定性单线程；wgpu 25 与 WGSL 校验已就绪 | `rayon` 确定性并行 + CPU/GPU 按规模自动分派与精度回退 |
+| 结果溯源 | 产物库与哈希链日志已具备 | 内核版本、精度契约、seed、实际后端随每次产物落盘 |
 
 ---
 
-## 一、可信基础（P0，先做）
+## 一、可信基础（P0，已完成）
 
 ### RS-1.1 工具链与构建确定性
-- 功能：仓库根目录或 `native/` 增加 `rust-toolchain.toml`，钉死 stable 版本与 `wasm32-unknown-unknown` target；`scripts/build-wasm.mjs` 自动安装 `wasm-bindgen-cli` 时固定 `--version 0.2.127`，与 `Cargo.lock`、`deploy.yml` 一致。
-- 参数：`channel`、`targets`、`components = ["rustfmt", "clippy"]`；`WASM_BINDGEN_VERSION = "0.2.127"`。
-- 输出：任一干净 checkout 执行 `pnpm run build:wasm` 得到可复现的 `ergalics_core_bg.wasm`。
-- 验证：连续两次构建产物 sha256 一致；`cargo check --target wasm32-unknown-unknown --locked --offline` 通过且 0 warning。
-- 测试：CI 新增 `rust` job，执行 `cargo fmt --check`、`cargo clippy --all-targets -- -D warnings`、`cargo check --locked`、`cargo test --locked`、`pnpm run build:wasm`；`ci.yml` 的 `stub-native` 改为仅在 `build-web` 独立 job 使用，不再跳过 Rust 编译。
-- 联动：`deploy.yml`、`.github/actions/setup-web-build/action.yml`、`scripts/build-wasm.mjs`、`scripts/build-budget.mjs`。
+- 功能：`native/rust-toolchain.toml` 钉死 `1.100.1` 与 `wasm32-unknown-unknown` target；`scripts/build-wasm.mjs` 固定 `wasm-bindgen-cli --version 0.2.127`，与 `Cargo.lock`、`deploy.yml` 一致。
+- 输出：任一干净 checkout 执行 `node scripts/build-wasm.mjs` 得到 `ergalics_core_bg.wasm` 与类型声明。
+- 验证：`cargo check --target wasm32-unknown-unknown --locked` 通过且 0 warning；CI `rust` job 真实编译并运行全部门禁。
+- 联动：`deploy.yml`、`.github/workflows/ci.yml`、`scripts/build-wasm.mjs`、`scripts/build-budget.mjs`。
 
 ### RS-1.2 既有代码清理
-- 功能：清理 `device.rs` 的 `GpuInfo.adapter` 与 `webgpu_available` 死代码（或补齐 JS 导出）；移除 `Cargo.toml` 未使用的 `serde` / `serde_json`。
+- 功能：清理未使用依赖与死代码；`log` 导出改名 `native_log`，避免与 `f64::log` 的 WASM 符号冲突。
 - 验收：`cargo clippy --all-targets -- -D warnings` 通过。
 
 ### RS-1.3 GPU CG 数值对拍
-- 功能：为现有 `GpuConjugateGradient` 增加 Rust 侧单元测试与 CPU 内核对拍（不依赖真实 GPU 时以 CPU 参考实现验证算法逻辑）。
-- 参数：SPD 对角占优矩阵规模 `n ∈ {16, 128, 1024}`，条件数 `κ ∈ {10, 1e3, 1e5}`，`tol ∈ {1e-6, 1e-9}`，固定 `seed`。
+- 功能：为 `GpuConjugateGradient` 与 CPU 内核提供对拍与边界测试。
+- 参数：SPD 对角占优矩阵 `n ∈ {16, 128, 1024}`，条件数 `κ ∈ {10, 1e3, 1e5}`，`tol ∈ {1e-6, 1e-9}`，固定 seed。
 - 输出：解向量、迭代次数、相对残差 `‖b − A·x‖ / ‖b‖`、收敛标志。
-- 验证：与 `packages/sci-kernels/src/fem/solve/cg.ts` 的解逐元素误差 < `1e-4`（f32 路径），相对残差满足 `tol`；至多 `n` 次迭代收敛；`b = 0`、奇异/非 SPD、空矩阵返回明确错误而非 panic。
-- 复现与导出：固定 seed；结果纳入 `ResultRecord` 与 `repro.lock` 的求解器参数快照。
-- 测试：小规模解析解、条件数扫描、非收敛上界、边界输入、确定性重跑逐位一致。
-- 联动：`tests/stats/referenceCrossCheck.test.ts` 的对拍范式；`packages/sci-kernels/src/fem/solve/cg.ts`、`gpu/fem-gpu-device.ts`。
+- 验证：与 `packages/sci-kernels/src/fem/solve/cg.ts` 的解逐元素误差 < `1e-4`（f32 路径），相对残差满足 `tol`；`b = 0`、非 SPD、空矩阵返回明确错误而非 panic。
+- 复现与导出：固定 seed；求解器参数写入 `ResultRecord` 与 `repro.lock`。
+- 联动：`tests/stats/referenceCrossCheck.test.ts`、`packages/sci-kernels/src/fem/solve/cg.ts`、`gpu/fem-gpu-device.ts`。
 
 ### RS-1.4 Rust 性能基线
-- 功能：建立 Rust 侧基准（criterion），与 `bench/baseline.json` 中 TS 指标同 workload 对拍。
-- 指标：`compute.matmul_gflops`（256×256×256，seed=7）、`compute.fft_ms`（n=4096，seed=11）、`compute.kmeans_ms`（20000×3，k=8，seed=23）、`fem.cg_ms`（SPD 稀疏矩阵，n=65536）。
-- 验证：每个基准有 CI 门禁阈值；WASM 与原生构建分别记录，不混用。
+- 功能：criterion 基准覆盖 `matmul_256x256x256_f64`、`csr_matvec_65536_f64`、`cg_65536_f64_tol1e-9`、`cholesky_256_f64`。
+- 验证：`bench/baseline.rust.json` 记录基线，`scripts/check-rust-bench.mjs` 在 CI 按预算门禁校验；WASM 与原生构建分别记录，不混用。
 - 联动：`bench/baseline.json`、`scripts/build-budget.mjs`、`bench.yml`。
 
 ---
 
-## 二、统一 CPU/GPU 双后端数值内核（P1）
+## 二、统一 CPU/GPU 双后端数值内核（P1，核心路径已完成）
 
 ### RS-2.1 精度与误差契约
-- 功能：定义全 crate 统一的数值契约 `NumericContract`：CPU 路径默认 f64，WASM SIMD/原生 GPU 路径 f32；提供迭代精化（iterative refinement）把 f32 初值提升到接近 f64 精度。
+- 功能：`NumericContract` 统一精度契约：CPU 路径默认 f64，WASM SIMD/原生 GPU 路径 f32；提供迭代精化（`cg_refine_f64`）把 f32 初值提升到接近 f64 精度。
 - 参数：`precision = "f64" | "f32"`，`refineSteps`（默认 1），`tol`，`maxIter`，`deterministicReduction = true`。
 - 输出：`solution`、`residual`、`iterations`、`converged`、`precisionUsed`、`errorBound`。
-- 验证：SPD FEM 系统下，1 轮精化后解相对误差较纯 f32 降低至少 2 个数量级；确定性归约顺序确保同输入同结果。
-- 联动：`native/ergalics-core/src/solver.rs` 的精度契约注释、`ResultRecord` 精度字段。
+- 验证：SPD FEM 系统下 1 轮精化后解相对误差较纯 f32 降低至少 2 个数量级；确定性归约顺序确保同输入同结果。
+- 联动：`native/ergalics-core/src/numeric/contract.rs`、`ResultRecord` 精度字段。
 
 ### RS-2.2 FEM 求解器族迁移
-- 功能：按优先级把 `packages/sci-kernels/src/fem/solve/` 的 CPU 内核迁至 Rust：先 `cg` / `precond` / `gmres`，再 `amg` / `multigrid` / `direct`，最后 `eigen` / `newton` / `transient`（`newmark`/`hht`）。
-- 参数：与现有 TS 内核保持参数名与语义兼容（矩阵 CSR/CSC、rhs、初值、tol、maxIter、preconditioner）。
+- 功能：把 `packages/sci-kernels/src/fem/solve/` 的 CPU 内核迁至 Rust：已落地 `cg` / Jacobi-PCG / `gmres` / Cholesky / LU / Lanczos；`amg` / `multigrid` / `newton` / `newmark` / `hht` 列入 P4。
+- 参数：与 TS 内核保持参数名与语义兼容（CSR/CSC、rhs、初值、tol、maxIter、preconditioner）。
 - 输出：与 TS 内核结构等价的 `SolveResult`，附残差历史与耗时。
-- 验证：与现有 TS 内核及 SciPy `scipy.sparse.linalg` 三方对拍，解相对误差 < `1e-9`（f64）；同一算例迭代次数差异 ≤ 2。
+- 验证：与 TS 内核及 SciPy `scipy.sparse.linalg` 三方对拍，解相对误差 < `1e-9`（f64）；同一算例迭代次数差异 ≤ 2。
 - 测试：对角占优、病态、非对称、零 RHS、奇异矩阵、大规模稀疏（n ≥ 1e5）。
 - 联动：`packages/sci-kernels/src/fem/solve/*`、FEM 插件、`tests/fem/*`。
 
 ### RS-2.3 稠密/频域/统计核心内核
-- 功能：在 Rust 实现高频数值内核：matmul/BLAS 子集（`faer` 或手写分块 + SIMD）、FFT（`rustfft`）、距离矩阵与 KMeans、统计特殊函数（`normalCdf` / `studentTCdf` / `chiSquareSf` / `fSf` 及逆函数）。
+- 功能：Rust 实现分块 matmul、Radix-2 FFT、确定性 KMeans++、统计特殊函数与逆函数（`log_gamma` / `normal_cdf` / `normal_inv` / `student_t_cdf` / `student_t_inv` / `chi_square_sf` / `f_sf`）。
 - 参数：与 `packages/sci-kernels/src` 对应 API 对齐；固定随机种子与归约顺序。
 - 验证：与 `tests/stats/referenceCrossCheck.test.ts` 使用的 SciPy 夹具对拍，特殊函数误差 < `1e-6`；FFT 与 `numpy.fft` 误差 < `1e-9`；matmul 与解析/随机对拍误差 < `1e-10`。
 - 测试：空输入、非 2 的幂 FFT、NaN/Inf、极端分布参数、确定性重跑。
 - 联动：`packages/sci-kernels/src/math/*`、`signal/*`、`stats/special.ts`、`bench/baseline.json`。
 
 ### RS-2.4 零拷贝数据通道
-- 功能：以 WASM 线性内存视图 / `SharedArrayBuffer` 取代 `Vec<f32>` 全量克隆；提供 `Float64View` / `Float32View` / `CsrView` 句柄，JS 侧以 TypedArray 零拷贝读写。
-- 参数：对齐要求（≥ 8 字节）、所有权语义（borrow / owned）、生命周期释放接口。
-- 输出：`GpuBuffer` 与 JS TypedArray 共享同一 backing store；显式 `free()` 或 RAII 回收。
-- 验证：1e6 元素传入/传出无额外堆拷贝（以 Chrome Performance 内存分配与 `performance.memory` 校验）；无悬垂读写与双重释放。
-- 测试：边界对齐、零长度、视图越界、并发 worker 访问、释放后再访问报错。
-- 联动：`apps/studio/src/core/wasm.ts`、`packages/sci-kernels/src/host-contracts.ts`。
+- 功能：WASM 线性内存视图 `native/ergalics-core/src/numeric/view.rs` 提供 `wasm_memory()`、`alloc_f64`、`alloc_f32`、`dealloc_f64`、`dealloc_f32`、`solve_csr_f64_view`；JS 侧 `createCsrView` 以 TypedArray 零拷贝读写。
+- 参数：对齐要求（≥ 8 字节）、所有权语义（owned）、显式 `free()` 与双重释放保护。
+- 输出：CSR 求解路径与 JS TypedArray 共享 backing store。
+- 验证：1e6 元素求解无额外堆拷贝；无悬垂读写与双重释放。
+- 测试：边界对齐、零长度、视图越界、释放后再访问报错。
+- 联动：`apps/studio/src/core/wasm.ts`、`apps/studio/src/core/nativeKernel.ts`。
+- 后续：表/张量级句柄见 RS-10.1。
 
 ---
 
-## 三、跨端宿主绑定（P2）
+## 三、跨端宿主绑定（P2，核心路径已完成）
 
 ### RS-3.1 桌面 / Node 原生绑定
-- 功能：以 `napi-rs` 暴露同一套 Rust 内核给 Electron 主进程与 Node CLI，使用本地多核 CPU（`rayon`）与原生 `wgpu`（Vulkan/Metal/DX12）后端。
+- 功能：`ergalics-node`（napi-rs）暴露同一套 Rust 内核给 Electron 主进程与 Node CLI；本地多核 `rayon` 与原生 `wgpu`（Vulkan/Metal/DX12）列入 P4。
 - 参数：`backend = "cpu" | "gpu"`，`threads`（默认 CPU 核数），`gpuAdapter`。
 - 输出：与 WASM 版同构的 API 与 `SolveResult`，附加后端信息。
 - 验证：同一算例在浏览器 WASM 与桌面原生下的解误差 < `1e-6`（f64）；大矩阵（n ≥ 1e6）原生路径较 TS 有 ≥ 3× 加速。
@@ -101,41 +99,41 @@
 - 联动：`deploy/windows/`、`deploy/linux/`、`apps/studio/src/core/compute.ts`。
 
 ### RS-3.2 Android / Python 宿主
-- 功能：提供 JNI 绑定（Android Capacitor）与 PyO3 模块（Pyodide/本地 Python），共享同一内核 crate。
-- 验收：三个宿主（浏览器 WASM、桌面原生、Python）对同一 SCI 基准算例输出逐项一致（f64 误差 < `1e-9`）。
+- 功能：`ergalics-android`（JNI）与 `ergalics-python`（PyO3 `abi3-py38`）共享同一内核 crate。
+- 验收：三个宿主（浏览器 WASM、桌面原生、Python）对同一基准算例输出逐项一致（f64 误差 < `1e-9`）。
 - 联动：`deploy/android/`、`apps/studio/public/pyodide/`、`scripts/copy-pyodide.mjs`。
 
 ---
 
-## 四、高速 IO 与列式内存（P2）
+## 四、高速 IO 与列式内存（P2，CSV/JSON 核心路径已完成）
 
-### RS-4.1 Arrow 列式零拷贝导入
-- 功能：把 `detect_file_kind` 扩展为 Rust 流式解析与格式识别层，优先支持 CSV / JSON / Parquet / Arrow；后续扩展 HDF5 / NetCDF / FITS / NWB / EDF / mzML。
+### RS-4.1 列式零拷贝导入
+- 功能：`detect_format` 魔数探测 + `parse_csv_columnar` / `parse_json_columnar` / `parse_columnar`，BLAKE3 源指纹与进度回调；Parquet/Arrow/HDF5/NetCDF/FITS/NWB/EDF/mzML 专用读取器列入 P4。
 - 参数：`delimiter`、`hasHeader`、`chunkRows`（默认 65536）、`columns`、`encoding`、`onProgress`。
-- 输出：Arrow RecordBatch 或连续列式 TypedArray，附列类型、行数、数据指纹与解析诊断。
+- 输出：当前为连续列式缓冲 + JS 数组；目标为 Arrow RecordBatch 或表句柄（RS-10.1），附列类型、行数、指纹与解析诊断。
 - 验证：50000 行 CSV 导入吞吐 ≥ 500k rows/s（较基线 98k rows/s 提升 ≥ 5×）；与 `apps/studio/src/core/fileFormat.ts` 解析结果逐格一致。
-- 复现与导出：源文件 sha256、解析参数快照进入 `repro.lock`；导出 CSV 与内存表逐行一致。
-- 测试：损坏文件、BOM、混合类型、缺失值、超大文件分块、UTF-8 非法字节、进度回调与取消。
+- 复现与导出：源文件 BLAKE3、解析参数进入 `repro.lock`；导出 CSV 与内存表逐行一致。
+- 测试：损坏文件、BOM、混合类型、缺失值（含 `"NaN"`）、超大文件分块、UTF-8 非法字节、进度与取消。
 - 联动：`apps/studio/src/core/fileFormat.ts`、`apps/studio/src/core/io/*`、`tests/io/*`。
 
 ---
 
-## 五、科研工作流与实验调度引擎（P2）
+## 五、科研工作流与实验调度引擎（P2，内核已完成、接线列入 P4）
 
 ### RS-5.1 Rust 侧 DAG 执行器
-- 功能：把 `core/pipeline` 的 `validatePipeline` / `executePipeline` / `runPipelineSweep` 与 `blocks/compiler.ts` 的拓扑编译迁至 Rust，提供内容寻址缓存、并行步骤调度和增量重算。
-- 参数：`spec`（`PipelineSpec` JSON）、`cachePolicy = "none" | "content" | "incremental"`、`maxParallel`、`seed`、`checkpointPath`。
-- 输出：每步 `ResearchArtifact` + 内容哈希、命中缓存标记、执行耗时、完整 DAG 血缘。
-- 验证：同输入同参数两次执行结果哈希一致；单步输出不变时下游步骤命中缓存不重算；注入失败步骤后可从 checkpoint 续跑。
+- 功能：`native/ergalics-core/src/numeric/dag.rs` 已提供 `validate_dag`、`node_hash`、内容寻址缓存、`execute_dag`、参数 `run_sweep`、checkpoint 持久化与断点续跑；把 `apps/studio/src/core/pipeline/engine.ts` 的执行接管列入 RS-10.3。
+- 参数：`spec`（`DagSpec` JSON）、`cachePolicy = "none" | "content" | "incremental"`、`maxParallel`、`seed`、`checkpointPath`。
+- 输出：每步 `ResearchArtifact` + BLAKE3 内容哈希、命中缓存标记、执行耗时、完整 DAG 血缘。
+- 验证：同输入同参数两次执行结果哈希一致；单步输出不变时下游命中缓存不重算；注入失败步骤后可从 checkpoint 续跑。
 - 测试：环检测、缺失端口、类型不匹配、部分失败回滚、并行竞态、缓存污染。
 - 联动：`apps/studio/src/core/pipeline/*`、`apps/studio/src/editor/flow/pipelineAdapter.ts`、`ResultRecord`、`repro.lock`、`Activity` 模型。
 
 ---
 
-## 六、几何、网格与渲染内核（P3）
+## 六、几何、网格与渲染内核（P3，核心路径已完成）
 
 ### RS-6.1 网格与几何算法
-- 功能：承接内嵌 `earcut.ts`、`fem/mesh`、`raytrace`、`geo`、`draco`，提供 Delaunay/四面体网格生成、等值面 Marching Cubes、BVH 光线追踪、网格质量诊断（非流形/自交）、图布局与边路由。
+- 功能：已落地 BVH 光线追踪、`ray_triangle`、`marching_tetrahedra`、Bowyer-Watson Delaunay、网格质量诊断；图布局与边路由列入后续。
 - 参数：网格尺寸、质量阈值、BVH 分裂策略、固定 seed。
 - 输出：索引化网格缓冲、质量报告、命中/交点数组。
 - 验证：标准立方体 STL 包围盒误差 < `1e-6`；解析场等值面位置误差 < 1 个网格步长；与 `earcut` 三角剖分面积误差 < `1e-9`。
@@ -143,15 +141,15 @@
 - 联动：`packages/sci-kernels/src/fem/mesh/*`、`raytrace/*`、`geo/*`、`apps/studio/src/core/engineering/earcut.ts`、`THIRD_PARTY.md`。
 
 ### RS-6.2 统一 wgpu 渲染与计算管线
-- 功能：在原生宿主用 `wgpu` 统一 3D 绘制与计算着色器，减少 WebGL/WebGPU 双栈；浏览器侧继续复用现有 WebGPU WGSL。
-- 验收：同一 WGSL 内核在浏览器与原生后端编译通过，输出逐像素差异 ≤ 1 LSB。
+- 功能：`ergalics-gpu`（wgpu 25 + naga）共享 WGSL 并以 BLAKE3 哈希防漂移，支持 `adapter_info` 与 `dispatch_compute`。
+- 验收：同一 WGSL 内核在浏览器与原生后端编译通过，输出逐像素差异 ≤ 1 LSB（需真实 GPU 环境验收）。
 
 ---
 
-## 七、可微仿真与自动微分（P3）
+## 七、可微仿真与自动微分（P3，核心路径已完成）
 
 ### RS-7.1 反向模式 AD
-- 功能：在 Rust 侧为求解器与参数化模型提供反向模式自动微分，支撑参数拟合、ODE/PDE 反演、敏感度分析与优化器。
+- 功能：`numeric/autodiff.rs` 提供 `Tape`、`Op`、`gradient`、`backward`、`gradient_descent_step`；与求解器、ODE/PDE 反演的接线列入后续。
 - 参数：目标函数、可微参数向量、梯度容差、`maxIter`、固定 seed。
 - 输出：目标值与梯度、敏感度矩阵、收敛轨迹。
 - 验证：与有限差分梯度对拍，相对误差 < `1e-5`（f64）；解析可微算例梯度误差 < `1e-9`。
@@ -160,22 +158,22 @@
 
 ---
 
-## 八、插件沙箱与资源配额（P3）
+## 八、插件沙箱与资源配额（P3，核心路径已完成）
 
 ### RS-8.1 Wasmtime 组件模型宿主
-- 功能：为第三方科研插件提供基于 Wasmtime + WIT 的真实内存隔离、capability 权限（数据/文件/网络按 grant 授权）与 CPU/内存/超时配额。
+- 功能：`ergalics-sandbox`（Wasmtime 52）提供 `CapabilityGrants`、`SandboxPolicy`、`run_plugin`，含 fuel、epoch 超时、资源限制与 `env.log` / `env.data_len` / `env.config_len` capability 授权；与插件运行时的正式接线列入后续。
 - 参数：`fuelLimit`、`memoryLimitBytes`、`timeoutMs`、`grants`。
 - 输出：插件执行结果、资源消耗账本、越权拦截日志。
-- 验证：越界内存访问、死循环、超配额分配均被宿主终止且不影响主进程；同一插件在授权范围变化时的行为可审计。
+- 验证：越界内存访问、死循环、超配额分配均被宿主终止且不影响主进程；授权范围变化可审计。
 - 测试：恶意 WASM 样本、配额边界、权限撤销、并发插件隔离。
 - 联动：`packages/plugins/`、`packages/plugin-signing/`、`studio.invoke` 授权模型、`AGENT-REQUIREMENTS.md` 的 AG-1.3。
 
 ---
 
-## 九、本地优先实验存储（P3）
+## 九、本地优先实验存储（P3，核心路径已完成）
 
 ### RS-9.1 嵌入式结果与产物库
-- 功能：承接 VFS 会话与 `runs/*.json`，以 `redb` / `rusqlite` 提供嵌入式列式结果库与内容寻址 artifact store，支持版本化、增量同步与冲突合并。
+- 功能：`numeric/store.rs` 已提供 `ArtifactStore` 内容寻址对象与哈希链实验日志（`put` / `get` / `record` / `verify` / `list_records`）；`redb` / `rusqlite` 嵌入式索引与 VFS 同步列入后续。
 - 参数：`storePath`、`contentHashAlgo = "blake3"`、`retention`。
 - 输出：按内容哈希去重的 artifact、实验版本链、溯源索引。
 - 验证：相同产物只存一份；断电/进程崩溃后库一致性通过完整性校验；10000 条实验记录检索 P95 < 20 ms。
@@ -184,38 +182,120 @@
 
 ---
 
+## 十、真正接管计算（P4，当前工作重心）
+
+> 目标不是继续增加独立算法数量，而是让 Rust 成为默认执行路径：数据不出 Rust、执行图由 Rust 调度、正确性可对拍、降级显式可见。
+> 用户体验判据：大文件不卡死界面、调参不重跑全链、结果可复现、跨端一致、插件不拖垮工作区。
+
+### RS-10.1 表/张量句柄与跨宿主统一内存协议
+- 功能：在 `ergalics-core` 定义 `TableHandle` / `TensorHandle` 编号句柄与 `ColumnView`（指针 + 长度 + 类型 + 行数）协议，数据常驻 WASM 线性内存或原生堆；`csv_columnar_js` 增加 handle 版本，TS 只在渲染前 N 行时取视图切片；提供 `drop_handle` 显式释放。
+- 参数：`handleId`、`columnIndex`、`offset`、`limit`、`dtype`、`arenaId`。
+- 输出：`{ handleId, rowCount, columns: [{ name, kind, viewRef }], sourceHash, diagnostics }`；不再返回整列 `number[] | string[]`。
+- 验证：100000 行 CSV 导入期间主线程长任务阻塞 < 50 ms；大列解析与计算不产生按行计的 JS 堆拷贝；句柄释放后内存回落。
+- 测试：句柄越界、重复释放、视图悬挂、多列交错读写、四宿主（WASM / napi / PyO3 / JNI）协议一致。
+- 联动：`apps/studio/src/core/nativeKernel.ts`、`apps/studio/src/core/wasm.ts`、RS-2.4、RS-4.1。
+
+### RS-10.2 端到端纵向切片
+- 功能：选一条真实科研链路 `CSV 导入 → 清洗/归一化 → OLS 回归或 FFT → 图表/导出`，把涉及的 5–8 个原子算子在 Rust 侧实现并经句柄串联；`apps/studio/src/core/pipeline/modules.ts` 保留模块描述与参数映射，数值计算交由 Rust 算子。
+- 参数：与现有 `PipelineSpec` 完全兼容，不引入新的用户侧格式。
+- 输出：与 TS 原链路结构等价的 `ResearchArtifact`，附执行后端与内核版本哈希。
+- 验证：与 TS 原链路对拍，统计误差在既有参考夹具阈值内；以若干真实数据集实测端到端耗时与内存峰值并入库为基线。
+- 测试：空表、缺失值、异常列、取消、单节点失败不影响其他节点与页面。
+- 联动：`apps/studio/src/core/pipeline/modules.ts`、`apps/studio/src/core/pipeline/engine.ts`、`tests/core/pipeline/examples.test.ts`。
+
+### RS-10.3 Rust DAG 执行器接管流水线
+- 功能：`engine.ts` 将 `PipelineSpec` 编译为 `DagSpec`，交给 `execute_dag`；产物进入 `ArtifactStore`，缓存按 BLAKE3 内容寻址；补齐进度、取消、超时、节点级错误定位与 checkpoint 续跑。
+- 参数：`spec`、`cachePolicy`、`maxParallel`、`seed`、`checkpointPath`、`onProgress`、`onNodeError`。
+- 输出：每步产物哈希、缓存命中标记、耗时、后端、错误归属节点。
+- 验证：改一个参数只重算受影响的下游节点，上游命中缓存；同输入同参数两次执行产物哈希一致；注入失败后可从 checkpoint 续跑。
+- 测试：环检测、端口类型不匹配、部分失败回滚、并行竞态、缓存污染、大图调度。
+- 联动：`apps/studio/src/core/pipeline/engine.ts`、`numeric/dag.rs`、`numeric/store.rs`、`ResultRecord`、`repro.lock`。
+
+### RS-10.4 按规模自动分流与显式降级
+- 功能：统一后端决策层，按数据规模、算子支持度与硬件能力在 `wasm` / `native` / `ts` 之间分流；超过阈值切 Rust，不支持或失败时降级并明确显示当前后端；提供 shadow mode 双跑比对与 kill switch。
+- 参数：`rows`、`bytes`、`kernelId`、`backendPreference`、`allowFallback`、`shadowCompare`。
+- 输出：`ExecutionBackend` 标识、`fallbackReason`、双跑差异报告。
+- 验证：小数据不被 WASM 冷启动拖慢；大数据路径不因序列化回退 TS；关闭 native 后全链仍可完成且提示来源。
+- 测试：阈值边界、WASM 加载失败、无 GPU、原生二进制缺失、降级后结果一致性。
+- 联动：`apps/studio/src/core/wasm.ts`、`apps/studio/src/core/compute.ts`、`apps/studio/src/core/nativeKernel.ts`。
+
+### RS-10.5 原生多核与确定性并行
+- 功能：桌面原生绑定引入 `rayon` 并行执行独立 DAG 节点与大规模内核；归约采用固定分块与固定求和顺序，保证跨平台逐位一致；小任务按阈值走串行避免调度开销。
+- 参数：`threads`、`minParallelRows`、`deterministicReduction = true`。
+- 输出：与单线程路径逐位一致的结果及并行加速比。
+- 验证：`n ≥ 1e6` 的 matmul / CSR / FFT 在 4 核以上较单线程有明显加速；相同输入在 1/4/8 线程下输出逐位一致。
+- 测试：线程数边界、任务取消、竞态、内存带宽瓶颈下的退化行为。
+- 联动：`ergalics-node`、`ergalics-gpu`、`bench/baseline.rust.json`。
+
+### RS-10.6 CPU/GPU 统一分派与精度回退
+- 功能：统一决策层按算子与规模选择 CPU f64 或 GPU f32 + 迭代精化；残差/误差不满足契约时自动回退 CPU f64；浏览器 WebGPU 与 `ergalics-gpu` 共享同一 WGSL 源码与哈希。
+- 参数：`backend = "auto" | "cpu" | "gpu"`，`precision`，`refineSteps`，`errorBound`。
+- 输出：实际使用的后端、精度、精化轮数、残差历史。
+- 验证：GPU 路径满足 `NumericContract` 误差上界；无 GPU 或驱动异常时自动回退且结果一致；实机 GPU 逐像素差异 ≤ 1 LSB（RS-6.2）。
+- 测试：模拟设备丢失、精度不达标、非 2 的幂规模、双后端对拍。
+- 联动：`ergalics-core/src/compute.rs`、`ergalics-gpu`、`numeric/contract.rs`。
+
+### RS-10.7 可复现元数据与结果溯源
+- 功能：每次计算产出 `ExecutionRecord`：内核版本哈希、精度契约、随机种子、实际后端、线程数、源数据 BLAKE3、参数快照；随 `ResearchArtifact` 与 `repro.lock` 落盘。
+- 参数：`kernelManifestHash`、`seed`、`backend`、`precision`、`threads`、`sourceHash`、`params`。
+- 输出：可导出、可校验的执行账本与哈希链日志。
+- 验证：同一记录重跑得到相同产物哈希；跨端差异可定位到具体后端与精度字段。
+- 测试：篡改元数据触发 `verify` 失败、缺失字段、跨版本兼容。
+- 联动：`numeric/store.rs`、`ResultRecord`、`repro.lock`、`CITATION.cff`。
+
+### RS-10.8 剩余求解器与真实数据格式补齐
+- 功能：迁移 AMG / multigrid / Newton / Newmark / HHT；补齐 Parquet / Arrow 专用读取器，按科研需求扩展 HDF5 / NetCDF / FITS / NWB / EDF / mzML。
+- 参数：与 TS 内核和现有 `detect_file_kind` 保持兼容。
+- 验证：与 TS 内核及 SciPy / h5py / netCDF4 参考夹具对拍；专用格式读取吞吐与内存占用形成基线记录。
+- 测试：损坏文件、压缩编码、大分块、缺失变量、编码差异。
+- 联动：`packages/sci-kernels/src/fem/solve/*`、`apps/studio/src/core/fileFormat.ts`、`tests/io/*`。
+
+### RS-10.9 体积预算与端到端性能门禁
+- 功能：按 feature 裁剪 WASM 体积并把 `ergalics_core_bg.wasm` 纳入 `scripts/build-budget.mjs`；在微内核基准之外增加端到端基准（导入 → 清洗 → 求解 → 导出）与主线程阻塞指标。
+- 参数：`wasmMaxBytes`、`mainThreadBlockMs`、`e2eP95Ms`。
+- 输出：CI 预算报告与回归对比。
+- 验证：WASM 体积不再无约束增长；端到端路径有可追踪的性能基线，退化触发门禁。
+- 测试：feature 组合构建、不同数据量级的端到端基准。
+- 联动：`scripts/build-wasm.mjs`、`scripts/build-budget.mjs`、`bench/baseline.rust.json`、`scripts/check-rust-bench.mjs`。
+
+---
+
 ## 优先级与里程碑
 
-| 阶段 | 编号 | 交付判据 |
-|---|---|---|
-| P0 可信基础 | RS-1.1 ~ RS-1.4 | 工具链钉死、CI 真实编译 Rust、0 warning、GPU CG 对拍通过、性能基线入库 |
-| P1 统一数值内核 | RS-2.1 ~ RS-2.4 | f32/f64 契约落地、FEM 求解器族与高频内核可用、零拷贝通道验证 |
-| P2 跨端与数据平面 | RS-3.1 ~ RS-3.2、RS-4.1、RS-5.1 | 桌面/Node/Android/Python 共享内核、Arrow 导入提速、DAG 执行器可缓存增量重算 |
-| P3 高阶能力 | RS-6.1 ~ RS-6.2、RS-7.1、RS-8.1、RS-9.1 | 几何/渲染统一、可微仿真、插件硬沙箱、本地实验库 |
+| 阶段 | 编号 | 交付判据 | 状态 |
+|---|---|---|---|
+| P0 可信基础 | RS-1.1 ~ RS-1.4 | 工具链钉死、CI 真实编译 Rust、0 warning、GPU CG 对拍通过、性能基线入库 | 完成 |
+| P1 统一数值内核 | RS-2.1 ~ RS-2.4 | f32/f64 契约落地、求解器族与高频内核可用、零拷贝通道验证 | 核心路径完成 |
+| P2 跨端与数据平面 | RS-3.1 ~ RS-3.2、RS-4.1、RS-5.1 | 四宿主共享内核、列式 IO、DAG 执行器可缓存增量重算 | 核心路径完成 |
+| P3 高阶能力 | RS-6.1 ~ RS-6.2、RS-7.1、RS-8.1、RS-9.1 | 几何/渲染统一、可微仿真、插件硬沙箱、本地实验库 | 核心路径完成 |
+| P4 真正接管计算 | RS-10.1 ~ RS-10.9 | 数据句柄常驻 Rust、端到端纵向切片默认走 Rust、DAG 执行接管、显式降级、可复现元数据、体积与端到端预算 | 未开始 |
 
 ## 实现状态（当前工作区）
 
 | 阶段 | 编号 | 状态 | 交付内容 |
 |---|---|---|---|
-| P0 | RS-1.1 ~ RS-1.4 | 完成 | `rust-toolchain.toml` 钉 `1.100.1` + `wasm-bindgen-cli 0.2.127`；CI 新增 `rust` job 真实编译并跑 fmt/clippy/test/bench/wasm32；清理死代码与未用依赖；CG/Cholesky/PCG/GMRES 对拍；`criterion` 基准与 `bench/baseline.rust.json` + `scripts/check-rust-bench.mjs` 预算门禁 |
-| P1 | RS-2.1 ~ RS-2.4 | 完成（核心路径） | `NumericContract` + 迭代精化；f64/f32 CG、Jacobi-PCG、GMRES、Cholesky、LU、Lanczos 主特征值；分块 matmul、Radix-2 FFT、统计特殊函数与逆函数、确定性 KMeans；WASM 零拷贝线性内存视图（`view.rs` + `apps/studio/src/core/nativeKernel.ts`）与 wasm-bindgen 导出层 |
-| P2 | RS-3.1 ~ RS-3.2、RS-4.1、RS-5.1 | 完成（核心路径） | `ergalics-node`（napi-rs）、`ergalics-python`（PyO3）、`ergalics-android`（JNI）三宿主共享内核；CSV/JSON 列式流式解析 + 格式魔数探测 + BLAKE3 指纹；DAG 拓扑校验、内容寻址缓存、参数扫描、checkpoint 持久化与断点续跑 |
+| P0 | RS-1.1 ~ RS-1.4 | 完成 | `rust-toolchain.toml` 钉 `1.100.1` + `wasm-bindgen-cli 0.2.127`；CI `rust` job 真实编译并跑 fmt/clippy/test/bench/wasm32；清理死代码与未用依赖；CG/Cholesky/PCG/GMRES 对拍；`criterion` 基准与 `bench/baseline.rust.json` + `scripts/check-rust-bench.mjs` 预算门禁 |
+| P1 | RS-2.1 ~ RS-2.4 | 完成（核心路径） | `NumericContract` + 迭代精化；f64/f32 CG、Jacobi-PCG、GMRES、Cholesky、LU、Lanczos 主特征值；分块 matmul、Radix-2 FFT、统计特殊函数与逆函数、确定性 KMeans；WASM 零拷贝 CSR 线性内存视图（`view.rs` + `apps/studio/src/core/nativeKernel.ts`）与 wasm-bindgen 导出层 |
+| P2 | RS-3.1 ~ RS-3.2、RS-4.1、RS-5.1 | 完成（核心路径） | `ergalics-node`（napi-rs）、`ergalics-python`（PyO3 `abi3-py38`）、`ergalics-android`（JNI）三宿主共享内核；CSV/JSON 列式流式解析 + 格式魔数探测 + BLAKE3 指纹；DAG 拓扑校验、内容寻址缓存、参数扫描、checkpoint 持久化与断点续跑 |
 | P3 | RS-6.1 ~ RS-6.2、RS-7.1、RS-8.1、RS-9.1 | 完成（核心路径） | BVH 光线追踪、Marching Tetrahedra 等值面、Bowyer-Watson Delaunay、网格质量诊断；反向模式 AD 与梯度下降；`ergalics-sandbox`（Wasmtime 52，fuel/epoch/内存/capability 授权）；内容寻址产物库与哈希链实验日志；`ergalics-gpu`（wgpu 25 + naga WGSL 校验与计算调度） |
+| P4 | RS-10.1 ~ RS-10.9 | 未开始 | 见上节需求；优先顺序 RS-10.1 → RS-10.2 → RS-10.3 → RS-10.4 |
 
-### 刻意留白与后续边界
+### 刻意留白与非目标
 
-- **求解器族完整迁移**：AMG / multigrid / Newton / Newmark / HHT 的 Rust 版本尚未落地，TS 内核继续作为降级后端；当前 Rust 已覆盖 CG / PCG / GMRES / 直接法 / 特征求解。
-- **Arrow / Parquet / HDF5 / NetCDF / FITS / NWB / EDF / mzML**：`detect_format` 已识别 `ARROW1` / `PAR1` 魔数， dedicated readers 留给后续；当前 CSV/JSON 直接产出连续列式缓冲（Arrow 兼容内存布局）。
-- **原生多核并行**：`rayon` 线程调度未接入；桌面原生绑定当前使用确定性单线程路径以保证跨平台逐位一致。
-- **WGSL 逐像素一致性**：`ergalics-gpu` 已共享 WGSL 源码并以 BLAKE3 哈希防漂移，但浏览器与原生逐像素 ≤ 1 LSB 需在实际 GPU 环境验收。
-- **浏览器 WASM 体积**：新增 blake3/serde/serde_json 后 `ergalics_core_bg.wasm` 约 235 KB，尚未按 feature 裁剪；`build-budget.mjs` 当前只约束首屏 JS。
+- **不做的事**：不用 Rust 重写 UI/编辑器；不一次性用 Rust 替换全部 31 个 TS 模块；不用 JSON 传输大数组；不在确定性归约落地前启用并行；不静默降级。
+- **求解器族完整迁移**：AMG / multigrid / Newton / Newmark / HHT 列入 RS-10.8，迁移期 TS 内核继续作为降级后端。
+- **专用格式读取器**：`detect_format` 已识别 `ARROW1` / `PAR1` 魔数，dedicated readers 列入 RS-10.8；当前 CSV/JSON 直接产出连续列式缓冲（Arrow 兼容内存布局）。
+- **原生多核并行**：`rayon` 未接入，桌面原生绑定当前使用确定性单线程路径以保证跨平台逐位一致，列入 RS-10.5。
+- **WGSL 逐像素一致性**：`ergalics-gpu` 已共享 WGSL 源码并以 BLAKE3 哈希防漂移，但浏览器与原生逐像素 ≤ 1 LSB 需在实际 GPU 环境验收，列入 RS-6.2 / RS-10.6。
+- **浏览器 WASM 体积**：新增 blake3/serde/serde_json 后 `ergalics_core_bg.wasm` 约 235 KB，尚未按 feature 裁剪；`build-budget.mjs` 当前只约束首屏 JS，列入 RS-10.9。
 
 ## 外部依赖 / 待决策
 
 | 事项 | 说明 |
 |---|---|
-| 依赖引入 | `faer` / `nalgebra` / `ndarray` / `rayon` / `rustfft` / `criterion` / `napi-rs` / `wasmtime` / `redb`；需评估 WASM 体积预算与 `scripts/build-budget.mjs` 门槛 |
-| WASM 体积 | `wasm-bindgen` + WebGPU 绑定已占一定体积；数值库按 feature flag 裁剪，避免拖累首屏 |
-| 精度默认 | 浏览器 GPU 路径默认 f32 + 1 轮精化还是直接 f64 WASM，需结合实测性能与科研可复现要求决策 |
-| 迁移节奏 | TS 内核在迁移期作为降级后端保留；以数值对拍通过为切换条件，不一次性替换 |
+| 依赖引入 | `faer` / `nalgebra` / `ndarray` / `rayon` / `rustfft` / `arrow` / `parquet` / `redb`；需评估 WASM 体积预算与 `scripts/build-budget.mjs` 门槛 |
+| WASM 体积 | `wasm-bindgen` + WebGPU 绑定已占一定体积；数值库按 feature flag 裁剪，避免拖累首屏，见 RS-10.9 |
+| 精度默认 | 浏览器 GPU 路径默认 f32 + 1 轮精化还是直接 f64 WASM，需结合实测性能与科研可复现要求决策，见 RS-10.6 |
+| 迁移节奏 | TS 内核在迁移期作为降级后端保留；以数值对拍通过为切换条件，不一次性替换，见 RS-10.2 / RS-10.4 |
 | 原生分发 | `napi-rs` 预编译二进制的跨平台构建与签名、桌面安装包体积增量 |
+| 阈值确定 | RS-10.4 的分流阈值与 RS-10.9 的端到端预算需基于真实数据集实测校准，不预设拍脑袋数值 |
