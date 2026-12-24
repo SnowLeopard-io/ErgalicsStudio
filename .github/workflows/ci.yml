@@ -37,8 +37,16 @@ jobs:
         run: cargo fmt --all -- --check
         working-directory: native
 
-      - name: Clippy (host, all crates incl. tests & benches)
-        run: cargo clippy --workspace --all-targets --locked -- -D warnings
+      - name: Clippy (core host, incl. tests & benches)
+        run: cargo clippy -p ergalics-core --all-targets --locked -- -D warnings
+        working-directory: native
+
+      - name: Clippy (host bindings)
+        run: cargo clippy -p ergalics-node -p ergalics-python -p ergalics-android --all-targets --locked -- -D warnings
+        working-directory: native
+
+      - name: Clippy (sandbox & gpu)
+        run: cargo clippy -p ergalics-sandbox -p ergalics-gpu --all-targets --locked -- -D warnings
         working-directory: native
 
       - name: Clippy (wasm32 core lib)
