@@ -74,7 +74,7 @@ jobs:
         working-directory: native
 
       - name: Build WASM core
-        run: pnpm run build:wasm
+        run: node scripts/build-wasm.mjs
 
   verify:
     runs-on: ubuntu-latest
