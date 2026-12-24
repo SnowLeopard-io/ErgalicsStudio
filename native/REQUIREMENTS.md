@@ -193,6 +193,23 @@
 | P2 跨端与数据平面 | RS-3.1 ~ RS-3.2、RS-4.1、RS-5.1 | 桌面/Node/Android/Python 共享内核、Arrow 导入提速、DAG 执行器可缓存增量重算 |
 | P3 高阶能力 | RS-6.1 ~ RS-6.2、RS-7.1、RS-8.1、RS-9.1 | 几何/渲染统一、可微仿真、插件硬沙箱、本地实验库 |
 
+## 实现状态（当前工作区）
+
+| 阶段 | 编号 | 状态 | 交付内容 |
+|---|---|---|---|
+| P0 | RS-1.1 ~ RS-1.4 | 完成 | `rust-toolchain.toml` 钉 `1.100.1` + `wasm-bindgen-cli 0.2.127`；CI 新增 `rust` job 真实编译并跑 fmt/clippy/test/bench/wasm32；清理死代码与未用依赖；CG/Cholesky/PCG/GMRES 对拍；`criterion` 基准与 `bench/baseline.rust.json` + `scripts/check-rust-bench.mjs` 预算门禁 |
+| P1 | RS-2.1 ~ RS-2.4 | 完成（核心路径） | `NumericContract` + 迭代精化；f64/f32 CG、Jacobi-PCG、GMRES、Cholesky、LU、Lanczos 主特征值；分块 matmul、Radix-2 FFT、统计特殊函数与逆函数、确定性 KMeans；WASM 零拷贝线性内存视图（`view.rs` + `apps/studio/src/core/nativeKernel.ts`）与 wasm-bindgen 导出层 |
+| P2 | RS-3.1 ~ RS-3.2、RS-4.1、RS-5.1 | 完成（核心路径） | `ergalics-node`（napi-rs）、`ergalics-python`（PyO3）、`ergalics-android`（JNI）三宿主共享内核；CSV/JSON 列式流式解析 + 格式魔数探测 + BLAKE3 指纹；DAG 拓扑校验、内容寻址缓存、参数扫描、checkpoint 持久化与断点续跑 |
+| P3 | RS-6.1 ~ RS-6.2、RS-7.1、RS-8.1、RS-9.1 | 完成（核心路径） | BVH 光线追踪、Marching Tetrahedra 等值面、Bowyer-Watson Delaunay、网格质量诊断；反向模式 AD 与梯度下降；`ergalics-sandbox`（Wasmtime 52，fuel/epoch/内存/capability 授权）；内容寻址产物库与哈希链实验日志；`ergalics-gpu`（wgpu 25 + naga WGSL 校验与计算调度） |
+
+### 刻意留白与后续边界
+
+- **求解器族完整迁移**：AMG / multigrid / Newton / Newmark / HHT 的 Rust 版本尚未落地，TS 内核继续作为降级后端；当前 Rust 已覆盖 CG / PCG / GMRES / 直接法 / 特征求解。
+- **Arrow / Parquet / HDF5 / NetCDF / FITS / NWB / EDF / mzML**：`detect_format` 已识别 `ARROW1` / `PAR1` 魔数， dedicated readers 留给后续；当前 CSV/JSON 直接产出连续列式缓冲（Arrow 兼容内存布局）。
+- **原生多核并行**：`rayon` 线程调度未接入；桌面原生绑定当前使用确定性单线程路径以保证跨平台逐位一致。
+- **WGSL 逐像素一致性**：`ergalics-gpu` 已共享 WGSL 源码并以 BLAKE3 哈希防漂移，但浏览器与原生逐像素 ≤ 1 LSB 需在实际 GPU 环境验收。
+- **浏览器 WASM 体积**：新增 blake3/serde/serde_json 后 `ergalics_core_bg.wasm` 约 235 KB，尚未按 feature 裁剪；`build-budget.mjs` 当前只约束首屏 JS。
+
 ## 外部依赖 / 待决策
 
 | 事项 | 说明 |
