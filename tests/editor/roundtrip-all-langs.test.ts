@@ -57,7 +57,9 @@ async function run(text: string, lang: CodegenLang) {
 
 describe('cross-language round-trip (every start x every middle)', () => {
   const samples: [string, string][] = [
-    ...CODE_SAMPLES.map((s) => [`sample:${s.id}`, s.python] as [string, string]),
+    ...CODE_SAMPLES.filter((s) => s.language === 'python').map(
+      (s) => [`sample:${s.id}`, s.source] as [string, string],
+    ),
     ...readdirSync('examples/code')
       .filter((f) => f.endsWith('.py'))
       .map((f) => [`file:${f}`, readFileSync(`examples/code/${f}`, 'utf8')] as [string, string]),

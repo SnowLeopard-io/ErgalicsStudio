@@ -34,8 +34,10 @@ import {
 } from '@/editor/block/samples';
 import {
   CODE_SAMPLES,
+  CODE_SAMPLE_LANGUAGES,
   codeSampleName,
   codeSampleDescription,
+  type CodeSampleLanguage,
 } from '@/editor/code/samples';
 import { parseCodeToIR } from '@/editor/code/parse';
 import { logger } from '@ergalics/plugin-sdk';
@@ -196,9 +198,9 @@ export function DataDialog({ open, onClose }: DataDialogProps) {
     // Parse the sample text into the IR hub so switching languages later can
     // actually translate it (an empty IR would make every switch silently
     // keep the current text). The editor shows the sample text on activation.
-    const { program } = parseCodeToIR(sample.python, 'python');
-    const sid = useEditorStore.getState().createSession('code', 'python').id;
-    useEditorStore.getState().updateSessionIR(sid, program, sample.python);
+    const { program } = parseCodeToIR(sample.source, sample.language);
+    const sid = useEditorStore.getState().createSession('code', sample.language).id;
+    useEditorStore.getState().updateSessionIR(sid, program, sample.source);
     // Drop the previous run's results so a second sample never shows the
     // first one's output before the user re-runs.
     useEditorStore.getState().resetRunOutputs();
@@ -206,6 +208,15 @@ export function DataDialog({ open, onClose }: DataDialogProps) {
     notify('success', t('workbench.example.pipeline_loaded', { name: codeSampleName(sample, locale) }));
     onClose();
   };
+
+  // Bucket code samples by language for the left-hand selector (same layout
+  // as the datasets tab's discipline list).
+  const codeSamplesByLang = useMemo(() => {
+    const map: Record<CodeSampleLanguage, typeof CODE_SAMPLES> = { python: [], r: [], js: [] };
+    for (const s of CODE_SAMPLES) map[s.language].push(s);
+    return map;
+  }, []);
+  const [activeCodeLang, setActiveCodeLang] = useState<CodeSampleLanguage>('python');
 
   // Bucket the samples into the left-nav categories above. Empty categories
   // are dropped, and the selection defaults to the first visible one.
@@ -389,26 +400,45 @@ export function DataDialog({ open, onClose }: DataDialogProps) {
             ))}
           </div>
         ) : (
-          <div className="plugin-list-pane">
-            {CODE_SAMPLES.map((sample) => (
-              <div key={sample.id} className="plugin-card">
-                <div className="plugin-card-main">
-                  <span className="plugin-icon">▣</span>
-                  <div className="plugin-card-info">
-                    <div className="plugin-card-title">{codeSampleName(sample, locale)}</div>
-                    <div className="plugin-card-meta">{codeSampleDescription(sample, locale)}</div>
+          <div className="example-layout">
+            <div className="example-cat-list">
+              {CODE_SAMPLE_LANGUAGES.map((lang) => (
+                <Button unstyled
+                  key={lang.id}
+                  className={`example-cat${activeCodeLang === lang.id ? ' is-active' : ''}`}
+                  data-example-lang={lang.id}
+                  onClick={() => setActiveCodeLang(lang.id)}
+                >
+                  <span className="example-cat-name">{t(lang.i18nKey)}</span>
+                  <span className="example-cat-count">{codeSamplesByLang[lang.id].length}</span>
+                </Button>
+              ))}
+            </div>
+            <div className="plugin-list-pane example-list-pane stagger">
+              {codeSamplesByLang[activeCodeLang].map((sample) => (
+                <div key={sample.id} className="plugin-card" data-example-id={sample.id}>
+                  <div className="plugin-card-main">
+                    <span className="plugin-icon">▣</span>
+                    <div className="plugin-card-info">
+                      <div className="plugin-card-title">{codeSampleName(sample, locale)}</div>
+                      <div className="plugin-card-meta">{codeSampleDescription(sample, locale)}</div>
+                      <div className="example-data-tags">
+                        <span className="tag tag-muted">{sample.filename}</span>
+                        <span className="tag tag-primary">{t(CODE_SAMPLE_LANGUAGES.find((l) => l.id === sample.language)!.i18nKey)}</span>
+                      </div>
+                    </div>
+                  </div>
+                  <div className="plugin-card-actions">
+                    <Button
+                      size="sm" variant="primary"
+                      onClick={() => loadCodeSample(sample.id)}
+                    >
+                      {t('common.load')}
+                    </Button>
                   </div>
                 </div>
-                <div className="plugin-card-actions">
-                  <Button
-                    size="sm" variant="primary"
-                    onClick={() => loadCodeSample(sample.id)}
-                  >
-                    {t('common.load')}
-                  </Button>
-                </div>
-              </div>
-            ))}
+              ))}
+            </div>
           </div>
         )}
       </div>
