@@ -209,6 +209,14 @@ describe('fft kernel', () => {
     expect(fftKernelWGSL({ workgroupSize: 128 })).toContain('@workgroup_size(128)');
   });
 
+  it('uses a per-stage twiddle step that does not depend on k', () => {
+    // The loop already raises wStep to the k-th power, so folding k into the
+    // angle as well would apply the twiddle as w^(k*k).
+    const src = fftKernelWGSL();
+    expect(src).toMatch(/let ang = -2\.0 \* [\d.]+ \/ f32\(len\);/);
+    expect(src).toContain('s < k');
+  });
+
   it('descriptor bindings match the shader layout constants', () => {
     const desc = fftKernelDescriptor();
     expect(desc.bindings.map((b) => b.binding)).toEqual(declaredBindings(fftKernelWGSL()));
@@ -294,7 +302,9 @@ describe('kmeans kernel', () => {
     expect(src).toContain('if (i >= params.count)');
     expect(src).toContain('assignments[i] = best');
     expect(src).toContain('atomicAdd(&counts[best], 1u)');
-    expect(src).toContain('fn addF32(');
+    // Atomics need an explicit read_write access mode on storage pointers;
+    // without it the shader module fails to compile.
+    expect(src).toContain('fn addF32(slot: ptr<storage, atomic<u32>, read_write>');
     expect(declaredBindings(src)).toEqual([0, 1, 2, 3, 4, 5]);
   });
 
@@ -360,6 +370,7 @@ describe('binning kernel', () => {
     expect(src).toContain('atomicAdd(&counts[b], 1u)');
     expect(src).toContain('params.mode');
     expect(src).toContain('if (!(v >= params.min && v <= params.max))');
+    expect(src).toContain('fn addF32(slot: ptr<storage, atomic<u32>, read_write>');
     expect(declaredBindings(src)).toEqual([0, 1, 2, 3, 4]);
   });
 

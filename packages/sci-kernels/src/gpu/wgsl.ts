@@ -1729,7 +1729,7 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
   let p = block * len + k;
   let q = p + half;
 
-  let ang = -2.0 * ${Math.PI.toFixed(10)} * f32(k) / f32(len);
+  let ang = -2.0 * ${Math.PI.toFixed(10)} / f32(len);
   let wStep = vec2<f32>(cos(ang), sin(ang));
   var w = vec2<f32>(1.0, 0.0);
   for (var s: u32 = 0u; s < k; s = s + 1u) {
@@ -1930,7 +1930,7 @@ export function kmeansKernelWGSL(opts: KMeansKernelOptions = {}): string {
 // f32 atomics are behind the "f32-atomics" feature, so the partial sums live
 // in a u32 buffer and accumulate through a bitcast CAS loop - core WebGPU
 // only. A zero-initialised buffer starts at exactly 0.0f.
-fn addF32(slot: ptr<storage, atomic<u32>>, value: f32) {
+fn addF32(slot: ptr<storage, atomic<u32>, read_write>, value: f32) {
   loop {
     let old = atomicLoad(slot);
     let next = bitcast<u32>(bitcast<f32>(old) + value);
@@ -2167,7 +2167,7 @@ export function binningKernelWGSL(opts: BinningKernelOptions = {}): string {
 // f32 atomics are behind the "f32-atomics" feature, so the bin sums live in a
 // u32 buffer and accumulate through a bitcast CAS loop - core WebGPU only.
 // A zero-initialised buffer starts at exactly 0.0f.
-fn addF32(slot: ptr<storage, atomic<u32>>, value: f32) {
+fn addF32(slot: ptr<storage, atomic<u32>, read_write>, value: f32) {
   loop {
     let old = atomicLoad(slot);
     let next = bitcast<u32>(bitcast<f32>(old) + value);
