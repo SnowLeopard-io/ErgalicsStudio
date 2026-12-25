@@ -68,4 +68,39 @@ describe('getGpuCompute', () => {
     expect(compute).not.toBeNull();
     expect(compute?.backend).toBe('webgpu');
   });
+  it('reads storage buffers back through a command encoder', async () => {
+    vi.stubGlobal('GPUBufferUsage', { MAP_READ: 1, COPY_SRC: 4, COPY_DST: 8, STORAGE: 128 });
+    vi.stubGlobal('GPUMapMode', { READ: 1 });
+    try {
+      const bytes = new Uint8Array([1, 2, 3, 4]);
+      const makeBuffer = () => ({
+        mapAsync: vi.fn().mockResolvedValue(undefined),
+        getMappedRange: () => bytes.buffer,
+        unmap: vi.fn(),
+        destroy: vi.fn(),
+      });
+      const source = makeBuffer();
+      const readback = makeBuffer();
+      const commands = {};
+      const encoder = { copyBufferToBuffer: vi.fn(), finish: () => commands };
+      // Like a real GPUQueue, this one has no copyBufferToBuffer.
+      const queue = { submit: vi.fn(), writeBuffer: vi.fn() };
+      const fakeDevice = {
+        queue,
+        createBuffer: vi.fn().mockReturnValueOnce(source).mockReturnValueOnce(readback),
+        createCommandEncoder: () => encoder,
+      };
+      gpuMock.getGpuBackend.mockReturnValue({ ...fakeBackend(true), device: fakeDevice });
+      wasmMock.getWasm.mockReturnValue(null);
+      const { getGpuCompute } = await freshCompute();
+      const buffer = getGpuCompute()?.createBuffer(4, 128 | 4 | 8, 'data');
+      const out = await buffer?.read();
+      expect(new Uint8Array(out as ArrayBuffer)).toEqual(bytes);
+      expect(encoder.copyBufferToBuffer).toHaveBeenCalledWith(source, 0, readback, 0, 4);
+      expect(queue.submit).toHaveBeenCalledWith([commands]);
+      expect(readback.destroy).toHaveBeenCalled();
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
 });
