@@ -24,9 +24,9 @@ const MODE_SHOTS: Record<ModeId, string> = {
   code: modeCodeShot,
 };
 
-/** 35 built-in research tools in seven groups — names mirrored from the
- *  workstation's src/pages/research/toolRegistry.ts (single source of truth)
- *  and its i18n dicts. Group counts: 3 + 5 + 9 + 3 + 5 + 4 + 6 = 35.
+/** 39 built-in research tools in seven groups — names mirrored from the
+ *  workstation's src/core/capabilities/builtins.ts (single source of truth)
+ *  and its i18n dicts. Group counts: 3 + 5 + 9 + 3 + 5 + 4 + 10 = 39.
  *  Industrial tools live in their own suite and are not counted here. */
 const TOOL_GROUPS: { id: string; count: string; tools: string[] }[] = [
   { id: 'measure', count: '03', tools: ['uncertainty', 'profiler', 'performance'] },
@@ -35,7 +35,7 @@ const TOOL_GROUPS: { id: string; count: string; tools: string[] }[] = [
   { id: 'signal', count: '03', tools: ['signal', 'notebook', 'runs'] },
   { id: 'deliver', count: '05', tools: ['report', 'reprolock', 'supplement', 'course', 'gallery'] },
   { id: 'publish', count: '04', tools: ['latex-editor', 'citation-manager', 'collab-notebook', 'preprint'] },
-  { id: 'utils', count: '06', tools: ['unit-convert', 'calc', 'format-convert', 'sigfig', 'molar-mass', 'quick-stats'] },
+  { id: 'utils', count: '10', tools: ['unit-convert', 'calc', 'format-convert', 'sigfig', 'molar-mass', 'quick-stats', 'base-convert', 'periodic-table', 'world-clock', 'image-editor'] },
 ];
 
 /** Industrial suite: a six-stage solve chain plus companion tools, mirroring
@@ -362,7 +362,7 @@ export function Home() {
         </div>
       </section>
 
-      {/* 6 — research toolbelt: 35 tools in seven groups */}
+      {/* 6 — research toolbelt: 39 tools in seven groups */}
       <section className="toolbelt" aria-labelledby="toolbelt-title">
         <div className="section-head reveal">
           <h2 className="section-title" id="toolbelt-title">{t('toolbelt.title')}</h2>

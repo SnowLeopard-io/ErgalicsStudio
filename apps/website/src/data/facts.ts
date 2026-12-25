@@ -2,53 +2,55 @@
  *
  *  Every number here mirrors the current checkout, not the previous
  *  marketing copy:
- *    - plugins: entries in src/plugins/builtin/index.ts (BUILTIN_PLUGINS)
- *    - disciplines: keys in src/plugins/categories.ts (DISCIPLINE_BY_PLUGIN)
- *    - tools: research tools in src/pages/research/toolRegistry.ts, excluding
- *      the industrial-domain groups (geometry / mesh / materials / cases /
- *      solve / post) that belong to the separate industrial suite
- *    - flow blocks: exported BlockDefinition arrays under src/blocks/catalog/
- *    - block-mode blocks: BLOCK_DEFS in src/editor/block/blocks.ts
- *    - WGSL kernels: src/core/wgsl.ts
- *    - tests: `vitest list` output
+ *    - plugins / disciplines: `apps/docs/scripts/gen-plugin-catalog.mjs`
+ *      over packages/plugins/src/builtin (BUILTIN_PLUGINS / catalog)
+ *    - tools: research groups (measure / model / data / signal / deliver /
+ *      publish / utils) in apps/studio/src/core/capabilities/builtins.ts,
+ *      excluding the separate industrial suite
+ *    - flow blocks: BlockDefinition arrays under apps/studio/src/blocks/catalog/
+ *    - block-mode blocks: BLOCK_DEFS in apps/studio/src/editor/block/blocks.ts
+ *    - WGSL kernels: @compute entry points in packages/sci-kernels/src/gpu/wgsl.ts
+ *    - tests: `it(` / `test(` cases across tests/ 下的 *.test.ts(x)
+ *    - sample projects / data files: examples/projects/*.clproj and the
+ *      registered entries in apps/studio/src/core/examples.ts
  */
 export const FACTS = {
-  plugins: 165,
+  plugins: 245,
   disciplines: 19,
-  tools: 35,
+  tools: 39,
   toolGroups: 7,
-  flowBlocks: 64,
+  flowBlocks: 66,
   flowBlockCategories: 6,
-  blockModeBlocks: 51,
+  blockModeBlocks: 59,
   blockModeCategories: 11,
   wgslKernels: 14,
-  tests: 3942,
-  testFiles: 303,
+  tests: 5448,
+  testFiles: 514,
   scientificFormats: 7,
-  sampleProjects: 12,
+  sampleProjects: 11,
   sampleDataFiles: 189,
 } as const;
 
-/** Plugin counts per discipline, sorted descending. Mirrors
- *  src/plugins/categories.ts; the ids double as i18n keys. */
+/** Plugin counts per discipline, sorted descending. Mirrors the authoritative
+ *  plugin catalog; the ids double as i18n keys. */
 export const DISCIPLINES = [
+  { id: 'math', count: 31 },
+  { id: 'physics', count: 23 },
   { id: 'charts', count: 22 },
-  { id: 'math', count: 21 },
-  { id: 'physics', count: 18 },
-  { id: 'geo', count: 16 },
-  { id: 'engineering', count: 11 },
+  { id: 'geo', count: 22 },
+  { id: 'engineering', count: 18 },
+  { id: 'bio', count: 13 },
+  { id: 'env', count: 13 },
+  { id: 'med', count: 12 },
+  { id: 'data', count: 12 },
+  { id: 'chem', count: 11 },
+  { id: 'socio', count: 10 },
   { id: 'fun', count: 10 },
-  { id: 'data', count: 8 },
-  { id: 'env', count: 8 },
+  { id: 'astro', count: 8 },
+  { id: 'materials', count: 8 },
+  { id: 'econ', count: 7 },
   { id: 'cs', count: 7 },
   { id: 'fx', count: 7 },
-  { id: 'bio', count: 6 },
-  { id: 'med', count: 6 },
+  { id: 'psych', count: 6 },
   { id: 'artsci', count: 5 },
-  { id: 'chem', count: 5 },
-  { id: 'socio', count: 5 },
-  { id: 'astro', count: 3 },
-  { id: 'materials', count: 3 },
-  { id: 'econ', count: 2 },
-  { id: 'psych', count: 2 },
 ] as const;

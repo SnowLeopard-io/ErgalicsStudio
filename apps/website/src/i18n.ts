@@ -43,8 +43,8 @@ const D: Dict = {
     en: 'Live WebGPU render — the same geodesic math as the workbench black-hole plugin',
   },
   'hero.desc': {
-    zh: '为需要可复现分析的研究者与学生而做：165 个内置插件、35 个科研工具、14 个 WGSL 内核与 Python / R 运行时全部在本地页面内运行——数据不上传，也无需安装。',
-    en: 'Built for researchers and students who need reproducible analysis: 165 built-in plugins, 35 research tools, 14 WGSL kernels and the Python / R runtimes all run locally in the page — no uploads, no installs.',
+    zh: '为需要可复现分析的研究者与学生而做：245 个内置插件、39 个科研工具、14 个 WGSL 内核与 Python / R 运行时全部在本地页面内运行——数据不上传，也无需安装。',
+    en: 'Built for researchers and students who need reproducible analysis: 245 built-in plugins, 39 research tools, 14 WGSL kernels and the Python / R runtimes all run locally in the page — no uploads, no installs.',
   },
   'hero.cta': { zh: '进入工作台', en: 'Enter the Workbench' },
   'hero.cta2': { zh: '浏览示例画廊', en: 'Browse the examples' },
@@ -54,7 +54,7 @@ const D: Dict = {
     zh: '标准、流程、积木与 Python / R / JavaScript 代码模式围绕同一中间表示互转，切换语言不丢语义。',
     en: 'Standard, flow, blocks and the Python / R / JavaScript code mode interconvert over one shared IR — switch languages without losing semantics.',
   },
-  'f2.t': { zh: '35 个科研工具 · 7 个分组', en: '35 research tools · 7 groups' },
+  'f2.t': { zh: '39 个科研工具 · 7 个分组', en: '39 research tools · 7 groups' },
   'f2.d': {
     zh: '测量与不确定性、模型与贝叶斯推断、SQL / ETL / 数据画像、信号实验室、Figure Studio、报告与复现锁、文献与协作……统一外壳，随取随用。',
     en: 'Measurement and uncertainty, modeling and Bayesian inference, SQL / ETL / profiling, signal lab, Figure Studio, reports and repro locks, citation and collaboration — one consistent shell for every tool.',
@@ -94,10 +94,10 @@ const D: Dict = {
   'themes.light': { zh: '浅色基调', en: 'Light base' },
   'plugins.title': { zh: '插件市场', en: 'Plugin Marketplace' },
   'plugins.desc': {
-    zh: '内置插件共 165 个，按 19 个学科组织。本页提供 12 个可下载、经 ed25519 签名的 .cspkg 演示包，可在工作站的沙箱内安装运行。',
-    en: 'The workstation ships with 165 built-in plugins across 19 disciplines. This page offers 12 downloadable, ed25519-signed .cspkg demo packages that install and run inside its sandbox.',
+    zh: '内置插件共 245 个，按 19 个学科组织。本页提供 12 个可下载、经 ed25519 签名的 .cspkg 演示包，可在工作站的沙箱内安装运行。',
+    en: 'The workstation ships with 245 built-in plugins across 19 disciplines. This page offers 12 downloadable, ed25519-signed .cspkg demo packages that install and run inside its sandbox.',
   },
-  'plugins.countline': { zh: '165 个内置插件 · 19 个学科 · 12 个演示包', en: '165 built-in plugins · 19 disciplines · 12 demo packages' },
+  'plugins.countline': { zh: '245 个内置插件 · 19 个学科 · 12 个演示包', en: '245 built-in plugins · 19 disciplines · 12 demo packages' },
   'plugins.sort.installs': { zh: '演示热度', en: 'Demo score' },
   'plugins.sort.updated': { zh: '最近更新', en: 'Recently updated' },
   'plugins.search': { zh: '搜索插件名称、标签…', en: 'Search plugins by name, tag…' },
@@ -131,15 +131,15 @@ const D: Dict = {
     en: 'Drag CSV, JSON, HDF5, NetCDF, FITS, Zarr or Parquet straight onto the canvas — a chart appears at once and redraws as a slider moves. The first pass from raw file to publication-ready figure, with no code.',
   },
   'modes.standard.p1': { zh: '拖放导入 7 类科学数据格式', en: 'Drag-and-drop import for 7 scientific formats' },
-  'modes.standard.p2': { zh: '35 个科研工具嵌入画布随开随用', en: '35 research tools open inside the canvas' },
+  'modes.standard.p2': { zh: '39 个科研工具嵌入画布随开随用', en: '39 research tools open inside the canvas' },
   'modes.standard.p3': { zh: '参数即调即看，改动即时重绘', en: 'Every parameter change redraws instantly' },
   'modes.standard.p4': { zh: '结果存回项目，导出 .clproj 随身携带', en: 'Save back to the project, carry away as .clproj' },
   'modes.flow.tab': { zh: '流程', en: 'Flow' },
   'modes.flow.desc': {
-    zh: '把一次完整分析搭成可视化的数据管线：从 64 个区块里取数据源、变换、过滤、数学、统计、单位、可视化与绘图，连线定义数据流向，每个节点都能逐步预览中间结果。改一处参数，管线自该处向后局部重算，不必整体重跑。',
-    en: 'Build a whole analysis as a visual pipeline: pick sources, transforms, filters, math, statistics, units, views and plotting from 64 blocks, wire them up, and preview the intermediate result at every node. Change one parameter and only the affected part recomputes.',
+    zh: '把一次完整分析搭成可视化的数据管线：从 66 个区块里取数据源、变换、过滤、数学、统计、单位、可视化与绘图，连线定义数据流向，每个节点都能逐步预览中间结果。改一处参数，管线自该处向后局部重算，不必整体重跑。',
+    en: 'Build a whole analysis as a visual pipeline: pick sources, transforms, filters, math, statistics, units, views and plotting from 66 blocks, wire them up, and preview the intermediate result at every node. Change one parameter and only the affected part recomputes.',
   },
-  'modes.flow.p1': { zh: '64 个区块覆盖六类处理步骤', en: '64 blocks across 6 processing stages' },
+  'modes.flow.p1': { zh: '66 个区块覆盖六类处理步骤', en: '66 blocks across 6 processing stages' },
   'modes.flow.p2': { zh: '逐节点预览，中间结果看得见', en: 'Node-by-node preview of intermediate results' },
   'modes.flow.p3': { zh: '参数改动局部重算，无需整体重跑', en: 'Local recompute after a parameter change' },
   'modes.flow.p4': { zh: '管线随项目保存，随时继续编辑', en: 'Pipelines save with the project, editable anytime' },
@@ -162,7 +162,7 @@ const D: Dict = {
   'modes.code.p3': { zh: '控制台即时反馈，补全随输入出现', en: 'Live console feedback and input completion' },
   'modes.code.p4': { zh: '运行记录自动留痕，结果可复现', en: 'Reproducible run records, kept automatically' },
   // ---- home v2: research toolbelt ------------------------------------------
-  'toolbelt.title': { zh: '35 个科研工具，七个分组', en: '35 research tools, seven groups' },
+  'toolbelt.title': { zh: '39 个科研工具，七个分组', en: '39 research tools, seven groups' },
   'toolbelt.desc': {
     zh: '全部内建、随开随用，可嵌入画布，也可作为独立页面打开。',
     en: 'All built in and ready to open — embed them in the canvas or launch them standalone.',
@@ -209,6 +209,10 @@ const D: Dict = {
   'toolbelt.tool.sigfig': { zh: '有效数字修约', en: 'Significant Figures' },
   'toolbelt.tool.molar-mass': { zh: '摩尔质量计算', en: 'Molar Mass' },
   'toolbelt.tool.quick-stats': { zh: '统计速算', en: 'Quick Stats' },
+  'toolbelt.tool.base-convert': { zh: '进制转换器', en: 'Base Converter' },
+  'toolbelt.tool.periodic-table': { zh: '元素周期表', en: 'Periodic Table' },
+  'toolbelt.tool.world-clock': { zh: '国际标准时间', en: 'World Clock' },
+  'toolbelt.tool.image-editor': { zh: '图像编辑与标注', en: 'Image Editor' },
   'toolbelt.more': { zh: '在插件市场查看相关插件', en: 'Browse related plugins' },
   // ---- home v2: industrial suite -------------------------------------------
   'industry.title': { zh: '工业套件：一条可复现的求解链', en: 'Industrial suite: one reproducible solve chain' },
@@ -334,18 +338,18 @@ const D: Dict = {
   'cap.row.gpu': { zh: 'GPU 内核', en: 'GPU kernels' },
   'cap.row.tests': { zh: '自动化测试', en: 'Automated tests' },
   'cap.row.samples': { zh: '示例资产', en: 'Sample assets' },
-  'cap.v.plugins': { zh: '165 个 · 19 个学科', en: '165 plugins · 19 disciplines' },
-  'cap.v.tools': { zh: '35 个 · 7 个分组', en: '35 tools · 7 groups' },
-  'cap.v.flow': { zh: '64 个 · 6 个类别', en: '64 blocks · 6 categories' },
-  'cap.v.blocks': { zh: '51 个 · 11 个类别', en: '51 blocks · 11 categories' },
+  'cap.v.plugins': { zh: '245 个 · 19 个学科', en: '245 plugins · 19 disciplines' },
+  'cap.v.tools': { zh: '39 个 · 7 个分组', en: '39 tools · 7 groups' },
+  'cap.v.flow': { zh: '66 个 · 6 个类别', en: '66 blocks · 6 categories' },
+  'cap.v.blocks': { zh: '59 个 · 11 个类别', en: '59 blocks · 11 categories' },
   'cap.v.formats': { zh: 'CSV、JSON、HDF5、NetCDF、FITS、Zarr、Parquet（7 类）', en: 'CSV, JSON, HDF5, NetCDF, FITS, Zarr, Parquet (7 formats)' },
   'cap.v.runtimes': { zh: 'Python（Pyodide）· R（webR 0.6.0）· JavaScript · SQL（DuckDB-WASM）', en: 'Python (Pyodide) · R (webR 0.6.0) · JavaScript · SQL (DuckDB-WASM)' },
   'cap.v.gpu': { zh: '14 个 WGSL 内核 · CPU 对照实现', en: '14 WGSL kernels · CPU counterparts' },
-  'cap.v.tests': { zh: '3,942 个用例 · 303 个测试文件', en: '3,942 cases · 303 test files' },
-  'cap.v.samples': { zh: '12 个示例项目 · 189 个示例数据文件', en: '12 sample projects · 189 sample data files' },
+  'cap.v.tests': { zh: '5,448 个用例 · 514 个测试文件', en: '5,448 cases · 514 test files' },
+  'cap.v.samples': { zh: '11 个示例项目 · 189 个示例数据文件', en: '11 sample projects · 189 sample data files' },
 
   // ---- home v2: disciplines -------------------------------------------------
-  'disc.title': { zh: '19 个学科，165 个插件', en: '19 disciplines, 165 plugins' },
+  'disc.title': { zh: '19 个学科，245 个插件', en: '19 disciplines, 245 plugins' },
   'disc.desc': {
     zh: '插件按学科进入侧栏，同一套面板与数据模型贯穿所有领域；学科之间的差别落在数据与算法，而不是交互习惯。',
     en: 'Plugins are grouped into disciplines in the sidebar, and the same panels and data model span every field; what changes between disciplines is data and algorithms, not interaction habits.',
@@ -424,8 +428,8 @@ const D: Dict = {
 
   // ---- home v2: closing ------------------------------------------------------
   'closing.title': {
-    zh: '一个装好 165 个插件、35 个工具、14 个内核和 Python / R 的浏览器标签页，从第一个数据文件开始。',
-    en: 'One browser tab with 165 plugins, 35 tools, 14 kernels, Python and R — starting with a first data file.',
+    zh: '一个装好 245 个插件、39 个工具、14 个内核和 Python / R 的浏览器标签页，从第一个数据文件开始。',
+    en: 'One browser tab with 245 plugins, 39 tools, 14 kernels, Python and R — starting with a first data file.',
   },
   'closing.note': {
     zh: 'MIT 开源 · 零安装 · 数据本地处理 · OPFS / IndexedDB 本地持久化',
