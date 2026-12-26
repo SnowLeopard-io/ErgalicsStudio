@@ -110,6 +110,7 @@ import { engFluidManifest } from './engineering/fluid-mech/manifest';
 import { engVibrationManifest } from './engineering/vibration/manifest';
 import { engHeatManifest } from './engineering/heat-transfer/manifest';
 import { engMechanismManifest } from './engineering/mechanism/manifest';
+import { pcbManifest } from './engineering/pcb/manifest';
 import { bioPkManifest } from './med/pk/manifest';
 import { bioMendelManifest } from './bio/mendel/manifest';
 import { bioNeuronManifest } from './bio/neuron/manifest';
@@ -735,6 +736,13 @@ export const BUILTIN_PLUGINS: BuiltinPluginInfo[] = applyMetadataOverrides([
     manifest: engMechanismManifest,
     load: async () => {
       const mod = await import('./engineering/mechanism');
+      return mod.default();
+    },
+  },
+  {
+    manifest: pcbManifest,
+    load: async () => {
+      const mod = await import('./engineering/pcb');
       return mod.default();
     },
   },

@@ -169,6 +169,7 @@ const DISCIPLINE_BY_PLUGIN: Record<string, PluginDiscipline> = {
   'example.eng-vibration': 'engineering',
   'example.eng-heat': 'engineering',
   'example.eng-mechanism': 'engineering',
+  'example.eng-pcb': 'engineering',
 
   // Biology
   'example.protein': 'bio',

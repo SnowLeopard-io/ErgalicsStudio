@@ -43,8 +43,8 @@ const D: Dict = {
     en: 'Live WebGPU render — the same geodesic math as the workbench black-hole plugin',
   },
   'hero.desc': {
-    zh: '为需要可复现分析的研究者与学生而做：245 个内置插件、39 个科研工具、14 个 WGSL 内核与 Python / R 运行时全部在本地页面内运行——数据不上传，也无需安装。',
-    en: 'Built for researchers and students who need reproducible analysis: 245 built-in plugins, 39 research tools, 14 WGSL kernels and the Python / R runtimes all run locally in the page — no uploads, no installs.',
+    zh: '为需要可复现分析的研究者与学生而做：246 个内置插件、39 个科研工具、14 个 WGSL 内核与 Python / R 运行时全部在本地页面内运行——数据不上传，也无需安装。',
+    en: 'Built for researchers and students who need reproducible analysis: 246 built-in plugins, 39 research tools, 14 WGSL kernels and the Python / R runtimes all run locally in the page — no uploads, no installs.',
   },
   'hero.cta': { zh: '进入工作台', en: 'Enter the Workbench' },
   'hero.cta2': { zh: '浏览示例画廊', en: 'Browse the examples' },
@@ -94,10 +94,10 @@ const D: Dict = {
   'themes.light': { zh: '浅色基调', en: 'Light base' },
   'plugins.title': { zh: '插件市场', en: 'Plugin Marketplace' },
   'plugins.desc': {
-    zh: '内置插件共 245 个，按 19 个学科组织。本页提供 12 个可下载、经 ed25519 签名的 .cspkg 演示包，可在工作站的沙箱内安装运行。',
-    en: 'The workstation ships with 245 built-in plugins across 19 disciplines. This page offers 12 downloadable, ed25519-signed .cspkg demo packages that install and run inside its sandbox.',
+    zh: '内置插件共 246 个，按 19 个学科组织。本页提供 12 个可下载、经 ed25519 签名的 .cspkg 演示包，可在工作站的沙箱内安装运行。',
+    en: 'The workstation ships with 246 built-in plugins across 19 disciplines. This page offers 12 downloadable, ed25519-signed .cspkg demo packages that install and run inside its sandbox.',
   },
-  'plugins.countline': { zh: '245 个内置插件 · 19 个学科 · 12 个演示包', en: '245 built-in plugins · 19 disciplines · 12 demo packages' },
+  'plugins.countline': { zh: '246 个内置插件 · 19 个学科 · 12 个演示包', en: '246 built-in plugins · 19 disciplines · 12 demo packages' },
   'plugins.sort.installs': { zh: '演示热度', en: 'Demo score' },
   'plugins.sort.updated': { zh: '最近更新', en: 'Recently updated' },
   'plugins.search': { zh: '搜索插件名称、标签…', en: 'Search plugins by name, tag…' },
@@ -338,7 +338,7 @@ const D: Dict = {
   'cap.row.gpu': { zh: 'GPU 内核', en: 'GPU kernels' },
   'cap.row.tests': { zh: '自动化测试', en: 'Automated tests' },
   'cap.row.samples': { zh: '示例资产', en: 'Sample assets' },
-  'cap.v.plugins': { zh: '245 个 · 19 个学科', en: '245 plugins · 19 disciplines' },
+  'cap.v.plugins': { zh: '246 个 · 19 个学科', en: '246 plugins · 19 disciplines' },
   'cap.v.tools': { zh: '39 个 · 7 个分组', en: '39 tools · 7 groups' },
   'cap.v.flow': { zh: '66 个 · 6 个类别', en: '66 blocks · 6 categories' },
   'cap.v.blocks': { zh: '59 个 · 11 个类别', en: '59 blocks · 11 categories' },
@@ -349,7 +349,7 @@ const D: Dict = {
   'cap.v.samples': { zh: '11 个示例项目 · 189 个示例数据文件', en: '11 sample projects · 189 sample data files' },
 
   // ---- home v2: disciplines -------------------------------------------------
-  'disc.title': { zh: '19 个学科，245 个插件', en: '19 disciplines, 245 plugins' },
+  'disc.title': { zh: '19 个学科，246 个插件', en: '19 disciplines, 246 plugins' },
   'disc.desc': {
     zh: '插件按学科进入侧栏，同一套面板与数据模型贯穿所有领域；学科之间的差别落在数据与算法，而不是交互习惯。',
     en: 'Plugins are grouped into disciplines in the sidebar, and the same panels and data model span every field; what changes between disciplines is data and algorithms, not interaction habits.',
@@ -428,8 +428,8 @@ const D: Dict = {
 
   // ---- home v2: closing ------------------------------------------------------
   'closing.title': {
-    zh: '一个装好 245 个插件、39 个工具、14 个内核和 Python / R 的浏览器标签页，从第一个数据文件开始。',
-    en: 'One browser tab with 245 plugins, 39 tools, 14 kernels, Python and R — starting with a first data file.',
+    zh: '一个装好 246 个插件、39 个工具、14 个内核和 Python / R 的浏览器标签页，从第一个数据文件开始。',
+    en: 'One browser tab with 246 plugins, 39 tools, 14 kernels, Python and R — starting with a first data file.',
   },
   'closing.note': {
     zh: 'MIT 开源 · 零安装 · 数据本地处理 · OPFS / IndexedDB 本地持久化',

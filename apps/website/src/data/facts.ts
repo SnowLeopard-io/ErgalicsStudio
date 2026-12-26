@@ -15,7 +15,7 @@
  *      registered entries in apps/studio/src/core/examples.ts
  */
 export const FACTS = {
-  plugins: 245,
+  plugins: 246,
   disciplines: 19,
   tools: 39,
   toolGroups: 7,
@@ -38,7 +38,7 @@ export const DISCIPLINES = [
   { id: 'physics', count: 23 },
   { id: 'charts', count: 22 },
   { id: 'geo', count: 22 },
-  { id: 'engineering', count: 18 },
+  { id: 'engineering', count: 19 },
   { id: 'bio', count: 13 },
   { id: 'env', count: 13 },
   { id: 'med', count: 12 },

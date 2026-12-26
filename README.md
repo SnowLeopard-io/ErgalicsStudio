@@ -6,7 +6,7 @@
 
 <p><b>A scientific computing workstation that runs in your browser.</b></p>
 
-<p>Interactive data exploration · 245 built-in plugins · WebGPU compute ·
+<p>Interactive data exploration · 246 built-in plugins · WebGPU compute ·
 Reproducible research · Journal-template figure export</p>
 
 <p>
@@ -75,7 +75,7 @@ Official winner lists: [OpenAtom 2026](https://www.oschina.net/oa2026/winners) �
 
 ## What you can do here
 
-**Analyze scientific data from a file drop.** 245 built-in plugins span 19 discipline groups — statistics, physics, chemistry, biology, medicine, earth science, astronomy, materials, engineering, economics and more. Each plugin declares its expected columns, units and value constraints before a run, so format mismatches surface as readable errors. Conclusions are published as structured numbers (R², RMSE, confidence intervals) beside the plot, exportable as CSV or publication figures.
+**Analyze scientific data from a file drop.** 246 built-in plugins span 19 discipline groups — statistics, physics, chemistry, biology, medicine, earth science, astronomy, materials, engineering, economics and more. Each plugin declares its expected columns, units and value constraints before a run, so format mismatches surface as readable errors. Conclusions are published as structured numbers (R², RMSE, confidence intervals) beside the plot, exportable as CSV or publication figures.
 
 ### Charts and visual analysis
 
@@ -215,7 +215,7 @@ The WGSL kernel library — radix-2 FFT, sparse SpMV, matrix multiply, k-means, 
 
 ## Built-in plugin catalog
 
-The 245 plugins split into **235 scientific plugins that auto-load with the workbench and 10 fun plugins** available on demand, organized into **19 discipline groups** in the sidebar: charts, mathematics & statistics, physics, chemistry, biology, medicine, earth science, environment, astronomy, materials, engineering, economics, psychology, social science, data, computer science, effects, music & art science, and fun.
+The 246 plugins split into **236 scientific plugins that auto-load with the workbench and 10 fun plugins** available on demand, organized into **19 discipline groups** in the sidebar: charts, mathematics & statistics, physics, chemistry, biology, medicine, earth science, environment, astronomy, materials, engineering, economics, psychology, social science, data, computer science, effects, music & art science, and fun.
 
 | Mechanism | Details |
 | --- | --- |
@@ -343,6 +343,12 @@ Verification:
 pnpm run verify     # typecheck + unit tests
 pnpm run test:e2e   # Playwright end-to-end suites
 ```
+
+### 550W PCB hardware regression
+
+Set `PCB_GERBER_ZIP` and `PCB_BOM_HTML` to the original 550W V3.0 Gerber ZIP and InteractiveBOM HTML, then run `pnpm --silent bench:pcb:550w` on a machine with hardware WebGL. The command verifies the two fixture hashes. Set `BROWSER_PATH` to select a Chrome or Edge binary.
+
+The benchmark solves the +5V path from H5.1 to C17.2 at 1 A. It checks the three formerly open pitches and the default coarse-pitch fallback, then compares voltage drop, signed barrel current, and power loss across three mesh resolutions. The finest voltage heatmap is benchmarked with a six-second orbit at 1800 × 1125, both off and on. The 60 fps target allows for refresh-rate and timing variation with a gate of at least 59.5 fps and at most 20 ms P95 frame interval with the heatmap on. The command emits a JSON report and returns a nonzero exit code on failure.
 
 ## Repository layout
 
