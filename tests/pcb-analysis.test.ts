@@ -33,7 +33,7 @@ describe('PCB fabrication import', () => {
       'X0Y0D02*Y100000D01*', 'X100000Y0D02*Y100000D01*',
       '%LPC*%X50000Y50000D03*M02*',
     ].join(''));
-    expect(layer.at(-1)).toMatchObject({ dark: false, shapes: [{ shape: { center: [0.5, 0.5] } }] });
+    expect(layer.at(-1)).toMatchObject({ dark: false, shapes: [{ shape: { center: [expect.closeTo(0.5, 10), expect.closeTo(0.5, 10)] } }] });
     expect(profileContours(layer)[0]).toHaveLength(4);
   });
 
@@ -170,8 +170,8 @@ describe('PCB import edge cases', () => {
   it('keeps a circular macro clearance local to the flash', () => {
     const layer = parseGerber('%FSLAX45Y45*%%MOMM*%%AMRING*1,1,$1,0,0*1,0,$1/2,0,0*%%ADD10RING,2*%D10*X300000Y400000D03*M02*');
     expect(layer).toEqual([{ dark: true, shapes: [
-      { dark: true, shape: { type: 'circle', center: [expect.closeTo(3, 10), 4], radius: 1 } },
-      { dark: false, shape: { type: 'circle', center: [expect.closeTo(3, 10), 4], radius: 0.5 } },
+      { dark: true, shape: { type: 'circle', center: [expect.closeTo(3, 10), expect.closeTo(4, 10)], radius: 1 } },
+      { dark: false, shape: { type: 'circle', center: [expect.closeTo(3, 10), expect.closeTo(4, 10)], radius: 0.5 } },
     ] }]);
   });
 
