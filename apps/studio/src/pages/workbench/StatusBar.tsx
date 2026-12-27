@@ -1,5 +1,6 @@
 import { Button } from '@ergalics/ui';
 import { useEffect, useRef, useState } from 'react';
+import { useShallow } from 'zustand/react/shallow';
 import { td, useT } from '@/i18n';
 import { useAppStore } from '@/stores/appStore';
 import { usePluginStore } from '@/stores/pluginStore';
@@ -14,7 +15,10 @@ import { TaskCenter } from '@/components/TaskCenter';
 export function StatusBar() {
   const t = useT();
   const status = useAppStore((s) => s.status);
-  const perf = useAppStore((s) => s.perf);
+  const perf = useAppStore(useShallow(({ perf }) => ({
+    fps: perf.fps, gpuMs: perf.gpuMs, memoryMb: perf.memoryMb,
+    deviceMemoryMb: perf.deviceMemoryMb, jsHeapMb: perf.jsHeapMb,
+  })));
   const projectStatus = useProjectStore((s) => s.status);
   const activeId = usePluginStore((s) => s.activeId);
   const registry = usePluginStore((s) => s.registry);
