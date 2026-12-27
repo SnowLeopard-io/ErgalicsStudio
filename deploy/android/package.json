@@ -9,11 +9,11 @@
     "cap:open": "cap open android"
   },
   "dependencies": {
-    "@capacitor/android": "^9.2.0",
-    "@capacitor/core": "^9.2.0"
+    "@capacitor/android": "^9.2.1",
+    "@capacitor/core": "^9.2.1"
   },
   "devDependencies": {
-    "@capacitor/cli": "^9.2.0",
+    "@capacitor/cli": "^9.2.1",
     "@types/node": "^26.6.12",
     "typescript": "~5.7.2"
   },
