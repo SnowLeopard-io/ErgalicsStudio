@@ -1,5 +1,5 @@
 /** Verify the production workbench after building Studio.
- * Run with node scripts/verify-pcb.mjs. Set PCB_GERBER_ZIP and PCB_BOM_HTML together
+ * Run with pnpm run test:e2e pcb. Set PCB_GERBER_ZIP and PCB_BOM_HTML together
  * to include the optional 550W sample. Set PCB_VERIFY_HARDWARE=1 to use hardware
  * WebGL instead of the default software renderer.
  */
@@ -9,7 +9,7 @@ import { readFile } from 'node:fs/promises';
 import { performance } from 'node:perf_hooks';
 import { chromium } from 'playwright-core';
 import { strToU8, zipSync } from 'fflate';
-import { launchOptions, startPreview } from './_harness.mjs';
+import { launchOptions, shot, startPreview } from './_harness.mjs';
 
 const fixtureZip = process.env.PCB_GERBER_ZIP;
 const fixtureBom = process.env.PCB_BOM_HTML;
@@ -196,6 +196,9 @@ try {
   await control('probe').click();
   await page.mouse.click(hitPoints[0].x, hitPoints[0].y);
   await page.getByText(/A\/m².* W/).first().waitFor();
+  // Capture the generated board before any optional user files are opened.
+  await page.locator('.toast-stack .toast').last().waitFor({ state: 'hidden', timeout: 15_000 });
+  await page.screenshot({ path: shot('pcb-dc.png') });
   const csv = await download(control('dcCsv'));
   const vtu = await download(control('vtu'));
   assert.equal(csv.bytes.toString().trim().split(/\r?\n/).length, dc.cells + 1);

@@ -2,6 +2,7 @@
 <html lang="en">
   <head>
     <meta charset="utf-8" />
+    <link rel="icon" href="data:," />
     <title>WebGPU harness</title>
   </head>
   <body>
@@ -11,7 +12,7 @@
       Served through the vite dev server so it can import the *real*
       production modules:
         - /src/native/ergalics_core.js  → the compiled Rust/WASM core
-        - /src/core/wgsl.ts             → the exact WGSL kernel + CPU integrator
+        - @ergalics/sci-kernels/gpu/wgsl → the exact WGSL kernel + CPU integrator
 
       It acquires a real WebGPU device, runs the particle integration kernel
       through the native core (buffers → kernel → dispatch → mapAsync readback),
@@ -126,7 +127,7 @@
         const coreMod = await import('/src/native/ergalics_core.js');
         await coreMod.default();
         const core = coreMod;
-        const wgsl = await import('/src/core/wgsl.ts');
+        const wgsl = await import('../../packages/sci-kernels/src/gpu/wgsl.ts');
 
         if (!navigator.gpu) {
           report('error', { error: 'navigator.gpu is unavailable (WebGPU not exposed)' });

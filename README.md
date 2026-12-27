@@ -344,6 +344,8 @@ pnpm run verify     # typecheck + unit tests
 pnpm run test:e2e   # Playwright end-to-end suites
 ```
 
+After building Studio, run `pnpm run test:e2e pcb` to check PCB import, clearance, DC analysis and exports in isolation. The full suite includes this test. It generates its own board and uses software WebGL by default. Set both `PCB_GERBER_ZIP` and `PCB_BOM_HTML` to include the 550W sample. Set `PCB_VERIFY_HARDWARE=1` to use hardware WebGL.
+
 ### 550W PCB hardware regression
 
 Set `PCB_GERBER_ZIP` and `PCB_BOM_HTML` to the original 550W V3.0 Gerber ZIP and InteractiveBOM HTML, then run `pnpm --silent bench:pcb:550w` on a machine with hardware WebGL. The command verifies the two fixture hashes. Set `BROWSER_PATH` to select a Chrome or Edge binary.

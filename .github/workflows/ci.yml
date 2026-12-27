@@ -161,10 +161,9 @@ jobs:
         run: pnpm exec vitest run tests/stats/referenceCrossCheck.test.ts
 
   # E2E: smoke + ui (core interactions + layout) plus code/block/research,
-  # which cover the editor, block pipeline and research export chain. The
-  # remaining scripts (3d, plugins, webgpu, ai-*, fixes) need a real WebGPU or
-  # WASM build and stay local: `pnpm run test:e2e` runs all 11 with --continue
-  # semantics via scripts/e2e-run.mjs.
+  # which cover the editor, block pipeline and research export chain.
+  # Run `pnpm run test:e2e` locally for the full suite, including PCB.
+  # scripts/e2e-run.mjs reports all results even if an earlier suite fails.
   e2e-smoke:
     needs: verify
     runs-on: ubuntu-latest

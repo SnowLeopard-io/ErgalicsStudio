@@ -30,6 +30,7 @@ const SCRIPTS = {
   fixes: 'verify-fixes.mjs',
   '3d': 'verify-3d.mjs',
   plugins: 'verify-plugins.mjs',
+  pcb: 'verify-pcb.mjs',
   webgpu: 'verify-webgpu.mjs',
   block: 'verify-block-mode.mjs',
   code: 'verify-code-mode.mjs',

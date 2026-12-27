@@ -16,6 +16,7 @@ let browser;
 (async () => {
   browser = await chromium.launch(launchOptions());
   const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+  await page.addInitScript(() => localStorage.setItem('ergalics:tour', 'done'));
   const errors = [];
   page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
   page.on('pageerror', (e) => errors.push(e.message));
@@ -40,29 +41,20 @@ let browser;
       return { distinct: colors.size, painted };
     });
 
-  const paramValue = (label) =>
-    page.evaluate((lbl) => {
-      const fields = [...document.querySelectorAll('.param-panel .field')];
-      const f = fields.find((el) => el.querySelector('.field-label')?.textContent?.trim() === lbl);
-      if (!f) return null;
-      const input = f.querySelector('input, select');
-      return input ? input.value : null;
-    }, label);
-
-  const setParam = (label, value) =>
-    page.evaluate(
-      ({ lbl, val }) => {
-        const fields = [...document.querySelectorAll('.param-panel .field')];
-        const f = fields.find((el) => el.querySelector('.field-label')?.textContent?.trim() === lbl);
-        const input = f?.querySelector('input, select');
-        if (!input) return;
-        input.value = val;
-        input.dispatchEvent(new Event('change', { bubbles: true }));
-      },
-      { lbl: label, val: value },
-    );
-
-  const clickBtn = (text) => page.locator('.param-panel .btn', { hasText: text }).click();
+  const panel = page.locator('.param-panel');
+  const epochs = panel.getByRole('textbox', { name: '迭代次数' });
+  const target = panel.getByRole('combobox', { name: '目标列' });
+  const selectModel = async (name) => {
+    await panel.getByRole('combobox', { name: '模型' }).click();
+    await page.getByRole('option', { name, exact: true }).click();
+  };
+  const train = async (count) => {
+    await epochs.fill(String(count));
+    await epochs.blur();
+    await panel.locator('[data-param-key="train"]').click();
+    await page.locator('.toast-stack .toast').filter({ hasText: /训练完成|Training complete/ })
+      .first().waitFor({ timeout: 90_000 });
+  };
 
   // Activate the AI Trainer plugin. It is autoloaded into the sidebar registry
   // on startup (TF.js itself stays lazy until "Train" is clicked).
@@ -81,59 +73,48 @@ let browser;
     .evaluateAll((els) => els.map((e) => e.textContent.trim()));
   step('param labels', labels);
   step('has hyperparameter fields', ['模型', '学习率', '迭代次数', '批次大小'].every((l) => labels.includes(l)));
-  step('linear default epochs = 200', await paramValue('迭代次数'));
+  step('linear default epochs = 200', await epochs.inputValue());
 
   // ---- 2. load linear sample from the dialog, train ----
   await loadSampleFromDialog(page, 'AI 训练 · 线性回归');
   await sleep(2000);
   await closeDialog(page);
-  const cols = await paramValue('目标列');
-  step('target column auto-filled after sample', cols);
-  await setParam('迭代次数', '30');
-  await sleep(400);
-  await clickBtn('开始训练');
-  await sleep(9000);
+  step('target column auto-filled after sample', await target.innerText());
+  await train(30);
   let s = await canvasStats();
   step('after linear training', s);
   step('loss curve + fit drawn (many colors)', s.distinct > 5);
   await page.screenshot({ path: shot('ai-training-linear.png') });
 
   // ---- 3. model switch resets hyperparameters ----
-  await setParam('模型', 'mnist');
+  await selectModel('MNIST 分类');
   await sleep(1200);
-  const mnistEpochs = await paramValue('迭代次数');
-  const mnistLr = await paramValue('学习率');
+  const mnistEpochs = await epochs.inputValue();
+  const mnistLr = await panel.getByRole('textbox', { name: '学习率' }).inputValue();
   step('mnist epochs default', mnistEpochs);
   step('mnist lr default', mnistLr);
   step('mnist does not inherit dense-model epoch budget', Number(mnistEpochs) <= 20);
-  step('target column hidden for mnist', (await paramValue('目标列')) === null);
+  step('target column hidden for mnist', await target.isHidden());
 
   // ---- 4. logistic regression -> decision boundary ----
-  await setParam('模型', 'logistic');
+  await selectModel('逻辑回归');
   await sleep(1000);
   await loadSampleFromDialog(page, 'AI 训练 · 逻辑回归');
   await sleep(2000);
   await closeDialog(page);
-  await setParam('迭代次数', '30');
-  await sleep(300);
-  await clickBtn('开始训练');
-  await sleep(9000);
+  await train(30);
   s = await canvasStats();
   step('after logistic training', s);
   step('decision boundary drawn', s.painted > 1000 && s.distinct > 5);
   await page.screenshot({ path: shot('ai-training-logistic.png') });
 
   // ---- 5. MNIST CNN: load digits, train briefly, render digit grid ----
-  await setParam('模型', 'mnist');
+  await selectModel('MNIST 分类');
   await sleep(1000);
   await loadSampleFromDialog(page, 'AI 训练 · MNIST 分类');
   await sleep(2000);
   await closeDialog(page);
-  await setParam('迭代次数', '2');
-  await sleep(300);
-  await clickBtn('开始训练');
-  // CNN on 200 28x28 images may fall back to CPU in headless mode: give it time.
-  await sleep(45000);
+  await train(2);
   s = await canvasStats();
   step('after mnist training', s);
   step('mnist grid painted (many grayscale levels)', s.distinct > 20);

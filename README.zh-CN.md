@@ -339,6 +339,8 @@ pnpm run verify     # 类型检查 + 单元测试
 pnpm run test:e2e   # Playwright 端到端测试
 ```
 
+构建 Studio 后，运行 `pnpm run test:e2e pcb` 可单独检查 PCB 导入、间隙、直流分析和导出。全套测试也会运行这一项。默认使用脚本生成的测试板和软件 WebGL。同时设置 `PCB_GERBER_ZIP` 和 `PCB_BOM_HTML` 可追加 550W 样例，设置 `PCB_VERIFY_HARDWARE=1` 可启用硬件 WebGL。
+
 ### 550W PCB 真机回归
 
 在有硬件 WebGL 的机器上，从仓库根目录运行。输入使用 550W V3.0 原始 Gerber ZIP 和 InteractiveBOM HTML，脚本会校验两个文件的 SHA-256。可用 `BROWSER_PATH` 指定 Chrome 或 Edge。
