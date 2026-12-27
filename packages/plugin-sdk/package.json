@@ -17,7 +17,7 @@
   },
   "peerDependencies": {
     "jspdf": "^4.2.1",
-    "three": "^0.187.0"
+    "three": "^0.188.0"
   },
   "peerDependenciesMeta": {
     "jspdf": {
@@ -28,9 +28,9 @@
     }
   },
   "devDependencies": {
-    "@types/three": "^0.187.0",
+    "@types/three": "^0.188.0",
     "jspdf": "^4.2.1",
-    "three": "^0.187.0",
+    "three": "^0.188.0",
     "typescript": "~5.7.2"
   }
 }
