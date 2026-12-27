@@ -24,10 +24,10 @@
     "fflate": "^0.8.4",
     "polyclip-ts": "^0.16.8",
     "pyodide": "^314.0.8",
-    "three": "^0.187.0"
+    "three": "^0.188.0"
   },
   "devDependencies": {
-    "@types/three": "^0.187.0",
+    "@types/three": "^0.188.0",
     "typescript": "~5.7.2"
   }
 }
