@@ -242,7 +242,9 @@ class NativeBuffer implements ComputeBufferHandle {
         usage: GPUBufferUsage.MAP_READ | GPUBufferUsage.COPY_DST,
       });
       try {
-        this.device.queue.copyBufferToBuffer(this.raw, 0, readback, 0, this.size);
+        const encoder = this.device.createCommandEncoder();
+        encoder.copyBufferToBuffer(this.raw, 0, readback, 0, this.size);
+        this.device.queue.submit([encoder.finish()]);
         await readback.mapAsync(GPUMapMode.READ);
         const range = readback.getMappedRange();
         const copy = copyMappedRange(range);

@@ -65,13 +65,6 @@ interface GPUQueue {
     dataOffset?: number,
     size?: number,
   ): void;
-  copyBufferToBuffer(
-    source: GPUBuffer,
-    sourceOffset: number,
-    destination: GPUBuffer,
-    destinationOffset: number,
-    size: number,
-  ): void;
 }
 
 interface GPUBuffer {
@@ -156,6 +149,13 @@ interface GPUBindGroupDescriptor {
 
 interface GPUCommandEncoder {
   beginComputePass(descriptor?: GPUComputePassDescriptor): GPUComputePassEncoder;
+  copyBufferToBuffer(
+    source: GPUBuffer,
+    sourceOffset: number,
+    destination: GPUBuffer,
+    destinationOffset: number,
+    size: number,
+  ): void;
   finish(): GPUCommandBuffer;
 }
 
