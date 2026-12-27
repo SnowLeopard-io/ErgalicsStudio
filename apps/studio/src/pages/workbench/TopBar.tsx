@@ -21,6 +21,30 @@ import { useShortcutsStore } from '@/stores/shortcutsStore';
 import { TopBarDialogs, type TopBarDialogKey } from './TopBarDialogs';
 import { ConvertMenu } from './ConvertMenu';
 
+// Keep live samples out of TopBar: rendering the project menus and all its
+// dialogs (including the example catalogue) can stall a moving 3D scene.
+function PerformanceMenuLabel({ title }: { title: string }) {
+  const fps = useAppStore((s) => s.perf.fps);
+  return fps > 0 ? `${title} · ${fps} FPS` : title;
+}
+
+function PerformanceWarning({ title, onClick }: { title: string; onClick: () => void }) {
+  const fps = useAppStore((s) => s.perf.warnings.fps ? s.perf.fps : 0);
+  if (fps <= 0) return null;
+  const label = `${title} · ${fps} FPS`;
+  return (
+    <Button unstyled
+      className="cluster-btn icon-only perf-entry topbar-hide-narrow perf-warn"
+      title={label}
+      aria-label={label}
+      onClick={onClick}
+    >
+      <GaugeIcon size={15} />
+      <span className="perf-indicator-dot" aria-hidden="true" />
+    </Button>
+  );
+}
+
 export function TopBar() {
   const t = useT();
   const navigate = useNavigate();
@@ -36,8 +60,6 @@ export function TopBar() {
   const importFolder = useProjectStore((s) => s.importFolder);
   const notify = useAppStore((s) => s.notify);
   const resetToWelcome = useAppStore((s) => s.resetToWelcome);
-  const perfFps = useAppStore((s) => s.perf.fps);
-  const perfWarnFps = useAppStore((s) => s.perf.warnings.fps);
   const startTour = useTourStore((s) => s.start);
   const aiOpen = useAiPanelStore((s) => s.open);
   const toggleAi = useAiPanelStore((s) => s.toggle);
@@ -79,8 +101,7 @@ export function TopBar() {
     void openFromFile(file).catch(() => notify('error', t('project.open_failed')));
   };
 
-  const perfTitle = `${t('workbench.perf.title')}${perfFps > 0 ? ` · ${perfFps} FPS` : ''}`;
-  const perfWarn = perfWarnFps && perfFps > 0;
+  const perfTitle = t('workbench.perf.title');
 
   return (
     <header className="topbar">
@@ -239,17 +260,7 @@ export function TopBar() {
           >
             <SparklesIcon size={15} />
           </Button>
-          {perfWarn && (
-            <Button unstyled
-              className="cluster-btn icon-only perf-entry topbar-hide-narrow perf-warn"
-              title={perfTitle}
-              aria-label={perfTitle}
-              onClick={openDialog('perf')}
-            >
-              <GaugeIcon size={15} />
-              <span className="perf-indicator-dot" aria-hidden="true" />
-            </Button>
-          )}
+          <PerformanceWarning title={perfTitle} onClick={openDialog('perf')} />
           <Button unstyled
             className="cluster-btn icon-only"
             title={t('workbench.tour.title')}
@@ -274,7 +285,7 @@ export function TopBar() {
             { key: 'shortcuts', label: t('ux.shortcuts.title'), onClick: () => useShortcutsStore.getState().toggle() },
             { key: 'ai', label: t('ai.toggle'), onClick: () => toggleAi() },
             { key: 'settings', label: t('workbench.tools.settings'), onClick: () => navigate('/settings') },
-            { key: 'perf', label: perfTitle, onClick: openDialog('perf') },
+            { key: 'perf', label: <PerformanceMenuLabel title={perfTitle} />, searchText: perfTitle, onClick: openDialog('perf') },
           ]}
         />
 

@@ -1,6 +1,6 @@
 # 03 Plugin System
 
-Ergalics Studio adopts “every visualization is a plugin” as a first-principles design. There is one contract between host and plugin; third-party extensions and built-in plugins use the same interface and lifecycle. There are currently **245 built-in plugins**: 235 scientific and analysis plugins load automatically at startup, and 10 fun tools declare `autoload: false` and load on demand. The sidebar divides the registry into 19 disciplines (the mapping `packages/plugins/src/categories.ts` is the single source of truth). This chapter summarises the registry; the per-plugin list is in [12 Plugin Catalog](./12-plugin-catalog).
+Ergalics Studio adopts “every visualization is a plugin” as a first-principles design. There is one contract between host and plugin; third-party extensions and built-in plugins use the same interface and lifecycle. There are currently **246 built-in plugins**: 236 scientific and analysis plugins load automatically at startup, and 10 fun tools declare `autoload: false` and load on demand. The sidebar divides the registry into 19 disciplines (the mapping `packages/plugins/src/categories.ts` is the single source of truth). This chapter summarises the registry; the per-plugin list is in [12 Plugin Catalog](./12-plugin-catalog).
 
 ## I. Contract between host and plugin {#一、宿主与插件的契约}
 
@@ -82,9 +82,9 @@ On destruction the host reclaims buffers and event listeners held by the plugin.
 
 Export has two levels: **canvas-level** export is provided by the central area's unified “Export” menu, downloading the active plugin's 2D canvas or 3D scene as PNG (3D adds a transparent-background option), or saving it under workspace `figures/` through `src/core/vfs/`. **Data-level** export is declared by plugins as parameter-panel button actions (`exportCsv`), exporting their tabular data as RFC-4180 CSV (UTF-8 BOM; simulation plugins have row limits and sampling).
 
-## II. 245 built-in plugins across 19 disciplines {#二、245-个内置插件-19-个学科分组}
+## II. 246 built-in plugins across 19 disciplines {#二、246-个内置插件-19-个学科分组}
 
-`BUILTIN_PLUGINS` currently registers 245 plugins: 235 scientific and analysis plugins load automatically at startup, while 10 fun tools declare `autoload: false` and are loaded on demand. The sidebar groups the registry into 19 disciplines through `DISCIPLINE_BY_PLUGIN`; unmapped third-party plugin ids fall back to chart visualization.
+`BUILTIN_PLUGINS` currently registers 246 plugins: 236 scientific and analysis plugins load automatically at startup, while 10 fun tools declare `autoload: false` and are loaded on demand. The sidebar groups the registry into 19 disciplines through `DISCIPLINE_BY_PLUGIN`; unmapped third-party plugin ids fall back to chart visualization.
 
 The complete per-plugin table — id, Chinese and English names, a one-line description and the autoload flag — is generated from the manifests by `docs/scripts/gen-plugin-catalog.mjs` and published as [12 Plugin Catalog](./12-plugin-catalog). This section keeps only the registry overview and the runtime screenshots.
 
@@ -102,7 +102,7 @@ The complete per-plugin table — id, Chinese and English names, a one-line desc
 | Environmental | `env` | 13 | 13 | 0 |
 | Astronomy | `astro` | 8 | 8 | 0 |
 | Materials | `materials` | 8 | 8 | 0 |
-| Engineering | `engineering` | 18 | 18 | 0 |
+| Engineering | `engineering` | 19 | 19 | 0 |
 | Economics | `econ` | 7 | 7 | 0 |
 | Psychology | `psych` | 6 | 6 | 0 |
 | Social Science | `socio` | 10 | 10 | 0 |
@@ -111,7 +111,7 @@ The complete per-plugin table — id, Chinese and English names, a one-line desc
 | Data & AI | `data` | 12 | 12 | 0 |
 | Visual FX | `fx` | 7 | 7 | 0 |
 | Fun & Utility | `fun` | 10 | 10 | 10 |
-| **Total** | 19 groups | **245** | **235** | **10** |
+| **Total** | 19 groups | **246** | **236** | **10** |
 
 ### 2.2 Runtime screenshot gallery
 
@@ -526,7 +526,7 @@ The marketplace catalog (`packages/plugins/src/marketplace.ts`) presents each bu
 
 ```mermaid
 flowchart LR
-    A["应用启动"] --> B["自动加载 235 个插件"]
+    A["应用启动"] --> B["自动加载 236 个插件"]
     A --> C["10 个趣味工具插件保持未加载"]
     C --> D["用户从插件面板或市场标签页手动加载"]
     B --> E["注册表就绪<br/>首屏保持轻量"]

@@ -17,6 +17,7 @@ let browser;
 (async () => {
   browser = await chromium.launch(launchOptions());
   const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+  await page.addInitScript(() => localStorage.setItem('ergalics:tour', 'done'));
   const errors = [];
   page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
   page.on('pageerror', (e) => errors.push(e.message));
@@ -32,22 +33,14 @@ let browser;
     });
     await sleep(300);
 
-    let found;
-    try {
-      await loadSampleFromDialog(page, name);
-      found = true;
-    } catch {
-      found = false;
-    }
+    await loadSampleFromDialog(page, name);
     await sleep(2500);
 
-    const toasts = found
-      ? await page
-          .locator('.toast')
-          .evaluateAll((els) => els.map((e) => `${e.className}|${e.textContent}`))
-      : '(card not found, skipped)';
+    const toasts = await page
+      .locator('.toast')
+      .evaluateAll((els) => els.map((e) => `${e.className}|${e.textContent}`));
     out.push(`${name} -> ${JSON.stringify(toasts)}`);
-    if (found) await closeDialog(page);
+    await closeDialog(page);
   }
 
   out.push('=== ERRORS ===');

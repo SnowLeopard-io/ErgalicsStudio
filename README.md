@@ -6,7 +6,7 @@
 
 <p><b>A scientific computing workstation that runs in your browser.</b></p>
 
-<p>Interactive data exploration · 245 built-in plugins · WebGPU compute ·
+<p>Interactive data exploration · 246 built-in plugins · WebGPU compute ·
 Reproducible research · Journal-template figure export</p>
 
 <p>
@@ -75,7 +75,7 @@ Official winner lists: [OpenAtom 2026](https://www.oschina.net/oa2026/winners) �
 
 ## What you can do here
 
-**Analyze scientific data from a file drop.** 245 built-in plugins span 19 discipline groups — statistics, physics, chemistry, biology, medicine, earth science, astronomy, materials, engineering, economics and more. Each plugin declares its expected columns, units and value constraints before a run, so format mismatches surface as readable errors. Conclusions are published as structured numbers (R², RMSE, confidence intervals) beside the plot, exportable as CSV or publication figures.
+**Analyze scientific data from a file drop.** 246 built-in plugins span 19 discipline groups — statistics, physics, chemistry, biology, medicine, earth science, astronomy, materials, engineering, economics and more. Each plugin declares its expected columns, units and value constraints before a run, so format mismatches surface as readable errors. Conclusions are published as structured numbers (R², RMSE, confidence intervals) beside the plot, exportable as CSV or publication figures.
 
 ### Charts and visual analysis
 
@@ -215,7 +215,7 @@ The WGSL kernel library — radix-2 FFT, sparse SpMV, matrix multiply, k-means, 
 
 ## Built-in plugin catalog
 
-The 245 plugins split into **235 scientific plugins that auto-load with the workbench and 10 fun plugins** available on demand, organized into **19 discipline groups** in the sidebar: charts, mathematics & statistics, physics, chemistry, biology, medicine, earth science, environment, astronomy, materials, engineering, economics, psychology, social science, data, computer science, effects, music & art science, and fun.
+The 246 plugins split into **236 scientific plugins that auto-load with the workbench and 10 fun plugins** available on demand, organized into **19 discipline groups** in the sidebar: charts, mathematics & statistics, physics, chemistry, biology, medicine, earth science, environment, astronomy, materials, engineering, economics, psychology, social science, data, computer science, effects, music & art science, and fun.
 
 | Mechanism | Details |
 | --- | --- |
@@ -343,6 +343,16 @@ Verification:
 pnpm run verify     # typecheck + unit tests
 pnpm run test:e2e   # Playwright end-to-end suites
 ```
+
+After building Studio, run `pnpm run test:e2e pcb` to check PCB import, clearance, DC analysis and exports in isolation. The full suite includes this test. It generates its own board and uses software WebGL by default. Set both `PCB_GERBER_ZIP` and `PCB_BOM_HTML` to include the 550W sample. Set `PCB_VERIFY_HARDWARE=1` to use hardware WebGL.
+
+### 550W PCB hardware regression
+
+Set `PCB_GERBER_ZIP` and `PCB_BOM_HTML` to the original 550W V3.0 Gerber ZIP and InteractiveBOM HTML, then run `pnpm --silent bench:pcb:550w` on a machine with hardware WebGL. The command verifies the two fixture hashes. Set `BROWSER_PATH` to select a Chrome or Edge binary.
+
+The benchmark solves the +5V path from H5.1 to C17.2 at 1 A. It checks the three formerly open pitches and the default coarse-pitch fallback, then compares voltage drop, signed barrel current, and power loss across three mesh resolutions.
+
+The hardware test keeps all 94 OBJ instances enabled at 1800 × 1125. It orbits the board with the voltage heatmap off and on, then keeps the finest heatmap enabled for a component close-up, continuous zoom, the H5 header and the underside return via. Each view runs for six seconds. The 60 fps target requires at least 59.5 fps on average in each heatmap view, with frame intervals at or below 20 ms at P95 and 25 ms at P99. The JSON report also lists the longest frame and the number of frames over 25 ms. A failed check returns a nonzero exit code.
 
 ## Repository layout
 

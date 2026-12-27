@@ -4,7 +4,7 @@
 //   A. Numeric harness (tests/e2e/webgpu.html): acquires a real WebGPU device
 //      in Edge, drives the compiled Rust/WASM core (GpuBuffer, ComputeKernel,
 //      dispatch, mapAsync readback) with the real WGSL kernel from
-//      src/core/wgsl.ts, and compares the GPU result against the
+//      @ergalics/sci-kernels/gpu/wgsl, and compares the GPU result against the
 //      CPU-equivalent integrator within tolerance.
 //   B. App integration: loads the Particles plugin + galaxy sample in the
 //      workbench, triggers the "GPU compute" button, and asserts the success
@@ -43,8 +43,9 @@ async function waitForResult(page, timeoutMs = 120000) {
   throw new Error('harness did not finish in time');
 }
 
-// Dev server (not `preview`): stage A loads /tests/e2e/webgpu.html, which is
-// only served by the dev server.
+// The harness lives outside Vite's apps/studio root. Use the dev server's
+// workspace URL so the browser can load both the fixture and its TS imports.
+const harnessPath = new URL('../tests/e2e/webgpu.html', import.meta.url).pathname;
 const server = await startPreview(4289, 'dev');
 const BASE = server.url;
 
@@ -55,13 +56,14 @@ const BASE = server.url;
   try {
     browser = await chromium.launch({ ...launchOptions(), args: WEBGPU_ARGS });
     const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+    await page.addInitScript(() => localStorage.setItem('ergalics:tour', 'done'));
     const errors = [];
     const pageErrors = [];
     page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
     page.on('pageerror', (e) => pageErrors.push(e.message));
 
     // ---- Stage A: numeric harness on a real WebGPU device ----
-    await page.goto(`${BASE}/tests/e2e/webgpu.html`, { waitUntil: 'load' });
+    await page.goto(`${BASE}/@fs${harnessPath}`, { waitUntil: 'load' });
     const harness = await waitForResult(page);
     step('harness status', harness.status);
     step('adapter', harness.adapter ?? harness.error ?? null);
@@ -85,11 +87,10 @@ const BASE = server.url;
       await sleep(1200);
       await loadSampleFromDialog(page, /星系粒子数据|Galaxy Particle Data/);
       await sleep(1500);
-      await page.locator('button', { hasText: '⚡' }).first().click();
-      await sleep(2500);
-      const toasts = await page.locator('.toast-stack .toast').allTextContents();
-      const success = toasts.find((t) => /ms/.test(t)) ?? '';
-      const engineMatch = success.match(/（(\w+)）/);
+      await page.locator('[data-param-key="compute"]').click();
+      const done = page.locator('.toast-stack .toast').filter({ hasText: /计算完成|Compute done/ }).first();
+      const success = await done.innerText();
+      const engineMatch = success.match(/[（(]([\w-]+)[）)]/);
       const msMatch = success.match(/([\d.]+)\s*ms/);
       appStep = {
         toast: success.trim(),
