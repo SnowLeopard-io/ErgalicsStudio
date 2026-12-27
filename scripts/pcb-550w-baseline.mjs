@@ -5,7 +5,7 @@ import { readFile } from 'node:fs/promises';
 const native = { effective: 0.073536165, cells: 46_058, drop: 0.03180361153, power: 0.03180361153 };
 
 export const baseline = {
-  id: '550w-v3-5v-h5.1-c17.2-v1',
+  id: '550w-v3-5v-h5.1-c17.2-v2',
   pitches: [
     // The three formerly open requests should resolve on the same native copper raster.
     { requested: 0.078, ...native },
@@ -19,9 +19,17 @@ export const baseline = {
     { requested: 0.025, effective: 0.024512055, cells: 414_522, drop: 0.03304354650, power: 0.03304354649 },
   ],
   resolution: [1800, 1125],
+  // Board coordinates (mm), followed by the camera offset in the host's Y-up scene.
+  closeups: [
+    { name: 'component close-up', target: [26, 28], offset: [-21, 34, 30] },
+    { name: 'continuous zoom', target: [26, 28], offset: [-21, 34, 30], zoom: true },
+    { name: 'H5 pin header', target: [20.828, 47.244], offset: [-7, 16.5, 11] },
+    { name: 'return via underside', target: [14, 38], offset: [1.5, -24, -4.7] },
+  ],
   targetFps: 60,
   minFps: 59.5,
   maxFrameP95Ms: 20,
+  maxFrameP99Ms: 25,
 };
 
 const fixtureHashes = {
@@ -72,23 +80,31 @@ export function checkRegression(dcRuns, stats) {
 
   const off = stats.find(({ case: name }) => name === 'heatmap off');
   const on = stats.find(({ case: name }) => name === 'voltage heatmap on');
-  for (const sample of [off, on]) {
-    if (!sample) continue;
+  for (const { name } of [{ name: 'heatmap off' }, { name: 'voltage heatmap on' }, ...baseline.closeups]) {
+    const sample = stats.find((row) => row.case === name);
+    if (!sample) {
+      failures.push('Missing hardware measurement: ' + name);
+      continue;
+    }
     const [width, height] = baseline.resolution;
     near(`${sample.case} framebuffer width`, sample.resolution[0], width, 0);
     near(`${sample.case} framebuffer height`, sample.resolution[1], height, 0);
     near(`${sample.case} orbit sampling duration (ms)`, sample.sampledMs, 6000, 100);
+    near(`${name} enabled OBJ instances`, sample.enabledModels, 94, 0);
+    near(`${name} enabled voltage triangles`, sample.fieldTriangles, sample === off ? 0 : baseline.pitches.at(-1).cells, 0);
+    if (sample === off) continue;
+    if (!Number.isFinite(sample.fps) || sample.fps < baseline.minFps) {
+      failures.push(`${name}: ${sample.fps} fps, expected at least ${baseline.minFps} fps for the ${baseline.targetFps} fps target.`);
+    }
+    if (!Number.isFinite(sample.frameP95) || sample.frameP95 > baseline.maxFrameP95Ms) {
+      failures.push(`${name}: P95 frame interval ${sample.frameP95} ms, expected at most ${baseline.maxFrameP95Ms} ms.`);
+    }
+    if (!Number.isFinite(sample.frameP99) || sample.frameP99 > baseline.maxFrameP99Ms) {
+      failures.push(`${name}: P99 frame interval ${sample.frameP99} ms, expected at most ${baseline.maxFrameP99Ms} ms.`);
+    }
   }
-  if (!off || !on) {
-    failures.push('Missing the paired hardware orbit measurements.');
-  } else {
+  if (off && on) {
     near('Rendered triangle increase with the voltage field', on.triangles - off.triangles, baseline.pitches.at(-1).cells, 0);
-    if (!Number.isFinite(on.fps) || on.fps < baseline.minFps) {
-      failures.push(`Voltage heatmap: ${on.fps} fps, expected at least ${baseline.minFps} fps for the ${baseline.targetFps} fps target.`);
-    }
-    if (!Number.isFinite(on.frameP95) || on.frameP95 > baseline.maxFrameP95Ms) {
-      failures.push(`Voltage heatmap: P95 frame interval ${on.frameP95} ms, expected at most ${baseline.maxFrameP95Ms} ms.`);
-    }
   }
   return failures;
 }

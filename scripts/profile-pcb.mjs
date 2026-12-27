@@ -69,7 +69,7 @@ try {
   }
   await page.goto(server.resolvedUrls.local[0] + 'pcb-profile');
   await page.locator('input').setInputFiles([PCB_GERBER_ZIP, PCB_BOM_HTML]);
-  const results = await page.evaluate(async ({ diagnostics, dcCase, pitches, audit, regression }) => {
+  const results = await page.evaluate(async ({ diagnostics, dcCase, pitches, audit, regression, closeups }) => {
     const [{ createScene3D }, { PcbPlugin }, { boardPosition }] = await Promise.all([
       import('/apps/studio/src/core/scene3d.ts'),
       import('/packages/plugins/src/builtin/engineering/pcb/plugin.ts'),
@@ -93,8 +93,11 @@ try {
     for (const file of document.querySelector('input').files) await plugin.loadData(file);
     const board = scene.getObjectByName('PCB');
     if (!board || messages.some(({ kind }) => kind === 'error')) throw new Error(JSON.stringify(messages));
-    const parts = board.getObjectByName('BOM component envelopes');
-    if (parts?.count !== 103 || board.children.filter((child) => /gerber_/i.test(child.name)).length !== 8) {
+    const models = board.children.filter((child) => child.name.startsWith('BOM OBJ ') && child.visible);
+    const modelCount = models.reduce((total, mesh) => total + mesh.count, 0);
+    const modelTriangles = models.reduce((total, mesh) => total + mesh.count * mesh.geometry.index.count / 3, 0);
+    if (models.length !== 32 || modelCount !== 94 || modelTriangles !== 351_853 || plugin.board.components.length !== 104
+      || plugin.board.warnings.length || board.children.filter((child) => /gerber_/i.test(child.name)).length !== 8) {
       throw new Error('550W geometry differs from the benchmark fixture.');
     }
 
@@ -155,7 +158,8 @@ try {
     const substrate = board.getObjectByName('Substrate')?.geometry;
     const substrateVertices = substrate?.getAttribute('position').count;
     const substrateIndices = substrate?.index?.count;
-    const tested = field ? [{ name: 'heatmap off', field: false }, { name: 'voltage heatmap on', field: true }]
+    const tested = field ? [{ name: 'heatmap off', field: false }, { name: 'voltage heatmap on', field: true },
+      ...closeups.map((shot) => ({ ...shot, field: true }))]
       : dcCase ? [] : [{ name: 'complete' }];
     if (diagnostics) tested.push(
       { name: 'no Gerber planes', hide: (o) => /gerber_/i.test(o.name) },
@@ -167,11 +171,13 @@ try {
     const percentile = (samples, q) => {
       if (!samples.length) return null;
       const ordered = [...samples].sort((a, b) => a - b);
-      return Number(ordered[Math.min(ordered.length - 1, Math.floor(ordered.length * q))].toFixed(3));
+      return Number(ordered[Math.ceil(ordered.length * q) - 1].toFixed(3));
     };
     for (const scenario of tested) {
       if (regression) console.info(`PCB benchmark: sampling orbit with ${scenario.name}`);
       if (field) field.visible = scenario.field === true;
+      const focus = scenario.target ? boardPosition(plugin.board, scenario.target) : target;
+      controls.target.copy(focus);
       for (const [index, object] of objects.entries()) object.visible = visible[index] && !scenario.hide?.(object);
       renderer.setPixelRatio(ratio * (scenario.pixelScale ?? 1));
       const queued = [];
@@ -191,14 +197,23 @@ try {
           const now = performance.now();
           const measuring = now >= startSampling;
           const time = Math.max(0, now - startSampling);
-          const azimuth = 2 * Math.PI * time / period;
-          const elevation = 0.68 * Math.cos(azimuth) + 0.19;
-          view.position.copy(target).add({
-            x: radius * Math.cos(elevation) * Math.sin(azimuth),
-            y: radius * Math.sin(elevation),
-            z: radius * Math.cos(elevation) * Math.cos(azimuth),
-          });
-          view.lookAt(target);
+          const phase = 2 * Math.PI * time / period;
+          if (scenario.offset) {
+            const [x, y, z] = scenario.offset;
+            const angle = 0.46 * Math.sin(phase);
+            const scale = scenario.zoom ? 1.15 + 0.85 * Math.cos(2 * phase) : 1;
+            view.position.set(x * Math.cos(angle) + z * Math.sin(angle), y,
+              z * Math.cos(angle) - x * Math.sin(angle)).multiplyScalar(scale).add(focus);
+            controls.update();
+          } else {
+            const elevation = 0.68 * Math.cos(phase) + 0.19;
+            view.position.copy(target).add({
+              x: radius * Math.cos(elevation) * Math.sin(phase),
+              y: radius * Math.sin(elevation),
+              z: radius * Math.cos(elevation) * Math.cos(phase),
+            });
+            view.lookAt(target);
+          }
 
           if (measuring) {
             if (previous !== null) frame.push(now - previous);
@@ -234,11 +249,18 @@ try {
         };
       });
       const sampledMs = frame.reduce((sum, ms) => sum + ms, 0);
+      // Count enabled geometry separately from the view-dependent draw totals.
+      const enabledModels = models.reduce((n, mesh) => n + (mesh.visible ? mesh.count : 0), 0);
+      const fieldTriangles = field?.visible ? field.children.reduce((n, mesh) =>
+        n + (mesh.visible ? (mesh.geometry.index?.count ?? mesh.geometry.attributes.position.count) / 3 : 0), 0) : 0;
       stats.push({
         case: scenario.name,
+        enabledModels, fieldTriangles,
         resolution: [gl.drawingBufferWidth, gl.drawingBufferHeight],
         frames: frame.length, sampledMs, fps: Number((1000 * frame.length / sampledMs).toFixed(2)),
         frameP50: percentile(frame, 0.5), frameP95: percentile(frame, 0.95),
+        frameP99: percentile(frame, 0.99), maxFrameMs: percentile(frame, 1),
+        over25ms: frame.filter((ms) => ms > 25).length,
         over16_8ms: frame.filter((n) => n > 16.8).length,
         renderCpuP50: percentile(cpu, 0.5), renderCpuP95: percentile(cpu, 0.95),
         gpuP50: percentile(gpu, 0.5), gpuP95: percentile(gpu, 0.95),
@@ -247,8 +269,10 @@ try {
     }
     plugin.destroy();
     host.dispose();
-    return { adapter, viewport, radius, substrateVertices, substrateIndices, stats, dcRuns, mesh };
-  }, { diagnostics: !regression && PCB_PROFILE_DIAGNOSTICS === '1', dcCase, pitches, audit: Boolean(PCB_DC_AUDIT_OUT), regression });
+    return { adapter, viewport, radius, substrateVertices, substrateIndices, modelCount, modelTriangles,
+      uniqueModels: models.length, stats, dcRuns, mesh };
+  }, { diagnostics: !regression && PCB_PROFILE_DIAGNOSTICS === '1', dcCase, pitches, audit: Boolean(PCB_DC_AUDIT_OUT), regression,
+    closeups: regression ? baseline.closeups : [] });
   const { dcRuns, mesh, ...profile } = results;
   const last = dcRuns.at(-1);
   if (mesh) await writeFile(PCB_DC_AUDIT_OUT, JSON.stringify({ ...dcCase, ...last, mesh }));

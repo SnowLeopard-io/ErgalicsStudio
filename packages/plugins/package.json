@@ -22,6 +22,7 @@
     "@ergalics/sci-kernels": "workspace:*",
     "@tensorflow/tfjs": "^4.22.0",
     "fflate": "^0.8.4",
+    "polyclip-ts": "^0.16.8",
     "pyodide": "^314.0.8",
     "three": "^0.187.0"
   },

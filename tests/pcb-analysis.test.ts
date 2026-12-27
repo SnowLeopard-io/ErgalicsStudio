@@ -1,18 +1,19 @@
 
 import { describe, expect, it, vi } from 'vitest';
-import type { Mesh } from 'three';
+import { Matrix4, PerspectiveCamera, Raycaster, Scene, Vector3, type Material, type Mesh, type WebGLRenderer } from 'three';
 import { createField } from '../packages/plugins/src/builtin/engineering/pcb/field';
 import type { PluginApi } from '@ergalics/plugin-sdk';
 import { dcVtu, exportDcCsv } from '../packages/plugins/src/builtin/engineering/pcb/exports';
 import { PcbPlugin } from '../packages/plugins/src/builtin/engineering/pcb/plugin';
-import { createBoardScene, configureBoardScene, orderBoardLayers } from '../packages/plugins/src/builtin/engineering/pcb/scene';
+import { boardPosition, createBoardScene, configureBoardScene, orderBoardLayers, replaceComponents } from '../packages/plugins/src/builtin/engineering/pcb/scene';
+import { layerCoverage } from '../packages/plugins/src/builtin/engineering/pcb/layer-coverage';
 import { buildSubstrate } from '../packages/plugins/src/builtin/engineering/pcb/substrate';
 import { parseBom } from '../packages/plugins/src/builtin/engineering/pcb/bom';
 import { checkClearance } from '../packages/plugins/src/builtin/engineering/pcb/clearance';
 import { solveDc, type DcOptions } from '../packages/plugins/src/builtin/engineering/pcb/dc';
 import { parseDrill } from '../packages/plugins/src/builtin/engineering/pcb/drill';
 import { parseGerber } from '../packages/plugins/src/builtin/engineering/pcb/gerber';
-import { profileContours } from '../packages/plugins/src/builtin/engineering/pcb/import';
+import { contains, polygonArea, profileContours, resolveProfile } from '../packages/plugins/src/builtin/engineering/pcb/import';
 import type { Board, Layer } from '../packages/plugins/src/builtin/engineering/pcb/types';
 
 const header = '%FSLAX45Y45*%%MOMM*%%ADD10C,0.1*%D10*';
@@ -40,6 +41,84 @@ describe('PCB fabrication import', () => {
     const holes = parseDrill('PTH_Via.DRL', 'M48\nMETRIC,LZ,0000.00000\nT1C0.3\n%\nT1\nX1.2Y2.3\nX2.0Y3.0G85X3.0Y4.0\nM30');
     expect(holes[0]).toEqual({ start: [1.2, 2.3], end: [1.2, 2.3], diameter: 0.3, plating: 'plated', via: true });
     expect(holes[1]).toMatchObject({ end: [3, 4], via: false });
+  });
+
+  it('routes an edge notch without adding a strip beyond the board or losing an internal slot', () => {
+    const outline: [number, number][] = [[0, 0], [57, 0], [57, 90], [0, 90]];
+    const contours = resolveProfile([outline, [...outline].reverse(),
+      [[25.908, 83.947], [25.908, 90.551], [46.228, 90.551], [46.228, 83.947]],
+      [[30, 30], [30, 33], [33, 33], [33, 30]],
+      [[60, 0], [62, 0], [62, 2], [60, 2]],
+    ]);
+    expect(contours).toHaveLength(3);
+    expect(Math.abs(polygonArea(contours[0]!))).toBeCloseTo(57 * 90 - 20.32 * 6.053, 7);
+    expect(contains(contours[0]!, [36, 88])).toBe(false);
+    expect(contains(contours[0]!, [36, 83])).toBe(true);
+    expect(contains(contours[0]!, [36, 90.3])).toBe(false);
+    const board = { ...solid, contours, warnings: [] };
+    expect(buildSubstrate(board)?.index.length).toBeGreaterThan(0);
+    expect(board.warnings).toEqual([]);
+  });
+
+  it('shares embedded OBJ geometry, honours pin offsets and falls back for a bad mesh', () => {
+    const ec = { x: 10, y: 20, dx: 5, dy: 4, cx: 1, cy: 0, ang: 90 };
+    const model = { uuid: 'part', x: 100, y: 0, z: -50, dx: 100, dy: 100, rz: 90 };
+    const top = [{ des: 'J1', ec, model }, { des: 'U1', ec, model: { uuid: 'broken' } }];
+    const bottom = [{ des: 'V1', ec: { ...ec, dx: 0, dy: 0 }, model }];
+    const files = { bom_merge: JSON.stringify({ data: JSON.stringify({ designator_info: [{ top, bottom }] }) }) };
+    const obj = 'newmtl red\nKd 1 0 0\nv 1 0 -1\nv 2 0 -1\nv 1 1 1\nusemtl red\nf 1// 2// 3//';
+    const html = '<script>window.files = ' + JSON.stringify(files) + '; window.__ENGING_OBJ_PRELOAD__ = '
+      + JSON.stringify({ part: obj, broken: 'v 0 0 0\nf 1 2 3' }) + ';throw Error("ignored")</script>';
+    const components = parseBom(html);
+    expect(components).toHaveLength(3);
+    expect(components[0]!.model!.mesh).toBe(components[2]!.model!.mesh);
+    expect(components[1]!.model).toBeUndefined();
+    expect(components[0]!.model!.mesh.color.slice(0, 3)).toEqual(new Float32Array([1, 0, 0]));
+    const board = { ...solid, bounds: [0, 0, 20, 40] as Board['bounds'], components };
+    const view = createBoardScene(board, undefined);
+    configureBoardScene(board, view, 1.6, 1, new Set(), new Map());
+    expect(view.models).toHaveLength(1);
+    expect(view.components?.count).toBe(0);
+    const mesh = view.models[0]!.mesh;
+    // The same OBJ can be populated on both sides. Flipping the board must
+    // never omit either instance or cover it with an envelope.
+    for (const y of [10, -10]) {
+      orderBoardLayers(view, y);
+      expect(mesh.count).toBe(2);
+      expect(mesh.visible).toBe(true);
+      expect(mesh.renderOrder).toBeLessThan(view.layers[0]!.renderOrder);
+    }
+    const front = createBoardScene({ ...board, components: [components[0]!] }, undefined);
+    orderBoardLayers(front, 10);
+    expect(front.models[0]!.mesh.renderOrder).toBeLessThan(0);
+    orderBoardLayers(front, -10);
+    expect(front.models[0]!.mesh.renderOrder).toBe(0);
+    const matrix = new Matrix4();
+    mesh.getMatrixAt(0, matrix);
+    const origin = new Vector3().applyMatrix4(matrix);
+    expect(origin.y).toBeCloseTo(0.8 - 1.27);
+    expect(origin.z).toBeCloseTo(-2.54);
+    expect(new Vector3(1, 0, 0).applyMatrix4(matrix).x).toBeCloseTo(-2.54);
+    mesh.getMatrixAt(1, matrix);
+    expect(new Vector3().applyMatrix4(matrix).y).toBeCloseTo(1.27 - 0.8);
+    configureBoardScene(board, view, 1.6, 1, new Set(), new Map(), true, true);
+    expect(view.components?.count).toBe(1);
+    configureBoardScene(board, view, 1.6, 1, new Set(), new Map(), false);
+    expect(mesh.visible).toBe(false);
+    expect(view.components?.count).toBe(3);
+
+    const first = components[0]!;
+    const source = first.model!.mesh;
+    const otherMesh = { ...source, uuid: 'second', position: source.position.slice(), color: new Float32Array(9).fill(0.25) };
+    replaceComponents(view, [first, { ...first, ref: 'J2', model: { ...first.model!, mesh: otherMesh } }]);
+    const [one, two] = view.models.map(({ mesh }) => mesh);
+    expect(one!.material).toBe(two!.material);
+    expect(one!.geometry.getAttribute('color').array).toEqual(source.color);
+    expect(two!.geometry.getAttribute('color').array).toEqual(otherMesh.color);
+    const dispose = vi.spyOn(one!.material as Material, 'dispose');
+    replaceComponents(view, []);
+    expect(dispose).toHaveBeenCalledTimes(1);
+    expect(view.models).toHaveLength(0);
   });
 
   it('reads embedded BOM JSON without evaluating adjacent scripts', () => {
@@ -312,6 +391,50 @@ describe('PCB rendering geometry', () => {
     expect(topArea).toBeCloseTo(100 - 8 * Math.sin(Math.PI / 8), 5);
     const view = createBoardScene(board, body);
     expect(view.substrate?.geometry.index?.count).toBe(body.index.length);
+  });
+
+  it('skips transparent Gerber tiles near the board without losing fringe pixels, UVs or far views', () => {
+    const width = 103;
+    const height = 67;
+    const rgba = new Uint8Array(width * height * 4);
+    const layer = { ...top, rgba };
+    const board: Board = { ...solid, width, height, bounds: [0, 0, width, height], layers: [layer] };
+    expect(layerCoverage(board, layer)).toBeUndefined();
+    const pads = [[0, 0], [102, 66], [14, 33], [79, 13]] as const;
+    for (const [x, y] of pads) rgba[4 * (width * y + x) + 3] = 255;
+    const grid = layerCoverage(board, layer)!;
+    expect(grid.covered).toBeLessThan(grid.index.length);
+    const view = createBoardScene(board, undefined, [grid]);
+    const mesh = view.layers[0]!;
+    const scene = new Scene();
+    const camera = new PerspectiveCamera(60, 1, 0.1, 20_000);
+    const renderer = { domElement: { height: 200 } } as WebGLRenderer;
+    const draw = (y: number, z: number) => {
+      camera.position.set(0, y, z);
+      camera.lookAt(0, 0, 0);
+      camera.updateMatrixWorld();
+      mesh.onBeforeRender(renderer, scene, camera, mesh.geometry, mesh.material as Material, view.root);
+      return mesh.geometry.drawRange.count;
+    };
+    function hit(x: number, y: number, side = 1) {
+      const origin = boardPosition(board, [x + 0.5, y + 0.5], side * 10);
+      return new Raycaster(origin, new Vector3(0, -side, 0)).intersectObject(mesh)[0];
+    }
+    expect(draw(35, 1)).toBe(grid.covered);
+    for (const [x, y] of pads) {
+      const uv = hit(x, y)?.uv;
+      expect(uv?.x).toBeCloseTo((x + 0.5) / width);
+      expect(uv?.y).toBeCloseTo((y + 0.5) / height);
+    }
+    expect(hit(16, 33)).toBeDefined(); // Across the tile boundary from the pad at x=14.
+    expect(hit(50, 37)).toBeUndefined();
+    expect(draw(10_000, 0)).toBe(grid.index.length);
+    expect(hit(50, 37)).toBeDefined();
+    expect(draw(-35, 1)).toBe(grid.covered);
+    expect(hit(79, 13, -1)?.uv?.y).toBeCloseTo(13.5 / height);
+    expect(hit(50, 37, -1)).toBeUndefined();
+    expect(draw(1, 100)).toBe(grid.index.length);
+    expect(layerCoverage(board, { ...layer, rgba: rgba.slice().fill(255) })).toBeUndefined();
   });
 
   it('draws near-side artwork before the substrate and far-side artwork from either side', () => {

@@ -53,16 +53,10 @@ export function buildSubstrate(board: Board): SubstrateGeometry | undefined {
     return undefined;
   }
   const shapes: { outer: Point[]; holes: Cutout[] }[] = [];
-  for (const ring of contours) {
-    const parents = contours.slice(0, contours.indexOf(ring))
+  for (const [index, ring] of contours.entries()) {
+    const parents = contours.slice(0, index)
       .filter((outer) => ring.every((p) => contains(outer, p)));
     if (parents.length % 2 === 0) {
-      // Separate closed profiles can exist in a panel. Skip ambiguous overlaps.
-      if (shapes.some(({ outer }) => !parents.includes(outer) && (ring.some((p) => contains(outer, p))
-        || outer.some((p) => contains(ring, p))))) {
-        warnings.push('Overlapping profile contour excluded from the substrate.');
-        continue;
-      }
       shapes.push({ outer: ring, holes: [] });
     } else {
       shapes.find(({ outer }) => outer === parents.at(-1))?.holes.push(cutout(ring));

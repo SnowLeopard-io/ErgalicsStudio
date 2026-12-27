@@ -348,7 +348,9 @@ pnpm run test:e2e   # Playwright end-to-end suites
 
 Set `PCB_GERBER_ZIP` and `PCB_BOM_HTML` to the original 550W V3.0 Gerber ZIP and InteractiveBOM HTML, then run `pnpm --silent bench:pcb:550w` on a machine with hardware WebGL. The command verifies the two fixture hashes. Set `BROWSER_PATH` to select a Chrome or Edge binary.
 
-The benchmark solves the +5V path from H5.1 to C17.2 at 1 A. It checks the three formerly open pitches and the default coarse-pitch fallback, then compares voltage drop, signed barrel current, and power loss across three mesh resolutions. The finest voltage heatmap is benchmarked with a six-second orbit at 1800 × 1125, both off and on. The 60 fps target allows for refresh-rate and timing variation with a gate of at least 59.5 fps and at most 20 ms P95 frame interval with the heatmap on. The command emits a JSON report and returns a nonzero exit code on failure.
+The benchmark solves the +5V path from H5.1 to C17.2 at 1 A. It checks the three formerly open pitches and the default coarse-pitch fallback, then compares voltage drop, signed barrel current, and power loss across three mesh resolutions.
+
+The hardware test keeps all 94 OBJ instances enabled at 1800 × 1125. It orbits the board with the voltage heatmap off and on, then keeps the finest heatmap enabled for a component close-up, continuous zoom, the H5 header and the underside return via. Each view runs for six seconds. The 60 fps target requires at least 59.5 fps on average in each heatmap view, with frame intervals at or below 20 ms at P95 and 25 ms at P99. The JSON report also lists the longest frame and the number of frames over 25 ms. A failed check returns a nonzero exit code.
 
 ## Repository layout
 

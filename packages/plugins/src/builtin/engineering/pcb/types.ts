@@ -44,4 +44,19 @@ export interface Component {
   width: number;
   depth: number;
   angle: number;
+  model?: {
+    mesh: BomMesh;
+    x: number;
+    y: number;
+    z: number;
+    rotation: [number, number, number];
+    size: [number, number, number];
+  };
+}
+
+export interface BomMesh {
+  uuid: string;
+  position: Float32Array;
+  color: Float32Array;
+  index: Uint32Array;
 }

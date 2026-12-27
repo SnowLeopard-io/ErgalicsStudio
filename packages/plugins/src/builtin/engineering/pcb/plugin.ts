@@ -16,6 +16,7 @@ import { COMPONENT_FORMATS, MAX_MODEL_BYTES, componentKey, loadComponentModel,
   placeComponentModel, type ComponentModel } from './component-model';
 
 const DEFAULTS = {
+  realModels: true, missingEnvelopes: false,
   body: true, holes: true, components: true, section: 'off', sectionAt: 50, thickness: 1.6, envelope: 1,
   minimum: 0.25, field: 'voltage', pitch: 0.28, current: 1, copperMicrons: 35, barrelMicrons: 25,
 } as const;
@@ -180,7 +181,11 @@ export class PcbPlugin implements Plugin {
       ...make('sectionAt', 'Section position (%)', '剖面位置（%）'), visibleWhen: { key: 'section', notIn: ['off'] },
     });
     if (this.board.components.length) {
-      params.push(make('components', 'Component envelopes', '元件包络'), make('envelope', 'Envelope height (mm)', '包络高度（mm）'),
+      if (this.view?.models.length) {
+        params.push(make('components', 'Components', '显示元件'), make('realModels', 'BOM 3D models', 'BOM 三维模型'),
+          make('missingEnvelopes', 'Envelopes for missing models', '缺失模型显示包络'));
+      } else params.push(make('components', 'Component envelopes', '元件包络'));
+      params.push(make('envelope', 'Envelope height (mm)', '包络高度（mm）'),
         make('minimum', 'Minimum clearance (mm)', '最小间隙（mm）'), button('clearance', 'Check footprint clearance', '检查封装间隙'));
       params.push({ key: 'modelRef', type: 'select', label: 'Model placement',
         labelI18n: { 'zh-CN': '模型绑定元件', 'en-US': 'Model placement' },
@@ -344,12 +349,12 @@ export class PcbPlugin implements Plugin {
       if (files.reduce((sum, source) => sum + source.bytes.byteLength, 0) > 64 * 1024 * 1024) {
         throw new Error('Combined PCB inputs exceed 64 MiB.');
       }
-      const { board, body } = await this.run<ImportResult>({ kind: 'import', files });
+      const { board, body, coverage } = await this.run<ImportResult>({ kind: 'import', files });
       if (id !== this.sequence) return;
       if (board.warnings.some((warn) => warn.startsWith(file.name + ' — '))) {
         throw new Error(board.warnings.find((warn) => warn.startsWith(file.name + ' — ')));
       }
-      const view = createBoardScene(board, body);
+      const view = createBoardScene(board, body, coverage);
       this.release();
       this.files = files;
       this.board = board;
@@ -387,11 +392,12 @@ export class PcbPlugin implements Plugin {
     this.files = [...files, file];
     board.components = components;
     replaceComponents(view, components);
+    const matched = components.filter((part) => part.model).length;
     this.api.reportDataScale(board.layers.length + board.drills.length + components.length);
     this.setOperationStatus('ready');
     this.api.notify(outside ? 'warning' : 'success', this.msg(
-      'Imported ' + components.length + ' BOM components.' + (outside ? ' Some components lie outside the Gerber bounds.' : ''),
-      '已导入 ' + components.length + ' 个 BOM 元件。' + (outside ? ' 部分元件坐标在 Gerber 范围之外。' : ''),
+      `Imported ${components.length} BOM components, ${matched} with 3D models.` + (outside ? ' Some components lie outside the Gerber bounds.' : ''),
+      `已导入 ${components.length} 个 BOM 元件，其中 ${matched} 个有三维模型。` + (outside ? ' 部分元件坐标在 Gerber 范围之外。' : ''),
     ));
     this.show();
   }
@@ -445,7 +451,8 @@ export class PcbPlugin implements Plugin {
     const id = this.sequence;
     this.setOperationStatus('computing');
     try {
-      const clearances = await this.run<Clearance[]>({ kind: 'clearance', components, minimum: this.settings.minimum });
+      const footprints = components.map(({ ref, side, x, y, width, depth, angle }) => ({ ref, side, x, y, width, depth, angle }));
+      const clearances = await this.run<Clearance[]>({ kind: 'clearance', components: footprints, minimum: this.settings.minimum });
       if (id !== this.sequence) return;
       this.clearances = clearances;
       this.api.notify(clearances.length ? 'warning' : 'success', this.msg(
@@ -469,7 +476,7 @@ export class PcbPlugin implements Plugin {
     const options: DcOptions = { source: this.source, sink: this.sink, current, thickness, pitch, copperMicrons, barrelMicrons };
     this.setOperationStatus('computing');
     try {
-      const result = await this.run<DcResult>({ kind: 'dc', board: this.board, options });
+      const result = await this.run<DcResult>({ kind: 'dc', board: { ...this.board, components: [] }, options });
       if (id !== this.sequence) return;
       this.result = result;
       this.rebuildField();
@@ -609,7 +616,9 @@ export class PcbPlugin implements Plugin {
     }
     if (view.root.parent !== scene.scene) scene.scene.add(view.root);
     const highlight = new Set((this.clearances ?? []).flatMap(({ first, second, side }) => [side + ':' + first, side + ':' + second]));
-    configureBoardScene(board, view, this.settings.thickness, this.settings.envelope, highlight, this.models);
+    configureBoardScene(board, view, this.settings.thickness, this.settings.envelope, highlight, this.models,
+      this.settings.realModels, this.settings.missingEnvelopes);
+    for (const { mesh } of view.models) mesh.visible = this.settings.components && this.settings.realModels;
     for (const model of this.models.values()) {
       placeComponentModel(board, model, this.settings.thickness);
       model.root.visible = this.settings.components;

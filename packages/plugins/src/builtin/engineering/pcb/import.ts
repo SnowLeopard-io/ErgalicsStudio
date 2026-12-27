@@ -1,5 +1,6 @@
 
 import { unzipSync } from 'fflate';
+import { difference, intersection, union } from 'polyclip-ts';
 import { parseBom } from './bom';
 import { parseDrill } from './drill';
 import { artworkBounds, parseGerber, type Exposure, type Shape } from './gerber';
@@ -130,8 +131,33 @@ export function profileContours(artwork: Exposure[]): Point[][] {
     }
     if (chain.length >= 4 && near(chain[0]!, chain.at(-1)!)) rings.push(chain.slice(0, -1));
   }
-  return rings.filter((ring) => ring.length >= 3 && Math.abs(polygonArea(ring)) > 0.01)
+  const closed = rings.filter((ring) => ring.length >= 3 && Math.abs(polygonArea(ring)) > 0.01)
     .sort((a, b) => Math.abs(polygonArea(b)) - Math.abs(polygonArea(a)));
+  return resolveProfile(closed);
+}
+
+// Work from the largest contour inward. A routed cut crossing an edge
+// removes material only inside the board. XOR would leave a floating strip.
+export function resolveProfile(rings: Point[][]): Point[][] {
+  if (rings.length > 100 || rings.reduce((count, ring) => count + ring.length, 0) > 15_000) {
+    throw new Error('Board profile exceeded the substrate meshing limit.');
+  }
+  let solid: Point[][][] = [];
+  const seen: Point[][] = [];
+  for (const ring of rings) {
+    const area = Math.abs(polygonArea(ring));
+    if (seen.some((previous) => Math.abs(Math.abs(polygonArea(previous)) - area) < 1e-8
+      && !difference([ring], [previous]).length)) continue;
+    seen.push(ring);
+    if (!solid.length) solid = [[ring]];
+    else if (intersection(solid, [ring]).length) solid = difference(solid, [ring]);
+    else solid = union(solid, [ring]);
+  }
+  return solid.flat().map((ring) => {
+    const first = ring[0]!;
+    const last = ring.at(-1)!;
+    return first[0] === last[0] && first[1] === last[1] ? ring.slice(0, -1) : ring;
+  }).sort((a, b) => Math.abs(polygonArea(b)) - Math.abs(polygonArea(a)));
 }
 
 function trace(ctx: OffscreenCanvasRenderingContext2D, shape: Shape) {
@@ -232,7 +258,17 @@ function drawArtwork(
     ctx.drawImage(stamp, 0, 0);
     setBoardTransform(ctx);
   }
-  if (artwork.kind !== 'profile') {
+  if (artwork.kind === 'profile' && contours.length) {
+    ctx.resetTransform();
+    ctx.clearRect(0, 0, width, height);
+    setBoardTransform(ctx);
+    ctx.globalCompositeOperation = 'source-over';
+    render(ctx, { type: 'path', contours: contours.map((ring) => [...ring, ring[0]!]), width: 1 / sx });
+  } else if (artwork.kind !== 'profile') {
+    if (contours.length && artwork.kind !== 'mask') {
+      ctx.globalCompositeOperation = 'destination-in';
+      render(ctx, { type: 'path', contours, width: 0 });
+    }
     ctx.globalCompositeOperation = 'destination-out';
     for (const hole of drills) capsule(ctx, hole);
   }

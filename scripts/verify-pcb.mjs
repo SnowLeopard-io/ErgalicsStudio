@@ -70,7 +70,8 @@ try {
               ...(layer ? { solid: alpha(3, 4), drill: alpha(6, 4), clear: alpha(6, 5) } : {}),
             });
           } else if (Array.isArray(result) && result[0]?.ref) {
-            window.pcbVerification.push({ kind: 'BOM', components: result.length, ms: performance.now() - start });
+            window.pcbVerification.push({ kind: 'BOM', components: result.length,
+              modeled: result.filter((part) => part.model).length, ms: performance.now() - start });
           } else if (typeof result.drop === 'number') {
             window.pcbVerification.push({
               kind: 'DC', drop: result.drop, power: result.power, cells: result.density.length,
@@ -89,7 +90,7 @@ try {
     has: page.getByText(label, { exact: typeof label === 'string' }),
   }).getByRole('checkbox');
   const section = page.getByRole('combobox', { name: /^(垂直剖面|Vertical section)$/ });
-  const sectionPosition = page.locator('.param-panel label.field-label').filter({ hasText: /剖面位置|Section position/ });
+  const sectionPosition = page.getByRole('slider', { name: /剖面位置|Section position/ });
   async function selectFile(key, input) {
     const [chooser] = await Promise.all([page.waitForEvent('filechooser'), control(key).click()]);
     await chooser.setFiles(input);
@@ -136,9 +137,11 @@ try {
   await canvas.waitFor();
   await checkbox('board.gtl').uncheck();
   await checkbox('board.gtl').check();
-  await section.selectOption('x');
+  await section.click();
+  await page.getByRole('option', { name: /^(X 剖面|X plane)$/ }).click();
   await sectionPosition.waitFor();
-  await section.selectOption('off');
+  await section.click();
+  await page.getByRole('option', { name: /^(关闭|Off)$/ }).click();
   await sectionPosition.waitFor({ state: 'hidden' });
 
   console.log('BOM clearance and local component models');
@@ -216,7 +219,8 @@ try {
     const records = await page.evaluate(() => window.pcbVerification);
     const board = records.filter((r) => r.kind === 'board').at(-1);
     const placement = records.filter((r) => r.kind === 'BOM').at(-1);
-    assert.deepEqual([board.layers, board.drills, board.vias, placement.components], [8, 473, 360, 103]);
+    assert.deepEqual([board.layers, board.drills, board.vias, board.warnings, placement.components, placement.modeled],
+      [8, 473, 360, 0, 104, 94]);
     assert.ok(report.bytes.toString().trim().split(/\r?\n/).length > 1);
     // Idle presentation telemetry. Use profile-pcb.mjs for the fixed orbit.
     const frames = await canvas.evaluate(() => new Promise((resolve) => {
